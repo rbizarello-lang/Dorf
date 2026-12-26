@@ -56,7 +56,7 @@ import { edgeTint } from './ui/edgeTint';
 import { POSTER_KEYS, bindInput } from './ui/input';
 import type { ScreenCell } from './ui/keyCells';
 import { persist as requestPersistence, safeWrite, once, SAVE_FAIL_NOTICE } from './ui/storage';
-import { Progress, SPECIAL_NAME } from './ui/progress';
+import { Progress, specialName } from './ui/progress';
 import { bestAfterUndo, ownBest, parseBest } from './ui/record';
 import { modeTip } from './ui/tutorial';
 import { BLOOM } from './ui/guide';
@@ -1220,8 +1220,8 @@ function place(q: number, r: number) {
   if (discarded) hud.toast(discarded === 1 ? 'Uma peça não cabia em lugar nenhum e foi descartada.' : `${discarded} peças sem encaixe foram descartadas.`, 'bad');
   const sp = game.current?.special;
   if (sp) {
-    hud.toast(`Peça especial: ${SPECIAL_NAME[sp]}. ${specialRule(sp)}`, 'good');
-    offerTip('especial', { special: { name: SPECIAL_NAME[sp], rule: specialRule(sp) } });
+    hud.toast(`Peça especial: ${specialName(sp, theme)}. ${specialRule(sp)}`, 'good');
+    offerTip('especial', { special: { name: specialName(sp, theme), rule: specialRule(sp) } });
   }
   noteBest();
   // Passar do recorde é um momento: comemora uma vez por partida (não na primeira partida).

@@ -109,6 +109,8 @@ export const provenca: Theme = {
   // Na era do Burgo do mercado chega a linha métrica de Nice a Digne (1892 a 1911), a do Trem das Pinhas.
   railway: { era: 2, min: [4, 3], train: 'pinhas', bed: '#c3b594', rail: '#75716a', sleeper: '#6b5236', colors: ['#33543f', '#1f2422', '#6f8f86'], depot: ['#ecd9ae', '#7f9c9a', '#c47a4e'] },
   terminus: 'relais',
+  platform: { deck: 'laje', wall: '#ecd9ae', wood: '#5f8583', roof: '#c47a4e', trim: '#f6edd6' },
+  epoch: { well: { kit: 'fonte-praca', both: true }, station: { kit: 'bebedouro' }, ruin: { kit: 'aqueduto' }, watermill: { kit: 'moinho-calcario' }, lighthouse: { kit: 'torre-sinal', both: true } },
   vehicleColors: ['#6f7faf', '#b5643c'],
   // Mata do estudo da vegetação: a oliveira velha de tronco torcido e copa prateada, o pinheiro-de-alepo deitado pelo mistral, o
   // cipreste de quebra-vento e o plátano podado da praça e da estrada; o pinheiro-manso fica de resto.

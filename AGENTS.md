@@ -120,7 +120,7 @@ A regra de cada uma; por extenso, com o porquê e as armadilhas, em `docs/INVARI
 
 - **Os tetos que valem são os do smoke** (`BUDGET` em `scripts/smoke.mjs`, grupo `orcamento`): 61 peças na Alta, 300 peças na Alta (mapa inteiro e de perto) e na Baixa, e o tamanho do pacote. Cada rodada imprime a medida e a porcentagem do teto; mudança que justifique o custo sobe o teto no mesmo commit, com o porquê. No pacote, antes de subir, procure o que tirar (`node scripts/tamanho.mjs`).
 - **Regra prática:** uma mudança visual não sobe triângulos ou draw calls em mais de ~10% sem justificativa escrita no commit.
-- Referência (22/12/2026, WebGL2 por software, Holanda, Zen com a Paisagem viva): 300 peças na Alta, mapa inteiro, 179 draw calls, 1,54 milhão de triângulos, 119 MB de memória JS e 60 programas; de perto, 3,05 milhões de triângulos (23/12, com `viewLots.ts`). Pacote de ~2,8 MB (~0,9 MB comprimido), 25/12.
+- Referência (22/12/2026, WebGL2 por software, Holanda, Zen com a Paisagem viva): 300 peças na Alta, mapa inteiro, 179 draw calls, 1,54 milhão de triângulos, 119 MB de memória JS e 60 programas; de perto, 3,05 milhões de triângulos (23/12, com `viewLots.ts`). Pacote de ~2,95 MB (~1 MB comprimido), 26/12.
 - GPU real: a RTX 3060 do Roger (`docs/propostas/otimizacao/BENCH.md`, D5 abaixo). Níveis de qualidade, Auto, resolução dinâmica, economia de quadros, sombra guardada e aquecimento de shaders em `docs/DESEMPENHO.md`; a receita de uma medida é a skill `medir-desempenho`.
 
 ## Temas, kits e regras

@@ -66,6 +66,8 @@ export const chamonix: Theme = {
   sleeper: '#5f4939',
   vehicle: 'steam',
   terminus: 'chalet',
+  platform: { deck: 'tabua', wall: '#efe4cf', wood: '#6b4630', roof: '#6d6a68', trim: '#b5402f' },
+  epoch: { well: { kit: 'cocho' }, ruin: { kit: 'torre-medieval' }, lighthouse: { kit: 'mirante-alpino', name: 'Torre-mirante' } },
   store: 'paiol',
   vehicleColors: ['#9e3d32', '#34373c'],
   forest: [

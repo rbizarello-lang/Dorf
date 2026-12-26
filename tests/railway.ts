@@ -100,7 +100,8 @@ for (const seed of [2, 5, 9]) {
 }
 assert(railed >= 12 && lines >= 3, `poucas peças de trilho para o teste valer (${railed}, ${lines} linhas)`);
 
-// O resto da peça não muda quando o trilho chega: a mesma decoração no mesmo lugar, menos o portal e a casa do fim da linha.
+// O resto da peça não muda quando o trilho chega: a mesma decoração no mesmo lugar, menos o portal, a casa do fim da linha e o desenho da parada
+// (a da estrada dá lugar à plataforma, no mesmo ponto).
 const lib = new Lib();
 let same = 0;
 for (const theme of themes) {
@@ -110,7 +111,7 @@ for (const theme of themes) {
     const r = mulberry32(seed * 77), a = Math.floor(r() * 6), b = (a + 2 + Math.floor(r() * 3)) % 6, land = [T.Meadow, T.Forest, T.Field, T.Village];
     const edges = Array.from({ length: 6 }, (_, i) => (i === a || (i === b && seed % 4) ? T.Rail : land[Math.floor(r() * 4)]));
     const opts = { detail: 1, houses: lib.houseMeta, tier: 2 }, road = buildTile(edges, seed, theme, opts), iron = buildTile(edges, seed, theme, { ...opts, railway: true });
-    const rest = (t: typeof road) => t.decos.filter((d) => !/^(gate:|terminus|depot)/.test(d.key)).map((d) => [d.key, d.x, d.y, d.z, d.ry, d.s]);
+    const rest = (t: typeof road) => t.decos.filter((d) => !/^(gate:|terminus|depot)/.test(d.key)).map((d) => [d.key.replace(/^station:epoca$/, 'station'), d.x, d.y, d.z, d.ry, d.s]);
     assert.deepEqual(rest(iron), rest(road), `${theme.id}, semente ${seed}: o trilho mexeu no resto da peça`);
     assert(iron.railway && !road.railway && !iron.decos.some((d) => /^(gate:|terminus)/.test(d.key)));
     assert.equal(iron.decos.filter((d) => d.key === 'depot').length, seed % 4 ? 0 : 1, 'a estação fica no fim da linha');
