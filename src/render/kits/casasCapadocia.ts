@@ -53,8 +53,8 @@ function aneis(r: Rocha, each: number, n: number): Anel[] {
     return { y: pts[0][1], pts, front, lo: pts[0][0], hi: pts[n][0], cut };
   });
 }
-/** Monta a pedra: a fachada (com os vãos de `holes` e o que `draw` puser) e o resto; acima de `split`, no lote do telhado. */
-function pedra(o: Obra, L: Look, r: Rocha, split: number, holes: Vao[], draw: (f: Face) => void, each = 0.4, n = 34) {
+/** Monta a pedra: a fachada (com os vãos de `holes` e o que `draw` puser) e o resto, tudo no lote da parede, para a rocha ser de uma cor só. */
+function pedra(o: Obra, L: Look, r: Rocha, holes: Vao[], draw: (f: Face) => void, each = 0.4, n = 34) {
   const A = aneis(r, each, n), cx = r.cx ?? 0, face = A.filter((a) => a.cut), top = A[A.length - 1].y;
   const half = Math.max(...face.map((a) => Math.max(cx - a.lo, a.hi - cx))), crest = face[face.length - 1].y;
   const beira = (y: number): P2 => {
@@ -69,9 +69,9 @@ function pedra(o: Obra, L: Look, r: Rocha, split: number, holes: Vao[], draw: (f
     draw(f);
   }, cx, [], r.zf);
   const tone = (a: Anel, j: number) => (0.8 + 0.24 * Math.min(1, a.y / top) + 0.035 * Math.sin(a.y * 2.4 + j * 0.3)) * (1 - 0.3 * Math.exp(-a.y / 1.1));
+  o.part = 'wall';
   for (let i = 0; i + 1 < A.length; i++) {
     const a = A[i], b = A[i + 1];
-    o.part = a.y >= split - 0.01 ? 'roof' : 'wall';
     for (let j = 0; j < n; j++) {
       const p = a.pts[j], q = a.pts[j + 1], u = b.pts[j], v = b.pts[j + 1], same = (g: P3, h: P3) => Math.abs(g[0] - h[0]) + Math.abs(g[2] - h[2]) < 1e-6;
       if (!same(p, q)) o.quad(q, p, u, same(u, v) ? q : v, L.rock, tone(a, j), tone(b, j));
@@ -81,7 +81,6 @@ function pedra(o: Obra, L: Look, r: Rocha, split: number, holes: Vao[], draw: (f
   }
   // O fecho do alto.
   const z = A[A.length - 1], m: P3 = [z.pts.reduce((k, p) => k + p[0], 0) / z.pts.length, z.y + 0.05, z.pts.reduce((k, p) => k + p[2], 0) / z.pts.length];
-  o.part = 'roof';
   for (const l of [z.pts, z.front]) for (let j = 0; j + 1 < l.length; j++) o.quad(l[j + 1], l[j], m, l[j + 1], L.rock, 1.04);
 }
 
@@ -157,19 +156,17 @@ function friso(f: Face, u0: number, u1: number, v: number, h: number) {
   const n = Math.round((u1 - u0) / 0.62), k = (u1 - u0) / n;
   for (let i = 0; i < n; i++) f.plate([[u0 + k * i + 0.04, v + 0.13], [u0 + k * (i + 1) - 0.04, v + 0.13], [u0 + k * (i + 0.5), v + h - 0.13]], 0, 0.045, OCHRE);
 }
-/** Talhas de barro no chão. */
+/** Talhas de barro, no lote do telhado: na rocha ele não tem mais nada. */
 function talhas(o: Obra, spots: readonly (readonly [number, number, number])[], y = 0) {
-  const was = o.part;
-  o.part = 'wall';
+  o.part = 'roof';
   spots.forEach(([x, z, k], i) => vaso(o, x, y, z, ([[0.24, 0], [0.55, 0.55], [0.6, 0.95], [0.34, 1.5], [0.26, 1.62], [0.36, 1.78], [0.24, 1.76], [0.2, 1.4]] as const).map(([r, h]): P2 => [r * k, h * k]), { color: CLAY[i % 3] }, 10));
-  o.part = was;
 }
 
 /** O morrote com a fachada talhada. */
 function rocha(o: Obra, L: Look) {
   const r: Rocha = { ys: ROCHA.ys.map((v) => v * 100), rx: ROCHA.rx.map((v) => v * 100), k: ROCHA.k, zf: ROCHA.zf * 100, p: 2.6, lean: -1.2 };
   const door = vao(0, 0.35, 5.1, 2.4), wins = L.paint ? [vao(-3.7, 4.2, 6.5, 1.9), vao(3.7, 4.2, 6.5, 1.9)] : [vao(3.5, 4.2, 6.4, 1.8)];
-  pedra(o, L, r, 10.5, [door, ...wins], (f) => {
+  pedra(o, L, r, [door, ...wins], (f) => {
     portal(f, L, door, 1.15);
     for (const v of wins) bifora(f, L, v, L.rock);
     if (!L.paint) return void f.plate(steps(0, Math.PI * 2, 8).slice(0, 8).map((t): P2 => [-3.2 + 0.45 * Math.cos(t), 5.2 + 0.45 * Math.sin(t)]), 0, 0.03, HOLE);
@@ -185,7 +182,7 @@ function rocha(o: Obra, L: Look) {
 function patio(o: Obra, L: Look) {
   const r: Rocha = { ys: PATIO.ys.map((v) => v * 100), rx: PATIO.rx.map((v) => v * 100), k: PATIO.k, zf: PATIO.zf * 100, p: 3.4, lean: -1.2 };
   const door = vao(0, 0.3, 4.7, 2.5), low = [-4.6, -2.75, 2.75, 4.6].map((u) => vao(u, 0.8, 4.1, 1.35)), lit = [-4.2, 4.2].map((u) => vao(u, 6.1, 8.4, 1.8)), up = [-7.2, -2.1, 0, 2.1, 7.2].map((u) => vao(u, 6, 8.5, 1.45));
-  pedra(o, L, r, 11, [door, ...low, ...lit, ...up], (f) => {
+  pedra(o, L, r, [door, ...low, ...lit, ...up], (f) => {
     portal(f, L, door, 1.2, true);
     for (const v of [...low, ...up]) nicho(f, L, v);
     for (const v of lit) bifora(f, L, v, L.rock);
@@ -197,7 +194,7 @@ function patio(o: Obra, L: Look) {
   }, 0.4, 38);
   for (const s of [-1, 1]) {
     const cx = s * 9.8, barn = vao(0, 0.15, 3.2, 1.7);
-    pedra(o, L, { ys: [0, 3, 6, 7.8, 8.6], rx: [3.6, 3.4, 2.8, 1.8, 0], k: 1.12, zf: 8.1, p: 2.8, cx, cz: 5.2 }, 99, [barn], (f) => {
+    pedra(o, L, { ys: [0, 3, 6, 7.8, 8.6], rx: [3.6, 3.4, 2.8, 1.8, 0], k: 1.12, zf: 8.1, p: 2.8, cx, cz: 5.2 }, [barn], (f) => {
       f.plate(rect(...barn), -0.72, -0.64, HOLE);
       folha(f, [barn[0], barn[1], 0.15, 1.9], -0.5, WOOD, 'tabua');
       arco(f, barn, 0.82, -0.62, 0, L.rock, 9);
@@ -217,7 +214,7 @@ function patio(o: Obra, L: Look) {
 function chamine(o: Obra, L: Look) {
   const R = CHAMINE.r * 100, H = CHAMINE.H * 100, prof: P2[] = [[1.14, 0], [1, 0.06], [0.9, 0.2], [0.8, 0.35], [0.7, 0.5], [0.58, 0.63], [0.5, 0.72], [0.42, CHAMINE.neck]];
   const neck = H * CHAMINE.neck, door = vao(0, 0.35, 4.4, 1.9), win = vao(0, 7.2, 8.9, 1.25);
-  pedra(o, L, { ys: prof.map((p) => p[1] * H), rx: prof.map((p) => p[0] * R), k: 1, zf: 4.1, p: 2, rough: 0.02 }, 99, [door, win], (f) => {
+  pedra(o, L, { ys: prof.map((p) => p[1] * H), rx: prof.map((p) => p[0] * R), k: 1, zf: 4.1, p: 2, rough: 0.02 }, [door, win], (f) => {
     portal(f, L, door, 0.92);
     bifora(f, L, win, L.rock);
     if (L.paint) cruz(f, 0, 6, 0.5);
