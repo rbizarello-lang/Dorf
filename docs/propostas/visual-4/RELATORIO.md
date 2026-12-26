@@ -489,3 +489,15 @@ Olhada nos nove temas como o Roger joga (Ultra com a Maquete), com a câmera con
 - `?tom=base` volta à soma sem teto. Sem triângulo nem leitura de textura a mais.
 
 Conferido por software (WebGL2), no Ultra com a Maquete: de dia contra o sol nos nove temas antes da mudança e em oito depois (o Brasil, só na hora dourada), hora dourada em três, à noite, na neve e com o sol por trás nos Alpes. O passeio na rua foi conferido só pela conta. Falta a RTX 3060. Prancha: `lavoura-brilho.jpg` (antes à esquerda).
+
+# Leva 27: as encostas do Relevo sem cacos (26/12/2026)
+
+Sobra anotada desde a leva 24: no Relevo e na Terra, a encosta forte mostrava chapas claras de beira reta, em todos os temas.
+
+- **Causa 1.** O chão decidia rocha, terreno e luz pela inclinação de cada triângulo. Na encosta de 45 a 70 graus, um triângulo passava do limite e o vizinho não, e a rocha abria em cacos. Agora vale a inclinação da normal suave do mapa de alturas, onde o triângulo acompanha o mapa.
+- **Causa 2.** O mapa do chão descartava triângulo com mais de 60 graus. Nas dobras mais fortes sobravam furos ovais, sem terreno nem normal, que a primeira correção deixou à vista. No encaixe fluido o limite passou a ~75 graus (`STEEPEST`, `GroundMap.steep`). Os outros modos seguem com 60.
+- `?arte=base` volta à inclinação do triângulo (causa 1); o mapa sem furos fica. Sem triângulo, draw call nem leitura de textura a mais.
+
+Conferido por software (WebGL2), antes e depois: os nove temas no Relevo (Holanda no Ultra com a Maquete, Provença na hora dourada, Capadócia à noite, os outros de dia na Alta), mais duas partidas de Relevo, e a Terra contínua na Capadócia e na Provença. Teste novo em `tests/fluidroute.ts`. Falta a RTX 3060. Prancha: `relevo-encostas.jpg`.
+
+**Sobras:** divisa vertical reta entre setores de terreno diferente numa encosta única (Alpes, terceira linha da prancha); facetas nas falésias de prado e vila, que são parede de propósito.

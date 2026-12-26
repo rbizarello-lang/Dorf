@@ -1604,6 +1604,8 @@ export function makeGroundMaterial(land = false) {
   const vcol = vertexColor().rgb.mul(GROUND_COLOR_RANGE);
   let sp: N = sp0;
   let nG: N = normalWorld;
+  /** Quanto o chão é deitado, para o que só vale no topo: a do triângulo ou, no campo contínuo, a da normal suave. */
+  let flatY: N = normalWorld.y;
   /** Campo contínuo: a cor do chão no terreno que venceu. */
   let landed: N = null;
   // --- Campo contínuo do terreno (`land`, um material à parte para o fluido: os outros modos compilam o chão de sempre).
@@ -1626,14 +1628,19 @@ export function makeGroundMaterial(land = false) {
     const lField = lKept.div(lKept.x.add(lKept.y).add(lKept.z).add(lKept.w).max(0.001));
     // Só onde há peça assentada sob o ponto (a peça que cai e a pilha não estão no mapa) e na face de cima.
     const lHave = step(0.5, texture(groundMap.coverTexture, landUV(p)).level(float(0)).r);
-    const lK = U.land.mul(lHave).mul(smoothstep(U.topSlope.x, U.topSlope.y, normalWorld.y));
     // Normal suave do relevo (U.land): diferença central do mapa de alturas, no lugar da normal plana de cada triângulo (as encostas
     // deixam de ter quinas retas nas divisas dos setores). Só no topo (a lateral íngreme fica com a normal do triângulo).
     const hAt = (q: N2) => texture(groundMap.reliefTexture, landUV(q)).level(float(0)).r;
     const hdx = hAt(p.add(vec2(RELIEF_E, 0))).sub(hAt(p.sub(vec2(RELIEF_E, 0))));
     const hdz = hAt(p.add(vec2(0, RELIEF_E))).sub(hAt(p.sub(vec2(0, RELIEF_E))));
     const nSmooth = vec3(hdx.negate(), RELIEF_E * 2, hdz.negate()).normalize();
-    nG = mix(normalWorld, nSmooth, U.land.mul(lHave).mul(smoothstep(0.35, 0.7, normalWorld.y)).mul(smoothstep(0.0, 0.12, sum0))).normalize();
+    // Pela inclinação do próprio triângulo, a encosta forte trocava de normal de um triângulo para o outro, e a rocha (`rockK`) abria nela
+    // cacos claros de beira reta. Onde o triângulo acompanha o mapa de alturas, a normal é a do mapa, por mais íngreme que seja.
+    const lUp = smoothstep(0.35, 0.7, normalWorld.y).mul(smoothstep(0.0, 0.12, sum0));
+    const follows = arteBuild.compiled ? max(lUp, smoothstep(0.6, 0.85, dot(normalWorld, nSmooth))) : lUp;
+    nG = mix(normalWorld, nSmooth, U.land.mul(lHave).mul(follows)).normalize();
+    if (arteBuild.compiled) flatY = nG.y;
+    const lK = U.land.mul(lHave).mul(smoothstep(U.topSlope.x, U.topSlope.y, flatY));
     // Cada cultura tem a sua cor, e a do tema é só uma delas: onde a peça planta, a da lavoura é a do vértice.
     const crop = mix(U.landCol[2], vcol, smoothstep(0.1, 0.5, own.z));
     /** Cor média do terreno de um peso [prado, mata, plantação, vila] (normalizado: só a proporção conta). */
@@ -1700,7 +1707,7 @@ export function makeGroundMaterial(land = false) {
       const step01 = smoothstep(float(0.5).sub(aa), float(0.5).add(aa), abs(at.sub(0.5)).mul(2));
       const rows = mix(vec3(0.62, 0.58, 0.6), vec3(1.2, 1.18, 1.1), mix(float(0.62), ridge, crisp));
       // Na encosta íngreme (Relevo) a fileira viraria listra em pé.
-      const flat = smoothstep(0.68, 0.86, normalWorld.y);
+      const flat = smoothstep(0.68, 0.86, flatY);
       tone.assign(mix(tone, mix(vec3(1), rows, U.fieldRows.x).mul(mix(1, mix(float(0.9), float(1.08), step01), U.fieldRows.x)), rowsOn.mul(flat)));
     });
     return tone;
@@ -1871,7 +1878,7 @@ export function makeGroundMaterial(land = false) {
   // O alfa leva a floração (0 a `TULIP_TOP`) ou marca a peça de lavoura mista fora das faixas (`TULIP_OFF`, `groundMesh.ts`).
   const tulipA = vertexColor().a;
   const offBand = step((TULIP_TOP + TULIP_OFF) / 2, tulipA).mul(step(tulipA, (TULIP_OFF + 1) / 2));
-  const cultivated = smoothstep(0.36, 0.78, sp.z.sub(sp.w.mul(0.21))).mul(smoothstep(0.68, 0.86, normalWorld.y)).mul(float(1).sub(offBand)).mul(step(0.5, U.tulipField));
+  const cultivated = smoothstep(0.36, 0.78, sp.z.sub(sp.w.mul(0.21))).mul(smoothstep(0.68, 0.86, flatY)).mul(float(1).sub(offBand)).mul(step(0.5, U.tulipField));
   // Em repouso (a palha do inverno), a neve cobre os corredores e só polvilha o alto dos canteiros.
   const bedRest = U.bandRest.w.mul(cultivated).mul(bed);
   // --- Arrozal alagado no campo grande (U.paddyField, Theme.paddyFields): na peça marcada pelo alfa da cor (`PADDY_A`), o chão da
@@ -1886,7 +1893,7 @@ export function makeGroundMaterial(land = false) {
       // a beira 0,25 e o resto do setor, 1. Pelos pesos do vértice (`sp0`), que o campo contínuo não troca: a água acaba no contorno
       // arredondado do campo, e não na reta do hexágono.
       const padCell = smoothstep(0.3, 0.55, sp0.z).mul(float(1).sub(smoothstep(0.75, 0.9, sp0.x.add(sp0.y).add(sp0.z).add(sp0.w))));
-      const padK = U.paddyField.mul(step(PADDY_A - 0.03, padA)).mul(step(padA, PADDY_A + 0.03)).mul(padCell).mul(smoothstep(0.68, 0.86, normalWorld.y));
+      const padK = U.paddyField.mul(step(PADDY_A - 0.03, padA)).mul(step(padA, PADDY_A + 0.03)).mul(padCell).mul(smoothstep(0.68, 0.86, flatY));
       // A grade gira `PADDY_TURN` e ondula pelo ruído (a taipa segue o terreno, não a régua); cada faixa tem o seu comprimento de talhão.
       const pw = p.add(vec2(texture(noiseTex, p.mul(0.37)).a, texture(noiseTex, p.mul(0.37).add(vec2(0.41, 0.17))).a).sub(0.5).mul(0.09));
       const pu = pw.dot(vec2(Math.cos(PADDY_TURN), Math.sin(PADDY_TURN))).div(U.paddyPitch);
@@ -1922,7 +1929,7 @@ export function makeGroundMaterial(land = false) {
       const iA = vertexColor().a;
       const sum = sp0.x.add(sp0.y).add(sp0.z).add(sp0.w);
       const cell = smoothstep(0.3, 0.55, sp0.z).mul(float(1).sub(smoothstep(0.78, 0.9, sum)));
-      const iK = U.iceField.mul(step(PADDY_A - 0.03, iA)).mul(step(iA, PADDY_A + 0.03)).mul(smoothstep(0.12, 0.45, sp0.z)).mul(smoothstep(0.68, 0.86, normalWorld.y));
+      const iK = U.iceField.mul(step(PADDY_A - 0.03, iA)).mul(step(iA, PADDY_A + 0.03)).mul(smoothstep(0.12, 0.45, sp0.z)).mul(smoothstep(0.68, 0.86, flatY));
       const off = smoothstep(ICE_SPLAT.shore, ICE_SPLAT.deep, sp0.z);
       const tongue = smoothstep(0.605, 0.635, iceTongue(p));
       // Banco de neve da margem: entra e sai com o ruído do mundo, então a beira não segue o contorno da célula.
@@ -1935,7 +1942,7 @@ export function makeGroundMaterial(land = false) {
     If(U.iceField.greaterThan(0), () => {
       const iA = vertexColor().a;
       const iCell = smoothstep(0.3, 0.55, sp0.z).mul(float(1).sub(smoothstep(0.75, 0.9, sp0.x.add(sp0.y).add(sp0.z).add(sp0.w))));
-      const iK = U.iceField.mul(step(PADDY_A - 0.03, iA)).mul(step(iA, PADDY_A + 0.03)).mul(iCell).mul(smoothstep(0.68, 0.86, normalWorld.y));
+      const iK = U.iceField.mul(step(PADDY_A - 0.03, iA)).mul(step(iA, PADDY_A + 0.03)).mul(iCell).mul(smoothstep(0.68, 0.86, flatY));
       // Gelo limpo × leitoso: manchas de ~4 unidades, com a beira quebrada por um ruído menor.
       const clear = smoothstep(0.36, 0.56, texture(noiseTex, p.mul(0.23).add(vec2(0.31, 0.58))).g.add(texture(noiseTex, p.mul(1.1)).b.sub(0.5).mul(0.22)));
       // Neve soprada: línguas compridas no rumo do vento (o ruído esticado num eixo girado), quebradas na ponta.
