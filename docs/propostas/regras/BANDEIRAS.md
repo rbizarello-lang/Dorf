@@ -2,6 +2,8 @@
 
 O parecer de 25/12 pede bandeiras, como as do Dorfromantik, e o Roger mandou medir. **A regra está no código, desligada** (`Rules.flags: false`): nada muda no jogo publicado, nos saves nem no replay. Ligar é decisão dele.
 
+**Depois desta:** a [segunda medida](BANDEIRAS-2.md) (26/12) testou de onde a bandeira nasce e troca a recomendação do fim.
+
 ## A regra
 
 - A missão de grupo "N ou mais" (a exata fica de fora), quando se cumpre, **finca uma bandeira no grupo dela**, se ele ainda tem borda aberta.
