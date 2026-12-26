@@ -2,9 +2,11 @@ import * as THREE from 'three/webgpu';
 import { housesAtEra } from '../themes/progress';
 import type { Theme } from '../themes/types';
 import { STREET_HOUSES } from './kits/casasDaRua';
-import { type Lib, roofSignal } from './lib';
+import { fechaPorBaixo } from './kits/fachada';
+import { BODY, type Lib, roofSignal } from './lib';
 import { Pool, poolKey } from './pool';
 import { wallCode } from './streetDetail';
+import { FOOT_HALF } from './tileBuilder';
 
 // As casas do passeio na rua (`Theme.streetHouses`): as mais próximas de quem anda saem do lote do mapa, emprestadas, para um lote com a
 // casa inteira (porta, caixilho, cordões, telha por telha), como as árvores de perto em `closeTrees.ts`. No mapa nenhuma está emprestada.
@@ -77,8 +79,8 @@ export class StreetHouses {
     return this.forms.get(`${this.h.lib.era}:${i}`);
   }
   private build(theme: Theme, i: number) {
-    const era = this.h.lib.era, k = housesAtEra(theme, era)[i], made = STREET_HOUSES[theme.streetHouses!](k, theme.window);
-    if (made) made.wall.userData.near = wallCode(k);
+    const era = this.h.lib.era, k = housesAtEra(theme, era)[i], made = STREET_HOUSES[theme.streetHouses!](k, theme.window), body = BODY[k.body];
+    if (made) (made.wall = fechaPorBaixo(made.wall, body.w * FOOT_HALF, body.d * FOOT_HALF)).userData.near = wallCode(k);
     this.forms.set(`${era}:${i}`, made && { wall: made.wall, roof: roofSignal(k, made.roof, made.ridge) });
   }
 

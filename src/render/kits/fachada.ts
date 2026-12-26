@@ -303,6 +303,37 @@ export class Obra {
   }
 }
 
+/**
+ * Fecha por baixo o que passa da beira do alicerce (`hw` por `hd`, meia largura e meio fundo): na encosta a casa pisa num bloco de pedra
+ * mais alto que os olhos de quem anda, e pela sobra da rocha, do anexo ou do degrau via-se o céu por dentro da casa. De cada aresta do pé
+ * sai uma aba até a beira do bloco, na sombra. Sem sobra, devolve a mesma malha.
+ */
+export function fechaPorBaixo(g: THREE.BufferGeometry, hw: number, hd: number): THREE.BufferGeometry {
+  const p = g.attributes.position.array, add: number[] = [], SOLO = 4e-4, fit = (x: number, z: number) => [Math.max(-hw, Math.min(hw, x)), Math.max(-hd, Math.min(hd, z))];
+  for (let t = 0; t < p.length; t += 9) for (let e = 0; e < 3; e++) {
+    const i = t + e * 3, j = t + ((e + 1) % 3) * 3, k = t + ((e + 2) % 3) * 3, ax = p[i], az = p[i + 2], bx = p[j], bz = p[j + 2];
+    if (p[i + 1] > SOLO || p[j + 1] > SOLO || p[k + 1] <= SOLO || Math.hypot(ax - bx, az - bz) < 1e-5) continue;
+    const [cx, cz] = fit(ax, az), [dx, dz] = fit(bx, bz);
+    if (Math.max(Math.hypot(ax - cx, az - cz), Math.hypot(bx - dx, bz - dz)) < 1e-4) continue;
+    for (const [u, v, w] of [[[ax, az], [bx, bz], [dx, dz]], [[ax, az], [dx, dz], [cx, cz]]]) {
+      const area = (v[1] - u[1]) * (w[0] - u[0]) - (v[0] - u[0]) * (w[1] - u[1]);
+      if (Math.abs(area) < 1e-9) continue;
+      // Virada para baixo, venha a aresta de que lado vier.
+      for (const [x, z] of area < 0 ? [u, v, w] : [u, w, v]) add.push(x, 0, z);
+    }
+  }
+  if (!add.length) return g;
+  const n = add.length / 3, out = new THREE.BufferGeometry(), shade = new THREE.Color('#a08c7a');
+  for (const [name, a] of Object.entries(g.attributes)) {
+    const s = a.itemSize, all = new Float32Array(a.array.length + n * s);
+    all.set(a.array);
+    if (name === 'position') all.set(add, a.array.length);
+    else if (name === 'color' || name === 'normal') for (let v = 0; v < n; v++) all.set(name === 'color' ? [shade.r, shade.g, shade.b] : [0, -1, 0], a.array.length + v * 3);
+    out.setAttribute(name, new THREE.BufferAttribute(all, s));
+  }
+  return out;
+}
+
 /** Arco abatido de (u1, v) a (u0, v), subindo `rise` no meio. */
 export function arc(u0: number, u1: number, v: number, rise: number, n = 6): P2[] {
   const w = (u1 - u0) / 2, R = (w * w + rise * rise) / (2 * rise), a = Math.asin(Math.min(1, w / R)), c = (u0 + u1) / 2;

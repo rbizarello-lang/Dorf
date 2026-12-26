@@ -52,6 +52,8 @@ Escolha do Roger em 26/12/2026, depois de andar na prévia da Holanda: publicar 
 - **Custo na rua** (60 peças, Alta, por software, a vila mais cheia com 40 casas emprestadas): de 19% a 41% mais triângulos (o maior, Oriente e Nova Inglaterra, 1,7 milhão), de 6 a 12 draw calls a mais e nenhum programa novo. No pacote, 70 KB crus e 23 comprimidos.
 - **Teto por casa:** a maior tem 9.854 triângulos de parede (a bastide) e 4.952 de telhado.
 - **A cordada dos Alpes** (`ascentLayer.ts`) lê o lugar da casa no lote do mapa, zerado enquanto ela está emprestada: agora a casa volta antes de ser lida, e o quadro seguinte a empresta de novo.
+- **Fechadas por baixo** (`fechaPorBaixo`, em `kits/fachada.ts`, nos nove temas): na encosta a casa pisa num bloco de pedra mais alto que os olhos, e pela sobra da rocha ou do anexo via-se o céu por dentro da casa. O teste olha cada casa de baixo.
+- **A aurora do Inverno** passava por cima das fachadas, porque a cúpula do mapa não testa a profundidade: na rua ela se apaga (`AURORA_DOME`) e quem desenha a cortina é o céu da rua, atrás das casas.
 - **Pranchas:** `pranchas/casas-temas-blender.jpg` e `pranchas/casas-temas.jpg`.
 
 ## Conferência (26/12/2026)
