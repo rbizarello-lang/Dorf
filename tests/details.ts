@@ -176,7 +176,7 @@ for (const theme of THEMES) {
         ok(edges.includes(V) || edges.includes(C) || !(fenceOnly && num(fk)), `${theme.id}: cerca de divisa só com vila ou lavoura (${seed})`);
         ok((!fenceOnly || num(fk) <= 4) && num('prop:bandeirolas') <= 2, `${theme.id}: até duas divisas e dois fios de bandeirolas (${where})`);
         // A fogueira é do pastor ou, no miolo da vila grande, da pracinha (`details.bonfire`, camada 3).
-        const square = tier === 3 && !!det.bonfire && plain.decos.some((d) => d.key === 'well' && d.x === 0 && d.z === 0);
+        const square = tier === 3 && !!det.bonfire && plain.decos.some((d) => (d.key === 'well' || d.key === 'well:epoca') && d.x === 0 && d.z === 0);
         ok(num('fire') <= (num('folk:staff') > 0 ? 1 : 0) + (square ? 1 : 0), `${theme.id}: fogueira só com pastor ou na pracinha (${seed})`);
         ok(num('folk:hoe') <= 2 && num('yard:hen') <= 4 && ['scarecrow', 'folk:wash', 'folk:staff', 'folk:rod', 'folk:axe', 'folk:plain', 'yard:dog'].every((k) => num(k) <= 1), `${theme.id}: no máximo um de cada por peça (${where})`);
         if (det.herd) ok(num('animal') <= det.herd.size[1], `${theme.id}: o rebanho cabe no tamanho pedido (${seed})`);

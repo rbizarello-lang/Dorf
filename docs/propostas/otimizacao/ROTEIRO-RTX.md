@@ -64,6 +64,7 @@ Na série das chaves, a primeira e a última linha são o padrão. Se a GPU das 
 | `trilho=base` | ferrovia que chega na terceira era: Brasil, Provença e Nova Inglaterra | três lotes de trem e dormentes no lugar das pedras |
 | `arrozal=plano` | os patamares do arrozal nas encostas do Oriente | triângulos do chão recortado e o fio de água entre degraus, de perto |
 | `bandeiras=base` | a bandeira de cada época, no lugar da flâmula lisa | triângulos do pano nos mastros, no Centro, nos barcos e nos telhados dos Alpes |
+| `epoca=base` | poço, parada, ruína, baú, moeda, moinho e farol com o desenho de cada lugar | até ~700 triângulos por poço e parada, ~2.200 por torre e moinho; um lote a mais onde duas peças convivem |
 | `vazio=base` | ruído do chão das casas vazias e desenho do entorno de perto (folhas, névoa, espuma); medir na Nova Inglaterra, nos Alpes, no Brasil e na Capadócia | #347 e #353, levas 19 e 21 do visual |
 | `lotes=talhoes`, `lotes=verdes`, `blocos=faixas`, `preparo=zoom` | ensaios **desligados** por padrão: a linha diz se vale ligar | #273 |
 

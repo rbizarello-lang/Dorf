@@ -44,7 +44,9 @@ import { camaraCenterParts, matosinhosParts } from './kits/minas';
 import * as edo from './kits/edo';
 import { ianqueChimney, ianqueGables, ianqueRoof, ianqueTrim, isIanqueRoof, troncosTrim, type Chimney } from './kits/ianque';
 import { loft, sculpt, type V3 } from './kits/escultura';
-import { dairyHerd, figures, gardenStudy, ironRoads } from './boardClarity';
+import { dairyHerd, epochPieces, figures, gardenStudy, ironRoads } from './boardClarity';
+import { EPOCH_ALT, EPOCH_KEY, epochGeometry } from './kits/epoca';
+import { platformGeometry } from './kits/epoca/plataforma';
 import { dairyCow } from './kits/dairyCow';
 import { beastFigure, hasFigure } from './kits/bichos';
 import { clothParts, vaneParts } from './kits/bandeiras';
@@ -69,7 +71,7 @@ import { dogGeometry, henGeometry, propGeometry, scarecrowGeometry } from './kit
 import { streetLightGeometry } from './kits/luzes';
 import { measureCoreMark, type CoreMark } from './villageMark';
 import { isMarco, marcoGeometry } from './kits/marcos';
-import { gatesOf, type FlagStyle, type AnimalKind, type BoatKind, type BodyStyle, type BridgeStyle, type CenterCrown, type CropStyle, type GateStyle, type HatStyle, type HouseKind, type Landmark, type PropKit, type RoofStyle, type Theme, type TreeGeo, type VehicleKind } from '../themes/types';
+import { gatesOf, type FlagStyle, type AnimalKind, type BoatKind, type BodyStyle, type BridgeStyle, type CenterCrown, type CropStyle, type EpochChoice, type EpochPiece, type GateStyle, type HatStyle, type HouseKind, type Landmark, type PropKit, type RoofStyle, type Theme, type TreeGeo, type VehicleKind } from '../themes/types';
 
 // Biblioteca de "kits": geometrias low-poly com cor por vértice, montadas por tema.
 // Cada chave vira um InstancedMesh (1 draw call para milhares de cópias).
@@ -2940,7 +2942,7 @@ const MOSS = '#6a8a4a';
  * baú aberto com moedas e o animal do tema dormindo ao lado (a cor da instância tinge o
  * animal), relicário dourado num pedestal e torre de vigia de madeira.
  */
-function siteGeometries(theme: Theme): Record<string, THREE.BufferGeometry> {
+function siteGeometries(theme: Theme, chestKit?: THREE.BufferGeometry): Record<string, THREE.BufferGeometry> {
   const rock = theme.rock, wood = theme.trunk;
   const ruin: Part[] = [];
   const cols: [number, number, number][] = [[-0.07, -0.04, 0.12], [-0.02, -0.07, 0.07], [0.05, -0.05, 0.1], [0.07, 0.03, 0.03]];
@@ -2975,7 +2977,7 @@ function siteGeometries(theme: Theme): Record<string, THREE.BufferGeometry> {
   lookout.push({ geo: cone(0.08, 0.05, 4, 0, h + 0.05).rotateY(Math.PI / 4), color: theme.houses[0].roofs[0] });
   return {
     'site:ruin': kit(ruin),
-    'site:treasure': mergeGeometries([kit(chest), guard])!,
+    'site:treasure': mergeGeometries([chestKit ?? kit(chest), guard])!,
     'site:relic': relic,
     'site:lookout': kit(lookout),
   };
@@ -3650,7 +3652,7 @@ function specialsFor(theme: Theme, walls: string, roofs: string) {
     mureta: ofi.muretaGeometry(PRIMS, MURETA_LEN),
     apiary: theme.hives ? hivesGeometry(PRIMS, theme.hives, c) : ofi.apiaryGeometry(PRIMS, c),
     granary: theme.store === 'barro' ? clayGranary(PRIMS, c) : ofi.granaryGeometry(PRIMS, c),
-    station: kit(station),
+    station: theme.platform && epochPieces ? platformGeometry(PRIMS, c, theme.platform) : kit(station),
     silo: theme.store ? storeGeometry(PRIMS, theme.store, c) : ofi.siloGeometry(PRIMS, c),
     wheel: wheelGeometry(wood),
   };
@@ -3769,12 +3771,20 @@ const LAMPS: Record<string, readonly [number, number]> = {
   fire: [0.55, 0.12],
   'special:lighthouse': [0.5, 0.2],
 };
+/** A torre de época (`Theme.epoch.lighthouse`), com fogo ou lanterna: a poça do farol, mais fraca e menor, e sem o facho. */
+const TOWER_LAMP = [0.45, 0.17] as const;
 
 /** Faixa de altura em que um kit barra as pernas de quem passa (`Lib.foot`). */
 const FOOT_LOW = 0.012, FOOT_HIGH = 0.06, HEAD = 0.075;
 
 export class Lib {
   private readonly groundFlat = makeGroundMaterial();
+  /** Lote da torre de época: o do farol, quando ela o substitui, ou o dela, quando os dois convivem. */
+  private towerKey = '';
+  /** O `special:lighthouse` deste tema é farol de verdade, com o facho que gira? */
+  get beacon() {
+    return this.towerKey !== EPOCH_KEY.lighthouse;
+  }
   private groundField: ReturnType<typeof makeGroundMaterial> | null = null;
   /** Terra contínua: o chão lê o campo de terreno do mundo (material à parte, compilado só quando o fluido liga; os outros modos ficam com o chão de sempre). */
   land = false;
@@ -4167,7 +4177,18 @@ export class Lib {
     }
     // Batedor do começo da partida: um aldeão montado no animal do tema (a instância tinge os dois).
     set('scout', vehicle('caravan', 'head') ?? mergeGeometries([animalGeometry(theme.animals.kind), folkKit('sack', folk, theme.trunk).translate(0, 0.022, 0)])!);
-    for (const [k, g] of Object.entries(siteGeometries(theme))) set(k, g);
+    const epoch = epochPieces ? theme.epoch : undefined, epochColors = oficioColors(theme, theme.houses[0].walls[0], theme.houses[0].roofs[0]);
+    for (const [k, g] of Object.entries(siteGeometries(theme, epoch?.treasure && epochGeometry(PRIMS, epoch.treasure.kit, epochColors)))) set(k, g);
+    // Peças de época (`Theme.epoch`): a que toma o lugar da de hoje fica com o lote dela; a que convive e a parada de estrada têm lote próprio.
+    this.towerKey = epoch?.lighthouse ? EPOCH_KEY.lighthouse + (epoch.lighthouse.both ? EPOCH_ALT : '') : '';
+    for (const [piece, choice] of Object.entries(epoch ?? {}) as [EpochPiece, EpochChoice][]) {
+      if (piece === 'treasure') continue;
+      const key = choice.both || piece === 'station' ? EPOCH_KEY[piece] + EPOCH_ALT : EPOCH_KEY[piece];
+      set(key, epochGeometry(PRIMS, choice.kit, epochColors));
+      this.farGeos.delete(key);
+      if (piece !== 'coin') this.softKeys.add(key);
+      if (choice.base) set(EPOCH_KEY[piece], epochGeometry(PRIMS, choice.base, epochColors));
+    }
     for (const [k, g] of Object.entries(workedGeometries(theme))) set(k, g);
     for (const [k, g] of Object.entries(fishingGeometries(theme))) set(k, g);
     // Barco de pesca ancorado no cais: o casco do tema, sem a bandeira dos que viajam.
@@ -4276,6 +4297,7 @@ export class Lib {
 
   /** O kit é uma luz no chão por si (`LAMPS`)? Devolve [força, raio] da poça dele, ou undefined. */
   lamp(key: string): readonly [number, number] | undefined {
+    if (key === this.towerKey) return TOWER_LAMP;
     return Object.hasOwn(LAMPS, key) ? LAMPS[key] : undefined;
   }
 

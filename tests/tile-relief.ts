@@ -183,7 +183,7 @@ for (const theme of runs('temas') ? serras.filter(mine) : []) {
         const body = BODY[theme.houses[Number(o.key.slice(5))].body];
         return { x: o.x, z: o.z, cs: Math.cos(o.ry), sn: Math.sin(o.ry), hw: body.w * o.sx * FOOT_HALF, hd: body.d * o.sz * FOOT_HALF };
       });
-      const marks = bw.decos.filter((d) => d.key.startsWith('landmark') || d.key === 'well' || d.key === 'mill');
+      const marks = bw.decos.filter((d) => d.key.startsWith('landmark') || d.key === 'well' || d.key === 'well:epoca' || d.key === 'mill');
       for (const d of bw.decos) {
         if (!d.key.startsWith('tree:') || old.has(treeSig(d))) continue;
         added++;

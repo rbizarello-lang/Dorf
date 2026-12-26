@@ -106,6 +106,7 @@ const ALL = [
   ['luzes'],
   ['terminus'],
   ['paiois'],
+  ['epoca'],
   ['aves'],
   ['ritmo'],
   ['passagem'],

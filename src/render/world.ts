@@ -417,7 +417,7 @@ export class World {
   luzesBase = false;
   /** Põe (ou tira, com a luz de antes do estudo) o facho do farol da peça `key`, lido da montagem `b` com a matriz `m`. */
   private setBeam(key: number, b: TileBuild, m: THREE.Matrix4) {
-    const d = LUZ[this.luzPreset]?.night?.lamps && !this.luzesBase ? b.decos.find((o) => o.key === 'special:lighthouse') : undefined;
+    const d = LUZ[this.luzPreset]?.night?.lamps && !this.luzesBase && this.lib.beacon ? b.decos.find((o) => o.key === 'special:lighthouse') : undefined;
     let beam = this.beams.get(key);
     if (!d) {
       if (beam) {
