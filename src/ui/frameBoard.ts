@@ -57,7 +57,7 @@ function hull(pts: readonly THREE.Vector3[]): THREE.Vector3[] {
  * `maxGrow` = até quanto pode se afastar (1 = só desliza, nunca afasta: a câmera que acompanha a jogada).
  * Devolve quantos pontos (da amostra) ainda ficaram cobertos ou fora da janela: 0 = tudo à vista.
  */
-export function frameBoard(rig: CameraRig, source: THREE.PerspectiveCamera, points: readonly THREE.Vector3[], boxes = hudBoxes(), maxGrow = MAX_GROW, maxDist: number = rig.maxDist, center = false) {
+export function frameBoard(rig: CameraRig, source: Pick<THREE.PerspectiveCamera, 'fov' | 'near' | 'far'>, points: readonly THREE.Vector3[], boxes = hudBoxes(), maxGrow = MAX_GROW, maxDist: number = rig.maxDist, center = false) {
   const w = innerWidth, h = innerHeight;
   if (!points.length || w < 100 || h < 100) return 0;
   const edge = { left: GAP, top: GAP, right: w - GAP, bottom: h - GAP };

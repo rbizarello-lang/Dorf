@@ -717,7 +717,7 @@ function revealCells(cells: readonly { q: number; r: number }[], maxGrow?: numbe
     pts.push(new THREE.Vector3(c.x, y + 0.4, c.z), new THREE.Vector3(c.x, y + 1.3, c.z));
     for (let i = 0; i < 6; i++) pts.push(new THREE.Vector3(c.x + HEX_R * 0.7 * Math.cos(i * Math.PI / 3), y + 0.4, c.z + HEX_R * 0.7 * Math.sin(i * Math.PI / 3)));
   }
-  return frameBoard(world.rig, world.camera, pts, undefined, maxGrow);
+  return frameBoard(world.rig, world.mapLens, pts, undefined, maxGrow);
 }
 /** A câmera acompanha a ilha (opção em Aa, ligada por padrão; `?segue=0` ou `?segue=1` força). */
 let followOn = params.has('segue') ? params.get('segue') !== '0' : followWanted(store.get('follow'));
@@ -900,7 +900,7 @@ function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() 
   // A gravação vale para uma partida só (desfazer refaz a partida pelo replay).
   if (capture.take) capture.stopTake('A gravação terminou aqui: o vídeo não acompanha o desfazer nem uma partida nova.');
   // O cartaz do fim pode abrir com quem joga na rua: a partida nova começa no mapa.
-  passeio?.leave();
+  passeio?.quit();
   clearTimeout(overTimer);
   for (const t of synTimers.splice(0)) clearTimeout(t);
   game = g;
@@ -1099,7 +1099,7 @@ function frameMaquete(instant: boolean) {
     rim.push(new THREE.Vector3(base.x + base.radius * Math.cos(a), base.y, base.z + base.radius * Math.sin(a)));
   }
   framedForMaquete = true;
-  frameBoard(rig, world.camera, rim, undefined, 1.45, rig.maxDist, true);
+  frameBoard(rig, world.mapLens, rim, undefined, 1.45, rig.maxDist, true);
   if (instant) {
     rig.target.copy(rig.goal);
     rig.dist = rig.goalDist;

@@ -16,6 +16,8 @@ import { spinTo, steer, turn } from './turning';
 
 type V2 = [number, number];
 
+/** Até onde se procura, em volta de quem passeia na rua, a peça ao lado que põe algo para cá da divisa. */
+const OVERHANG = 0.3;
 /** Teto do elenco e quanto dele cabe numa peça de vila. */
 export const CAST_MAX = 150;
 const TILE_CAST = 7;
@@ -875,6 +877,19 @@ export class Town {
   footing(p: Placed, x: number, z: number) {
     const at = this.local(p, x, z), g = this.need(p);
     return { open: !!g?.open(...at), y: this.height(p, at, x, z) };
+  }
+
+  /** Dá passagem a quem passeia na rua: célula livre e folga até a pegada mais perto, contando o que a peça ao lado põe para cá da divisa (a copa do salgueiro). */
+  stroll(tileAt: (x: number, z: number) => Placed | undefined, x: number, z: number) {
+    const p = tileAt(x, z);
+    if (!p || !this.footing(p, x, z).open) return false;
+    const near = new Set([p]);
+    for (let i = 0; i < 6; i++) {
+      const o = tileAt(x + Math.cos((i * Math.PI) / 3) * OVERHANG, z + Math.sin((i * Math.PI) / 3) * OVERHANG);
+      if (o) near.add(o);
+    }
+    for (const t of near) if (this.need(t)?.clear(...this.local(t, x, z)) === false) return false;
+    return true;
   }
 
   /** Onde o passeio desce: o ponto livre mais perto de (x, z) na peça, no mundo, fora dos vãos fechados; null se ela não tem chão que se pise. */

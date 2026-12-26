@@ -11,7 +11,9 @@ type V2 = [number, number];
 /** Lado da célula e células por lado (o hexágono cabe em ±1). */
 const CELL = 0.05, N = 41, HALF = (N - 1) / 2;
 /** Folga do corpo até a parede ou o tronco. */
-export const CLEAR = 0.024;
+const CLEAR = 0.024;
+/** Folga de quem passeia na rua, medida no ponto e não na célula. Menor que `CLEAR`: o meio de toda célula livre serve. */
+export const EYE_CLEAR = 0.02;
 /** Meia-largura da via onde se pisa na estrada; até aqui a ponte e a estrada passam sobre a água. */
 const ROAD_FOOT = 0.075;
 /** Células livres e ligadas que fazem de um trecho um lugar para passear (100 = um décimo da peça). */
@@ -56,6 +58,9 @@ export interface WalkGround {
   /** Distância à água da peça, calculada só quando a grade é montada. */
   reach: () => ((x: number, z: number) => number) | null;
 }
+
+/** Pegada posta na peça: centro, metades e giro (cosseno e seno). */
+interface Box { key: string; bx: number; bz: number; hx: number; hz: number; c: number; s: number }
 
 /** Pegada do kit na altura das pernas: [x0, x1, z0, z1]; null = nada ali. */
 export type Foot = readonly [number, number, number, number] | null;
@@ -188,7 +193,7 @@ export class WalkGrid {
   }
 
   /** A pegada de cada coisa que barra o caminho: centro, metades e giro. */
-  private *boxes() {
+  private *boxes(): Generator<Box> {
     const { g } = this;
     for (const d of g.extra ? [...g.things, ...g.extra()] : g.things) {
       // O portal da estrada barra só nos pilares, um de cada lado (x) do meio: o vão entre eles é o caminho.
@@ -272,6 +277,16 @@ export class WalkGrid {
   open(x: number, z: number) {
     const c = cellOf(x, z);
     return c >= 0 && this.cost[c] > 0;
+  }
+
+  private solid: Box[] | null = null;
+  /** O ponto fica a `EYE_CLEAR` ou mais de toda pegada: a célula livre só garante a folga no meio dela, e na rua a câmera encosta na parede. */
+  clear(x: number, z: number) {
+    for (const { bx, bz, hx, hz, c, s } of (this.solid ??= [...this.boxes()])) {
+      const dx = x - bx, dz = z - bz;
+      if (Math.hypot(Math.max(Math.abs(dx * c - dz * s) - hx, 0), Math.max(Math.abs(dx * s + dz * c) - hz, 0)) < EYE_CLEAR) return false;
+    }
+    return true;
   }
 
   /** Dá para ir de `a` a `b` em linha reta, sem arbusto, tronco ou gente no meio? */

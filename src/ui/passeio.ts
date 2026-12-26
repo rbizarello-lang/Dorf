@@ -166,7 +166,8 @@ export function bindPasseio(h: PasseioHost) {
     world.street!.turn(-e.movementX * 0.0032, -e.movementY * 0.0026);
   }, true);
   for (const t of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(t, (e) => {
-    if (!drag && !mine()) return;
+    // O arraste começado no mapa termina nele, senão o mapa voltaria preso ao mouse.
+    if (!drag) return;
     e.stopImmediatePropagation();
     if (drag && !drag.far && t === 'pointerup' && walking()) world.walkTo(e.clientX, e.clientY);
     drag = null;
@@ -177,5 +178,11 @@ export function bindPasseio(h: PasseioHost) {
     e.stopImmediatePropagation();
     e.preventDefault();
   }, { capture: true, passive: false });
-  return { enter, leave };
+  return {
+    /** Sai já da rua, também da foto tirada dela (partida nova). */
+    quit() {
+      if (capture.stage === 'photo' && world.street?.on) capture.exitPhoto();
+      leave();
+    },
+  };
 }

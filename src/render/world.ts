@@ -18,7 +18,7 @@ import type { SynKind } from '../core/synergy';
 import { T, type TileDef } from '../core/tiles';
 import type { Theme } from '../themes/types';
 import { CameraRig, FOV, FOV_MAQUETE } from './cameraRig';
-import { STREET, StreetView } from './street';
+import { NEAR, STREET, StreetView } from './street';
 import { makeStreetGrass } from './streetGrass';
 import { createRenderer, type Backend } from './gpu';
 import { sweepRetired } from './retire';
@@ -318,8 +318,10 @@ const FOLLOW_DIST = 4.6;
 
 export class World {
   readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 400);
+  readonly camera = new THREE.PerspectiveCamera(FOV, 1, NEAR.map, 400);
   readonly rig = new CameraRig();
+  /** A lente do mapa, também com a câmera ainda voltando da rua: é por ela que se enquadra. */
+  get mapLens() { return { fov: this.mini.lente ? FOV_MAQUETE : FOV, near: NEAR.map, far: this.camera.far }; }
   /** Passeio na rua (`render/street.ts`); criado na primeira descida. */
   street: StreetView | null = null;
   /** A câmera de mapa de antes da descida, para onde se volta: o ponto muda com quem andou, a altura e o ângulo não. */
@@ -332,10 +334,7 @@ export class World {
         const p = tileAt(x, z);
         return p && this.life.town ? this.life.town.footing(p, x, z).y : this.heightAt(x, z) + this.riseAt(x, z);
       },
-      open: (x, z) => {
-        const p = tileAt(x, z);
-        return !!p && !!this.life.town?.footing(p, x, z).open;
-      },
+      open: (x, z) => !!this.life.town?.stroll(tileAt, x, z),
     });
     street.grass = makeStreetGrass(STREET_GRASS);
     this.scene.add(street.sky, street.grass);
@@ -345,7 +344,7 @@ export class World {
   /** Começa o passeio no ponto livre mais perto de (x, z); falso se ali não há chão que se pise. */
   enterStreet(x: number, z: number, yaw = this.rig.yaw) {
     const p = this.board?.get(...worldToHex(x, z)), at = p && this.life.town?.foothold(p, x, z);
-    if (!at) return false;
+    if (!at || !this.life.town!.stroll((a, b) => this.board?.get(...worldToHex(a, b)), ...at)) return false;
     this.street ??= this.makeStreet();
     this.follow(null);
     if (!this.street.active) this.aloft = { dist: this.rig.goalDist, yaw: this.rig.goalYaw };
@@ -475,6 +474,8 @@ export class World {
   private shadowDist = 0;
   private shadowClock = 0.25;
   /** Sombra das cascatas guardada: direção do sol e pose da câmera do último redesenho. */
+  /** A lente para a qual as cascatas foram recortadas (o passeio na rua a troca). */
+  private csmLens = 0;
   private csmSun = new THREE.Vector3();
   private csmCamPos = new THREE.Vector3(1e9, 0, 0);
   private csmCamQuat = new THREE.Quaternion();
@@ -4065,7 +4066,7 @@ export class World {
       this.rig.target.y = this.focusY;
     }
     this.rig.apply(this.camera);
-    const walk = this.street?.step(realDt, this.camera, this.mini.lente ? FOV_MAQUETE : FOV, this.rig.snap) ?? 0;
+    const walk = this.street?.step(realDt, this.camera, this.mapLens.fov, this.rig.snap) ?? 0;
     if (this.street && walk === 1) {
       // O nível de detalhe, a sombra e a vida seguem o alvo da câmera de mapa: ele anda um passo à frente de quem passeia.
       const v = this.street, r = this.rig;
@@ -4259,8 +4260,9 @@ export class World {
       if (this.csm) {
         // As cascatas vão da câmera até onde a névoa fecha; acompanham o zoom.
         const far = Math.round(this.rig.eye * 4.7 * 4) / 4;
-        if (this.csm.maxFar !== far && this.csm.camera) {
+        if ((this.csm.maxFar !== far || this.csmLens !== cam.fov) && this.csm.camera) {
           this.csm.maxFar = far;
+          this.csmLens = cam.fov;
           this.csm.updateFrustums();
         }
       }

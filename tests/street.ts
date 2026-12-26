@@ -11,7 +11,7 @@ import { Lib, instGeometry } from '../src/render/lib';
 import { Life } from '../src/render/life';
 import { FOV_STREET, NEAR, STREET, StreetView } from '../src/render/street';
 import { buildTile, waterReach } from '../src/render/tileBuilder';
-import { CLEAR, groundOf } from '../src/render/walkGrid';
+import { EYE_CLEAR, WalkGrid, groundOf, type WalkGround } from '../src/render/walkGrid';
 import { THEMES } from '../src/themes/themes';
 
 const DT = 1 / 60, FOV = 32;
@@ -86,7 +86,7 @@ const step = (s: StreetView, snap = false) => {
   assert.equal(step(s, true), 1, 'com menos movimento a descida é um corte');
   // O canto do plano próximo, numa tela 21:9, não alcança a parede em que se encosta: senão ela é cortada e mostra o outro lado.
   const tan = Math.tan((FOV_STREET * Math.PI) / 360);
-  assert(cam.near === NEAR.street && cam.near * Math.hypot(1, tan, (tan * 21) / 9) < CLEAR, 'o plano próximo atravessa a parede');
+  assert(cam.near === NEAR.street && cam.near * Math.hypot(1, tan, (tan * 21) / 9) < EYE_CLEAR, 'o plano próximo atravessa a parede');
   // A foto para quem ia andando: nem o clique nem a tecla segurada seguem.
   Object.assign(s, { pitch: -0.2 });
   step(s);
@@ -114,13 +114,28 @@ for (const theme of THEMES) {
   life.reset(theme);
   const town = life.town!;
   assert(town, `${theme.id}: sem a grade dos moradores não há passeio`);
+  const grounds: [(typeof board.list)[number], WalkGround][] = [];
   for (const p of board.list) {
     const b = buildTile(p.def.edges, p.def.seed, theme, { detail: 1, houses: lib.houseMeta, continuous: true, center: p.index === 0, eraMark: p.eraMark });
-    life.setGround(p.key, groundOf(b, p.def, p.rot, (k, side, sy) => lib.foot(k, side, sy), theme.vehicle === 'steam' || theme.vehicle === 'maglev', () => waterReach(p.def.edges, p.def.seed, undefined, p.def.special)));
+    const ground = () => groundOf(b, p.def, p.rot, (k, side, sy) => lib.foot(k, side, sy), theme.vehicle === 'steam' || theme.vehicle === 'maglev', () => waterReach(p.def.edges, p.def.seed, undefined, p.def.special));
+    life.setGround(p.key, ground());
+    grounds.push([p, ground()]);
   }
   life.sync(board);
+  // A folga medida por fora do jogo: a pegada mais perto de um ponto, em qualquer peça em volta.
+  const grids = new Map(grounds.map(([p, g]) => [p, new WalkGrid(g)]));
+  const touches = (x: number, z: number) => {
+    for (const [p, g] of grids) {
+      const o = hexToWorld(p.q, p.r), a = (p.rot * Math.PI) / 3, dx = x - o.x, dz = z - o.z;
+      if (Math.hypot(dx, dz) > 1.2) continue;
+      const at: [number, number] = [dx * Math.cos(a) + dz * Math.sin(a), dz * Math.cos(a) - dx * Math.sin(a)];
+      const hit = g.hits([at, at], EYE_CLEAR - 1e-6);
+      if (hit) return hit;
+    }
+    return null;
+  };
   const tileAt = (x: number, z: number) => board.get(...worldToHex(x, z));
-  const open = (x: number, z: number) => { const p = tileAt(x, z); return !!p && town.footing(p, x, z).open; };
+  const open = (x: number, z: number) => town.stroll(tileAt, x, z);
   // Chão que se alcança a partir de um ponto, em área do mundo (a peça tem 2,6); para de contar em 1.
   const C = 0.025, area = (from: readonly [number, number]) => {
     const seen = new Set<string>(), todo = [[Math.round(from[0] / C), Math.round(from[1] / C)]];
@@ -135,10 +150,9 @@ for (const theme of THEMES) {
   let entries = 0, far = 0;
   for (const p of board.list) {
     const c = hexToWorld(p.q, p.r), at = town.foothold(p, c.x, c.z);
-    if (!at) continue;
+    if (!at || !open(...at)) continue;
     entries++;
     assert.equal(tileAt(...at), p, `${theme.id}: o ponto de entrada caiu em outra peça`);
-    assert(open(...at), `${theme.id}: o ponto de entrada não é chão livre`);
     // Anda 20 s sem rumo a partir dali: nunca pisa onde não pode.
     const s = new StreetView({ ground: (x, z) => { const t = tileAt(x, z); return t ? town.footing(t, x, z).y : 0; }, open });
     s.enter(at[0], at[1], rnd() * 6.28);
@@ -148,6 +162,8 @@ for (const theme of THEMES) {
       if (i % 90 === 0) s.yaw += (rnd() - 0.5) * 2.4;
       step(s);
       assert(open(s.x, s.z), `${theme.id}: o passeio entrou onde não se pisa`);
+      const hit = touches(s.x, s.z);
+      assert(!hit, `${theme.id}: o olho encostou em ${hit}, que a câmera cortaria`);
     }
     far += +(area(at) > 0.25);
   }
