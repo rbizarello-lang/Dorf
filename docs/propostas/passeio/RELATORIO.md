@@ -70,6 +70,19 @@ Escolha do Roger em 26/12/2026, depois de andar na prévia dos oito temas: publi
 - **Pranchas:** `pranchas/marcos.jpg` (antes e depois do mesmo ponto, e duas de noite).
 - **Falta:** a roda do moinho d'água e a neve da igreja de madeira do Inverno, que são as do mapa; a medida na RTX 3060.
 
+## Etapa 3: a vida de perto
+
+Escolha do Roger em 26/12/2026, depois de andar na prévia de igreja, moinho e Centro: publicar (PR #375) e refazer gente e bichos para a rua, com outra prévia antes de publicar.
+
+- **O que muda:** a miniatura do mapa tem cabeça grande, pernas curtas e metade da altura de quem anda. Na rua a pessoa ganha proporção natural, rosto (olhos, nariz, boca, barba), mãos com dedos, cabelo e a roupa de época do tema (`folk.dress`, nove trajes), em quatro rostos por ofício; ao andar o joelho dobra. Os bichos de quatro patas e as aves ganham corpo inteiriço, com ombro, garupa e jarrete, olho com pálpebra, orelha em concha, narina, casco fendido, inteiro ou de dedos, lã e penas em camadas, e a mancha do pelo acaba em linha limpa. Vale também para carreiro, tropa, cortejo e barqueiros.
+- **Tamanho:** quem anda solto cresce até 20% conforme se aproxima (sem salto na troca), e o olho de quem passeia desceu de 0,13 para 0,105: agora ele olha a gente quase de frente.
+- **Como:** a forma é um quarto nível de `kits/figura.ts`, que não entra na geometria do lote do mapa: é montada quando alguém chega perto, uma por vez. `kits/pele.ts` funde tronco, pescoço e patas numa superfície só. `render/streetFigures.ts` copia, a cada quadro, matriz, cor e pose das 20 figuras mais próximas (até 1,25 de distância) para lotes à parte, e o lote do mapa as recolhe no vértice; o `Life` não sabe de nada.
+- **O mapa não muda:** as sete vistas da comparação saem idênticas pixel por pixel.
+- **Custo na rua** (60 peças, Alta, por software, Holanda, no ponto com mais gente em volta): de 1,62 para 1,87 milhão de triângulos (15% a mais, 223 mil nas 20 figuras) e de 141 para 147 draw calls, sem programa de shader novo. Passa da regra dos 10%, só durante o passeio, e é o pedido. O empréstimo leva 0,2 ms por quadro. Montar uma forma leva uns 60 ms no Node (a primeira, fria, perto de 250), e quase todas se montam na descida. No pacote, 41 KB crus e 27 comprimidos.
+- **O teste** (`tests/street-figures.ts`) confere as 541 formas e o empréstimo. Ele pegou um defeito antes da rua: a perna do boi no kit das rodas girava em hélice onde a pele se funde no tronco (`Figure.onWheels`).
+- **Pranchas:** `pranchas/vida.jpg`.
+- **Falta:** a RTX 3060; marmota, tamanduá e jacaré seguem com a forma do mapa, só alisada; frutas da feira e cestos são os do mapa.
+
 ## Conferência (26/12/2026)
 
 - **Mapa:** sete vistas contra a `main`. Quatro saem idênticas pixel por pixel; holanda, noite e vila-perto mudam só no enquadramento automático, que desvia da barra (um botão a mais, 46 px), e com `?passeio=0` saem idênticas também.
