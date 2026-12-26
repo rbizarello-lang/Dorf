@@ -263,7 +263,7 @@ export const chamonix: Theme = {
   blessingNames: { cartographers: 'Guias do maciço', builders: 'Mestres carpinteiros', pilgrims: 'Hospedeiros do vale' },
   // A désalpe: no meio dos rebanhos, um desce do alpe enfeitado, de vacas ruças, malhadas e pardas.
   fete: { kind: 'desalpe', coats: ['#e6d8c0', '#9a6a48', '#cdb08a', '#6b5245', '#efe4d0', '#a8825f', '#8a7a6c'] },
-  folk: { skin: '#daba9d', hat: 'cap', hatColor: '#4f5558' },
+  folk: { skin: '#daba9d', hat: 'cap', hatColor: '#4f5558', dress: 'alpino' },
   music: { scale: [0, 2, 4, 5, 7, 9, 11], timbre: 'bell' },
   wonder: { name: 'Viaduto de Landwasser', core: 'landwasser', colors: ['#857f76', '#5a5e62', '#b3352b'], span: 'viaduto' },
   eras: ['Alpe de verão', 'Vila do vale', 'Estação alpina', 'Grande hotel'],

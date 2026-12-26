@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, If, abs, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, hash, length, luminance, max, min, mix, positionGeometry, select, smoothstep, step, texture, uniform, vec2, vec3 } from 'three/tsl';
+import { Fn, If, abs, atan, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, hash, length, luminance, max, min, mix, positionGeometry, select, smoothstep, step, texture, uniform, vec2, vec3 } from 'three/tsl';
 import type { HouseKind, TrimStyle } from '../themes/types';
 
 /**
@@ -194,6 +194,64 @@ export function wallNear(color: N, o: { tint: N; own: N; seed: N; scale: N; nois
           const mortar = mix(mix(c, vec3(0.5, 0.45, 0.39), 0.3), c.mul(0.6), stone);
           c.assign(mix(c, mix(mortar, face, body), k.mul(show)));
         });
+      });
+    });
+    return c;
+  })();
+}
+
+// ---------------------------------------------------------------- gente e bichos
+
+/** Quem anda (x, z) e até onde as figuras saem do lote do mapa para o de perto (`streetFigures.ts`); alcance 0 = nenhuma. */
+export const STREET_CUT = uniform(new THREE.Vector3());
+/** 1 no lote do mapa cuja forma de perto já está pronta (`userData.near`). */
+export const STREET_LENT: N = ofKit(0);
+/** Quanto a perna comprida da rua segue o passo do mapa, e quanto o joelho dobra (rad). */
+export const STRIDE_NEAR = 0.72, KNEE = 0.95;
+
+/**
+ * O acabamento da figura de perto, por cima da cor dela: trama do pano, lã, pelo, pena, palha. `stuff` é o `glow` do vértice, negativo só no
+ * nível da rua (`STUFF`, kits/figura.ts); no do mapa o ramo não roda.
+ */
+export function figureNear(color: N, stuff: N, noise: THREE.Texture): N {
+  return Fn(() => {
+    const c = vec3(color).toVar();
+    const of = stuff.negate().add(0.5).floor().toVar();
+    If(of.greaterThan(0.5), () => {
+      const p: N = positionGeometry.toVar(), px = length(fwidth(p) as N).toVar();
+      const at = (q: N) => texture(noise, q);
+      const is = (n: number) => abs(of.sub(n)).lessThan(0.5);
+      const small = float(1).sub(smoothstep(0.0004, 0.0016, px)).toVar();
+      If(is(1), () => {
+        // Pano: a trama, que some antes de cintilar, e o amassado largo.
+        const weave = p.y.mul(5200).sin().mul(p.x.add(p.z).mul(5200).sin()).mul(0.1).mul(float(1).sub(smoothstep(0.00012, 0.0004, px)));
+        const worn = at(vec2(p.x.add(p.z.mul(0.7)), p.y).mul(23)).g.sub(0.5).mul(0.24).add(at(vec2(p.z.sub(p.x), p.y.mul(0.5)).mul(60)).b.sub(0.5).mul(0.16).mul(small));
+        c.mulAssign(weave.add(worn).add(1));
+      }).ElseIf(is(2), () => {
+        // Lã: caracóis fundos.
+        const curl = at(vec2(p.x.add(p.z.mul(0.5)), p.y.add(p.z.mul(0.4))).mul(64)).g.sub(0.5).mul(0.5).mul(small);
+        c.mulAssign(curl.add(at(vec2(p.x, p.y.add(p.z)).mul(17)).b.sub(0.5).mul(0.2)).add(1));
+      }).ElseIf(is(3), () => {
+        c.mulAssign(at(vec2(p.y, p.z.add(p.x)).mul(40)).g.sub(0.5).mul(0.09).add(1));
+      }).ElseIf(is(4).or(is(8)), () => {
+        // Pelo e cabelo: fios finos num sentido e compridos no outro. O cabelo desce; o pelo corre do pescoço para a garupa e para baixo.
+        const down = step(6, of).toVar();
+        const along = mix(p.x.mul(0.87).add(p.y.mul(0.5)).mul(26), p.y.sub(p.x.mul(0.45)).mul(13), down);
+        const across = mix(p.y.mul(0.87).sub(p.x.mul(0.5)), p.x.add(p.y.mul(0.45)), down).add(p.z.mul(0.8)).toVar();
+        const hair = at(vec2(across.mul(150), along)).g.sub(0.5).mul(small).mul(mix(float(0.34), float(0.75), down));
+        c.mulAssign(hair.add(at(vec2(across.mul(9), along.mul(0.4))).b.sub(0.5).mul(0.16)).add(1));
+      }).ElseIf(is(5), () => {
+        c.mulAssign(at(vec2(p.x.add(p.z), p.y).mul(75)).g.sub(0.5).mul(0.3).mul(small).add(1));
+      }).ElseIf(is(6), () => {
+        // Penas em escama: cada uma escura na raiz e clara na borda.
+        const q = vec2(p.x.mul(300), p.y.mul(420).add(p.z.mul(120))).toVar(), row = floor(q.x);
+        const f = vec2(fract(q.x), fract(q.y.add(row.mul(0.5))).sub(0.5)).toVar();
+        const edge = f.x.sub(f.y.mul(f.y).mul(1.6)).fract();
+        c.mulAssign(edge.oneMinus().sub(0.5).mul(0.34).mul(float(1).sub(smoothstep(0.0006, 0.0018, px))).add(1));
+      }).Else(() => {
+        // Palha trançada.
+        const q = vec2(atan(p.x, p.z).mul(26), p.y.add(length(p.xz)).mul(900));
+        c.mulAssign(q.x.sin().mul(q.y.sin()).mul(0.2).mul(small).add(at(vec2(p.x, p.z).mul(30)).g.sub(0.5).mul(0.25)).add(1));
       });
     });
     return c;

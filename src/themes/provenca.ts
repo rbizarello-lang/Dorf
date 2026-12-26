@@ -254,7 +254,7 @@ export const provenca: Theme = {
   streetLight: { kit: 'ferragem', color: '#d6c9ae' },
   synergy: { lumber: 'Oficina do tanoeiro', mill: 'Moinho de óleo', pasture: 'Aprisco de pedra', apiary: 'Colmeias da lavanda' },
   blessingNames: { cartographers: 'Felibres', builders: 'Mestres pedreiros', pilgrims: 'Romeiros de Saintes-Maries' },
-  folk: { skin: '#dcb896', hat: 'straw', hatColor: '#d8c088' },
+  folk: { skin: '#dcb896', hat: 'straw', hatColor: '#d8c088', dress: 'provencal' },
   music: { scale: [0, 2, 4, 5, 7, 9, 10], timbre: 'reed' },
   wonder: { name: 'Palácio dos Papas', core: 'papas', colors: ['#dccfb2', '#8a7a62', '#b5643c'] },
   eras: ['Mas', 'Aldeia', 'Burgo do mercado', 'Cidade das fontes'],

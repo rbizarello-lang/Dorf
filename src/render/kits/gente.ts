@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
-import type { HatStyle } from '../../themes/types';
+import type { FolkDress, HatStyle } from '../../themes/types';
 import type { V3 } from './escultura';
 import { Figure, type Detail } from './figura';
+import { capeNear, headNear, personNear, tall } from './genteDeRua';
 
 // Gente do mapa, na proporção de miniatura de maquete: cabeça e mãos um pouco maiores que o natural, para o gesto ler na vista de
 // jogo. Em milésimos: 50 de altura (o lib.ts amplia 1,4). A camisa (ou o casaco) leva a cor da instância.
@@ -10,12 +11,14 @@ export interface Folk {
   skin: string;
   hat: HatStyle | 'shaved';
   hatColor: string;
+  /** A roupa do lugar e da época, no passeio na rua. */
+  dress?: FolkDress;
 }
 export type Tool = 'axe' | 'hoe' | 'sack' | 'staff' | 'wash' | 'plain' | 'rod' | 'walk' | 'basket' | 'watch' | 'plant';
 
 const BOOT = '#33291f', PANTS = '#4b4238', BELT = '#3a2c22', LINEN = '#efe8d8', HAIR = '#4a3426', IRON = '#8a8f96';
 
-interface Pose {
+export interface Pose {
   /** Mãos (a de z positivo e a de z negativo). */
   hands?: [V3, V3];
   /** Saia comprida no lugar das calças. */
@@ -33,6 +36,7 @@ interface Pose {
 
 /** Uma pessoa com o pé (ou o assento) em (ox, oy, oz), ampliada por `s`. */
 export function person(f: Figure, folk: Folk, { hands, skirt, apron, legs, walk, sit, lean = 0 }: Pose = {}, ox = 0, oy = 0, oz = 0, s = 1, shirt?: string) {
+  if (f.street) return personNear(f, folk, { hands, skirt, apron, legs, walk, sit, lean }, ox, oy, oz, s, shirt);
   const X = (x: number, y: number) => ox + (x + lean * Math.max(0, (y - 16) / 18)) * s, Y = (y: number) => oy + y * s, Z = (z: number) => oz + z * s;
   const base = sit ? -13 : 0; // sentado, o quadril fica no assento
   const y = (v: number) => Y(v + base);
@@ -83,7 +87,9 @@ export function person(f: Figure, folk: Folk, { hands, skirt, apron, legs, walk,
 }
 
 /** Cabeça com chapéu, centro em (x, y, z). */
-function headOf(f: Figure, { skin, hat, hatColor }: Folk, x: number, y: number, z: number, s: number, woman: boolean) {
+function headOf(f: Figure, folk: Folk, x: number, y: number, z: number, s: number, woman: boolean) {
+  if (f.street) return headNear(f, folk, x, y - 0.6 * s, z, s, woman);
+  const { skin, hat, hatColor } = folk;
   const n = f.pick(5, 7, 10);
   f.ball(x, y, z, 5.7 * s, 6.2 * s, 5.4 * s, skin, { soft: 80, grad: [0.9, 1.05, y - 6, y + 3] });
   if (f.near) {
@@ -122,6 +128,8 @@ const coneAt = (x: number, y: number, z: number, r: number, h: number) => new TH
 /** O aldeão de cada ofício. */
 export function folkFigure(tool: Tool, folk: Folk, wood: string, d: Detail): Figure {
   const f = new Figure(d);
+  // Quem está de pé tem na rua a altura de gente, e o que ele segura sobe junto.
+  if (f.street && tool !== 'wash' && tool !== 'plant') f.lift = tall;
   const stick = (a: V3, b: V3, r: number, c = wood) => f.rod(a, b, r, c, r, f.pick(3, 3, 5));
   switch (tool) {
     case 'axe':
@@ -140,7 +148,8 @@ export function folkFigure(tool: Tool, folk: Folk, wood: string, d: Detail): Fig
       person(f, folk, { hands: [[8, 28, 9], [2, 17, -9.6]] });
       stick([9, 0, 10], [8.4, 54, 9.4], 1.1);
       f.limb([[8.4, 53, 9.4, 1.1, 1.1], [9.4, 59, 9.4, 1.1, 1.1], [13.6, 59.6, 9.4, 1, 1], [14.6, 55.4, 9.4, 0.8, 0.8]], f.pick(3, 3, 5), wood);
-      f.column([[21, 7.4, 9.2, -0.8], [30, 6.7, 8.5, -0.6], [35.8, 3.4, 4.2, -0.2]], f.pick(4, 6, 8), '#7a6248', { soft: 55, grad: [0.8, 1.05, 21, 35] }, 0, [false, false]);
+      if (f.street) capeNear(f, '#7a6248');
+      else f.column([[21, 7.4, 9.2, -0.8], [30, 6.7, 8.5, -0.6], [35.8, 3.4, 4.2, -0.2]], f.pick(4, 6, 8), '#7a6248', { soft: 55, grad: [0.8, 1.05, 21, 35] }, 0, [false, false]);
       break;
     case 'plain':
       person(f, folk, { hands: [[14, 25, 6], [14, 25, -6]], apron: LINEN });
@@ -166,7 +175,8 @@ export function folkFigure(tool: Tool, folk: Folk, wood: string, d: Detail): Fig
       f.box(7, 1, 7, 15, 12.8, 10, '#2a2622');
       stick([3, 0, -11.5], [3, 55, -11.5], 0.95);
       f.limb([[3, 53, -11.5, 0.5, 2.2], [3.2, 62, -11.5, 0.2, 0.3]], 4, IRON, { soft: 30 });
-      f.column([[9, 7.6, 8.6, -0.6], [22, 6, 7.2, -0.5], [34, 5, 7, -0.2], [36.6, 2.6, 3.2, 0]], f.pick(4, 6, 8), '#3d4450', { soft: 55, grad: [0.75, 1.05, 9, 34] }, 0, [false, false]);
+      if (f.street) capeNear(f, '#3d4450', 9);
+      else f.column([[9, 7.6, 8.6, -0.6], [22, 6, 7.2, -0.5], [34, 5, 7, -0.2], [36.6, 2.6, 3.2, 0]], f.pick(4, 6, 8), '#3d4450', { soft: 55, grad: [0.75, 1.05, 9, 34] }, 0, [false, false]);
       break;
     }
     case 'basket': {

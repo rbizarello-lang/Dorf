@@ -1,0 +1,156 @@
+import * as THREE from 'three/webgpu';
+import { packPose } from './materials';
+import { KitMesh } from './kitMesh';
+import type { AnimPool } from './life';
+import { type Lib, instGeometry, packKit } from './lib';
+import { retire } from './retire';
+import { STREET_CUT } from './streetDetail';
+
+// A gente e os bichos do passeio na rua: os mais próximos de quem anda são desenhados num lote à parte, com a forma de um palmo (nível 3 de
+// `kits/figura.ts`: rosto, mãos, roupa de época, pele contínua). O `Life` não sabe de nada: ele move as figuras como sempre, e aqui as matrizes,
+// cores e poses das que estão perto são copiadas a cada quadro. No lote do mapa a figura emprestada se recolhe no vértice (`STREET_CUT`), pela
+// distância até quem anda: assim nenhum índice muda e o passo continua o mesmo.
+
+/** Alcance em volta de quem anda e quantas figuras cabem nele: passando disso, o alcance encolhe até a última que cabe. */
+const REACH = 1.25, MOST = 20;
+/** Quantas pessoas diferentes há em cada ofício (barba, cabelo e pele). */
+const FACES = 4;
+/** Ao lado das portas a miniatura do mapa lê como criança: de perto, gente e bichos que andam soltos ganham o que falta, sem salto na troca. */
+const GROW = 0.2;
+const LOOSE = /^(folk(?!:(estandarte|sacerdote|carregador|oferenda))|animal|fauna|yard|wade|egg:folk)/;
+/** Altura da descida em que a gente de perto entra. */
+const SHOWN = 0.6;
+
+interface Lot { mesh: KitMesh; of: { pool: AnimPool; i: number }[]; free: number[] }
+
+export class StreetFigures {
+  constructor(private readonly h: { figures(): Iterable<[string, AnimPool]>; readonly lib: Lib; readonly root: THREE.Object3D }) {}
+
+  private readonly forms = new Map<string, THREE.BufferGeometry>();
+  private readonly lots = new Map<string, Lot>();
+  private lib: object | null = null;
+  /** Falta montar uma forma de quem está perto. */
+  dirty = false;
+  private on = false;
+  /** Quadros até poder montar outra forma. */
+  private rest = 0;
+
+  /** Depuração (`__gente`). */
+  stats() {
+    let shown = 0, triangles = 0;
+    for (const l of this.lots.values()) shown += l.of.filter(Boolean).length, (triangles += l.of.filter(Boolean).length * (l.mesh.geometry.getAttribute('im0') ? l.mesh.geometry.getAttribute('position').count / 3 : 0));
+    return { shown, triangles, forms: this.forms.size, reach: STREET_CUT.value.z };
+  }
+
+  private drop() {
+    for (const l of this.lots.values()) {
+      this.h.root.remove(l.mesh);
+      l.mesh.geometry.dispose();
+      retire(l.mesh);
+    }
+    this.lots.clear();
+  }
+
+  /** De volta ao mapa: solta os lotes e, com `all` (tema novo), as formas. */
+  reset(all = false) {
+    this.drop();
+    this.on = false;
+    STREET_CUT.value.z = 0;
+    if (!all) return;
+    for (const g of this.forms.values()) g.dispose();
+    this.forms.clear();
+  }
+
+  private face(key: string, i: number) {
+    return key.startsWith('folk:') ? (i * 7 + 3) % FACES : 0;
+  }
+
+  /**
+   * Depois do `Life.update` do quadro, com quem anda em (x, z) e a descida em `t`: no alto monta as formas de quem está no destino, e só com a
+   * câmera embaixo troca as figuras.
+   */
+  step(t: number, x: number, z: number) {
+    if (!t) {
+      if (this.on) this.reset();
+      return;
+    }
+    this.on = true;
+    if (this.lib !== this.h.lib.geo('animal')) this.reset(true), (this.on = true), (this.lib = this.h.lib.geo('animal') ?? null);
+    const near: { key: string; pool: AnimPool; i: number; d: number }[] = [];
+    let missing: { id: string; make: (v: number) => THREE.BufferGeometry; v: number; d: number } | null = null;
+    for (const [key, pool] of this.h.figures()) {
+      const make = pool.form.userData.street as ((v: number) => THREE.BufferGeometry) | undefined, a = pool.mesh.instanceMatrix.array;
+      if (!make || !pool.mesh.visible) continue;
+      let whole = true;
+      const from = near.length;
+      for (let i = 0; i < pool.count; i++) {
+        const o = i * 16, d = Math.hypot(a[o + 12] - x, a[o + 14] - z);
+        if (d >= REACH || a[o + 5] < 0.02) continue;
+        near.push({ key, pool, i, d });
+        const v = this.face(key, i), id = `${key}@${v}`;
+        if (this.forms.has(id)) continue;
+        whole = false;
+        if (!missing || d < missing.d) missing = { id, make, v, d };
+      }
+      // Até todas as formas do lote estarem prontas ele fica inteiro no mapa.
+      pool.mesh.geometry.userData.near = whole && t >= SHOWN ? 1 : 0;
+      if (!whole || t < SHOWN) near.length = from;
+    }
+    near.sort((p, q) => p.d - q.d);
+    STREET_CUT.value.set(x, z, near.length > MOST ? (near[MOST - 1].d + near[MOST].d) / 2 : REACH);
+    near.length = Math.min(near.length, MOST);
+
+    const wanted = new Map<string, Map<AnimPool, Map<number, number>>>();
+    for (const { key, pool, i, d } of near) {
+      const id = `${key}@${this.face(key, i)}`, of = wanted.get(id) ?? wanted.set(id, new Map()).get(id)!;
+      (of.get(pool) ?? of.set(pool, new Map()).get(pool)!).set(i, d);
+      if (!this.lots.has(id)) this.lots.set(id, this.open(key, id));
+    }
+    for (const [id, lot] of this.lots) {
+      const want = wanted.get(id), a = lot.mesh.instanceMatrix.array as Float32Array;
+      // A vaga de cada figura não muda enquanto ela está perto: o vetor de movimento compara por índice.
+      lot.of.forEach((o, s) => {
+        const left = o && want?.get(o.pool);
+        if (!o || left?.delete(o.i)) return;
+        delete lot.of[s];
+        lot.free.push(s);
+        a.fill(0, s * 16, s * 16 + 16);
+      });
+      if (want) for (const [pool, left] of want) for (const i of left.keys()) lot.of[lot.free.pop() ?? lot.of.length] = { pool, i };
+      this.copy(id, lot, x, z);
+    }
+    this.dirty = !!missing;
+    // Montar uma forma leva uns dois quadros: uma por vez, com folga entre elas.
+    if (missing && --this.rest <= 0) this.rest = 3, this.forms.set(missing.id, packKit(missing.make(missing.v)));
+  }
+
+  private open(key: string, id: string): Lot {
+    const mesh = new KitMesh(instGeometry(this.forms.get(id)!, MOST), this.h.lib.material(key), MOST);
+    mesh.frustumCulled = false;
+    mesh.castShadow = mesh.receiveShadow = true;
+    (mesh.instanceMatrix.array as Float32Array).fill(0);
+    this.h.root.add(mesh);
+    return { mesh, of: [], free: [] };
+  }
+
+  private copy(id: string, { mesh, of }: Lot, x: number, z: number) {
+    const g = mesh.geometry, m = mesh.instanceMatrix.array as Float32Array, pose = g.getAttribute('iPose'), ink = g.getAttribute('iColor'), human = !!this.forms.get(id)!.userData.knee, loose = LOOSE.test(id);
+    of.forEach((o, s) => {
+      if (!o) return;
+      const { pool, i } = o, src = pool.mesh, a = src.instanceMatrix.array, p = src.geometry.getAttribute('iPose').array, c = src.geometry.getAttribute('iColor').array;
+      const d = Math.hypot(a[i * 16 + 12] - x, a[i * 16 + 14] - z), k = loose ? 1 + GROW * THREE.MathUtils.smoothstep(STREET_CUT.value.z - d, 0, 0.45) : 1;
+      for (let j = 0; j < 16; j++) m[s * 16 + j] = a[i * 16 + j] * (j < 12 ? k : 1);
+      const was = pose.array[s * 4 + 2];
+      // Gente não pasta: a parte inteira da pose leva a hora do joelho.
+      const now = human ? packPose(0.5 - 0.45 * pool.pace(i), ((p[i * 4 + 2] % 1) - 0.5) * Math.PI * 2) : p[i * 4 + 2];
+      pose.setXYZW(s, p[i * 4] * k, p[i * 4 + 1] * k, now, was || now);
+      for (let j = 0; j < 3; j++) ink.array[s * 3 + j] = c[i * 3 + j];
+    });
+    mesh.count = of.length;
+    mesh.visible = of.some(Boolean);
+    if (!mesh.visible) return;
+    mesh.instanceMatrix.needsUpdate = true;
+    pose.needsUpdate = true;
+    ink.needsUpdate = true;
+  }
+}

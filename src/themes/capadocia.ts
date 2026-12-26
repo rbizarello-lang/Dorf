@@ -251,7 +251,7 @@ export const capadocia: Theme = {
   streetLight: { kit: 'nicho', color: '#d9c4a0' },
   synergy: { lumber: 'Carpintaria do vale', mill: 'Lagar de pedra', pasture: 'Pasto das cabras', apiary: 'Colmeias do vale' },
   blessingNames: { cartographers: 'Guias de caravana', builders: 'Talhadores de tufo', pilgrims: 'Hospedeiros dos peregrinos' },
-  folk: { skin: '#cfa888', hat: 'scarf', hatColor: '#8e4a3a' },
+  folk: { skin: '#cfa888', hat: 'scarf', hatColor: '#8e4a3a', dress: 'bizantino' },
   // Modo frígio com a terça maior (o som das melodias da Anatólia), na flauta.
   music: { scale: [0, 1, 4, 5, 7, 8, 10], timbre: 'flute' },
   // Maravilha: o mosteiro-fortaleza escavado num pico de tufo, como o de Uçhisar.
