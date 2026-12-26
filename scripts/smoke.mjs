@@ -196,10 +196,11 @@ const BUDGET = {
   // virtual: de 2838 para 2778 e de 948 para 935. O teto ficou onde estava. Antes de subir de novo, procure o que tirar com
   // `node scripts/tamanho.mjs`. Em 26/12, de 2960 para 3000 e de 975 para 1015: os 47 desenhos das peças de época, escolhidos pelo Roger tema a tema
   // (`kits/epoca/`), somam 109 KB crus e 38 comprimidos; é geometria escrita em números, sem repetição que valha tirar (as ajudas em comum dão ~1 KB).
-  // O passeio na rua (`street*.ts`), do mesmo dia, somou 25 crus e 9 comprimidos e coube.
+  // No mesmo dia, de 3000 para 3030 e de 1015 para 1025: o passeio na rua (`street*.ts`, 24 crus e 9 comprimidos) e a cena da virada de nível
+  // (`ui/levelMoment.ts`, 10 e 3) juntos dão 3003 e 1016. O levantamento do `tamanho.mjs` não mostra nada sem uso a tirar.
   pacote: {
-    'pacote (KB)': [2980, 3000],
-    'pacote comprimido (KB)': [1008, 1015],
+    'pacote (KB)': [3003, 3030],
+    'pacote comprimido (KB)': [1016, 1025],
   },
 };
 // Zoom da câmera de perto nos orçamentos de 300 peças (o de jogo fica entre 9 e 12; 7 já põe árvores e enfeites no anel de perto).

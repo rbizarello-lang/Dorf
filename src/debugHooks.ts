@@ -16,6 +16,7 @@ import { WX } from './render/skyPalette';
 import { LUZ, type Luz, type LuzSpec, type PassingWeather, type Quality, type TimeOfDay, type World } from './render/world';
 import type { Theme } from './themes/themes';
 import { VIDEO_QUALITIES, type Capture } from './ui/capture';
+import type { LevelMoment } from './ui/levelMoment';
 import type { Hud } from './ui/hud';
 import { MONUMENT_KINDS } from './ui/progress';
 import { setRetalho } from './ui/retalho';
@@ -118,6 +119,7 @@ export interface DebugWindow {
   __living?: () => unknown;
   __arvores?: () => unknown;
   __placeBest?: () => boolean;
+  __momento?: () => { phase: string; t: number };
   __ghostSynergy?: (commit?: boolean) => number;
   __video?: (o?: { kind?: string; height?: number; quality?: string }) => Promise<unknown>;
   __photo?: (o?: { size?: string }) => Promise<unknown>;
@@ -150,6 +152,7 @@ export interface DebugCtx {
   readonly world: World;
   readonly hud: Hud;
   readonly capture: Capture;
+  readonly moment: LevelMoment;
   readonly game: Game;
   readonly moves: readonly (readonly number[])[];
   readonly undone: number;
@@ -174,11 +177,14 @@ export function installDebugHooks(ctx: DebugCtx) {
   // Passeio: o objeto vivo, para capturas na altura da rua.
   dbg.__passeio = () => ctx.world.street;
   dbg.__enterStreet = (x, z, yaw) => ctx.world.enterStreet(x, z, yaw);
-  const { world, hud, capture, autoPlace, chooseBlessing, newGame, place, rotate, screenOf, setWeather, showGameOver, shownTheme, undo, updateGhost } = ctx;
+  const { world, hud, capture, moment, autoPlace, chooseBlessing, newGame, place, rotate, screenOf, setWeather, showGameOver, shownTheme, undo, updateGhost } = ctx;
   // Ajuda para capturas de tela automatizadas: mostra a peça atual na melhor posição.
   dbg.__over = () => showGameOver();
   // Interface ao vivo, para o antes e depois na mesma carga: `__ui('retalho')` liga, `__ui('')` volta à de sempre.
   dbg.__ui = (v) => setRetalho(v === 'retalho', shownTheme().ui);
+
+  // A virada de nível (`ui/levelMoment.ts`): em que ponto o passeio está e há quantos segundos a jogada saiu.
+  dbg.__momento = () => moment.state;
 
   // O preparo dos materiais que ainda não apareceram (`warmKits.ts`) segue em curso? A pilha só prepara os dela quando está na tela.
   dbg.__warming = () => ({ mapa: world.warming, pilha: world.preview.warming });

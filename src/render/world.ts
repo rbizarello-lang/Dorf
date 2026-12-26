@@ -73,7 +73,7 @@ import { Surfaces } from './hillSurface';
 import { Warp, isWarped, warpBuild } from './fluid';
 import { groundOf } from './walkGrid';
 import { CHIM } from './chimneys';
-import { LEVEL_STEP, forestDark, TILE_T, buildTile, riceField, decoMatrix, riverAxis, tc, waterReach, waterShape, WATER_Y, type BuildOpts, type Deco, type TileBuild } from './tileBuilder';
+import { LEVEL_STEP, forestDark, TILE_T, buildTile, riceField, tileCrop, decoMatrix, riverAxis, tc, waterReach, waterShape, WATER_Y, type BuildOpts, type Deco, type TileBuild } from './tileBuilder';
 import { LUZ, WEATHER_SECONDS, tintOf, type Luz, type LuzSpec, type PassingWeather, type Sky, type TimeOfDay } from './skyPalette';
 import { contactAt, fxAtContact, landingPlant, landingPose, type LandingMode } from './landing';
 import { coreBase } from './villageMark';
@@ -1575,10 +1575,15 @@ export class World {
     };
   }
 
+  /** A cultura que a peça planta nesta casa: a do campo a que se une, ou a que ela sorteou. */
+  cropAt(def: TileDef, at: { q: number; r: number; rot: number }) {
+    return tileCrop(this.theme, this.context.cropSeedAt(def, at));
+  }
+
   /** Peça de arroz: para onde a encosta desce (x, z) e quanto cai de um lado ao outro. Só para as capturas. */
   stepsAt(p: Placed) {
     const surface = this.surfaces.get(p.key);
-    if (!surface || !riceField(this.theme, p.def) || !surface.stepped) return null;
+    if (!surface || !riceField(this.theme, { edges: p.def.edges, seed: this.context.cropSeedAt(p.def, p) }) || !surface.stepped) return null;
     let x = 0, z = 0, high = -Infinity, low = Infinity;
     for (let i = 0; i < 6; i++) {
       const [ex, ez] = edgeMid(i), [wx, wz] = edgeMid((i + p.rot) % 6), y = surface.at(ex * 0.9, ez * 0.9, true);
@@ -1718,8 +1723,8 @@ export class World {
       fieldPose = { ...hexToWorld(at.q, at.r), turn: at.rot, inverse, stage: stages?.[T.Field] };
     }
     const villageCore = this.context.coreAt(def, at && { ...at, eraMark: rest.eraMark, site: rest.site, wonder: rest.wonder });
-    const margins = at ? bandMargins(this.theme, def, at, this.board) : 0;
-    const tb = buildTile(def.edges, def.seed, this.theme, { detail: DETAIL[this.quality], tier: at ? this.context.tierOf(at.q, at.r) : 0, synergies, houses: this.lib.houseMeta, villageCore, coreMark: this.lib.coreMark, flow, special: def.special, continuous: !!this.warp, fieldPose, bandMargins: margins, ...this.context.hillFor(def, at), ...rest });
+    const margins = at ? bandMargins(this.theme, def, at, this.board, (p) => this.context.cropSeedAt(p.def, p)) : 0;
+    const tb = buildTile(def.edges, def.seed, this.theme, { detail: DETAIL[this.quality], tier: at ? this.context.tierOf(at.q, at.r) : 0, synergies, houses: this.lib.houseMeta, villageCore, coreMark: this.lib.coreMark, flow, special: def.special, continuous: !!this.warp, fieldPose, bandMargins: margins, cropSeed: at && this.context.cropSeedAt(def, at), ...this.context.hillFor(def, at), ...rest });
     if (stages) developBuild(tb, def.edges, stages);
     if (at && this.theme.wonder?.span) this.wonderLayer.clearSpan(tb, at);
     return tb;
@@ -1830,6 +1835,7 @@ export class World {
     this.livingQueue = [];
     this.trackQueue = [];
     this.context.stageCache = this.context.coreCache = this.context.waterMemo = null;
+    this.context.cropCache = new WeakMap();
     for (const d of this.drops) d.live.dispose();
     this.drops = [];
     this.paintSig = '';
@@ -1963,6 +1969,7 @@ export class World {
     // Carregar, recomeçar e trocar de tema não animam: os lotes são refeitos já na forma final.
     this.growth.clear();
     this.context.stageCache = this.context.coreCache = null;
+    this.context.cropCache = new WeakMap();
     this.surfaces.clear();
     this.falls.clear();
     for (const p of this.pools.values()) p.dispose();
@@ -2110,8 +2117,20 @@ export class World {
       return;
     }
     this.centerNext = era;
+    this.centerAnim = this.holdEra ? -2 : 0;
+    if (!this.holdEra) U.eraWave.value.set(0, 0, this.time, 1);
+    this.holdEra = false;
+  }
+
+  /** A próxima virada de era espera por `releaseEra`: a câmera chega ao Centro antes de ele mudar (`ui/levelMoment.ts`). */
+  holdEra = false;
+  /** Solta a virada que esperava (`centerAnim` -2): o Centro muda e a onda sai. Sem nenhuma à espera (o mapa foi refeito), não faz nada. */
+  releaseEra() {
+    this.holdEra = false;
+    if (this.centerAnim !== -2) return;
     this.centerAnim = 0;
-    U.eraWave.value.set(0, 0, this.time, 1);
+    // De perto a faixa de luz enche a tela: mais fraca que na virada vista de longe.
+    U.eraWave.value.set(0, 0, this.time, 0.6);
   }
 
   /** Depuração: o Centro numa era, parado, e a onda dourada já com `waveAge` segundos (negativo = sem onda). */

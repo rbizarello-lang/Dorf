@@ -1,4 +1,5 @@
 import type { Board, Placed } from '../core/board';
+import { growCrops, joinedCrop, type CropSeeds } from '../core/cropKin';
 import type { WaterState } from '../core/water';
 import { DIRS, HEX_R, hexToWorld, hkey, opposite, unkey, worldToHex } from '../core/hex';
 import { boardHill, fieldRuns, handHill, hillSignature, logicLevels, softHill, softMiddle, stepSeams, type StepSeams } from '../core/hills';
@@ -20,7 +21,7 @@ import { MAGRA } from './magra';
 import { flowBase } from './pieceSig';
 import type { Quality } from './post';
 import { bandMargins } from './tulipFields';
-import { LEVEL_STEP, resolveFlow, waterReach, waterShape, riceField, type BuildOpts, type NbWater } from './tileBuilder';
+import { LEVEL_STEP, joinsCrops, tileCrop, resolveFlow, waterReach, waterShape, riceField, type BuildOpts, type NbWater } from './tileBuilder';
 import { trackOf, type TowTrack } from './towTrack';
 import { canHostCore, coreBase, type CoreHost } from './villageMark';
 
@@ -336,7 +337,7 @@ export class TileContext {
    */
   private stepsFor(def: TileDef, at: At, board: Board, levelOf?: (q: number, r: number) => number): StepSeams | undefined {
     const { theme } = this.h;
-    if (!theme?.paddyFields?.steps || !riceField(theme, def)) return undefined;
+    if (!theme?.paddyFields?.steps || !riceField(theme, this.plantOf(def, at, board))) return undefined;
     const relief = board.rules.relief, swell = this.swellOf;
     const middle = (q: number, r: number, edges: readonly T[], heights?: readonly number[]) =>
       softMiddle({ edges, heights: relief ? heights : undefined }, levelOf?.(q, r) ?? 0, swell?.(q, r) ?? 0);
@@ -346,7 +347,7 @@ export class TileContext {
     const runs = fieldRuns(def.edges);
     const nbs = runs.map((run, i) => {
       const w = (i + at.rot) % 6, nb = board.get(at.q + DIRS[w][0], at.r + DIRS[w][1]);
-      return run > 1 && nb && fieldRuns(nb.edges)[opposite(w)] > 1 && riceField(theme, nb.def) ? nb : undefined;
+      return run > 1 && nb && fieldRuns(nb.edges)[opposite(w)] > 1 && riceField(theme, this.plantOf(nb.def, nb, board)) ? nb : undefined;
     });
     // No canto `k`, as vizinhas das bordas `k - 1` e `k` se encostam pela borda de mundo `k + 1` da primeira.
     const round = nbs.map((b, k) => {
@@ -430,6 +431,34 @@ export class TileContext {
     if (!way) return false;
     return here ? here.def === def && way.order.has(here.key) : railwayAt(way, at.q, at.r, rotateEdges(def.edges, at.rot));
   }
+  /** A semente da cultura de cada peça com plantação (`core/cropKin.ts`), por tabuleiro; o `World` a zera junto do `stageCache`. */
+  cropCache = new WeakMap<Board, { n: number; seeds: CropSeeds }>();
+  private cropMap(board: Board): CropSeeds {
+    let c = this.cropCache.get(board);
+    if (!c || c.n > board.list.length) this.cropCache.set(board, (c = { n: 0, seeds: new Map() }));
+    if (c.n < board.list.length) {
+      growCrops(board.list, c.seeds, c.n, (k) => board.tiles.get(k));
+      c.n = board.list.length;
+    }
+    return c.seeds;
+  }
+  /** De qual semente sai a cultura desta peça: assentada, a que ela tomou ao entrar; no ar, a do campo a que se uniria ali. */
+  cropSeedAt(def: TileDef, at: At, board: Board | null = this.h.board): number {
+    if (!board || !joinsCrops() || !def.edges.includes(T.Field)) return def.seed;
+    const here = board.get(at.q, at.r), seeds = this.cropMap(board);
+    if (here) return here.def === def ? seeds.get(here.key) ?? def.seed : def.seed;
+    return joinedCrop(at.q, at.r, rotateEdges(def.edges, at.rot), def.seed, seeds, (k) => board.tiles.get(k));
+  }
+  private plantOf(def: TileDef, at: At, board: Board) {
+    return { edges: def.edges, seed: this.cropSeedAt(def, at, board) };
+  }
+  /** A cultura tomada das vizinhas na assinatura do chão (nada quando é a que a peça já tinha). */
+  private cropSig(def: TileDef, at: At, board: Board | null) {
+    const seed = this.cropSeedAt(def, at, board), { theme } = this.h;
+    if (seed === def.seed) return '';
+    const crop = tileCrop(theme, seed);
+    return crop === tileCrop(theme, def.seed) ? '' : `|k:${theme.crops.indexOf(crop)}`;
+  }
   stageCache: { board: Board; n: number; map: StageMap } | null = null;
   /** Estágios de todas as peças assentadas, refeitos só quando o tabuleiro cresceu (o mapa é função do tabuleiro final: sem ordem). */
   stageMap(): StageMap {
@@ -507,8 +536,9 @@ export class TileContext {
   hillSig(def: TileDef, at: { q: number; r: number; rot: number }, board: Board | null = this.h.board) {
     const o = this.hillFor(def, at, board);
     // `v:` é o viaduto de paisagem que passa pela casa (lido sempre do tabuleiro de agora: a prévia num tabuleiro hipotético não o muda).
-    const margins = bandMargins(this.h.theme, def, at, board);
-    return `${hillSignature(o.hill)}|${o.skirt?.map(Number).join('') ?? ''}|${o.bay?.join(',') ?? ''}|${o.rapids?.join(',') ?? ''}|${o.lone?.map(Number).join('') ?? ''}|${o.sluice?.join(',') ?? ''}|a:${o.ascent?.map(Number).join('') ?? ''}|n:${o.nbSig ?? ''}|v:${this.h.spanSig(at)}${margins ? '|f:' + margins : ''}${towSig(o.tow)}${stepSig(o.steps)}${o.railway ? RAIL_MARK : ''}`;
+    const margins = bandMargins(this.h.theme, def, at, board, (p) => this.cropSeedAt(p.def, p, board));
+    const crop = this.cropSig(def, at, board);
+    return `${hillSignature(o.hill)}|${o.skirt?.map(Number).join('') ?? ''}|${o.bay?.join(',') ?? ''}|${o.rapids?.join(',') ?? ''}|${o.lone?.map(Number).join('') ?? ''}|${o.sluice?.join(',') ?? ''}|a:${o.ascent?.map(Number).join('') ?? ''}|n:${o.nbSig ?? ''}|v:${this.h.spanSig(at)}${margins ? '|f:' + margins : ''}${towSig(o.tow)}${stepSig(o.steps)}${crop}${o.railway ? RAIL_MARK : ''}`;
   }
   /** Quanto o chão sobe nesse ponto do mundo (já deslocado pelo fluido): a soma da encosta da peça que o cobre. */
   riseAt(x: number, z: number): number {

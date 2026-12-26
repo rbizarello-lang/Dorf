@@ -119,6 +119,8 @@ export function bindPasseio(h: PasseioHost) {
 
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
+    // A tecla que pula a cena da virada de nível (`levelMoment.ts`, escuta antes desta) só pula: um G ali não desce à rua.
+    if (e.defaultPrevented) return;
     const k = e.key.toLowerCase();
     // As cartas da era podem abrir com a descida já começada: as teclas ficam com elas.
     if (hud.modalOpen) return;

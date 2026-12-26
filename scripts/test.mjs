@@ -123,6 +123,8 @@ const ALL = [
   ['hud-text'],
   ['scenes'],
   ['clareza'],
+  ['crop-kin'],
+  ['level-moment'],
   ['quadro-fim'],
   ['phone'],
   ['bench-veredito'],
