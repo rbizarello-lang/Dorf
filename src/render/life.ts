@@ -1983,6 +1983,9 @@ export class Life {
   nearMeshes() {
     const sizes = new Map<string, number>();
     const add = (key: string) => sizes.set(key, (sizes.get(key) ?? 0) + 1);
+    // De longe a vida não enche os lotes de peixe e de galinha: o tamanho deles sai daqui.
+    sizes.set('fish', this.fish.length);
+    for (const a of this.animals) if (a.key === 'yard:hen') add(a.key);
     for (const w of this.workers) add(w.key);
     for (const w of this.idlers) add(w.key);
     for (const v of this.villagers) add(v.kit);
@@ -1993,7 +1996,7 @@ export class Life {
     }
     const result: THREE.InstancedMesh[] = [];
     for (const [key, p] of this.pools) {
-      if (!sizes.has(key) && key !== 'fish' && key !== 'yard:hen') continue;
+      if (!sizes.has(key) && key !== 'yard:hen') continue;
       p.ensure((sizes.get(key) ?? 0) - 1);
       p.mesh.visible = false;
       result.push(p.mesh);

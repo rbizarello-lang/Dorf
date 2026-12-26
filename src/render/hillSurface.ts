@@ -132,3 +132,27 @@ export class HillSurface {
     return { seed, stage: this.profile.stage, landform: this.profile.landform, peak: this.peak, samples };
   }
 }
+
+/** As superfícies das peças postas, por casa. Toda mudança avisa quem guarda alturas do chão (`Life.invalidateGround`). */
+export class Surfaces extends Map<number, HillSurface | undefined> {
+  constructor(private changed: () => void) {
+    super();
+  }
+
+  override set(key: number, hill: HillSurface | undefined) {
+    super.set(key, hill);
+    this.changed();
+    return this;
+  }
+
+  override delete(key: number) {
+    const had = super.delete(key);
+    if (had) this.changed();
+    return had;
+  }
+
+  override clear() {
+    super.clear();
+    this.changed();
+  }
+}

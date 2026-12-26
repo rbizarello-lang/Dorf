@@ -67,7 +67,7 @@ import { FallLayer } from './falls';
 import { RangeLayer } from './rangeLayer';
 import { MAGRA, setMagra } from './magra';
 import { skirtWidth } from './terrain';
-import type { HillSurface } from './hillSurface';
+import { Surfaces } from './hillSurface';
 import { Warp, isWarped, warpBuild } from './fluid';
 import { groundOf } from './walkGrid';
 import { CHIM } from './chimneys';
@@ -1653,7 +1653,7 @@ export class World {
   }
 
   /** Superfície (Encostas) de cada peça assentada: a `Life` lê daqui a altura do chão sob o que se move. */
-  private surfaces = new Map<number, HillSurface | undefined>();
+  private surfaces = new Surfaces(() => this.life.invalidateGround());
   private harbors: HarborLayer | null = null;
 
   private syncHarbors(board: Board) {
@@ -1860,7 +1860,6 @@ export class World {
     this.baked.delete(p.key);
     this.waterSlots.delete(p.key);
     this.surfaces.delete(p.key);
-    this.life.invalidateGround();
     this.falls.remove(p.key);
     this.life.dropOwner(p.key);
     this.life.setGround(p.key, null);
@@ -1892,7 +1891,6 @@ export class World {
     this.growth.clear();
     this.context.stageCache = this.context.coreCache = null;
     this.surfaces.clear();
-    this.life.invalidateGround();
     this.falls.clear();
     for (const p of this.pools.values()) p.dispose();
     this.pools.clear();
@@ -2511,7 +2509,6 @@ export class World {
     const rec: BakedRec = { sig: built?.sig ?? this.context.hillSig(p.def, p), vsig: built?.vsig ?? this.context.vivaSig(p.def, p), keys: b.decos.map((d) => d.key), chunk: ch, gStart: slot.gStart, gCount: slot.gCount, vStart: slot.vStart, vCount: slot.vCount, decos: [], moversSig: '' };
     this.baked.set(p.key, rec);
     this.surfaces.set(p.key, b.hill);
-    this.life.invalidateGround();
     rec.paint = groundMap.add(b, m, this.waterColor, this.retainsGround);
     this.falls.append(p.key, b, m);
     // Modo Relevo: a saia das bordas altas avança sobre a casa vazia, e a areia e a espuma do mar começam no pé dela.
@@ -2902,7 +2899,6 @@ export class World {
       if (!restore) this.lampPaint();
       rec.paint = groundMap.add(b, m, this.waterColor, this.retainsGround);
       this.surfaces.set(p.key, b.hill);
-      this.life.invalidateGround();
       // O viaduto de paisagem assenta no chão das peças do vão: refeito no próximo passo.
       this.wonderLayer.markDirty(p.key);
       if (channel) {
@@ -4100,6 +4096,11 @@ export class World {
         cam.position.distanceToSquared(this.csmCamPos) > 0.09
         || cam.quaternion.angleTo(this.csmCamQuat) > 0.025
       );
+      // O Cinema só desenha foto e vídeo, sem pressa: qualquer passo refaz todas.
+      if (csmNear && this.quality === 'cinema') {
+        csmAll = true;
+        csmNear = false;
+      }
     }
     const shadowDue = this.csm ? (csmAll || csmNear)
       : this.shadowClock >= 0.25

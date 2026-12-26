@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three/webgpu';
 import { mulberry32 } from '../src/core/rng';
+import { Surfaces } from '../src/render/hillSurface';
 import { Lib } from '../src/render/lib';
 import { Life } from '../src/render/life';
 import { THEMES } from '../src/themes/themes';
@@ -60,11 +61,19 @@ const y = () => {
 life.update(0, 8);
 const low = y();
 base = 0.5;
-life.invalidateGround();
+const surfaces = new Surfaces(() => life.invalidateGround());
+surfaces.set(1, undefined);
 life.update(0, 8);
 const high = y();
 for (let i = 0; i < HERD; i++) assert(Math.abs(high[i] - low[i] - 0.5) < 1e-3, `o bicho ${i} subiu ${(high[i] - low[i]).toFixed(4)} com o chão, e não 0,5`);
 asked = 0;
 life.update(0, 8);
 assert.equal(asked, 0, 'parado e sem peça nova, o chão não é medido');
+// Tirar uma peça e esvaziar o mapa também avisam.
+for (const change of [() => surfaces.delete(1), () => surfaces.clear()]) {
+  change();
+  asked = 0;
+  life.update(0, 8);
+  assert(asked >= HERD, 'peça que sai manda medir de novo');
+}
 console.log(`altura guardada: ok (até ${worst.toFixed(5)} do chão, degrau de até ${jump.toFixed(5)}, ${each.toFixed(2)} medidas por bicho e quadro)`);
