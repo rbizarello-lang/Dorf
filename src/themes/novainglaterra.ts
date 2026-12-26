@@ -139,6 +139,7 @@ export const novainglaterra: Theme = {
   // persianas (`trimStyle: 'ianque'`) em quatro plantas da época, e o celeiro de tábuas vermelhas. Antes de 1830 muita casa
   // ficava sem pintura ou em cor de terra; o branco veio com o Revival Grego, então a Cape e a saltbox têm a paleta mais
   // velha e o frontão, a nova. Molduras e cunhais brancos; persianas e porta verde-escuras ou pretas.
+  streetHouses: 'ianques',
   houses: HOUSES,
   paletteBefore: {
     houses: HOUSES.map((h, i) => ({ ...h, roofs: ROOFS_BEFORE[i] })),

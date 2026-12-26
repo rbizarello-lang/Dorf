@@ -136,6 +136,7 @@ export const provenca: Theme = {
   // Estudo da arquitetura (docs/propostas/arquitetura/PROVENCA.md): a cor da casa provençal está nas persianas de madeira e na
   // porta, não em cunhais pintados; a moldura das janelas é de pedra clara (`trimStyle: 'persiana'`). Tons de persiana pela época:
   // verde-acinzentado, cinza-azulado e castanho-avermelhado (o azul-lavanda é raro, mais do turismo do século XX).
+  streetHouses: 'provencais',
   houses: [
     // Casa de aldeia (village perché): três andares estreitos de reboco ocre, uma janela por andar, a trave da polia no sótão, em
     // fileira parede com parede (`rows`).

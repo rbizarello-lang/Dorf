@@ -17,7 +17,7 @@ const WALL_TRIS = 10_000, ROOF_TRIS = 5_000;
 // --- as formas
 let forms = 0;
 for (const theme of THEMES) {
-  if (!theme.streetHouses) continue;
+  assert(theme.streetHouses, `${theme.id}: sem casas da rua`);
   lib.applyTheme(theme);
   for (const era of [0, 1, 2, 3]) {
     lib.setEra(era);
@@ -55,7 +55,7 @@ for (const theme of THEMES) {
     });
   }
 }
-assert(forms >= 24, 'nenhum tema com casas da rua');
+assert(forms >= 9 * 4 * 4, `só ${forms} casas da rua`);
 
 // --- o empréstimo
 {
@@ -132,7 +132,7 @@ assert(forms >= 24, 'nenhum tema com casas da rua');
   const after = shot();
   for (const k of [p, roof].map((q) => [...pools.values()].indexOf(q))) after[k].set(before[k].subarray(i * 16, i * 16 + 16), i * 16);
   assert.deepEqual(after, before, 'de volta ao mapa os lotes mudaram');
-  // Tema sem casas da rua: nada acontece.
+  // Tema sem casas da rua (o arquivo da Guanabara): nada acontece.
   h.step({ ...theme, streetHouses: undefined }, true, 0, 0);
   assert.equal(h.stats().houses, 0);
 }

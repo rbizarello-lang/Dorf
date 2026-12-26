@@ -107,15 +107,20 @@ export class Face {
     else this.side([u1, v0], [u1, v1], n0, n1, s), this.side([u0, v1], [u0, v0], n0, n1, s);
   }
 
-  /** Faixa entre duas linhas de mesmo número de pontos: a frente e a lateral da linha de dentro (a moldura do vão) ou da de fora. */
-  band(outer: readonly P2[], inner: readonly P2[], n0: number, n1: number, s: Skin, shut = true, edge: 'dentro' | 'fora' = 'dentro') {
+  /** Beiral ou balcão que não é desta fachada: não desenha nada, só faz sombra no que está embaixo dele. */
+  eave(v: number, out: number) {
+    this.raise([[-this.half - 3, v], [this.half + 3, v], [this.half + 3, v + 1.5], [-this.half - 3, v + 1.5]], out);
+  }
+
+  /** Faixa entre duas linhas de mesmo número de pontos: a frente e a lateral da linha de dentro (a moldura do vão), da de fora ou de ambas. */
+  band(outer: readonly P2[], inner: readonly P2[], n0: number, n1: number, s: Skin, shut = true, edge: 'dentro' | 'fora' | 'ambas' = 'dentro') {
     const m = outer.length;
     for (let i = 0; i < (shut ? m : m - 1); i++) {
       const j = (i + 1) % m, q: P2[] = [outer[i], outer[j], inner[j], inner[i]];
       this.raise(q, n1);
       this.poly(q.map(([u, v]): P3 => [u, v, n1]), [0, 0, 1], s);
-      if (edge === 'dentro') this.side(inner[j], inner[i], n0, n1, s);
-      else this.side(outer[i], outer[j], n0, n1, s);
+      if (edge !== 'fora') this.side(inner[j], inner[i], n0, n1, s);
+      if (edge !== 'dentro') this.side(outer[i], outer[j], n0, n1, s);
     }
   }
 
@@ -139,14 +144,14 @@ export class Face {
   }
 
   /**
-   * A parede: uma malha de linhas `us` × `vs` cortada pela meia largura `hw(v)` da empena e pelos vãos, com o batente de cada vão até
-   * `deep`. As linhas são as mesmas em toda a altura, para não abrir fresta entre as fiadas.
+   * A parede: uma malha de linhas `us` × `vs` cortada pela meia largura `hw(v)` da empena (ou pelas duas beiras dela, se a cumeeira não é
+   * no meio) e pelos vãos, com o batente de cada vão até `deep`. As linhas são as mesmas em toda a altura, para não abrir fresta entre as fiadas.
    */
-  wall(us: readonly number[], vs: readonly number[], hw: (v: number) => number, holes: readonly (readonly [number, number, number, number])[], deep: number, s: Skin) {
+  wall(us: readonly number[], vs: readonly number[], hw: (v: number) => number | P2, holes: readonly (readonly [number, number, number, number])[], deep: number, s: Skin) {
     const clean = (l: readonly number[]) => [...l].sort((a, b) => a - b).filter((x, i, a) => !i || x - a[i - 1] > 0.02);
     const U = clean([...us, ...holes.flatMap((o) => [o[0], o[1]])]), V = clean([...vs, ...holes.flatMap((o) => [o[2], o[3]])]);
     for (let j = 0; j + 1 < V.length; j++) {
-      const a = V[j], b = V[j + 1], ha = hw(a + 0.01), hb = hw(b - 0.01), at = (u: number, h: number) => Math.max(-h, Math.min(h, u));
+      const a = V[j], b = V[j + 1], ha = hw(a + 0.01), hb = hw(b - 0.01), at = (u: number, h: number | P2) => (typeof h === 'number' ? Math.max(-h, Math.min(h, u)) : Math.max(h[0], Math.min(h[1], u)));
       for (let i = 0; i + 1 < U.length; i++) {
         const cu = (U[i] + U[i + 1]) / 2, cv = (a + b) / 2;
         if (holes.some((o) => cu > o[0] && cu < o[1] && cv > o[2] && cv < o[3])) continue;
@@ -204,26 +209,28 @@ export class Obra {
   private readonly wall = new Heap();
   private readonly glass = new Heap();
   private readonly roof = new Heap();
+  /** O lote das peças soltas (`quad`, `block`, `tube`, `slope`): o do telhado ou o da parede, que levam cores sorteadas diferentes. */
+  part: 'roof' | 'wall' = 'roof';
 
-  /** As quatro fachadas de um corpo de `w` por `d`, com o meio em `cx`; `draw` desenha a que lhe pedem. */
-  body(w: number, d: number, top: number, draw: (f: Face, side: 'frente' | 'fundo' | 'lado', half: number, dir: number) => void, cx = 0, sides: readonly (-1 | 1)[] = [-1, 1]) {
+  /** As quatro fachadas de um corpo de `w` por `d`, com o meio em (`cx`, `cz`) e o pé em `y`; `draw` desenha a que lhe pedem. */
+  body(w: number, d: number, top: number, draw: (f: Face, side: 'frente' | 'fundo' | 'lado', half: number, dir: number) => void, cx = 0, sides: readonly (-1 | 1)[] = [-1, 1], cz = 0, y = 0) {
     for (const s of [1, -1]) {
       const f = new Face(w / 2, top);
       draw(f, s > 0 ? 'frente' : 'fundo', w / 2, s);
-      f.close(this.wall, this.glass, ([u, v, n]) => [cx + s * u, v, s * (d / 2 + n)]);
+      f.close(this.wall, this.glass, ([u, v, n]) => [cx + s * u, y + v, cz + s * (d / 2 + n)]);
     }
     for (const s of sides) {
       const f = new Face(d / 2, top);
       draw(f, 'lado', d / 2, s);
-      f.close(this.wall, this.glass, ([u, v, n]) => [cx + s * (w / 2 + n), v, -s * u]);
+      f.close(this.wall, this.glass, ([u, v, n]) => [cx + s * (w / 2 + n), y + v, cz - s * u]);
     }
   }
 
-  /** Quadrilátero solto do telhado, com um tom por canto. */
-  private quad(a: P3, b: P3, c: P3, d: P3, s: Skin, ka = 1, kc = ka) {
+  /** Quadrilátero solto, com um tom por canto. */
+  quad(a: P3, b: P3, c: P3, d: P3, s: Skin, ka = 1, kc = ka) {
     tint.set(s.color);
     const all = [[a, ka], [b, ka], [c, kc], [a, ka], [c, kc], [d, kc]] as const;
-    for (const [p, k] of d === a ? all.slice(0, 3) : all) this.roof.put(p, tint.r * k, tint.g * k, tint.b * k, s);
+    for (const [p, k] of d === a ? all.slice(0, 3) : all) this[this.part].put(p, tint.r * k, tint.g * k, tint.b * k, s);
   }
 
   /** Caixa no telhado (chaminé, viga), escurecida no pé. */
@@ -249,14 +256,16 @@ export class Obra {
   /**
    * Água do telhado em fiadas sobrepostas: `e0` e `e1` são as pontas do beiral (da esquerda para a direita, vista de fora) e `up` sobe até
    * a cumeeira. `wave(i)` dá a saliência ao longo da fiada (a onda da telha, o desfiado do junco), `lip`, a espessura da borda
-   * e `thick`, a do colchão por baixo (o junco).
+   * e `thick`, a do colchão por baixo (o junco). `hip` = quanto cada ponta recua até a cumeeira, em fração do beiral (o espigão).
    */
-  slope(e0: P3, e1: P3, up: P3, rows: number, cols: number, lip: number, wave: (i: number, row: number) => number, s: Skin, thick = 0) {
+  slope(e0: P3, e1: P3, up: P3, rows: number, cols: number, lip: number, wave: (i: number, row: number) => number, s: Skin, thick = 0, hip: P2 = [0, 0]) {
     const E = new THREE.Vector3(...e0), A = new THREE.Vector3(...e1).sub(E), S = new THREE.Vector3(...up), N = A.clone().cross(S).normalize();
-    const at = (i: number, t: number, h: number): P3 => { const p = E.clone().addScaledVector(A, i / cols).addScaledVector(S, t).addScaledVector(N, h); return [p.x, p.y, p.z]; };
+    const cut = (i: number, t: number) => Math.max(hip[0] * t, Math.min(1 - hip[1] * t, i / cols));
+    const at = (i: number, t: number, h: number): P3 => { const p = E.clone().addScaledVector(A, cut(i, t)).addScaledVector(S, t).addScaledVector(N, h); return [p.x, p.y, p.z]; };
     for (let r = 0; r < rows; r++) {
       const a = r / rows, b = Math.min(1, (r + 1.08) / rows);
       for (let i = 0; i < cols; i++) {
+        if (cut(i + 1, a) - cut(i, a) < 1e-4) continue;
         const low = r ? thick : 0, h0 = thick + lip + wave(i, r), h1 = thick + lip + wave(i + 1, r);
         this.quad(at(i, a, low), at(i + 1, a, low), at(i + 1, a, h1), at(i, a, h0), s, 0.42, 0.8);
         this.quad(at(i, a, h0), at(i + 1, a, h1), at(i + 1, b, h1 - lip * 0.82), at(i, b, h0 - lip * 0.82), s, 1.05, 0.72);

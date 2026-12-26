@@ -95,6 +95,7 @@ export const egito: Theme = {
   },
   trunk: '#7a5a3a',
   treesPerSector: [3, 5],
+  streetHouses: 'egipcias',
   houses: [
     // Casa de Deir el-Medina: tijolo de barro caiado, a cor só na porta (vermelha, com o batente azul), janelas em fenda e o
     // terraço de barro batido com o parapeito em volta. A de dois corpos tem a escada externa, a sala de cima e o toldo de esteira.

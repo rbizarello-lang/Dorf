@@ -135,6 +135,7 @@ export const brasil: Theme = {
   },
   trunk: '#5a3b2a',
   treesPerSector: [3, 6],
+  streetHouses: 'mineiras',
   houses: [
     // Casario mineiro (D2 do estudo da arquitetura): a parede é caiada e a cor fica na esquadria, nos cunhais e na cimalha de
     // madeira pintada (azul, verde, sangue-de-boi, ocre). De vez em quando uma casa ocre ou rosa.

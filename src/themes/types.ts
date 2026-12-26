@@ -114,7 +114,7 @@ export type RoofStyle =
 export type TrimStyle = 'laft' | 'enxaimel' | 'caiado' | 'faixa' | 'tabuado' | 'koshi' | 'tijolo' | 'chale' | 'esgrafito' | 'pedra' | 'batente' | 'rotula' | 'machiya' | 'persiana' | 'ianque' | 'troncos';
 
 /** Famílias de casas de perto do passeio (`Theme.streetHouses`). */
-export type StreetHousesStyle = 'holandesas';
+export type StreetHousesStyle = 'holandesas' | 'egipcias' | 'japonesas' | 'mineiras' | 'nordicas' | 'alpinas' | 'provencais' | 'ianques' | 'escavadas';
 
 export interface HouseKind {
   weight: number;

@@ -114,6 +114,8 @@ export class AscentLayer {
     rv?.decos.forEach((slot, k) => {
       const kind = this.h.theme.houses[Number(rv.keys[k].slice(5))];
       if (!slot || !rv.keys[k].startsWith('wall:') || !kind) return;
+      // Casa emprestada ao passeio na rua está zerada no lote do mapa: volta para ser lida, e o próximo quadro a empresta de novo.
+      slot.pool.guard?.(slot.pool, slot.i);
       const el = slot.pool.mesh.instanceMatrix.array as Float32Array, o = slot.i * 16, body = BODY[kind.body];
       const lu = Math.hypot(el[o], el[o + 2]) || 1, lv = Math.hypot(el[o + 8], el[o + 10]) || 1, x = el[o + 12], z = el[o + 14];
       homes.push({ x, z, ux: el[o] / lu, uz: el[o + 2] / lu, vx: el[o + 8] / lv, vz: el[o + 10] / lv, hw: body.w * lu * FOOT_HALF + 0.025, hd: body.d * lv * FOOT_HALF + 0.025, d: Math.hypot(x - sx, z - sz) });

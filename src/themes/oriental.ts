@@ -127,6 +127,7 @@ export const oriental: Theme = {
   treesPerSector: [4, 7],
   // Japão de Edo (decisão D3 do estudo da arquitetura): a rua de casas de comerciante. Madeira escura de cedro, reboco de terra
   // e a telha cinza de forno, de vários tons; o vermelhão fica no santuário e no pagode. Na primeira era, a aldeia é de colmo.
+  streetHouses: 'japonesas',
   houses: housesWith(SUGI, KAWARA, BACK_STREET, NAGAYA),
   // Antes do acerto de tom: a telha cinza-azulada em todas as casas e o véu claro fechado no pé das montanhas.
   tomBefore: { houses: housesWith(SUGI, KAWARA_GRAY), relief: { ...RELIEF, range: { ...RELIEF.range!, shore: false } } },
