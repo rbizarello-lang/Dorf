@@ -519,7 +519,7 @@ O teto é +8 por peça, e influências do mesmo tipo não se somam (vale a maior
 | **Clareira da serraria** | árvores viram tocos (kit `stump`: cilindro de 7 lados, 0,02 × 0,015, topo claro, 14 triângulos) e uma tora caída | na peça colocada, as árvores a menos de 0,25 da borda da serraria |
 | **Jazidas** | kit `ore`: 3 pedras (`rock`) e 4 pepitas em octaedro de raio 0,008 na cor do minério, com `glow` 0,2 (o bloom pega de leve) | em prado, 4% por setor (`Theme.ore?: { color: string; chance: number }`) |
 | **Mina** | kit `mine`: galpão, carrinho em 2 trilhos curtos e monte de minério | quando a vila encosta na jazida dentro da peça (só visual, como a roda d'água; invariante 11) |
-| **Arbustos de frutas** | kit `berry`: arbusto e 6 bolinhas na cor `Theme.berry` | em prado, 6% por setor |
+| **Arbustos de frutas** | kit `berry`: cachos na cor `Theme.berry` sobre a moita do tema (`fruitBush`) | em prado, 6% por setor |
 
 Minério por tema: ouro #e8c04a em Minas Colonial (ouro de aluvião), Velho Oeste e Andes; prata #cfd3d6; cobre #b87333; ferro de pântano #8a5a3a nos Vikings; cristal em Marte.
 

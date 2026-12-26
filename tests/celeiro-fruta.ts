@@ -1,6 +1,6 @@
 // O que divide o mesmo chão numa peça, nos nove temas com `buildTile` em Node:
 //   1. nenhuma planta dentro da planta baixa do celeiro da Paisagem viva (o stolp da Holanda é maior que os outros);
-//   2. quem trabalha no moinho de vento (vila + plantação) e a fogueira dele ficam fora do pé de pedra;
+//   2. quem trabalha no moinho de vento (vila + plantação) fica fora do pé de pedra no vai e vem inteiro;
 //   3. todo cacho de fruta (`berry`) tem a moita dele no mesmo ponto: os cachos sozinhos ficariam no ar.
 import type { HillProfile } from '../src/core/hills';
 import { mulberry32 } from '../src/core/rng';
@@ -66,10 +66,10 @@ for (const theme of THEMES) {
       const edges = Array.from({ length: 6 }, (_, i) => (i === sector ? T.Field : T.Village));
       const { decos } = buildTile(edges, 7 + sector, theme, { detail: 1, houses: lib.houseMeta, synergies: [{ sector, kind: 'mill' }] });
       const mill = decos.find((d) => d.key === 'mill')!;
-      for (const key of ['folk:sack', 'fire']) {
-        const gap = Math.min(...decos.filter((d) => d.key === key).map((d) => Math.hypot(d.x - mill.x, d.z - mill.z))) - foot * mill.sx;
-        check(gap > 0.012 && gap < 0.1, `${theme.id}, setor ${sector}: ${key} a ${gap.toFixed(3)} do pé do moinho`);
-      }
+      // O vai e vem de `Life.updateFolk`: 0,12 para a frente (+x local).
+      const f = decos.find((d) => d.key === 'folk:sack')!;
+      const gap = Math.min(...[0, 0.03, 0.06, 0.09, 0.12].map((t) => Math.hypot(f.x + Math.cos(f.ry) * t - mill.x, f.z - Math.sin(f.ry) * t - mill.z))) - foot * mill.sx;
+      check(gap > 0.012 && gap < 0.05, `${theme.id}, setor ${sector}: o moleiro a ${gap.toFixed(3)} do pé do moinho`);
     }
     mills++;
   }

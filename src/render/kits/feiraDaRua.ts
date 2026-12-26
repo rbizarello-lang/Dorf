@@ -653,15 +653,6 @@ const FORMS: Record<string, (f: Figure, c: C, v: number) => void> = {
     stump(f, 0, 0, 19, 16, c.wood);
     log(f, [15, 12.6, 30], [116, 12.6, 30], 12, c.wood, 5);
   },
-  berry(f, c) {
-    // Três ramadas de folha miúda, com as frutas na cor da instância penduradas por fora.
-    for (const [x, y, z, r, n] of [[-8, 34, -4, 34, 620], [22, 26, 12, 25, 380], [-20, 22, 20, 22, 320]]) foliage(f, [x, y, z], [r, r * 0.82, r], n, 8.4, r, '#567a3c');
-    for (let i = 0; i < 54; i++) {
-      const [x, y, z, r] = [[-8, 34, -4, 35], [22, 26, 12, 26], [-20, 22, 20, 23]][i % 3], t = 0.94 - (i / 54) * 1.05, a = i * GOLD, q = Math.sqrt(1 - t * t), at: V3 = [x + Math.cos(a) * q * r, y + t * r * 0.82, z + Math.sin(a) * q * r];
-      for (let k = 0; k < 3; k++) f.add(orb(2.7, at[0] + Math.cos(k * 2.1) * 2.4, at[1] - k * 1.6, at[2] + Math.sin(k * 2.1) * 2.4, 1, 6), tint, { soft: 80, of: 'fruta' });
-    }
-    for (let i = 0; i < 6; i++) f.rod([Math.cos(i) * 5, -4, Math.sin(i) * 5], [Math.cos(i) * 20, 26, Math.sin(i) * 20], 2.2, c.wood, 1, 5, { of: 'poste' });
-  },
   rock(f, _, v) {
     // Pedra de campo: lascada em planos largos e gasta nas quinas, com lascas ao pé.
     const stone = (r: number, x: number, z: number, seed: number) => f.later(() => {

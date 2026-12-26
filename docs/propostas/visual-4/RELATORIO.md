@@ -530,4 +530,4 @@ Teste novo: `tests/agua-continua.ts` (correnteza na divisa, canto de três rios,
 
 Conferido por software (WebGL2), antes e depois, na Alta com a Maquete: Holanda de dia, na hora dourada e à noite; Oriente, Brasil, Egito e Inverno de dia; uma partida de Relevo. Falta a RTX 3060. Prancha: `pontos-do-roger.jpg`.
 
-**Sobras:** no Relevo e na Terra o canto de três rios continua com a ilhota, porque cada peça tem a sua altura e a água pode cair ali. Entre dois platôs do Clássico a queda d'água continua sendo uma linha, de propósito.
+**Sobras:** no Relevo e na Terra o canto de três rios continua com a ilhota, porque cada peça tem a sua altura e a água pode cair ali. No passeio, a moita de frutas do Egito e do Brasil fica com a folha do mapa, maior que a das outras moitas. Entre dois platôs do Clássico a queda d'água continua sendo uma linha, de propósito.
