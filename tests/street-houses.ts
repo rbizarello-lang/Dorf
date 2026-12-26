@@ -118,6 +118,11 @@ assert(forms >= 9 * 4 * 4, `só ${forms} casas da rua`);
   settle(0, 0);
   const near = h.stats().houses;
   assert(near > 5 && near <= 40, `${near} casas emprestadas`);
+  // A forma que vai para a cena é a fechada por baixo, não a que sai do desenho.
+  const map = new Set([...pools.values()].map((p) => p.mesh as THREE.Object3D)), drawn = new Set(root.children.filter((o) => !map.has(o)).map((o) => (o as THREE.Mesh).geometry.attributes.position.count));
+  const annex = housesAtEra(theme, 1).findIndex((k) => k.body === 'annex'), k = housesAtEra(theme, 1)[annex], open = STREET_HOUSES[theme.streetHouses!](k, theme.window)!.wall;
+  const shut = fechaPorBaixo(open, BODY.annex.w * FOOT_HALF, BODY.annex.d * FOOT_HALF).attributes.position.count;
+  assert(shut > open.attributes.position.count && drawn.has(shut) && !drawn.has(open.attributes.position.count), 'o anexo foi para a rua aberto por baixo');
   once('parado');
   for (let i = 0; i <= 40; i++) h.step(theme, true, i * 0.2, i * 0.1);
   settle(8, 4);
