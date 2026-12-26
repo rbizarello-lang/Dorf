@@ -83,7 +83,7 @@ import { RIVER_DMAX, riverMap } from './riverMap';
 import { SEA_DMAX, seaMap, wellMap } from './seaMap';
 import { ARTE, arteBuild } from './arte';
 import { SHANK } from './kits/figura';
-import { KNEE, STREET_CUT, STREET_LENT, STREET_REAL, STRIDE_NEAR, figureNear, groundNear, plantScale, wallNear } from './streetDetail';
+import { melt, packMelt, KNEE, STREET_CUT, STREET_LENT, STREET_REAL, STRIDE_NEAR, figureNear, groundNear, plantScale, wallNear } from './streetDetail';
 import { CAUSTIC_FRAMES, CAUSTIC_SIZE, makeBrushTexture, makeCausticTexture, makeNoiseTexture, makeWaterTexture } from './noise';
 import { TULIP_AXIS_X, TULIP_AXIS_Z, TULIP_CLUSTER_PITCH, TULIP_PALETTE_SIZE, TULIP_PITCH, TULIP_ROW_PITCH, TULIP_ROWS } from './tulipFields';
 
@@ -1214,8 +1214,8 @@ function decoMaterial(o: DecoOpts) {
     // A Alta já ocupa todas as saídas de vértice em algumas placas.
     const stroke = stable ? varying(vec3(brush, float(seed)), 'vBrush') : null;
     // Nas casas, a escala do lote vai na mesma saída: a fiada de tijolo tem o tamanho dela na casa pequena e na grande (`wallNear`).
-    const sized = near ? varying(vec4(brush, length(attribute('im0', 'vec4').xyz), length(attribute('im1', 'vec4').xyz)), 'vBrush') : null;
-    if (sized) kitScale = sized.zw;
+    const sized = near ? varying(vec4(packMelt(brush, attribute('im0', 'vec4').w), length(attribute('im0', 'vec4').xyz), length(attribute('im1', 'vec4').xyz)), 'vBrush') : null;
+    if (sized) kitScale = sized;
     const off = stroke ? stroke.xy : sized ? sized.xy : varying(brush, 'vBrush');
     if (stroke) seasonSeed = stroke.z.add(0.5).toUint();
     if (o.paint === 'canopy') {
@@ -1314,7 +1314,7 @@ function decoMaterial(o: DecoOpts) {
     base = mix(base, base.mul(contactAo).mul(stain).mul(rise), sideK);
   }
   if (o.joints) base = figureNear(base, held, noiseTex);
-  if (near) base = wallNear(base, { tint, own: iColor, seed: instanceIndex, scale: kitScale, noise: noiseTex });
+  if (near) base = melt(wallNear(base, { tint, own: iColor, seed: instanceIndex, scale: kitScale.zw, noise: noiseTex }), kitScale.x);
   // Telhados e paredes: neve contida, para o branco do inverno não apagar a casa.
   // As plantas rasteiras (capim, lavoura, junco) acompanham o chão na estação própria do tema: douram com ele na seca.
   if (o.sway === 'crop') base = mix(base, U.seasonGround.xyz, U.seasonGround.w.mul(0.45));

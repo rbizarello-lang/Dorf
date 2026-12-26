@@ -20,8 +20,8 @@ export interface GrowthHost {
   /** Relógio do mundo (`__cresce` o adianta). */
   time: number;
   readonly reducedMotion: boolean;
-  /** Árvores emprestadas ao lote de perto (`CloseTrees.syncTrees`): quem cresce emprestada cresce lá. */
-  readonly lent: ReadonlyMap<Pool, ReadonlyMap<number, { readonly to: Pool; readonly ci: number; readonly m: Float32Array }>>;
+  /** Árvores e casas emprestadas ao lote de perto (`CloseTrees.syncTrees`, `StreetHouses`): quem cresce emprestada cresce lá. */
+  readonly lent: { get(p: Pool): ReadonlyMap<number, { readonly to: Pool; readonly ci: number; readonly m: Float32Array }> | undefined };
   readonly closeTouched: Set<Pool>;
   /** O anel das árvores de perto precisa se refazer. */
   closeDirty: boolean;

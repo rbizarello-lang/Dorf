@@ -65,3 +65,5 @@ export const ironRoads = figures && on('trilho');
 export const earlyRails = typeof window !== 'undefined' && !on('trilho', 'cedo');
 /** O passeio na rua. `?passeio=0` o tira por inteiro: também o acabamento de perto dos materiais do mapa, para medir o que ele custa ali (`streetDetail.ts`). */
 export const streetShaders = on('passeio', '0');
+/** As casas da rua também no tabuleiro, nas mais próximas da câmera (`streetHouses.ts`). `?casas=base` ou `#casas=base` deixa todas na forma do mapa. */
+export const boardHouses = on('casas');

@@ -172,12 +172,15 @@ const BUDGET = {
     'memória JS (MB)': [117, 146],
     cortes: [0, 0],
     // Baixados em 21/12/2026, quando o recorte justo dos blocos virou padrão: na mesma `main`, 244 → 234 chamadas e 3,22 → 3,09 milhões.
-    'draw calls de perto': [234, 269],
+    // Em 26/12/2026 as até 40 casas mais próximas da câmera, a igreja e o Centro passaram a usar no tabuleiro a forma da rua (escolha do
+    // Roger, docs/propostas/passeio/RELATORIO.md): 244 → 268 chamadas e 3,06 → 4,08 milhões de triângulos no quadro que refaz a sombra
+    // guardada; no quadro comum a conta sobe a metade disso. Os lotes de perto já vão só até a última casa (`Pool.trim`). De longe nada muda.
+    'draw calls de perto': [268, 308],
     // Em 22/12/2026 (docs/propostas/figuras/RELATORIO.md) gente, bichos, barcos, veículos, árvores, flores e ofícios foram esculpidos, a
     // pedido do Roger: de perto, 3,05 → 3,83 milhões (+25%) na mesma cena, e o mapa inteiro 1,40 → 1,54 milhão (+10%, dentro do teto de
     // antes). Em 23/12/2026 já eram 3,96 milhões, e a lavoura, o capim e as flores passaram a ir à placa só com as plantas do quadro
     // (`viewLots.ts`): 3,05 milhões. O teto desceu junto, de 4,1 para 3,5, para o ganho não se gastar sem ninguém ver.
-    'triângulos de perto': [3049630, 3500000],
+    'triângulos de perto': [4082212, 4690000],
   },
   baixa300: {
     'programas de shader': [29, 34],
@@ -277,14 +280,16 @@ const warmed = (page, errors = null) => page.waitForFunction(() => { const w = w
 // triângulos). O raio do entorno que ainda anda (`vazio`) não muda o que se conta: com 300 peças ele leva mais de um minuto.
 async function settle(page) {
   await warmed(page);
-  for (let i = 0; i < 60; i++) {
-    const idle = await page.evaluate(() => ['', 'vazio'].includes(window.__stats?.settling) && (window.__pending?.().queue ?? 0) === 0);
-    if (idle) return;
+  // As casas de perto são montadas em fatias, um pouco por quadro: por software, a 1 quadro por segundo, isso passa de 30 s.
+  for (let i = 0, casas = false; i < (casas ? 240 : 60); i++) {
+    const why = await page.evaluate(() => (window.__pending?.().queue ?? 0) ? 'fila' : window.__stats?.settling);
+    if (why === '' || why === 'vazio') return;
+    casas = why === 'casas';
     await page.waitForTimeout(500);
   }
   // Não falha (o teto é que diz se a conta passou), mas avisa: uma medida com a cena andando pode oscilar entre rodadas.
   const why = await page.evaluate(() => `settling "${window.__stats?.settling}", fila ${window.__pending?.().queue ?? 0}`);
-  console.log(`  aviso: a cena não assentou em 30 s (${why}); medida tirada assim mesmo`);
+  console.log(`  aviso: a cena não assentou a tempo (${why}); medida tirada assim mesmo`);
 }
 
 // Draw calls e triângulos mudam com o quadro: o que refaz a sombra guardada (~1 em cada 6) tem uns 50% a mais. Vale o maior, e a

@@ -105,6 +105,17 @@ Escolha do Roger em 26/12/2026, depois de andar na prévia de gente e bichos: pu
 - **Pranchas:** `pranchas/feira.jpg` (antes e depois do mesmo ponto).
 - **Falta:** a RTX 3060; os troncos das árvores e as pontes, que seguem com a forma do mapa.
 
+## As casas da rua no tabuleiro
+
+Pergunta do Roger em 26/12/2026: "qual é a dificuldade de detalhar as casas no modo tabuleiro tal como no street view?". Com os números na mão (abaixo), ele escolheu levar as formas da rua para o tabuleiro só nas casas próximas, com prévia antes de publicar.
+
+- **O que muda:** com a câmera a menos de 12 do chão que ela olha, as até 40 casas mais próximas que estão no quadro, a igreja, o moinho e o Centro usam a forma do passeio, com tijolo, reboco, telha e caixilho. Vale na Alta e no Ultra, no computador, nos nove temas. `?casas=base` volta.
+- **A passagem:** as duas formas se dissolvem uma na outra em 0,45 s, pixel a pixel, com um ruído que muda a cada quadro. A fração mora num canto da matriz da instância que ninguém lia (`Pool.melt`): nenhum buffer, atributo ou programa de placa a mais.
+- **Sem piscar:** a peça vizinha refeita, a encosta refeita e o desfazer reescrevem as casas do mapa; as que já estavam de perto voltam inteiras. A virada de era devolve todas e as novas entram aos poucos.
+- **Custo** (Holanda, 300 peças, Alta, por software): mapa inteiro igual; de perto, de 3,06 para 4,08 milhões de triângulos e de 244 para 268 draw calls no quadro que refaz a sombra guardada, e metade disso nos outros. Todas as casas de perto dariam uns 10 milhões, e 31 com 1.000 peças: por isso só as próximas. Uma casa da rua tem umas 35 vezes os triângulos da do mapa.
+- **Prancha:** `pranchas/casas-tabuleiro.jpg` (antes e depois do mesmo ponto).
+- **Falta:** a RTX 3060 (`casas=base` no roteiro).
+
 ## Conferência (26/12/2026)
 
 - **Mapa:** sete vistas contra a `main`. Quatro saem idênticas pixel por pixel; holanda, noite e vila-perto mudam só no enquadramento automático, que desvia da barra (um botão a mais, 46 px), e com `?passeio=0` saem idênticas também.

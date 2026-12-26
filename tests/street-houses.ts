@@ -305,4 +305,68 @@ let marks = 0;
   assert(busy() && h.stats().houses === 1 && pools.get('wall:0@0,0')!.mesh.instanceMatrix.array[21] === 0, 'as casas ficaram paradas durante a obra');
   h.reset();
 }
+// --- no tabuleiro: só as do quadro, perto da câmera, e a troca aos poucos
+{
+  const theme = themeById('holanda'), root = new THREE.Group(), pools = new Map<string, Pool>(), m = new THREE.Matrix4(), white = new THREE.Color('#ffffff');
+  lib.applyTheme(theme);
+  lib.setEra(1);
+  const fill = () => {
+    pools.clear();
+    for (const part of ['wall', 'roof']) {
+      const p = new Pool(lib.geo(`${part}:0`)!, lib.material(`${part}:0`), root, true);
+      p.tag = `${part}:0`;
+      pools.set(`${part}:0@0,0`, p);
+      for (let x = -12; x <= 12; x++) for (let z = -12; z <= 12; z++) p.add(m.identity().setPosition(x, 0, z), white);
+    }
+  };
+  fill();
+  const h = new StreetHouses({ slices: { run: finish }, pools, lib, staticRoot: root }), camera = new THREE.PerspectiveCamera(30, 1.5, 0.1, 100);
+  const look = (x: number, z: number, far: number) => (camera.position.set(x, far * 0.75, z + far * 0.65), camera.lookAt(x, 0, z), camera.updateMatrixWorld(), camera.updateProjectionMatrix());
+  const go = (frames: number, on = true) => { for (let i = 0; i < frames; i++) h.view(theme, on, camera, 0, 1 / 60); };
+  const wall = () => pools.get('wall:0@0,0')!, lent = () => [...h.loans(wall()) ?? []];
+  /** O quanto a casa `i` do mapa já se foi: a marca que o material lê na primeira coluna da matriz. */
+  const gone = (i: number) => (wall().mesh.instanceMatrix.array as Float32Array)[i * 16 + 3], hidden = (i: number) => (wall().mesh.instanceMatrix.array as Float32Array)[i * 16 + 5] === 0;
+  const before = Float32Array.from(wall().mesh.instanceMatrix.array as Float32Array);
+  look(0, 0, 8);
+  go(8);
+  // No meio da troca a casa está nos dois lotes, e as duas marcas se completam: nem buraco nem casa em dobro.
+  assert(lent().length > 5 && lent().every(([i, l]) => !hidden(i) && l.k > 0 && l.k < 1), 'a casa trocou de uma vez');
+  for (const [i, l] of lent()) {
+    const near = (l.to.mesh.instanceMatrix.array as Float32Array)[l.ci * 16 + 3];
+    assert(Math.abs(gone(i) - l.k) < 1e-6 && Math.abs(near + l.k) < 1e-6, `as duas formas não se completam (${gone(i)} e ${near})`);
+  }
+  assert(h.busy, 'com casas no meio da troca o quadro não assentou');
+  go(60);
+  assert(!h.busy && lent().every(([i, l]) => hidden(i) && l.k === 1 && (l.to.mesh.instanceMatrix.array as Float32Array)[l.ci * 16 + 3] === 0), 'a troca não terminou');
+  const v = new THREE.Vector3();
+  for (const [, l] of lent()) assert(v.set(l.m[12], 0.2, l.m[14]).project(camera).length() < 3 && Math.abs(v.x) < 1.35 && Math.abs(v.y) < 1.35, 'casa fora do quadro foi emprestada');
+  assert(lent().length <= 40, `${lent().length} casas no tabuleiro`);
+  // A peça refeita reescreve as casas dela: a que continua ali volta inteira, sem piscar.
+  const [i, loan] = lent()[0], same = m.fromArray(loan.m).clone();
+  for (const p of pools.values()) p.set(i, same, white);
+  go(1);
+  assert.equal(h.loans(wall())!.get(i)?.k, 1, 'a casa da peça refeita recomeçou a troca');
+  // O desfazer refaz o mapa inteiro: as que estavam na tela entram prontas.
+  h.reset(true);
+  h.reset();
+  for (const p of pools.values()) p.dispose();
+  fill();
+  go(8);
+  assert(lent().length > 5 && lent().every(([, l]) => l.k === 1), 'depois do desfazer as casas trocaram de novo diante de quem joga');
+  // A câmera vai embora: as de lá voltam aos poucos, e as novas entram.
+  look(9, 9, 8);
+  go(8);
+  assert(lent().some(([, l]) => !l.up && l.k < 1 && l.k > 0) && lent().some(([, l]) => l.up && l.k < 1), 'ao andar, a troca não foi aos poucos');
+  go(60);
+  assert(lent().every(([, l]) => l.up && l.k === 1), 'sobrou casa a caminho');
+  // As que ficaram ocupam o começo do lote: vaga vazia custa os vértices todos.
+  for (const to of new Set(lent().map(([, l]) => l.to))) assert.equal(to.mesh.count, to.live, 'o lote de perto desenha vagas vazias');
+  for (const [, l] of lent()) assert.deepEqual([...(l.to.mesh.instanceMatrix.array as Float32Array).subarray(l.ci * 16, l.ci * 16 + 16)], [...l.m], 'a casa mudou de lugar ao trocar de vaga');
+  // Longe demais: tudo volta ao lote do mapa, como estava.
+  go(6, false);
+  assert(lent().length > 0 && lent().every(([, l]) => l.k < 1), 'ao afastar, a volta não foi aos poucos');
+  go(60, false);
+  assert.equal(h.stats().houses, 0);
+  assert.deepEqual(Float32Array.from(wall().mesh.instanceMatrix.array as Float32Array), before, 'de volta ao mapa os lotes mudaram');
+}
 console.log(`ok: ${forms} casas da rua, ${marks} igrejas, moinhos e Centros`);
