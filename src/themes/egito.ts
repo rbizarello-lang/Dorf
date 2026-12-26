@@ -181,6 +181,7 @@ export const egito: Theme = {
       { kit: 'cestos', where: 'margem', tier: 2, weight: 0.5, colors: ['#9ab0b8', '#b8c4c8'] },
     ],
     stalls: ['#2f6f8f', '#b8452f', '#d9a53a'],
+    wares: ['tamara', 'roma', 'pao', 'cebola', 'peixe', 'uva'],
     farmer: 0.45,
     herd: { chance: 0.3, size: [3, 4], shepherd: 0.6 },
     washer: 0.55,

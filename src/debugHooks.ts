@@ -82,6 +82,7 @@ export interface DebugWindow {
   __casas?: () => unknown;
   __vida?: () => unknown;
   __gente?: () => unknown;
+  __banca?: () => unknown;
   __enterStreet?: (x: number, z: number, yaw?: number) => boolean;
   __goto?: (q: number, r: number, zoom?: number, dx?: number, dz?: number, yaw?: number) => void;
   __tiles?: () => { q: number; r: number; level: number; edges: number[] }[];
@@ -182,6 +183,7 @@ export function installDebugHooks(ctx: DebugCtx) {
   dbg.__casas = () => ctx.world.streetHouses;
   dbg.__vida = () => ctx.world.life;
   dbg.__gente = () => ctx.world.streetFigures;
+  dbg.__banca = () => ctx.world.streetThings;
   dbg.__enterStreet = (x, z, yaw) => ctx.world.enterStreet(x, z, yaw);
   const { world, hud, capture, moment, autoPlace, chooseBlessing, newGame, place, rotate, screenOf, setWeather, showGameOver, shownTheme, undo, updateGhost } = ctx;
   // Ajuda para capturas de tela automatizadas: mostra a peça atual na melhor posição.

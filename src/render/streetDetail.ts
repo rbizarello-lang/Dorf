@@ -252,6 +252,24 @@ export function figureNear(color: N, stuff: N, noise: THREE.Texture): N {
         const f = vec2(fract(q.x), fract(q.y.add(row.mul(0.5))).sub(0.5)).toVar();
         const edge = f.x.sub(f.y.mul(f.y).mul(1.6)).fract();
         c.mulAssign(edge.oneMinus().sub(0.5).mul(0.34).mul(float(1).sub(smoothstep(0.0006, 0.0018, px))).add(1));
+      }).ElseIf(of.greaterThan(8.5).and(of.lessThan(11.5)), () => {
+        // Madeira: o veio comprido no sentido da peça, os sulcos finos e as manchas do tempo.
+        const run = mix(p.x, mix(p.y, p.z, step(10.5, of)), step(9.5, of)).toVar();
+        const side = mix(p.y.add(p.z.mul(0.83)), mix(p.x.add(p.z.mul(0.83)), p.x.add(p.y.mul(0.83)), step(10.5, of)), step(9.5, of)).toVar();
+        const vein = at(vec2(run.mul(5), side.mul(74))).g.sub(0.5).mul(0.5).add(at(vec2(run.mul(11), side.mul(190))).b.sub(0.5).mul(0.42).mul(small));
+        c.mulAssign(vein.add(at(vec2(run.mul(3.1), side.mul(9))).g.sub(0.5).mul(0.26)).add(1));
+      }).ElseIf(is(12), () => {
+        // Barro: as voltas do torno e a queima desigual.
+        c.mulAssign(at(vec2(p.y.mul(150), p.x.add(p.z).mul(6))).g.sub(0.5).mul(0.2).mul(small).add(at(vec2(p.x.add(p.z), p.y).mul(19)).b.sub(0.5).mul(0.3)).add(1));
+      }).ElseIf(is(13), () => {
+        c.mulAssign(at(vec2(p.x.sub(p.z), p.y.add(p.z)).mul(70)).g.sub(0.5).mul(0.34).mul(small).add(1));
+      }).ElseIf(is(14), () => {
+        // Casca de fruta: pintas miúdas e um lado mais maduro.
+        c.mulAssign(at(vec2(p.x.add(p.z.mul(0.6)), p.y.add(p.z.mul(0.5))).mul(120)).b.sub(0.5).mul(0.2).mul(small).add(at(vec2(p.x.add(p.y), p.z).mul(31)).g.sub(0.5).mul(0.3)).add(1));
+      }).ElseIf(is(15), () => {
+        // Pedra: grão, manchas largas e o líquen claro no alto.
+        const q = vec2(p.x.add(p.y.mul(0.6)), p.z.add(p.y.mul(0.5))).toVar();
+        c.mulAssign(at(q.mul(70)).g.sub(0.5).mul(0.4).mul(small).add(at(q.mul(13)).b.sub(0.5).mul(0.5)).add(1));
       }).Else(() => {
         // Palha trançada.
         const q = vec2(atan(p.x, p.z).mul(26), p.y.add(length(p.xz)).mul(900));

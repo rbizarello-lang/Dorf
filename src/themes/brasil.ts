@@ -242,6 +242,7 @@ export const brasil: Theme = {
       { kit: 'cestos', where: 'margem', tier: 2, weight: 0.5, colors: ['#9ab0b8', '#e8943a'] },
     ],
     stalls: ['#c8452f', '#2f7f5f', '#e8b83a'],
+    wares: ['banana', 'abacaxi', 'manga', 'milho', 'laranja'],
     farmer: 0.45,
     scarecrow: { chance: 0.3, colors: ['#c8452f', '#3f6f9a', '#d8c8a0'] },
     herd: { chance: 0.35, size: [3, 5], shepherd: 0.6 },

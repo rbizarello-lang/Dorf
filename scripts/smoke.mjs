@@ -205,9 +205,11 @@ const BUDGET = {
   // E para 3130 e 1068: igreja, moinho, pás e Centro da rua (`kits/acabamento.ts`, `kits/pasDaRua.ts`) somam 18 e 11, uma oficina para as 64 formas.
   // E para 3175 e 1100: a gente e os bichos da rua (`kits/genteDeRua.ts`, `kits/bichosDeRua.ts`, `kits/pele.ts`, `streetFigures.ts`) somam 41 e 27:
   // rosto, mãos e nove trajes de época, e a pele que serve a todos os bichos de quatro patas e às aves.
+  // E para 3215 e 1115: a feira da rua (`kits/feiraDaRua.ts`, `streetThings.ts`) soma 38 e 15: bancas com 27 mercadorias, barris, cestos, horta,
+  // serraria e a moita de folha miúda. Peças comuns (torneado, folhagem, cesto, tábua) servem a todas as formas.
   pacote: {
-    'pacote (KB)': [3159, 3175],
-    'pacote comprimido (KB)': [1088, 1100],
+    'pacote (KB)': [3202, 3215],
+    'pacote comprimido (KB)': [1104, 1115],
   },
 };
 // Zoom da câmera de perto nos orçamentos de 300 peças (o de jogo fica entre 9 e 12; 7 já põe árvores e enfeites no anel de perto).

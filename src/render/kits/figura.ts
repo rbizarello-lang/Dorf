@@ -18,8 +18,11 @@ import { loft, secX, secY, softenJob, sweep, type V3 } from './escultura';
 /** 0 = zoom aberto, 1 = vista de jogo, 2 = de perto, 3 = a um palmo, no passeio na rua (fica fora da geometria do lote: `streetForm`). */
 export type Detail = 0 | 1 | 2 | 3;
 type Joint = [number, number, number, number];
-/** De que é feita a parte, para o acabamento de perto (`figureNear`, streetDetail.ts); vai no `glow`, negativa, só no nível da rua. */
-const STUFF = { pano: 1, la: 2, pele: 3, pelo: 4, couro: 5, pena: 6, palha: 7, cabelo: 8 } as const;
+/**
+ * De que é feita a parte, para o acabamento de perto (`figureNear`, streetDetail.ts); vai no `glow`, negativa, só no nível da rua. A madeira
+ * tem três nomes, pelo eixo em que o veio corre: `madeira` em x, `poste` em y, `tora` em z.
+ */
+const STUFF = { pano: 1, la: 2, pele: 3, pelo: 4, couro: 5, pena: 6, palha: 7, cabelo: 8, madeira: 9, poste: 10, tora: 11, barro: 12, folha: 13, fruta: 14, pedra: 15 } as const;
 export type Stuff = keyof typeof STUFF;
 type Range = { start: number; count: number };
 /** Um pedaço do desenho: feito na hora ou, se demora, em fatias. */

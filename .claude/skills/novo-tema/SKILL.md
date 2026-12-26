@@ -34,6 +34,7 @@ Guarde o de antes no campo de volta, para a chave de URL mostrar antes e depois 
 | `tests/flora.ts` | cada árvore monta e cabe no orçamento; nenhum par de temas com mais de 40% da mata nas mesmas formas (`MAX_SHARED`); todo tema com 15% de formas próprias (`MIN_OWN`, ou `OWN_PENDING` com o motivo) |
 | `tests/aves.ts` | todo tema tem o bando de arribação e as aves do lugar, sem dois temas com o mesmo par |
 | `tests/luzes.ts` | a luz de rua monta, fica de pé, acende e cabe em 180 triângulos |
+| `tests/street-things.ts` | a feira do passeio na rua: ao menos quatro mercadorias do lugar em `details.wares`, e cada enfeite com forma de perto no lugar e no teto |
 | `tests/details.ts` | os detalhes vivos crescem por camada sem mexer no que já estava |
 | `tests/themes.ts`, `tests/eggs.ts`, `tests/hud-text.ts` | catálogo, ids antigos, gatilhos dos segredos e a pista de cada um no Almanaque |
 

@@ -256,6 +256,7 @@ export const oriental: Theme = {
       { kit: 'barris', where: 'margem', tier: 2, weight: 0.4, colors: ['#e8dfc8', '#d8cfb4'] },
     ],
     stalls: ['#b8322a', '#2f4f7a'],
+    wares: ['nabo', 'caqui', 'peixe', 'louca', 'cebola'],
     farmer: 0.5,
     scarecrow: { chance: 0.35, colors: ['#3f5f8a', '#8a6a4a', '#b8452f'] },
     herd: { chance: 0.25, size: [2, 3], shepherd: 0.5 },
