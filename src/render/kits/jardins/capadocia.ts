@@ -34,7 +34,7 @@ export const capadocia: Jardim = {
     ['bush', -0.335, 0.16, 0.6, '#8a9a62'], ['bush', 0.34, 0.14, 0.55, '#8a9a62'],
     ['flower', -0.245, 0.215, 0.85, '#d8432e'], ['flower', 0.24, 0.225, 0.85, '#f4d35a'], ['flower', 0.25, -0.1, 0.8, '#f6f1e4'],
   ],
-  gente: [['folk:watch', -0.105, -0.155, -1.2], ['folk:watch', 0.222, 0.1, 2.8]],
+  gente: [['folk:plain', -0.105, -0.155, -1.2], ['folk:plain', 0.222, 0.1, 2.8]],
   kit: (o) => {
     const { P, far } = o;
     const seg = far ? 4 : 7;

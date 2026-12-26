@@ -65,7 +65,7 @@ export const brasil: Jardim = {
     ['flower', -0.15, 0.27, 0.8, '#f2c12e'], ['flower', 0.15, 0.28, 0.8, '#ffffff'], ['flower', 0.27, 0.225, 0.8, '#c58ad0'],
   ],
   peixes: { x: 0, z: 0.085, r: 0.055, cores: ['#f2902a', '#e8c23a', '#c9512b'] },
-  gente: [['folk:watch', -0.2, 0.055, 1.6]],
+  gente: [['folk:plain', -0.2, 0.055, 1.6]],
   kit: (o) => {
     const { P, far } = o;
     const HX = 0, HZ = -0.252, W = 0.29, D = 0.105, F = HZ + D / 2, piso = 0.056, H = 0.094, ye = piso + H;

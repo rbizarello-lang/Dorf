@@ -23,7 +23,7 @@ export const oriente: Jardim = {
   ],
   peixes: { x: -0.03, z: 0.045, r: 0.06, cores: ['#f2652a', '#fdf4e6', '#f0a02c', '#e8472b'] },
   fogo: [[-0.02, 0.034, -0.142, 0.2]],
-  gente: [['folk:watch', -0.07, -0.128, 0.2]],
+  gente: [['folk:plain', -0.07, -0.128, 0.2]],
   kit: (o) => {
     const { P, far } = o;
     // A casa: piso erguido sobre esteios, varanda na frente, os painéis de papel e o telhado de telha cinza com empena.

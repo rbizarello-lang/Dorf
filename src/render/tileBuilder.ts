@@ -1684,8 +1684,8 @@ class PaddyBuf {
       this.bed.push(C[v * 3], C[v * 3 + 1], C[v * 3 + 2], S[v * 4]);
     }
   }
-  /** Leque de um polígono plano em `y`; `depth` é a coluna d'água que o material enxerga (a absorção e a espuma da beira dependem dela). */
-  fan(poly: V2[], y: number, bed: THREE.Color, depth: number) {
+  /** Leque de um polígono plano em `y`; `depth` é a coluna d'água que o material enxerga (a absorção e a espuma da beira dependem dela). `pond`: tanque de jardim, marcado com 2 a mais no vermelho do leito (nele o material da água reflete menos as luzes). */
+  fan(poly: V2[], y: number, bed: THREE.Color, depth: number, pond = false) {
     if (poly.length < 3) return;
     const cx = poly.reduce((s, q) => s + q[0], 0) / poly.length, cz = poly.reduce((s, q) => s + q[1], 0) / poly.length;
     for (let k = 0; k < poly.length; k++) {
@@ -1695,7 +1695,7 @@ class PaddyBuf {
       for (const v of cross > 0 ? [[cx, cz], b, a] : [[cx, cz], a, b]) {
         this.pos.push(v[0], y, v[1]);
         this.flow.push(0, 0);
-        this.bed.push(bed.r, bed.g, bed.b, depth);
+        this.bed.push(bed.r + (pond ? 2 : 0), bed.g, bed.b, depth);
       }
     }
   }
@@ -7276,7 +7276,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       chimneys.push(px, gardenY + y * gardenS, pz, 0, 0);
     }
     pond = (wb?.pos.length ?? 0) + pad.pos.length;
-    for (const a of garden.agua) pad.fan(a.poly.map(([x, z]) => onTile(x, z)), gardenY + a.y * gardenS, tc(a.fundo), a.fundura);
+    for (const a of garden.agua) pad.fan(a.poly.map(([x, z]) => onTile(x, z)), gardenY + a.y * gardenS, tc(a.fundo), a.fundura, true);
   }
   return {
     hill,

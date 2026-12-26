@@ -28,7 +28,7 @@ export const egito: Jardim = {
     ['reed', -0.214, 0.075, 0.55, '#ffffff'], ['reed', -0.11, 0.12, 0.52, '#ffffff'], ['reed', 0.214, 0.072, 0.55, '#ffffff'], ['reed', 0.112, 0.112, 0.48, '#ffffff'],
   ],
   peixes: { x: 0, z: -0.012, r: 0.062, cores: ['#c9d4da', '#ee8a3a', '#aebfc8', '#f2a44c', '#dfe6e8'] },
-  gente: [['folk:watch', -0.105, -0.122, -1.4], ['folk:watch', 0.232, 0.052, 3.1]],
+  gente: [['folk:plain', -0.105, -0.122, -1.4], ['folk:plain', 0.232, 0.052, 3.1]],
   kit: (o) => {
     const { P, far } = o;
     const anel = (hw: number, hd: number, y: number, z = HZ): V3[] => [[hw, y, z - hd], [hw, y, z + hd], [-hw, y, z + hd], [-hw, y, z - hd]];

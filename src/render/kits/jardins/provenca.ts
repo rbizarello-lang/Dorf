@@ -19,7 +19,7 @@ export const provenca: Jardim = {
     ['tree:cypress', -0.225, -0.285, 0.92, '#2f4a32'], ['tree:cypress', 0.215, -0.29, 0.82, '#38553a'], ['tree:cypress', 0.27, -0.255, 0.62, '#2a4430'],
     ['tree:plane', -0.335, -0.11, 0.66, '#86a04c'], ['tree:oldolive', 0.345, -0.13, 0.66, '#97a27a'], ['tree:aleppo', -0.05, -0.38, 0.55, '#6f8a48'],
   ],
-  gente: [['folk:watch', -0.07, 0.125, 2.75], ['folk:watch', 0.285, 0.045, -1.9]],
+  gente: [['folk:plain', -0.07, 0.125, 2.75], ['folk:plain', 0.285, 0.045, -1.9]],
   kit: (o) => {
     const { P, far } = o;
     // --- A bastide: soco, três fiadas de vãos, cunhais e a porta em arco.

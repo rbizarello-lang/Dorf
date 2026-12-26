@@ -29,7 +29,7 @@ export const alpes: Jardim = {
     ['tree:larch', -0.31, -0.22, 0.85, '#7fa052'], ['tree:spire', -0.17, -0.345, 0.55, '#315c40'], ['tree:larch', 0.17, -0.345, 0.65, '#8cab5a'],
     ['tree:apple', 0.325, -0.17, 0.9, '#6f9a4a'],
   ],
-  gente: [['folk:watch', 0.004, 0.215, 3.14]],
+  gente: [['folk:plain', 0.004, 0.215, 3.14]],
   kit: (o) => {
     const { P, far } = o;
     // --- O chalé, de empena para a frente.

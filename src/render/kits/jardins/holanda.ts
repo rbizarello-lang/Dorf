@@ -20,7 +20,7 @@ export const holanda: Jardim = {
     ['tree:pollard', 0.35, 0.09, 0.6, '#8fa878'], ['tree:alder', -0.14, -0.375, 0.6, '#3a7a4e'], ['tree:alder', 0.05, -0.385, 0.55, '#2f6e48'],
     ['lily', -0.07, 0.125, 0.5, '#5f8a42', 0.002], ['lily', 0.072, -0.052, 0.45, '#6a9448', 0.002],
   ],
-  gente: [['folk:watch', -0.148, 0.19, 2.4], ['folk:watch', 0.146, 0.205, -2.5]],
+  gente: [['folk:plain', -0.148, 0.19, 2.4], ['folk:plain', 0.146, 0.205, -2.5]],
   kit: (o) => {
     const { P, far } = o;
     // --- A casa: soco de pedra, dois andares de cinco vãos, cunhais alternados e cornija.
