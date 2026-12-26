@@ -501,3 +501,17 @@ Sobra anotada desde a leva 24: no Relevo e na Terra, a encosta forte mostrava ch
 Conferido por software (WebGL2), antes e depois: os nove temas no Relevo (Holanda no Ultra com a Maquete, Provença na hora dourada, Capadócia à noite, os outros de dia na Alta), mais duas partidas de Relevo, e a Terra contínua na Capadócia e na Provença. Teste novo em `tests/fluidroute.ts`. Falta a RTX 3060. Prancha: `relevo-encostas.jpg`.
 
 **Sobras:** divisa vertical reta entre setores de terreno diferente numa encosta única (Alpes, terceira linha da prancha); facetas nas falésias de prado e vila, que são parede de propósito. A mudança tem um custo: os paredões da Capadócia, que liam como degraus de tufo por causa das facetas, ficaram lisos e um pouco mais cinzentos; as faixas de rocha por altura continuam, suaves.
+
+# Leva 28: a divisa entre dois terrenos na encosta do Relevo (26/12/2026)
+
+Sobra da leva 27: na encosta forte do Relevo e da Terra, dois terrenos vizinhos se cortavam numa reta (mata contra vila, nos Alpes).
+
+- **Causa.** O campo contínuo só reparte os terrenos no chão pouco inclinado. Na encosta valiam de novo o peso e a cor do vértice, que são os da borda de cada peça, e as saias de duas peças se encontram numa reta.
+- **Agora.** Na encosta forte a cor puxa 85% para a média do mapa do chão, num ponto empurrado pelo ruído do mundo, e o desenho do terreno segue o campo. A rocha leva a mesma cor. A lavoura entra já na encosta suave, porque duas culturas se cortavam ali no chão nu.
+- Estrada, trilho e areia ficam de fora: a média apagava a via na encosta.
+- A peça da pilha fica de fora (`U.land` em 0): na primeira versão ela lia o chão de outra peça e saía com manchas.
+- `?arte=base` volta à divisa reta. Custo: duas leituras de textura por pixel, só na encosta do Relevo e da Terra. Nenhum triângulo nem draw call a mais. O chão dos outros modos é outro material e não muda.
+
+Conferido por software (WebGL2), antes e depois: os nove temas no Relevo (Holanda e Alpes à noite no Ultra com a Maquete), a Terra nos Alpes e a beira d'água da Holanda e do Egito. É só shader, sem teste em Node. Falta a RTX 3060. Prancha: `relevo-divisas.jpg`.
+
+**Sobras:** na Capadócia a divisa entre duas lavouras ainda se adivinha, fraca, porque o talhão acaba onde a peça acaba; manchas escuras chapadas na encosta de mata, já antigas.

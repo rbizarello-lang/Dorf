@@ -1498,6 +1498,9 @@ const GUST_FINE = 0.057;
  */
 const LAND_LOD = 2.1;
 const LAND_SOFT = 0.2;
+/** Encosta forte do campo contínuo: o y da normal onde a cor começa a puxar para a média do mapa (e onde já puxou toda) e o mip dela. */
+const SLOPE_BLEND = [0.72, 0.9] as const;
+const SLOPE_LOD = 2.3;
 /** Deslocamento do ponto lido (unidades do mundo) e escala do ruído que o move. */
 const LAND_WARP = 1.5;
 const LAND_WARP_SCALE = 6;
@@ -1653,6 +1656,26 @@ export function makeGroundMaterial(land = false) {
     const moved = abs(lField.sub(own)).dot(vec4(0.5)).min(1);
     const tone = clamp(vcol.div(max(landMix(own), vec3(0.01))), vec3(0.88), vec3(1.12));
     landed = mix(vcol, landMix(lField).mul(tone), smoothstep(0, 0.3, moved).mul(smoothstep(0.35, 0.9, sum0)).mul(lK));
+    // Na encosta forte o campo não reparte nada, e a cor de cada saia acabava numa reta contra a da saia ao lado (mata contra vila). Ali a cor
+    // puxa para a média do mapa do chão, lida num ponto empurrado pelo ruído do mundo: a divisa vira passagem ondulada. A pilha (`U.land` em 0) fica
+    // de fora: ela não está no mapa e leria o chão de outra peça.
+    if (arteBuild.compiled) {
+      // A lavoura entra já na encosta suave: as plantas não descem por ela, e no chão nu as cores de duas culturas se cortavam em reta.
+      const hem = own.z.mul(smoothstep(0.98, 0.92, flatY));
+      // O piso da estrada e a areia (peso perto de zero) ficam com a cor deles: a média apagava a via na encosta.
+      const flank = U.land.mul(lHave).mul(smoothstep(0.03, 0.15, sum0)).mul(max(hem, smoothstep(SLOPE_BLEND[1], SLOPE_BLEND[0], flatY)));
+      sp = mix(sp, lField.mul(min(sum0, 1)), flank);
+      const own1 = landed;
+      landed = Fn(() => {
+        const rgb = own1.toVar();
+        If(flank.greaterThan(0), () => {
+          const at = landUV(p.add(vec2(lCn.r, lCn.b).sub(0.5).mul(0.9)));
+          const mean = texture(groundMap.texture, at).level(float(SLOPE_LOD)).rgb.div(max(texture(groundMap.coverTexture, at).level(float(SLOPE_LOD)).r, 0.05));
+          rgb.assign(mix(rgb, mean, flank.mul(0.85)));
+        });
+        return rgb;
+      })();
+    }
   }
   if (!land) {
     // Encostas no Clássico e nos outros modos: normal suave do mapa de alturas, só no topo, sem inclinação forte (os paredões dos platôs ficam com a normal do triângulo).
@@ -2116,7 +2139,7 @@ export function makeGroundMaterial(land = false) {
   }, float(1));
   const rockK = smoothstep(0.28, 0.45, lean.add(grain.sub(0.5).mul(0.08))).mul(smoothstep(0.35, 0.55, nG.y)).mul(U.rock);
   // A rocha leva um tanto da cor do vértice (o pé da encosta é terra escura): nada de cinza chapado ao lado do verde.
-  const rockCol = mix(U.rockColor, vcol.mul(1.15), 0.4).mul(rockTone);
+  const rockCol = mix(U.rockColor, (land && arteBuild.compiled ? landed : vcol).mul(1.15), 0.4).mul(rockTone);
   // --- Falésia (a parede da beira em corte de maquete, marcada pelos pesos: `CLIFF` no `tileBuilder`). Tudo pelo mundo, então a
   // emenda entre peças não aparece. Só a parede paga o ramo; as leituras do ruído vão com o nível explícito (fluxo não uniforme).
   const isWall = sp0.x.add(sp0.w).greaterThan(1.5);
