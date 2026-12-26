@@ -389,6 +389,10 @@ export interface BuildOpts {
   /** Centro no tabuleiro e giro lógico, para semear nas faixas mundiais. Na pilha vale a orientação da peça. */
   fieldPose?: { x: number; z: number; turn: number; stage?: number; inverse?: (x: number, z: number) => readonly [number, number] };
   bandMargins?: number;
+  /** A semente que decide a cultura da lavoura, quando a peça toma a do campo a que se une (`core/cropKin.ts`). Sem isto, a da peça. */
+  cropSeed?: number;
+  /** Só de dentro do `buildTile` (troca de cultura): recebe o gerador da peça no fim da lavoura, e a montagem para ali, sem devolver nada. */
+  afterCrops?: (rng: () => number) => void;
   /** Encostas (`core/hills.ts`): o perfil da peça nesta casa e giro, com as vizinhas assentadas. Sem isto o chão é plano, como sempre. */
   hill?: HillProfile;
   /**
@@ -1000,9 +1004,12 @@ function polyEdgeDist(x: number, z: number, pts: V2[]) {
  * estrada), não da fatia do hexágono; o chão da lavoura toma a cor da cultura. 'base' (`?lavoura=base`) volta ao desenho de
  * antes: 3 a 5 parcelas soltas sobre terra nua por setor, para capturas antes e depois com o mesmo build.
  * Só aparência (gerador à parte, `seed ^ LAV_SEED`).
+ *
+ * A peça toma a cultura do campo a que se une (`core/cropKin.ts`, pedido do Roger em 26/12/2026): `BuildOpts.cropSeed` é a semente que
+ * decide a cultura, e só ela; o resto da peça segue a semente da peça. 'sorteada' (`?lavoura=sorteada`) volta à cultura de cada peça.
  */
-export type Lavoura = 'campo' | 'base';
-export const LAVOURAS: readonly Lavoura[] = ['base'];
+export type Lavoura = 'campo' | 'base' | 'sorteada';
+export const LAVOURAS: readonly Lavoura[] = ['base', 'sorteada'];
 let LAVOURA: Lavoura = 'campo';
 /**
  * Chão da lavoura contínuo: no campo grande a célula simples não desenha o próprio remendo, fica o chão do setor (já na cor da
@@ -1010,8 +1017,12 @@ let LAVOURA: Lavoura = 'campo';
  * escuros de beira reta, e a ponta dele sobrava como um triângulo solto na beira do rio. `?arte=base` volta às células desenhadas.
  */
 export const CHAO_CAMPO = { continuo: true };
+/** A peça toma a cultura das vizinhas? */
+export const joinsCrops = () => LAVOURA === 'campo' && !SORTEADA;
+let SORTEADA = false;
 export function setLavoura(v: Lavoura) {
-  LAVOURA = v;
+  SORTEADA = v === 'sorteada';
+  LAVOURA = SORTEADA ? 'campo' : v;
 }
 /**
  * Arrozal polido (dezembro de 2026, thread "Polir a plantação do Oriente"): nas curvas de nível a lâmina d'água sobe com o chão das
@@ -1999,7 +2010,11 @@ function shoreFrom(field: { e: (x: number, z: number) => number }, x: number, z:
 }
 
 export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts: BuildOpts): TileBuild {
-  const rng = mulberry32(seed);
+  // Trocou de cultura: a peça com a própria cultura corre até o fim da lavoura, só para dizer onde o gerador dela pararia.
+  let ownCrops: (() => number) | undefined;
+  if (opts.cropSeed !== undefined && edges.includes(T.Field) && tileCrop(theme, opts.cropSeed) !== tileCrop(theme, seed))
+    buildTile(edges, seed, theme, { ...opts, cropSeed: undefined, afterCrops: (r) => (ownCrops = r) });
+  let rng = mulberry32(seed);
   const frng = mulberry32((seed ^ FOREST_SEED) >>> 0);
   const detail = opts.detail;
   const g = SCRATCH.reset();
@@ -2014,12 +2029,14 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // Campo grande: o chão da lavoura deixa de ser terra nua e toma a cor da cultura da peça (a mesma que `lavouraCells` sorteia
   // primeiro); na tulipa e no bulbo, pouco, para as faixas de cor não sumirem.
   // Lavoura mista (`pieceBand`): a peça que não sorteia a cultura das faixas planta as outras culturas, e o chão não desenha o canteiro.
-  const tulips = pieceBand(theme, seed);
+  const cropSeed = opts.cropSeed ?? seed;
+  const tulips = pieceBand(theme, cropSeed);
   const offBand = !tulips && !!bandCrop(theme);
-  const fieldCrops = cropsAt(theme, seed);
+  // Com a cultura herdada a escolha já veio feita: a lista de uma só gasta o mesmo sorteio, e o contorno das células não muda.
+  const fieldCrops = cropSeed === seed ? cropsAt(theme, seed) : [tileCrop(theme, cropSeed)];
   const lavGround = (() => {
     if (LAVOURA !== 'campo') return null;
-    const c = tileCrop(theme, seed);
+    const c = tileCrop(theme, cropSeed);
     // Arroz maduro em colheita (Theme.terraces.paddy.racks): o chão é lama de restolho, não a areia dourada da cor da cultura.
     if (!ARROZAL_BASE && c.dry && theme.terraces?.paddy?.racks) return shade(tc(c.soil).clone().lerp(tc(c.colors[0]), 0.3).lerp(tc(theme.side), 0.3), 0.84);
     return tc(c.soil).clone().lerp(tc(c.colors[0]), c.style === 'tulip' || c.style === 'bulb' || c.style === 'lavender' ? 0.15 : 0.5);
@@ -2332,7 +2349,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // com as fileiras na mesma direção (`lavDir`).
   const lavCells = LAVOURA === 'campo' && edges.includes(T.Field) ? lavouraCells(edges, seed, fieldCrops, [...road.paths, ...water.paths], (x, z) => !!field && field.e(x, z) - (shape.lake ? BANK_EXTRA : 0) < 0.03) : null;
   // Arrozal em patamares (`Theme.paddyFields.steps`): onde a encosta é forte, o campo alagado é recortado em curvas de nível.
-  const stepC = opts.steps && hill && lavCells && riceField(theme, { edges, seed }) ? theme.paddyFields!.steps : undefined;
+  const stepC = opts.steps && hill && lavCells && riceField(theme, { edges, seed: cropSeed }) ? theme.paddyFields!.steps : undefined;
   const slopeAt = (x: number, z: number) => {
     const e = 0.05;
     return Math.hypot(hill!.at(x + e, z, true) - hill!.at(x - e, z, true), hill!.at(x, z + e, true) - hill!.at(x, z - e, true)) / (2 * e);
@@ -3684,14 +3701,17 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const rowAcross: readonly [number, number] | undefined = theme.fieldRows && lavCells ? [-Math.sin(lavDir), Math.cos(lavDir)] : undefined;
   // Um varal de secagem por peça de arroz maduro no campo grande (`paddyFields.life`): mais que isso lia como cerca entre canteiros.
   let racksLeft = 1;
+  // A peça que tomou outra cultura planta com um gerador à parte e depois segue do ponto em que a sua deixaria o da peça (`ownCrops`): cada
+  // cultura gasta outro tanto dos sorteios, e as casas, as árvores e as flores têm de ficar onde estavam na mão.
+  const plantRng = ownCrops ? mulberry32((seed ^ 0x3c6ef3) >>> 0) : rng;
   for (let i = 0; i < 6; i++) {
     if (edges[i] !== T.Field || tulips) continue;
-    const crop0: CropKind = weighted(rng, cropKinds);
+    const crop0: CropKind = weighted(plantRng, cropKinds);
     abaCrops[i] = crop0;
     const isLush = lush.has(i);
     const plots: V2[] = [];
     const cells = lavCells?.[i];
-    const want = cells ? cells.length : randInt(rng, 3, 5);
+    const want = cells ? cells.length : randInt(plantRng, 3, 5);
     for (let k = 0, tries = 0; k < want && tries < want * 5; tries++) {
       const cell = cells?.[k];
       const crop = cell ? cell.crop : crop0;
@@ -3706,20 +3726,20 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         p = [cell.pts.reduce((a, q) => a + q[0], 0) / cell.pts.length, cell.pts.reduce((a, q) => a + q[1], 0) / cell.pts.length];
         rad = Math.max(...cell.pts.map(([x, z]) => Math.hypot(x - p![0], z - p![1])));
       } else {
-        p = samplePoint(rng, i, 0.04, 0.03);
-        rad = randRange(rng, 0.15, 0.22);
+        p = samplePoint(plantRng, i, 0.04, 0.03);
+        rad = randRange(plantRng, 0.15, 0.22);
         if (!p || clear(p[0], p[1]) < rad * 1.1) continue;
         if (plots.some(([x, z]) => (x - p![0]) ** 2 + (z - p![1]) ** 2 < 0.2 * 0.2)) continue;
         if (!free(p[0], p[1], 0.05)) continue;
       }
       plots.push(p);
       k++;
-      const sides = cell ? cell.pts.length : randInt(rng, 4, 6);
-      const rot0 = cell ? 0 : rng() * Math.PI * 2;
+      const sides = cell ? cell.pts.length : randInt(plantRng, 4, 6);
+      const rot0 = cell ? 0 : plantRng() * Math.PI * 2;
       const pts: V2[] = cell ? cell.pts : [];
       for (let j = 0; j < (cell ? 0 : sides); j++) {
-        const a = rot0 + (j / sides) * Math.PI * 2 + (rng() - 0.5) * 0.5;
-        const rr = rad * randRange(rng, 0.8, 1.1);
+        const a = rot0 + (j / sides) * Math.PI * 2 + (plantRng() - 0.5) * 0.5;
+        const rr = rad * randRange(plantRng, 0.8, 1.1);
         let x = p[0] + Math.cos(a) * rr;
         let z = p[1] + Math.sin(a) * rr;
         for (let e = 0; e < 6; e++) {
@@ -3749,7 +3769,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const hTop = glaze ? 0.0013 : 0;
       // De longe a parcela precisa "ler" como a cultura: a terra puxa a cor da planta.
       const tintAmt = crop.style === 'rice' ? 0.2 : crop.style === 'tulip' || crop.style === 'bulb' || crop.style === 'lavender' ? 0.1 : 0.42;
-      const sc0 = vary(rng, soil.clone().lerp(tc(crop.colors[0]), tintAmt), 0.08);
+      const sc0 = vary(plantRng, soil.clone().lerp(tc(crop.colors[0]), tintAmt), 0.08);
       // Arrozal alagado: a água é a lâmina dos patamares, então o chão em volta é terra (e não a cor da água). Polido: a beira da
       // parcela em volta dos patamares é capim pisado (como o topo das taipas), não um calçamento cinza.
       const sc = iceCell ? tc(theme.iceFields!.milk) : flooded ? (ARROZAL_BASE ? paddyEarth(theme, crop) : shade(tc(theme.ground[T.Grass]).clone().lerp(tc(theme.side), 0.32), 0.97)) : sc0;
@@ -3939,9 +3959,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const wetRice = paddy && !!cell && crop.style === 'rice' && !crop.dry;
       const open = wetRice ? PADDY_OPEN : 1;
       const gap = L.rowGap * dens * spread * open, step = L.step * dens * spread * open;
-      const dir = cell ? lavDir : rng() * Math.PI;
+      const dir = cell ? lavDir : plantRng() * Math.PI;
       const ux = Math.cos(dir), uz = Math.sin(dir);
-      const base = tc(pick(rng, crop.colors));
+      const base = tc(pick(plantRng, crop.colors));
       // Vida no arrozal do campo grande (Theme.paddyFields.life), por um gerador à parte (o rng da peça não muda): no alagado, quem
       // planta curvado e a garça parada na água; no maduro, o varal de secagem (hazakake) e quem colhe ao lado. O varal reserva o
       // chão antes das plantas, que abrem espaço para ele.
@@ -3984,14 +4004,14 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       for (let o = -rad; o <= rad; o += gap, row++) {
         const rowCol = L.rowColor ? tc(crop.colors[(row + k) % crop.colors.length]) : null;
         for (let t = -rad + ((row % 2) * step) / 2; t <= rad; t += step) {
-          const x = cx + ux * t - uz * o + (rng() - 0.5) * step * 0.25;
-          const z = cz + uz * t + ux * o + (rng() - 0.5) * step * 0.25;
+          const x = cx + ux * t - uz * o + (plantRng() - 0.5) * step * 0.25;
+          const z = cz + uz * t + ux * o + (plantRng() - 0.5) * step * 0.25;
           if (!insidePoly(x, z, inner) || !free(x, z, 0)) continue; // não planta dentro de construções
           if (cell && clear(x, z) < 0.02) continue; // a célula do campo encosta no rio e na estrada: a planta não entra neles
           // Dentro do polígono antigo (86%) os sorteios saem do rng da peça, na mesma ordem de
           // antes: cultura e cor das parcelas não mudam. Só a faixa nova de borda usa o derivado.
           const hedge = crop.style === 'tea' || crop.style === 'vineyard' || crop.style === 'lavender';
-          const R = insidePoly(x, z, old) ? rng : pr;
+          const R = insidePoly(x, z, old) ? plantRng : pr;
           // Perto da borda da parcela as plantas diminuem e rareiam (degradê até o prado).
           const edgeT = smooth(0, 0.08, cell ? polyEdgeDistOut(x, z, pts, cell.out) : polyEdgeDist(x, z, pts));
           const s0 = randRange(R, L.scale[0], L.scale[1]) * (wetRice ? PADDY_SEEDLING : 1);
@@ -4125,6 +4145,12 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       }
     }
   }
+
+  if (opts.afterCrops) {
+    opts.afterCrops(rng);
+    return undefined as never;
+  }
+  rng = ownCrops ?? rng;
 
   // --- Relevo decorativo (Theme.relief): uma serra ou um morro na peça, por um gerador à parte (semente da
   // peça). Entra antes das árvores e das casas, que desviam dele (reserved). Só ocupa setores de prado, mata,

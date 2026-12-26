@@ -56,8 +56,8 @@ export function blessingRule(id: BlessingId, theme: Theme, rules: CardRules) {
 /** Uma carta já escolhida, para a linha da era no placar. */
 export const blessingCard = (id: BlessingId, theme: Theme, rules: CardRules) => ({ icon: ICON[id], name: blessingName(id, theme), rule: blessingRule(id, theme, rules) });
 
-/** O diálogo com as duas cartas (teclas 1 e 2). `level` diz o que trouxe a vila até aqui e o que ela ganhou (`levelText`, já em HTML). */
-export function choiceHtml(offer: readonly [BlessingId, BlessingId], eraName: string, theme: Theme, rules: CardRules, level: string) {
+/** O diálogo com as duas cartas (teclas 1 e 2). `level` diz o que trouxe a vila até aqui e o que ela ganhou (`levelText`), e `photo` é o cartão-postal da virada, os dois já em HTML. */
+export function choiceHtml(offer: readonly [BlessingId, BlessingId], eraName: string, theme: Theme, rules: CardRules, level: string, photo = '') {
   const card = (id: BlessingId, i: number) => `<button class="blessing" type="button" data-act="bless" data-pick="${i}">
       <span class="blessing-icon" aria-hidden="true">${ICON[id]}</span>
       <strong>${esc(blessingName(id, theme))}</strong>
@@ -67,5 +67,5 @@ export function choiceHtml(offer: readonly [BlessingId, BlessingId], eraName: st
   return `<h2>${esc(eraName)}</h2>
     <p class="level">${level}</p>
     <p class="muted">Escolha uma carta para esta era. Ela vale até o fim da partida.</p>
-    <div class="blessings">${offer.map(card).join('')}</div>`;
+    <div class="blessings">${offer.map(card).join('')}</div>${photo}`;
 }

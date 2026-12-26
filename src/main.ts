@@ -47,6 +47,7 @@ import { cleanFieldbook, marcosGot, marcosOf, rewardsFor, type Fieldbook } from 
 import { EMBLEM_NAME, EMBLEM_SVG, FRAME_PALETTE, frameColors } from './ui/frames';
 import type { PhotoFrameSpec } from './ui/photoFrame';
 import { Capture, download } from './ui/capture';
+import { LevelMoment, type LevelInfo } from './ui/levelMoment';
 import { quadroFinish, quadroForTheme, quadroPng } from './ui/quadroFim';
 import { plural, pluralWord } from './ui/plural';
 import { Hud } from './ui/hud';
@@ -128,7 +129,7 @@ function visitBloom(enter: boolean) {
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#bench=grande`, `#benchlevel=ultra`, `#benchtiles=300`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo', 'grande'], benchlevel: ['low', 'medium', 'high', 'ultra'], benchtiles: ['45', '60', '300', '1000'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], chao: ['egito-base'], vilachao: ['base'], campo: ['base'], ciclo: ['0', '20', '60'], grade: ['base'], vazio: ['base'], barranco: ['base'], luar: ['base'], cintilo: ['base'], marco: ['brasil-base'], clareira: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], miolo: ['base'], realce: ['0'], pouso: ['base', 'curto'], fachada: ['base'], vidro: ['base'], serra: ['base'], falesia: ['base'], nuvens: ['base'], noite: ['base'], poente: ['base'], paleta: ['base'], bichos: ['base'], neve: ['base'], tom: ['base'], vida: ['base', 'leva1', 'leva2', 'leva3', 'leva4'], pilha: ['base'], quina: ['base'], tinta: ['base'], taau: ['0'], longe: ['base'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], celular: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar', 'plano'], gelo: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], fusao: ['0', '1'], vento: ['0', '1'], arte: ['', 'base', '1', 'tudo', 'pintor', 'traco', '1,pintor', '1,traco', 'pintor,traco', '1,pintor,traco'], foco: ['base'], brisa: ['0', '1'], cresce: ['0', '1'], ui: [...UI_MODES], quadro: ['', 'pintura'], amplia: ['fsr'] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo', 'grande'], benchlevel: ['low', 'medium', 'high', 'ultra'], benchtiles: ['45', '60', '300', '1000'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], chao: ['egito-base'], vilachao: ['base'], campo: ['base'], ciclo: ['0', '20', '60'], grade: ['base'], vazio: ['base'], barranco: ['base'], luar: ['base'], cintilo: ['base'], marco: ['brasil-base'], clareira: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], camadas: ['0', '1', '2', '3'], lavoura: ['base', 'sorteada'], momento: ['0'], quadra: ['base'], miolo: ['base'], realce: ['0'], pouso: ['base', 'curto'], fachada: ['base'], vidro: ['base'], serra: ['base'], falesia: ['base'], nuvens: ['base'], noite: ['base'], poente: ['base'], paleta: ['base'], bichos: ['base'], neve: ['base'], tom: ['base'], vida: ['base', 'leva1', 'leva2', 'leva3', 'leva4'], pilha: ['base'], quina: ['base'], tinta: ['base'], taau: ['0'], longe: ['base'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], celular: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar', 'plano'], gelo: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], fusao: ['0', '1'], vento: ['0', '1'], arte: ['', 'base', '1', 'tudo', 'pintor', 'traco', '1,pintor', '1,traco', 'pintor,traco', '1,pintor,traco'], foco: ['base'], brisa: ['0', '1'], cresce: ['0', '1'], ui: [...UI_MODES], quadro: ['', 'pintura'], amplia: ['fsr'] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
@@ -899,6 +900,8 @@ function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() 
   // A gravação vale para uma partida só (desfazer refaz a partida pelo replay).
   if (capture.take) capture.stopTake('A gravação terminou aqui: o vídeo não acompanha o desfazer nem uma partida nova.');
   clearTimeout(overTimer);
+  moment.cancel();
+  if (!undoing) dropShot();
   for (const t of synTimers.splice(0)) clearTimeout(t);
   game = g;
   sessionId = resumeId ?? newSessionId();
@@ -1051,6 +1054,7 @@ function undo() {
   const left = mode.undos - undone;
   if (left <= 0 || !moves.length || hud.modalOpen) return;
   const keep = moves.slice(0, -1);
+  moment.settle(true);
   // A partida é refeita pelo replay, e o `newGame` reenquadra a ilha: quem desfaz continua olhando para onde estava.
   const rig = world.rig;
   const cam = { goal: rig.goal.clone(), dist: rig.goalDist };
@@ -1190,8 +1194,9 @@ function place(q: number, r: number) {
   lastInput = performance.now();
   if (!game.current || ended || hud.modalOpen) return;
   // A escolha de era fica na mesa até a vila escolher: a próxima peça espera.
+  moment.settle();
   if (game.offers.length) {
-    showChoice();
+    if (!moment.busy && !hud.modalOpen) showChoice();
     return;
   }
   clearHints();
@@ -1223,6 +1228,8 @@ function place(q: number, r: number) {
   refreshTradeMarks();
   minimap.add(res.placed);
   capture.take?.event({ kind: 'place', q, r, rot });
+  const tour = res.eraUp !== null && momentOn && !special && !game.over && capture.stage === 'play' && !capture.take;
+  if (tour) startMoment(res.eraUp!);
   world.placeAnimated(res.placed);
   world.updateFrontier(game.board);
   world.follow(null);
@@ -1231,7 +1238,7 @@ function place(q: number, r: number) {
   hud.confirm.hidden = true;
   announce(res, fairConnected);
   // Na virada com cartas, o diálogo delas já conta o que mudou.
-  for (const m of milestones.next(milestoneState())) if (!m.key.startsWith('nivel:') || !game.rules.blessings) tutorial.mark(m.key, () => milestones.card(m.key, milestoneState()));
+  for (const m of milestones.next(milestoneState())) if (!m.key.startsWith('nivel:') || (!tour && !game.rules.blessings)) markCard(m.key);
   if (!special) {
     for (const k of progress.unlockLive(game.board, sessionId)) unlockedToast(k);
     const wonder = game.board.wonder;
@@ -1267,15 +1274,13 @@ function place(q: number, r: number) {
   const deliveries = res.deliveries.map((p) => `${HARBORS[p.id].name}: entrega concluída, mais ${p.reward} peças. `).join('');
   hud.say(`${deliveries}${res.points > 0 ? `Mais ${res.points} pontos. ` : ''}Total ${game.board.score.toLocaleString('pt-BR')}. ${game.rules.infinite ? '' : game.stack === 1 ? 'Última peça da pilha.' : `${game.stack} peças na pilha.`}`);
   persist();
-  if (res.eraUp !== null && game.offers.length && !game.over) {
-    scheduleChoice();
-  }
+  if (res.eraUp !== null && game.offers.length && !game.over && !tour) scheduleChoice();
   scheduleGameOver();
 }
 
 // As cartas da era e os avisos de coisa liberada (src/ui/rewards.ts).
 const { showChoice, scheduleChoice, chooseBlessing, specialRule, unlockedToast, monumentToast, specialsLine } = rewards({
-  hud, sfx, progress, eraName, shownTheme, refreshHud, persist,
+  hud, sfx, progress, eraName, shownTheme, refreshHud, persist, levelPhoto,
   get game() { return game; },
   get moves() { return moves; },
   get theme() { return theme; },
@@ -1395,17 +1400,15 @@ function refreshTradeMarks() {
   tradeMarks = routeMarks(game.board);
 }
 
-/** Duas lavouras se encostam na casa do fantasma: é a hora da dúvida se culturas diferentes combinam (dica `lavoura`). */
+/** Duas lavouras se encostam na casa do fantasma: é a hora de dizer que a peça toma a cultura do campo e que todas valem o mesmo (dica `lavoura`). */
 function askCrops(q: number, r: number) {
   if (tutorial.has('lavoura') || game.rules.riverTrade) return;
-  const edges = rotateEdges(game.current!.edges, game.rot);
-  for (let i = 0; i < 6; i++) {
-    const nb = edges[i] === T.Field ? game.board.get(q + DIRS[i][0], r + DIRS[i][1]) : undefined;
-    if (nb?.edges[opposite(i)] !== T.Field) continue;
-    const crops = [cropName(tileCrop(theme, game.current!.seed)), cropName(tileCrop(theme, nb.def.seed))] as const;
-    // No tema de uma cultura só (as tulipas da Holanda), a dúvida é a das cores.
-    if (crops[0] !== crops[1] || theme.crops.length === 1) return offerTip('lavoura', { crops });
-  }
+  const def = game.current!, edges = rotateEdges(def.edges, game.rot);
+  const joins = DIRS.some(([dq, dr], i) => edges[i] === T.Field && game.board.get(q + dq, r + dr)?.edges[opposite(i)] === T.Field);
+  if (!joins) return;
+  const crops = [cropName(tileCrop(theme, def.seed)), cropName(world.cropAt(def, { q, r, rot: game.rot }))] as const;
+  // No tema de uma cultura só (as tulipas da Holanda), a dúvida é a das cores.
+  if (crops[0] !== crops[1] || theme.crops.length === 1) offerTip('lavoura', { crops });
 }
 
 /** Prévia dos pontos na casa do fantasma. Só recalcula quando a casa ou o giro mudam. */
@@ -1558,6 +1561,7 @@ hud.modal.addEventListener('click', (e) => {
     }
     return;
   }
+  if (act === 'level-photo') return saveLevelPhoto();
   if (act === 'bless') {
     chooseBlessing(Number(btn?.dataset.pick));
     return;
@@ -1740,8 +1744,8 @@ const { gpuLabel, dynres } = quality;
 
 /** Foto, gravação e vídeo (src/ui/capture.ts): o estado da tela e a gravação em andamento. */
 /** A moldura da foto do tema à vista (painel e tinta do material dele), se o caderno já a liberou. */
-function photoFrame(): PhotoFrameSpec | null {
-  if (!earned().frames.has(theme.id)) return null;
+const photoFrame = () => (earned().frames.has(theme.id) ? frameSpec() : null);
+function frameSpec(): PhotoFrameSpec {
   const ui = shownTheme().ui, c = frameColors(ui);
   const score = game.board.score.toLocaleString('pt-BR');
   return { panel: c.panel, ink: c.ink, accent: FRAME_PALETTE[ui.frame]?.accent ?? ui.accent, title: theme.name, sub: `${mode.name} · ${score} ${pluralWord(game.board.score, 'ponto', 'pontos')}`, emblem: EMBLEM_SVG[ui.emblem], font: getComputedStyle(document.body).fontFamily || 'sans-serif' };
@@ -1799,6 +1803,62 @@ const capture = new Capture({
   refreshHud,
   photoFrame,
   phone,
+});
+
+// A virada de nível da vila (src/ui/levelMoment.ts): o passeio da câmera e a foto. `?momento=0` (ou `#momento=0`) volta à onda sozinha.
+const momentOn = params.get('momento') !== '0';
+/** A foto da última virada: o nível dela, o endereço da imagem e o arquivo. */
+let shot: { era: number; url: string; blob: Blob; name: string } | null = null;
+function startMoment(era: number) {
+  dropShot();
+  moment.begin(levelInfo(era));
+}
+function dropShot() {
+  if (shot) URL.revokeObjectURL(shot.url);
+  shot = null;
+}
+function levelInfo(era: number): LevelInfo {
+  return {
+    title: `Nível ${era + 1} de ${game.rules.eraScores.length} · ${eraName(era)}`,
+    sub: `${plural(game.placedCount, 'peça encaixada', 'peças encaixadas')} · ${plural(game.board.score, 'ponto', 'pontos')}`,
+    village: game.board.list.filter((p) => p.edges.includes(T.Village)),
+  };
+}
+const moment = new LevelMoment({
+  canvas, world, hud,
+  frame: () => frameCamera(false),
+  clearHover: () => (hover = null),
+  updateGhost,
+  spec: (info) => ({ ...frameSpec(), title: info.title, sub: info.sub }),
+  blocked: () => capture.stage !== 'play' || capture.take !== null || isOver(),
+  done(photo) {
+    const era = game.board.era;
+    if (photo) {
+      shot = { era, url: URL.createObjectURL(photo), blob: photo, name: `retalhos-${theme.id}-nivel-${era + 1}-${game.seed}.jpg` };
+    }
+    // No modo foto, ou com um diálogo na frente, as cartas esperam a próxima jogada, que as abre.
+    if (game.offers.length) {
+      // Passeio pulado: as cartas esperam um instante, para o segundo toque de um duplo clique não escolher uma.
+      if (!hud.modalOpen && capture.stage === 'play') scheduleChoice(photo ? 0 : 350);
+    } else if (!isOver()) markCard(`nivel:${era}`);
+  },
+});
+/** O cartão-postal do nível, com o botão de guardar: entra nas cartas da era e no cartão do marco. */
+function levelPhoto(era: number) {
+  return shot?.era === era ? `<span class="postcard"><img src="${shot.url}" width="16" height="9" alt="Foto da ilha neste nível"><button type="button" class="secondary" data-act="level-photo">Guardar a foto</button></span>` : '';
+}
+function saveLevelPhoto() {
+  if (shot) download(shot.blob, shot.name);
+}
+/** Põe um cartão de marco na fila das dicas (`milestones.ts`); o do nível leva a foto. */
+function markCard(key: string) {
+  tutorial.mark(key, () => {
+    const m = milestones.card(key, milestoneState());
+    return m && { title: m.title, html: m.html + (key.startsWith('nivel:') ? levelPhoto(Number(key.slice(6))) : '') };
+  });
+}
+document.getElementById('tip')!.addEventListener('click', (e) => {
+  if ((e.target as HTMLElement).closest('[data-act="level-photo"]')) saveLevelPhoto();
 });
 
 function setHover(h: { q: number; r: number } | null) {
@@ -2115,7 +2175,7 @@ function step(now: number) {
   if (capture.stage === 'export') sfx.weather(null);
   // A foto e o vídeo desenham por conta própria.
   if (capture.stage === 'export' || capture.shooting) return;
-  tutorial.tick(hud.modalOpen || capture.stage !== 'play' || capture.take !== null || currentGuide() !== null);
+  tutorial.tick(hud.modalOpen || moment.busy || capture.stage !== 'play' || capture.take !== null || currentGuide() !== null);
   const c0 = performance.now();
   input.moveCamera(dt);
   noteManual(now);
@@ -2124,7 +2184,9 @@ function step(now: number) {
     scoutPending = false;
     world.scout(game.board);
   }
+  moment.step(realDt * timeScale);
   world.tick(dt);
+  moment.shoot();
   tintEdges?.(now);
   eggClock(now);
   if (world.passingWeather !== weatherShown()) syncWeatherBtn();
@@ -2489,6 +2551,7 @@ installDebugHooks({
   world,
   hud,
   capture,
+  moment,
   autoPlace,
   chooseBlessing,
   newGame,
