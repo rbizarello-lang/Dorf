@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { Fn, If, abs, atan, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, hash, length, luminance, max, min, mix, positionGeometry, select, smoothstep, step, texture, uniform, vec2, vec3 } from 'three/tsl';
 import type { HouseKind, TrimStyle } from '../themes/types';
+import { streetShaders } from './boardClarity';
 
 /**
  * O que só se vê a um palmo do olho, no passeio na rua (`street.ts`): pedrinhas, torrões e folhas no chão; tijolo, reboco, tábua e
@@ -44,7 +45,7 @@ export const plantNear = (key: string): number | undefined => (Object.hasOwn(NEA
 const ofKit = (none: number): N => (uniform(none) as N).onObjectUpdate(({ object }: { object: THREE.Mesh }) => object.geometry.userData.near ?? none);
 
 /** Fator de tamanho da planta: 1 no mapa, o de `NEAR_PLANT` na rua. */
-export const plantScale = (): N => mix(float(1), ofKit(1), STREET_REAL);
+export const plantScale = (): N => !streetShaders ? float(1) : mix(float(1), ofKit(1), STREET_REAL);
 
 // ---------------------------------------------------------------- chão
 
@@ -81,6 +82,7 @@ const leafAt = (p: N, size: number, dens: N, seed: number, px: N) => {
  * (estrada, beira de rio). `flat` = quanto a face olha para cima, `bare` = quanto da neve está fora.
  */
 export function groundNear(color: N, o: { p: N; sp: N; vcol: N; flat: N; bare: N; noise: THREE.Texture; sunDir: N; night: N }): N {
+  if (!streetShaders) return color;
   return Fn(() => {
     const c = vec3(color).toVar();
     If(STREET_REAL.greaterThan(0), () => {
@@ -134,6 +136,7 @@ const BOARD = { h: 0.0128, len: 0.12 };
  * aparência da parede clara e a da escura sai da cor da casa. `scale` = a escala do lote, na horizontal e na vertical.
  */
 export function wallNear(color: N, o: { tint: N; own: N; seed: N; scale: N; noise: THREE.Texture }): N {
+  if (!streetShaders) return color;
   const code = ofKit(0);
   return Fn(() => {
     const c = vec3(color).toVar();
@@ -205,7 +208,7 @@ export function wallNear(color: N, o: { tint: N; own: N; seed: N; scale: N; nois
 /** Quem anda (x, z) e até onde as figuras saem do lote do mapa para o de perto (`streetFigures.ts`); alcance 0 = nenhuma. */
 export const STREET_CUT = uniform(new THREE.Vector3());
 /** 1 no lote do mapa cuja forma de perto já está pronta (`userData.near`). */
-export const STREET_LENT: N = ofKit(0);
+export const STREET_LENT: N = streetShaders ? ofKit(0) : float(0);
 /** Quanto a perna comprida da rua segue o passo do mapa, e quanto o joelho dobra (rad). */
 export const STRIDE_NEAR = 0.72, KNEE = 0.95;
 
@@ -214,6 +217,7 @@ export const STRIDE_NEAR = 0.72, KNEE = 0.95;
  * nível da rua (`STUFF`, kits/figura.ts); no do mapa o ramo não roda.
  */
 export function figureNear(color: N, stuff: N, noise: THREE.Texture): N {
+  if (!streetShaders) return color;
   return Fn(() => {
     const c = vec3(color).toVar();
     const of = stuff.negate().add(0.5).floor().toVar();

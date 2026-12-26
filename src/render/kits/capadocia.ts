@@ -475,7 +475,11 @@ function rockTools(P: Prims, add: AddFn, tuff: Col, seg = 12) {
     const r0 = rAt(y0), t = Math.atan2(r0 - rAt(y0 + h), h), d = 0.004 + (w * w) / (8 * r0);
     // O plano fica na secante da curva: as quinas saem pouco e o meio entra pouco.
     const r = r0 + 0.001 - (w * w) / (16 * r0);
-    add(onFace(P.box(w, h, d).translate(0, 0, -d / 2).rotateX(-t), 0, r, y0, x, z), color);
+    // As costas são mais largas e mais altas que a frente: a beira some na rocha num chanfro, em vez de acabar num degrau.
+    const slab = P.box(w, h, d).translate(0, 0, -d / 2), at = slab.getAttribute('position');
+    for (let i = 0; i < at.count; i++) if (at.getZ(i) < -d / 2) at.setXY(i, at.getX(i) * (1 + (2.6 * d) / w), at.getY(i) + (at.getY(i) > h / 2 ? d * 1.6 : 0));
+    slab.computeVertexNormals();
+    add(onFace(slab.rotateX(-t), 0, r, y0, x, z), color);
     const front = (y: number) => r - (y - y0) * Math.tan(t);
     return { put: (g: THREE.BufferGeometry, dx: number, y: number, col: Col) => add(onFace(g.rotateX(-t), 0, front(y) + 0.0012, y, x + dx, z), col) };
   };

@@ -6,6 +6,7 @@ import * as THREE from 'three/webgpu';
 import { Figure } from '../src/render/kits/figura';
 import { setInstColor, Lib } from '../src/render/lib';
 import { AnimPool } from '../src/render/life';
+import { finish } from '../src/render/slices';
 import { STREET_CUT } from '../src/render/streetDetail';
 import { StreetFigures } from '../src/render/streetFigures';
 import { THEMES, themeById } from '../src/themes/themes';
@@ -21,14 +22,14 @@ let forms = 0, heavy: [string, number] = ['', 0];
 for (const theme of THEMES) {
   lib.applyTheme(theme);
   for (const [key, map] of lib.geos) {
-    const make = map.userData.street as ((v: number) => THREE.BufferGeometry) | undefined;
+    const make = map.userData.street as ((v: number) => Generator<void, THREE.BufferGeometry>) | undefined;
     if (!make) continue;
     const folk = key.startsWith('folk:'), lod = (map.userData.lods as { start: number; count: number }[])[2], from = map.attributes.position.array;
     const b = new THREE.Box3();
     let legs = false;
     for (let i = lod.start; i < lod.start + lod.count; i++) legs ||= map.attributes.joint.getW(i) !== 0, b.expandByPoint(new THREE.Vector3(from[i * 3], from[i * 3 + 1], from[i * 3 + 2]));
     for (const v of folk ? [0, 1, 2, 3] : [0]) {
-      const at = `${theme.id}, ${key}, rosto ${v}`, g = make(v), p = g.attributes.position, j = g.attributes.joint, tris = p.count / 3;
+      const at = `${theme.id}, ${key}, rosto ${v}`, g = finish(make(v)), p = g.attributes.position, j = g.attributes.joint, tris = p.count / 3;
       forms++;
       assert.deepEqual(Object.keys(g.attributes).sort(), Object.keys(map.attributes).sort(), `${at}: atributos diferentes dos do mapa pedem outro programa`);
       for (const [name, a] of Object.entries(g.attributes)) assert(a.array.every(Number.isFinite), `${at}: ${name} com número inválido`);
@@ -68,7 +69,7 @@ Figure.variant = 0;
 lib.applyTheme(themeById('holanda'));
 const root = new THREE.Group(), pools = new Map<string, AnimPool>();
 for (const key of ['folk:walk', 'animal', 'yard:hen', 'sails']) pools.set(key, new AnimPool(lib.geo(key)!, lib.material(key), root));
-const street = new StreetFigures({ figures: function* () { for (const e of pools) if (e[1].figure) yield e; }, lib, root });
+const street = new StreetFigures({ figures: function* () { for (const e of pools) if (e[1].figure) yield e; }, lib, root, slices: { run: finish } });
 const m = new THREE.Matrix4(), color = new THREE.Color();
 const put = (key: string, i: number, x: number, z: number) => {
   const pool = pools.get(key)!;

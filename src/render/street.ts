@@ -58,7 +58,7 @@ export class StreetView {
   private lean = 1;
   /** O ponto clicado, enquanto se anda até ele. */
   private goal: { x: number; z: number } | null = null;
-  grass: THREE.InstancedMesh | null = null;
+  grass: THREE.Mesh | null = null;
   pitch = 0;
   /** Comandos do quadro: frente, lado, giro (-1 a 1) e corrida. */
   readonly input = { ahead: 0, side: 0, turn: 0, run: false };

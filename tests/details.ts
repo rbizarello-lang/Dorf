@@ -9,6 +9,7 @@ import { mulberry32 } from '../src/core/rng';
 import { T } from '../src/core/tiles';
 import { BODY } from '../src/render/lib';
 import { dogGeometry, henGeometry, propGeometry, scarecrowGeometry } from '../src/render/kits/vila';
+import { Lib } from '../src/render/lib';
 import { buildTile, FOOT_HALF, type Deco, type TileBuild } from '../src/render/tileBuilder';
 import { THEMES } from '../src/themes/themes';
 import type { PropKit, Theme } from '../src/themes/types';
@@ -109,6 +110,26 @@ const inHex = (x: number, z: number) => [0, 1, 2, 3, 4, 5].every((e) => {
   const [mx, mz] = edgeMid(e);
   return (x * mx + z * mz) / INR < INR;
 });
+
+// O lenhador trabalha ao pé da árvore, não dentro do tronco nem da saia dela. A pegada é medida na malha; a peça usa uma tabela de raios.
+// Na mata fechada de coníferas às vezes não sobra lugar, e ele fica onde caiu.
+for (const theme of THEMES.filter((t) => t.details?.woodcutter)) {
+  const lib = new Lib();
+  lib.applyTheme(theme);
+  let cutters = 0, inside = 0;
+  for (let seed = 1; seed <= 300; seed++) {
+    const { decos } = buildTile([F, F, F, G, G, F], seed * 7919, theme, { ...base, tier: 3 });
+    for (const d of decos) {
+      if (d.key !== 'folk:axe') continue;
+      cutters++;
+      inside += +decos.some((o) => {
+        const f = o.key.startsWith('tree:') && lib.foot(o.key.replace(/~$/, ''), 0, o.sy);
+        return !!f && Math.hypot(o.x - d.x, o.z - d.z) < (Math.max(f[1] - f[0], f[3] - f[2]) / 2) * o.sx;
+      });
+    }
+  }
+  ok(cutters > 30 && inside <= cutters * 0.12, `${theme.id}: lenhador dentro da árvore em ${inside} de ${cutters}`);
+}
 
 const totals: string[] = [];
 for (const theme of THEMES) {
