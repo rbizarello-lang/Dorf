@@ -80,6 +80,9 @@ class ChunkMesh extends THREE.Mesh {
   }
 }
 
+/** Ordem de desenho dos opacos grandes. O resto do tabuleiro (casas, copas, peça viva) fica em 0, antes deles. */
+export const DRAW_ORDER = { water: 5, ground: 6, around: 10 } as const;
+
 /** Buffers com faixas reaproveitáveis para o chão e a água de um bloco de 8×8 peças. */
 export class Chunk {
   readonly ground: ChunkMesh;
@@ -111,10 +114,10 @@ export class Chunk {
     this.ground = new ChunkMesh(lib.ground, tight, byTile);
     this.water = new ChunkMesh(lib.water, tight, byTile);
     this.water.visible = false;
-    // Depois das casas e das copas e antes do entorno (10): o chão que elas já cobriram não paga o material mais caro da cena. A água
+    // Depois das casas e das copas e antes do entorno: o chão que elas já cobriram não paga o material mais caro da cena. A água
     // vai antes do chão, que assim também não paga o leito embaixo dela.
-    this.water.renderOrder = 5;
-    this.ground.renderOrder = 6;
+    this.water.renderOrder = DRAW_ORDER.water;
+    this.ground.renderOrder = DRAW_ORDER.ground;
     parent.add(this.ground, this.water);
   }
 

@@ -27,10 +27,10 @@ RTX 3060 do Roger (driver 621.01, Windows), commit `5cd107d`, medidas pelo Gemin
 | De perto: Holanda, Alta, 1.000 | 15,1 | 14,9 | **14,0** |
 | De perto: Nova Inglaterra, Alta, 300 | 12,4 | 12,2 | **11,6** |
 
-- Na placa, quase todo o ganho do passe da cena vem da ordem de desenho (−1,1 ms na Alta, −1,6 no Ultra); o desfoque de maquete dá mais 0,5 ms, e as leituras de textura que não acontecem mais, de 0,1 a 0,4. Por software o mesmo conjunto dava −26% no quadro: aquele número não se transporta para a placa.
+- Na placa, quase todo o ganho do passe da cena vem da ordem de desenho (−1,1 ms na Alta, −1,6 no Ultra); o desfoque de maquete dá mais 0,5 ms, e as leituras de textura que não acontecem mais, de 0,1 a 0,4 (no Ultra, no mapa inteiro, nada que se meça). Por software o mesmo conjunto dava −26% no quadro: aquele número não se transporta para a placa.
 - **Fluidez ao pôr peça, com a janela à mostra** (1920×1080, Alta, 20 jogadas em Provença e 20 na Holanda): pior quadro de 16,8 ms, nenhum acima de 25. O tranco acabou.
 - **Entorno de perto e fumaça** (`vazio=base`, `ar=base`; Alpes, Brasil e Capadócia com 300 peças, Brasil com 6, vila com fumaça): os dez casos a 60 quadros por segundo, com e sem a chave.
-- **O 1% low deste lote não decide nada:** cada experimento rodou uma vez, e com uns 900 quadros por rodada o número sai de uns nove deles. Na Nova Inglaterra os mesmos cortes deram 44,5 numa rodada e 59,2 em outra.
+- **O 1% low deste lote não decide nada:** cada experimento rodou uma vez, e com uns 900 quadros por rodada o número sai de uns nove deles. Na Nova Inglaterra os cortes sozinhos deram 44,5 e, somados a dois ensaios que nem mexem nesse caso da GPU, 59,2.
 - **Medido e recusado:** filtro de sombra com 9 amostras em vez de 16 (−0,4 ms) e cascatas de 2048 no Ultra (−0,03 ms na sombra).
 - **Onde vai a CPU com 1.000 peças em órbita** (9,6 ms): 4,6 ms na vida (`Life.update`, quase metade dela na altura do chão sob cada bicho) e 4,4 na submissão do three.
 - **Falta medir:** a noite, o Relevo, o Egito e a Provença, e a Nova Inglaterra de 23/12 no mesmo protocolo.

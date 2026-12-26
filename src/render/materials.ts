@@ -1560,7 +1560,10 @@ const whenOn = (on: N, f: () => N, none: N): N => Fn(() => {
  * da coordenada saem antes dele: lidas lá dentro, a beira do ramo pegaria o nível de mipmap errado.
  */
 const readWhen = (k: N, map: THREE.Texture, uv: N2, f: (texel: N) => N, none: N): N => Fn(() => {
-  const at = vec2(uv).toVar(), dx = dFdx(at).toVar(), dy = dFdy(at).toVar(), w = float(k).toVar();
+  const at = vec2(uv).toVar(), dx = vec2(0).toVar(), dy = vec2(0).toVar(), w = float(k).toVar();
+  // Por atribuição: `dFdx(at).toVar()` lido só pelo `.grad()` nasce no primeiro uso, dentro do ramo (o three não conta essa leitura).
+  dx.assign(dFdx(at));
+  dy.assign(dFdy(at));
   const out = none.toVar();
   If(w.greaterThan(0), () => {
     out.assign(f(texture(map, at).grad(dx, dy)));

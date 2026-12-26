@@ -7,7 +7,7 @@ import { T } from '../src/core/tiles';
 import { GROUND_COLOR_RANGE, groundClip, groundGeometry, packGround, PADDY_A, PADDY_STAGE, ROW_SPAN, TULIP_OFF, TULIP_TOP, weldGround } from '../src/render/groundMesh';
 import { buildTile } from '../src/render/tileBuilder';
 import { CROP_LAYOUT } from '../src/render/lib';
-import { Chunk, type WaterRange } from '../src/render/chunk';
+import { Chunk, DRAW_ORDER, type WaterRange } from '../src/render/chunk';
 import { makeGroundMaterial, makeWaterMaterial } from '../src/render/materials';
 import { THEMES } from '../src/themes/themes';
 
@@ -211,8 +211,8 @@ console.log(`chão compacto: ${tiles} peças de ${THEMES.length} temas, ${loose}
   const base = new Chunk(lib, parent, false, false);
   const packed = new Chunk(lib, parent, false, true);
   // O chão vem por último entre os opacos do tabuleiro: o que casas, copas e água já cobriram não paga o material mais caro da cena.
-  // A malha comum do three tem ordem 0; o entorno (`world.ts`), 10.
-  ok(packed.water.renderOrder > 0 && packed.ground.renderOrder > packed.water.renderOrder && packed.ground.renderOrder < 10, 'ordem de desenho: casas e copas, água, chão, entorno');
+  // A malha comum do three tem ordem 0; o entorno (`world.ts`) usa `DRAW_ORDER.around`.
+  ok(packed.water.renderOrder > 0 && packed.ground.renderOrder > packed.water.renderOrder && packed.ground.renderOrder < DRAW_ORDER.around, 'ordem de desenho: casas e copas, água, chão, entorno');
   const attrs = ['position', 'normal', 'wflow', 'wbed'] as const;
   const sameArray = (a: Float32Array, b: Float32Array) => a.length === b.length && a.every((x, i) => Object.is(x, b[i]));
   const compare = (from: WaterRange, to: WaterRange, name: string) => {
