@@ -92,6 +92,19 @@ O Roger trouxe a auditoria do Gemini sobre a `3e5fbba` (4K, Alta, sem gente e bi
 - **A memória JS do Ultra** (317 para 615 MiB no relatório) não cresceu: depois da coleta, 300 peças dão 127,9 MB na `5cd107d` e 133,7 MB na `3e5fbba`. O resto era lixo à espera de coleta; medir com `--js-flags=--expose-gc`.
 - **Imagem:** a relva some debaixo da neve; o cartão de fim de partida cabe inteiro em janela baixa (o foco no botão rolava o título para fora); o lenhador, que podia nascer dentro do tronco ou da saia da conífera, dá a volta e para ao pé da árvore (`tests/details.ts` mede na malha: de 727 para 88 em 3.649, e os que sobram estão em mata sem espaço); o painel do pombal da Capadócia some na rocha num chanfro, e a janela lateral da chaminé ganha a rampa que faltava. O zebu facetado já tinha saído com a etapa 3. O burro escuro do Egito é a cor do tema, escolhida para se ler na areia, e fica.
 
+## A feira e os arbustos
+
+Escolha do Roger em 26/12/2026, depois de andar na prévia de gente e bichos: publicar (PR #376) e refazer para a rua a feira, as frutas, os barris, as toras e os arbustos, com outra prévia antes de publicar.
+
+- **O que muda:** 18 formas (`kits/feiraDaRua.ts`), no lugar e no tamanho das do mapa. A banca ganha toldo com barra recortada, balança, réstia de alho, caixote ao pé e a mercadoria do lugar (`ThemeDetails.wares`, 27 produtos: queijo, tulipa e peixe na Holanda, tâmara e romã no Egito, nabo, caqui e louça no Oriente, banana e abacaxi no Brasil, abóbora e milho na Nova Inglaterra). Barris com aduelas e aros, cestos trançados, sacos amarrados, lenha com os anéis no corte, horta com repolho e tomate, vasos, ânforas, tabuleiros de damasco, tina, meda e feixes; na mata, a serraria, as toras, o toco, a pedra e a moita de frutas.
+- **Os arbustos** são a mesma moita do tema com a folha no tamanho certo para quem anda na rua: 25 vezes mais folhas, cada uma num tom, e a flor na ponta da folha; no sumagre, folhas de oito pares; no mato seco, 22 varas com folhinhas.
+- **Tamanho:** a banca e a tina do mapa são baixas para quem olha de pé; as da rua sobem 4 centésimos (o tampo na cintura, o toldo acima da cabeça). O resto fica como está.
+- **Como:** os enfeites do mapa são uma malha só por região, sem instância para esconder. `PropLayer.lend` zera os índices do que sai e os devolve depois; o que é lote (toras, pedra, frutas) usa o mesmo empréstimo das casas. As formas saem da oficina das figuras (`Figure`), em fatias, com sete matérias novas em `figureNear` (madeira em três sentidos, barro, folha, fruta, pedra), no material das figuras: nenhum programa de shader novo.
+- **Custo na rua** (60 peças, Alta, por software, no ponto com mais coisas em volta): Holanda de 1,66 para 2,00 milhões de triângulos e de 137 para 151 draw calls; Oriente de 1,79 para 2,18 e de 148 para 162. Passa da regra dos 10%, só durante o passeio, e é o pedido. A primeira medida deu o dobro: o lote desenhava as 24 vagas mesmo vazias, e agora vai só até a última cheia.
+- **O teste** (`tests/street-things.ts`) confere as 189 formas e o empréstimo. Ele pegou a pilha de toras 4 centésimos fora do lugar antes de ela ir para a rua.
+- **Pranchas:** `pranchas/feira.jpg` (antes e depois do mesmo ponto).
+- **Falta:** a RTX 3060; os troncos das árvores e as pontes, que seguem com a forma do mapa.
+
 ## Conferência (26/12/2026)
 
 - **Mapa:** sete vistas contra a `main`. Quatro saem idênticas pixel por pixel; holanda, noite e vila-perto mudam só no enquadramento automático, que desvia da barra (um botão a mais, 46 px), e com `?passeio=0` saem idênticas também.

@@ -405,6 +405,9 @@ export interface DetailSpec {
   scale?: number;
 }
 
+/** Mercadoria de banca de feira (`ThemeDetails.wares`). `seco` = peixe seco. */
+export type Ware = 'queijo' | 'tulipa' | 'peixe' | 'seco' | 'pao' | 'repolho' | 'maca' | 'laranja' | 'roma' | 'caqui' | 'damasco' | 'cebola' | 'tamara' | 'especiaria' | 'banana' | 'manga' | 'abacaxi' | 'milho' | 'abobora' | 'melao' | 'uva' | 'nabo' | 'louca' | 'lavanda' | 'azeite' | 'mel' | 'la';
+
 /**
  * Detalhes vivos (onda V do plano visual). Tudo opcional e só aparência: sai de geradores à parte da semente da peça, depois de
  * tudo o mais, então o resto da peça não muda e o tema sem `details` fica como sempre foi.
@@ -422,6 +425,8 @@ interface ThemeDetails {
   scatter?: DetailSpec[];
   /** Bancas na pracinha (peça com vila em 3 ou mais bordas e o poço no meio): as cores dos toldos. Uma na camada 0, outra e o vendedor na 1. */
   stalls?: string[];
+  /** O que essas bancas vendem, visto de perto no passeio na rua (`kits/feiraDaRua.ts`): três por banca, na ordem da lista. Todo tema do catálogo tem ao menos quatro (`tests/street-things.ts`); sem o campo, maçã, pão e repolho. */
+  wares?: readonly Ware[];
   /** Lavrador de enxada na lavoura: chance por peça com plantação (um segundo na camada 3). */
   farmer?: number;
   /** Espantalho na lavoura: chance por peça com plantação e as cores da camisa. */

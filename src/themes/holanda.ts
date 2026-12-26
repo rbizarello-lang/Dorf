@@ -176,6 +176,7 @@ export const holanda: Theme = {
       { kit: 'tina', where: 'margem', tier: 2, weight: 0.5, colors: ['#dbd2b8', '#52768a'] },
     ],
     stalls: ['#a34c36', '#d1b56d', '#365d72'],
+    wares: ['queijo', 'tulipa', 'peixe', 'pao', 'repolho', 'maca'],
     farmer: 0.5,
     scarecrow: { chance: 0.25, colors: ['#365d72', '#a34c36', '#d1b56d'] },
     herd: { chance: 0.2, size: [2, 3], shepherd: 0.45 },

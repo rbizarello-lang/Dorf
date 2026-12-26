@@ -189,6 +189,7 @@ export const inverno: Theme = {
       { kit: 'barris', where: 'margem', tier: 2, weight: 0.5, colors: ['#c8bca8', '#b8ac98'] },
     ],
     stalls: ['#a8322a', '#2f4f6f'],
+    wares: ['seco', 'la', 'pao', 'queijo', 'mel'],
     herd: { chance: 0.3, size: [3, 5], shepherd: 0.5 },
     hens: { chance: 0.3, colors: ['#f4efe4', '#8a5a3a', '#4a4038'] },
     dog: { chance: 0.4, colors: ['#e8e8e8', '#8a8f96', '#5a5048'] },

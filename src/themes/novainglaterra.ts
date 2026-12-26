@@ -223,6 +223,7 @@ export const novainglaterra: Theme = {
       { kit: 'rede', where: 'margem', tier: 2, weight: 0.4, colors: ['#6a7468', '#8a8a6a'] },
     ],
     stalls: ['#a83a2f', '#2f5f4a'],
+    wares: ['abobora', 'maca', 'milho', 'mel', 'pao'],
     farmer: 0.4,
     scarecrow: { chance: 0.3, colors: ['#a83a2f', '#3f5f8a', '#8a6a4a'] },
     herd: { chance: 0.4, size: [3, 5], shepherd: 0.6 },

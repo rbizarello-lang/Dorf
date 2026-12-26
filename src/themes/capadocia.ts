@@ -194,6 +194,7 @@ export const capadocia: Theme = {
       { kit: 'rede', where: 'margem', tier: 2, weight: 0.3, colors: ['#6a7468', '#8a8a6a'] },
     ],
     stalls: ['#8e4a3a', '#2f4c8c'],
+    wares: ['uva', 'especiaria', 'louca', 'damasco', 'roma'],
     farmer: 0.4,
     scarecrow: { chance: 0.25, colors: ['#8e4a3a', '#2f4c8c', '#8a6a4a'] },
     herd: { chance: 0.4, size: [3, 5], shepherd: 0.6 },

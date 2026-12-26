@@ -19,6 +19,8 @@ import type { Quality } from './post';
 //   `MID_MAX` (vezes o alcance do nível), as mais próximas primeiro.
 const CLOSE_R = 4, CLOSE_OUT = 0.6, CLOSE_MAX = 140, CLOSE_STEP = 0.3, CLOSE_EVERY = 4;
 export const MID_MAX = 2600;
+/** Moitas de folha miúda em volta de quem anda na rua: alcance, folga de quem já está nele e quantas cabem. */
+const BUSH_R = 1.3, BUSH_OUT = 0.25, BUSH_MAX = 24;
 const MID_IN = 1.12, MID_KEEP = 1.3, MID_DEEP = 1.06;
 const tmpM = new THREE.Matrix4();
 const tmpVP = new THREE.Matrix4();
@@ -76,6 +78,24 @@ export class CloseTrees {
   private ringSync = 0;
   /** Uma peça assentou ou foi refeita: as árvores dela podem ter entrado num anel. */
   closeDirty = false;
+  private bushesOn = false;
+  /** No passeio, com a moita de perto já montada (`Lib.bushJob`): as que rodeiam o olho passam para ela. */
+  get bushes() { return this.bushesOn; }
+  set bushes(on: boolean) {
+    if (on === this.bushesOn) return;
+    this.bushesOn = on;
+    this.closeDirty = true;
+    if (on) return;
+    // De volta ao mapa, a moita de perto não ocupa memória: devolve as emprestadas e solta o lote (a forma é de quem a montou).
+    for (const [p, to] of this.closePools) {
+      if (p.tag !== 'bush') continue;
+      for (const [i, rec] of [...(this.lent.get(p) ?? [])]) if (rec.tier === 0) this.unlend(p, i);
+      this.closePools.delete(p);
+      this.closeTouched.delete(to);
+      to.dispose();
+    }
+    this.flushClose();
+  }
   private treesGrew = () => {
     this.closeDirty = true;
   };
@@ -174,7 +194,7 @@ export class CloseTrees {
     const ex = cam.position.x - tx, ez = cam.position.z - tz, ee = Math.max(1e-6, ex * ex + ez * ez);
     // A moita só tem dois níveis. Não disputa as vagas das árvores e conserva as folhas
     // até sair do quadro, inclusive no fundo de uma tomada com a câmera baixa.
-    const shrubs: [Pool, number][] = [];
+    const shrubs: [Pool, number][] = [], hedge: { p: Pool; i: number; d: number }[] = [], leafy = this.bushesOn && close;
     const P = this.ringP, I = this.ringI, D = this.ringD;
     P.length = I.length = D.length = 0;
     for (const p of this.miniPools) {
@@ -194,6 +214,13 @@ export class CloseTrees {
           const d = Math.hypot(x - tx - ex * t, z - tz - ez * t) / Math.max(1, big / 1.5) - (rec?.tier === 0 ? CLOSE_OUT : 0);
           if (d < CLOSE_R) {
             near.push({ p, i, d });
+            continue;
+          }
+        }
+        if (leafy && bush) {
+          const d = Math.hypot(x - cam.position.x, z - cam.position.z) - (rec?.tier === 0 ? BUSH_OUT : 0);
+          if (d < BUSH_R) {
+            hedge.push({ p, i, d });
             continue;
           }
         }
@@ -230,6 +257,7 @@ export class CloseTrees {
       else todo.push([p, i, tier]);
     };
     for (const n of near) want(n.p, n.i, 0);
+    hedge.sort((a, b) => a.d - b.d).forEach(({ p, i }, n) => want(p, i, n < BUSH_MAX ? 0 : 1));
     for (const [p, i] of shrubs) want(p, i, 1);
     if (order) for (const n of order) want(P[n], I[n], 1);
     else for (let n = 0; n < P.length; n++) want(P[n], I[n], 1);
