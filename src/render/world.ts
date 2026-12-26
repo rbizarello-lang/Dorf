@@ -41,7 +41,7 @@ import { TILT_HALF, isleFocalLength, isleTiltBand, islandCircle } from './island
 import { bayMouth, enclosedCells } from './bay';
 import { ARTE_ON, arteBuild, type ArteOpt, type ThemeArtResolved } from './arte';
 import { riverMap } from './riverMap';
-import { makeAuroraDome } from './aurora';
+import { AURORA_DOME, makeAuroraDome } from './aurora';
 import { groundMap } from './groundMap';
 import { bandCrop, bandMargins } from './tulipFields';
 import { groundClip } from './groundMesh';
@@ -4127,7 +4127,8 @@ export class World {
       }
     }
     // Aurora boreal: a cúpula acompanha a câmera e só existe à noite, quando o tema a pede.
-    this.auroraDome.visible = this.quality !== 'low' && U.aurora.value > 0.01;
+    AURORA_DOME.value = 1 - STREET.mix.value;
+    this.auroraDome.visible = this.quality !== 'low' && U.aurora.value > 0.01 && AURORA_DOME.value > 0;
     this.auroraDome.position.copy(this.camera.position);
     this.eggLayer.stepSky(dt);
     // As nuvens aparecem quando a câmera sobe bem acima delas (não no nível Baixo).

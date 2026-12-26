@@ -5,9 +5,11 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three/webgpu';
 import { mulberry32 } from '../src/core/rng';
 import { STREET_HOUSES } from '../src/render/kits/casasDaRua';
-import { Lib } from '../src/render/lib';
+import { fechaPorBaixo } from '../src/render/kits/fachada';
+import { BODY, Lib } from '../src/render/lib';
 import { Pool } from '../src/render/pool';
 import { StreetHouses } from '../src/render/streetHouses';
+import { FOOT_HALF } from '../src/render/tileBuilder';
 import { housesAtEra } from '../src/themes/progress';
 import { THEMES, themeById } from '../src/themes/themes';
 
@@ -17,7 +19,7 @@ const WALL_TRIS = 10_000, ROOF_TRIS = 5_000;
 // --- as formas
 let forms = 0;
 for (const theme of THEMES) {
-  if (!theme.streetHouses) continue;
+  assert(theme.streetHouses, `${theme.id}: sem casas da rua`);
   lib.applyTheme(theme);
   for (const era of [0, 1, 2, 3]) {
     lib.setEra(era);
@@ -45,6 +47,15 @@ for (const theme of THEMES) {
         assert(a.max.y < b.max.y + 0.06, `${at}: ${part} mais alto que a casa do mapa (${a.max.y.toFixed(3)} contra ${b.max.y.toFixed(3)})`);
         if (part === 'wall') assert(Math.abs(a.min.y) < 1e-4, `${at}: a parede não pisa no chão`);
       }
+      // Na encosta a casa pisa num bloco mais alto que os olhos: onde ela passa da beira dele, não se vê o lado de dentro.
+      const hw = BODY[k.body].w * FOOT_HALF, hd = BODY[k.body].d * FOOT_HALF, shut = fechaPorBaixo(made.wall, hw, hd), box = made.wall.boundingBox!;
+      assert(shut.attributes.position.count / 3 <= WALL_TRIS, `${at}: ${shut.attributes.position.count / 3} triângulos com o fecho de baixo`);
+      const mesh = new THREE.Mesh(shut, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), up = new THREE.Vector3(0, 1, 0);
+      for (let x = box.min.x + 0.002; x < box.max.x; x += 0.007) for (let z = box.min.z + 0.0027; z < box.max.z; z += 0.007) {
+        if (Math.abs(x) <= hw && Math.abs(z) <= hd) continue;
+        const hit = new THREE.Raycaster(new THREE.Vector3(x, -0.01, z), up).intersectObject(mesh)[0];
+        assert(!hit || hit.point.y > 0.05 || hit.face!.normal.y <= 1e-3, `${at}: aberta por baixo em ${x.toFixed(3)}, ${z.toFixed(3)} (altura ${hit?.point.y.toFixed(3)})`);
+      }
       // O jogo acende a janela por par de triângulos, contando do começo do lote.
       const glow = made.wall.attributes.glow.array, pos = made.wall.attributes.position.array, panes = glow.findLastIndex((v) => v > 0) + 1;
       assert(panes >= 24 && panes % 6 === 0 && glow.slice(0, panes).every((v) => v > 0), `${at}: os vidros não estão em pares no começo do lote`);
@@ -55,7 +66,7 @@ for (const theme of THEMES) {
     });
   }
 }
-assert(forms >= 24, 'nenhum tema com casas da rua');
+assert(forms >= 9 * 4 * 4, `só ${forms} casas da rua`);
 
 // --- o empréstimo
 {
@@ -107,6 +118,11 @@ assert(forms >= 24, 'nenhum tema com casas da rua');
   settle(0, 0);
   const near = h.stats().houses;
   assert(near > 5 && near <= 40, `${near} casas emprestadas`);
+  // A forma que vai para a cena é a fechada por baixo, não a que sai do desenho.
+  const map = new Set([...pools.values()].map((p) => p.mesh as THREE.Object3D)), drawn = new Set(root.children.filter((o) => !map.has(o)).map((o) => (o as THREE.Mesh).geometry.attributes.position.count));
+  const annex = housesAtEra(theme, 1).findIndex((k) => k.body === 'annex'), k = housesAtEra(theme, 1)[annex], open = STREET_HOUSES[theme.streetHouses!](k, theme.window)!.wall;
+  const shut = fechaPorBaixo(open, BODY.annex.w * FOOT_HALF, BODY.annex.d * FOOT_HALF).attributes.position.count;
+  assert(shut > open.attributes.position.count && drawn.has(shut) && !drawn.has(open.attributes.position.count), 'o anexo foi para a rua aberto por baixo');
   once('parado');
   for (let i = 0; i <= 40; i++) h.step(theme, true, i * 0.2, i * 0.1);
   settle(8, 4);
@@ -132,7 +148,7 @@ assert(forms >= 24, 'nenhum tema com casas da rua');
   const after = shot();
   for (const k of [p, roof].map((q) => [...pools.values()].indexOf(q))) after[k].set(before[k].subarray(i * 16, i * 16 + 16), i * 16);
   assert.deepEqual(after, before, 'de volta ao mapa os lotes mudaram');
-  // Tema sem casas da rua: nada acontece.
+  // Tema sem casas da rua (o arquivo da Guanabara): nada acontece.
   h.step({ ...theme, streetHouses: undefined }, true, 0, 0);
   assert.equal(h.stats().houses, 0);
 }

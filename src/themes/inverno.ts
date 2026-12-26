@@ -119,6 +119,7 @@ export const inverno: Theme = {
   // (`early`); no Vilarejo, as casas de troncos com turfa e a abertura de fumaça na cumeeira (`trimAt`, `roofAt`); no Entreposto
   // chega a tábua pintada de vermelho de Falun, ocre, branco e amarelo, com o telhado de tabuinha alcatroada ou de telha e a
   // chaminé de pedra (o tijolo é de outro lugar), e a casa comprida de tábua sobe para sobrado. A casa longa de turfa fica em todas.
+  streetHouses: 'nordicas',
   houses: HOUSES,
   paletteBefore: { houses: HOUSES.map((h, i) => ({ ...h, roofs: ROOFS_BEFORE[i] })) },
   // O Sítio: casas longas de troncos sob a turfa, um pouco menores, a madeira ainda crua.

@@ -33,8 +33,28 @@ Escolha do Roger em 26/12/2026, depois de andar na prévia: publicar as etapas 1
 - **O mapa não muda:** as casas de perto são emprestadas do lote do mapa e voltam ao subir (`tests/street-houses.ts` compara os lotes byte a byte).
 - **Custo na rua** (Holanda, 60 peças, Alta, por software): 34 casas emprestadas, de 1,06 para 1,43 milhão de triângulos, de 123 para 135 draw calls, nenhum programa novo. Montar uma forma leva de 40 a 120 ms neste contêiner com três páginas abertas, e de 24 a 73 ms com uma só. No pacote, 24 KB crus e 10 comprimidos.
 - **Pranchas:** `pranchas/casas-holanda.jpg` (antes e depois do mesmo ponto) e `pranchas/casas-blender.jpg`.
-- **Antes dos Alpes:** a cordada (`ascentLayer.ts`) lê a matriz da casa direto do lote do mapa, que fica zerada enquanto a casa está emprestada; tratar isso quando os Alpes ganharem as casas deles.
-- **Falta:** os outros oito temas; igreja, moinho e Centro, que agora parecem lisos ao lado das casas; a medida na RTX 3060.
+- **Falta:** igreja, moinho e Centro, que agora parecem lisos ao lado das casas; a medida na RTX 3060.
+
+### Os outros oito temas
+
+Escolha do Roger em 26/12/2026, depois de andar na prévia da Holanda: publicar a Holanda (PR #371) e refazer as casas dos outros oito, com uma prévia antes de publicar.
+
+- **As 67 formas,** por tema, contando as da primeira era:
+  - **Egito (11):** barro caiado sobre soco de pedra, janela alta de grade, pontas de palmeira sob o parapeito, porta com o nome do dono, terraço com escada, celeiro e talhas.
+  - **Oriente (10):** a casa de comércio de treliça e cortina na porta, o armazém de losangos, o telhado de duas águas quebradas e a casa de palha.
+  - **Brasil (7):** cunhais e molduras em cor, muxarabi e guilhotina, balcão, telha de capa e canal; antes, o pau a pique com o barro caído.
+  - **Inverno (10):** troncos encaixados e telhado de turfa com capim; depois, a casa de tábua vermelha ou amarela com molduras brancas.
+  - **Alpes (7):** o chalé de balcão recortado e gerânios, a casa engadina de cal riscada, a de pedra com o milho no balcão e a de tábuas.
+  - **Provença (7):** persianas, a fiada de telhas encaixada no beiral, a parreira do mas, a bastide de cunhais, a polia da casa alta.
+  - **Nova Inglaterra (7):** Cape, saltbox, Federal de porta em leque, Revival Grego de frontão, celeiro vermelho com lanternim; antes, a cabana de troncos.
+  - **Capadócia (8):** o morrote de fachada talhada, o pátio de arcos cegos, a chaminé de fada e a casa de cantaria. A rocha é uma malha só, com a parede, e fica de uma cor (no mapa o alto leva a cor do telhado).
+- **Como:** as peças comuns (corpo com vãos, janela, porta, beiral, telha) saíram para `kits/esquadrias.ts`; a Holanda usa as mesmas e o desenho dela não mudou (a mesma malha, vértice por vértice).
+- **Custo na rua** (60 peças, Alta, por software, a vila mais cheia com 40 casas emprestadas): de 19% a 41% mais triângulos (o maior, Oriente e Nova Inglaterra, 1,7 milhão), de 6 a 12 draw calls a mais e nenhum programa novo. No pacote, 70 KB crus e 23 comprimidos.
+- **Teto por casa:** a maior tem 9.854 triângulos de parede (a bastide) e 4.952 de telhado.
+- **A cordada dos Alpes** (`ascentLayer.ts`) lê o lugar da casa no lote do mapa, zerado enquanto ela está emprestada: agora a casa volta antes de ser lida, e o quadro seguinte a empresta de novo.
+- **Fechadas por baixo** (`fechaPorBaixo`, em `kits/fachada.ts`, nos nove temas): na encosta a casa pisa num bloco de pedra mais alto que os olhos, e pela sobra da rocha ou do anexo via-se o céu por dentro da casa. O teste olha cada casa de baixo.
+- **A aurora do Inverno** passava por cima das fachadas, porque a cúpula do mapa não testa a profundidade: na rua ela se apaga (`AURORA_DOME`) e quem desenha a cortina é o céu da rua, atrás das casas.
+- **Pranchas:** `pranchas/casas-temas-blender.jpg` e `pranchas/casas-temas.jpg`.
 
 ## Conferência (26/12/2026)
 
