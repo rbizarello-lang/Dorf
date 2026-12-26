@@ -37,6 +37,7 @@ const DETAILS_BEFORE: NonNullable<Theme['details']> = {
     { kit: 'rede', where: 'margem', tier: 2, weight: 0.4, colors: ['#7a8070', '#9a9a7a'] },
   ],
   stalls: ['#6f7faf', '#c8362a', '#e8c84a'],
+  wares: ['lavanda', 'melao', 'azeite', 'uva', 'pao'],
   farmer: 0.45,
   scarecrow: { chance: 0.2, colors: ['#6f7faf', '#c8362a', '#8a6a4a'] },
   herd: { chance: 0.45, size: [3, 5], shepherd: 0.6 },

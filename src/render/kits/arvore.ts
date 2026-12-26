@@ -66,6 +66,8 @@ function farBlob(r: number, seed: number, broad: boolean, small: boolean): THREE
 }
 
 export interface TuftOpts {
+  /** Até onde a casca de folhas desce abaixo do equador, em raios (padrão 0,5). */
+  low?: number;
   /** Achatamento ou esticão da massa [x, y, z] (padrão 1, 1, 1). */
   s?: V3;
   /** Quanto os lóbulos saem e entram (0 a 0,4; padrão 0,26). Só no nível 0 a massa tem faces para mostrá-los todos. */
@@ -147,12 +149,12 @@ const massLight = (gap: number, y: number, contrast: number, l0: number, l1: num
  * silhueta da folhagem; a cor e a normal são as da massa no lugar onde a folha nasce (`massNormal`), porque folha com luz própria lê como
  * lasca de papel quando a câmera chega perto (auditoria de 22/12/2026).
  */
-function leafShell(r: number, at: V3, seed: number, n: number, s: V3, flat: number, [l0, l1]: [number, number], amp: number, contrast: number, size: number, blunt = false): THREE.BufferGeometry {
+function leafShell(r: number, at: V3, seed: number, n: number, s: V3, flat: number, [l0, l1]: [number, number], amp: number, contrast: number, size: number, blunt = false, low = 0.5): THREE.BufferGeometry {
   const v = new Float32Array(n * 9), nor = new Float32Array(n * 9), M = new THREE.Vector3(), sh = new Float32Array(n * 3), tall = s[1] > s[0] * 1.4;
   const N = new THREE.Vector3(), T = new THREE.Vector3(), B = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   for (let i = 0; i < n; i++) {
     // De cima até um pouco abaixo do equador: por baixo a copa é sombra e a vista não chega.
-    const y = 1 - ((i + 0.5) / n) * 1.5, a = i * 2.39996 + seed * 1.7, q = Math.sqrt(Math.max(0, 1 - y * y));
+    const y = 1 - ((i + 0.5) / n) * (1 + low), a = i * 2.39996 + seed * 1.7, q = Math.sqrt(Math.max(0, 1 - y * y));
     N.set(Math.cos(a) * q, y, Math.sin(a) * q).normalize();
     T.crossVectors(Y, N);
     if (T.lengthSq() < 1e-4) T.set(1, 0, 0);
@@ -226,7 +228,7 @@ export function tuft(r: number, at: V3, seed: number, lod: Lod, o: TuftOpts = {}
   const inner = mass(r * 0.89, at, seed, lod, { ...o, lobes: amp }, !small && (lod === 0 || o.mid) ? 20 : 8);
   const more = (lod === 0 ? o.leaves : o.mid) ?? 1, n = Math.round(LEAVES[lod][small ? 1 : 0] * more);
   const size = ((o.leaf ?? 1) * LEAF_SIZE[lod][small ? 1 : 0]) / Math.sqrt(more);
-  const b = leafShell(r, at, seed, n, o.s ?? [1, 1, 1], o.flat ?? 0.35, o.light ?? [0.78, 1.1], amp, CONTRAST[lod], size, o.blunt);
+  const b = leafShell(r, at, seed, n, o.s ?? [1, 1, 1], o.flat ?? 0.35, o.light ?? [0.78, 1.1], amp, CONTRAST[lod], size, o.blunt, o.low);
   const a = inner.geo.index ? inner.geo.toNonIndexed() : inner.geo, geo = new THREE.BufferGeometry();
   for (const k of ['position', 'shade', 'nrm'] as const) {
     const x = a.attributes[k], y = b.attributes[k], arr = new Float32Array(x.array.length + y.array.length);

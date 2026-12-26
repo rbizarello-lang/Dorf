@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { hasStreetForm } from './kits/feiraDaRua';
 import { retire } from './retire';
 import { widen } from './updateRange';
 
@@ -44,7 +45,25 @@ interface Seg {
   v: Range;
   i: Range;
   /** Um registro por enfeite, para as conferências de cena e os ganchos de captura. */
-  items: { key: string; x: number; z: number; y0: number; y1: number; fp: string }[];
+  items: Prop[];
+}
+
+interface Prop { key: string; x: number; z: number; y0: number; y1: number; fp: string; street?: StreetProp }
+
+/** O enfeite que tem forma de perto (`kits/feiraDaRua.ts`): o que o passeio precisa para tirá-lo da malha e devolvê-lo (`streetThings.ts`). */
+export interface StreetProp {
+  key: string;
+  /** Matriz e cor da instância. */
+  m: Float32Array;
+  color: THREE.Color;
+  geo: THREE.BufferGeometry;
+  /** A peça, e onde começam nela os índices e os vértices dele. */
+  of: Seg;
+  i: number;
+  v: number;
+  /** Fora da malha, emprestado; `gone` = a peça foi refeita e este registro não vale mais. */
+  lent: boolean;
+  gone: boolean;
 }
 
 const vec = new THREE.Vector3();
@@ -326,6 +345,8 @@ export class PropLayer {
       for (let k = 0; k < n; k++) idx[oi + k] = idx[sg.i.start + k] + delta;
       sg.i.start = oi;
       sg.i.cap = n;
+      // O emprestado segue sem área: os zeros dele também somaram a distância.
+      for (const { street } of sg.items) if (street?.lent) idx.fill(0, oi + street.i, oi + street.i + weldOf(street.geo).idx.length);
       oi += n;
     }
     idx.fill(0, oi, this.is.used);
@@ -356,6 +377,21 @@ export class PropLayer {
     if (shrink) this.mesh = this.make(this.mesh);
   }
 
+  /** Peças postas ou refeitas até agora: quem emprestou um enfeite confere por aqui se a lista mudou. */
+  edits = 0;
+  /** Os enfeites com forma de perto. */
+  *street(): Generator<StreetProp> {
+    for (const s of this.segs.values()) for (const it of s.items) if (it.street) yield it.street;
+  }
+  /** Tira o enfeite da malha (os triângulos dele ficam sem área) ou o devolve ao lugar. Falta o `flush`. */
+  lend(p: StreetProp, out: boolean) {
+    if (p.gone || p.lent === out) return;
+    p.lent = out;
+    const { idx } = weldOf(p.geo), at = p.of.i.start + p.i, base = p.of.v.start + p.v;
+    for (let k = 0; k < idx.length; k++) this.idx[at + k] = out ? 0 : base + idx[k];
+    this.is.touch(at, at + idx.length);
+  }
+
   /** Põe (ou troca) os enfeites da peça `owner`. Lista vazia = a peça fica sem nenhum. */
   set(owner: number, items: PropItem[]) {
     let vNeed = 0, iNeed = 0;
@@ -366,6 +402,8 @@ export class PropLayer {
     }
     let seg = this.segs.get(owner);
     if (!seg && !iNeed) return;
+    this.edits++;
+    if (seg) for (const { street } of seg.items) if (street) street.gone = true;
     if (seg && !iNeed) {
       this.vs.free(seg.v);
       this.is.free(seg.i);
@@ -414,8 +452,9 @@ export class PropLayer {
         ic[o * 4 + 3] = this.q16((G ? G.getX(k) : 0) * 65535);
       }
       for (let k = 0; k < w.idx.length; k++) idx[ix + k] = base + w.idx[k];
+      const street = hasStreetForm(it.key) ? { key: it.key, m: new Float32Array(e), color: it.color.clone(), geo: g, of: seg, i: ix - i.start, v: base - v.start, lent: false, gone: false } : undefined;
       ix += w.idx.length;
-      seg.items.push({ key: it.key, x: e[12], z: e[14], y0: lo, y1: hi, fp: [e[0], e[2], e[5], e[10], e[12], e[13], e[14]].map(r3).join(',') + '#' + [it.color.r, it.color.g, it.color.b].map(r3).join(',') });
+      seg.items.push({ street, key: it.key, x: e[12], z: e[14], y0: lo, y1: hi, fp: [e[0], e[2], e[5], e[10], e[12], e[13], e[14]].map(r3).join(',') + '#' + [it.color.r, it.color.g, it.color.b].map(r3).join(',') });
     }
     // O resto das faixas (a peça tinha mais coisa antes, ou a sobra que veio junto) fica sem área.
     const vEnd = v.start + Math.max(v.count, vNeed), iEnd = i.start + Math.max(i.count, iNeed);
