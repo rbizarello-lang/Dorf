@@ -49,9 +49,9 @@ Distância de cada jogador para o `guloso`, nas mesmas sementes (média do placa
 
 - **H3 resolve a raridade sem alongar demais.** Toda partida tem bandeira (umas cinco para quem planeja, três ou quatro para os outros), o grupo fechado continua grande e a cauda quase não cresce (p90 do `planejador` de 260 para 273). Quem planeja fecha cerca de dois terços; `pontos` fecha 42% e o `guloso`, 4%. A distância para o guloso só cresce com certeza em `pontos`; na `economia` e no `planejador` o aumento cabe no erro.
 - **H1 troca a bandeira por outra coisa.** São nove a treze por partida, em grupos de quatro peças: vira um prêmio de rotina e não um projeto. É a única versão que dá muito a quem joga sem pensar (+8,9% no `guloso`), a distância da `economia` não cresce e o `planejador` passa a ter p90 de 311 jogadas. Com 2 peças o ganho da `economia` some e a distância dela cai de verdade.
-- **A b3 sozinha é a melhor para o `planejador`, e a que mais alonga as partidas dele.** O ganho dele com ela está provado (+10,2% ± 3,6), e com a H3 não (+4,7% ± 3,9). Só que o p90 sobe para 312 jogadas e uma partida em 80 bateu no teto: parte desse ganho é partida mais comprida.
-- **Custo da H3:** um a dois cercos a menos por partida e um pouco menos de missões cumpridas, porque a bandeira disputa a atenção com eles.
-- **O que não está provado:** que a H3 dê mais placar que a b3. Semente a semente, a diferença é +5,9% ± 1,7 em `pontos`, +1,9% ± 2,5 na `economia` e −5,0% ± 4,0 no `planejador`. A troca é esta: a H3 faz a bandeira aparecer em toda partida e segura a duração; a b3 premia mais quem planeja muito, em partidas mais longas.
+- **A b3 no `planejador`:** o ganho dela contra o jogo de hoje está provado (+10,2% ± 3,6) e o da H3 não (+4,7% ± 3,9). Entre as duas, a b3 fica na frente, com partidas um pouco mais longas, mas a diferença cabe no erro. O p90 da b3 é de 312 jogadas, com uma partida em 80 no teto.
+- **Custo da H3:** um a dois cercos a menos por partida para quem planeja, porque a bandeira disputa a atenção com eles. As missões cumpridas quase não mudam.
+- **O que não está provado:** que a H3 dê mais placar que a b3. Semente a semente, a diferença é +5,9% ± 1,7 em `pontos`, +1,9% ± 2,5 na `economia` e −5,0% ± 4,0 no `planejador`. O que ela traz com certeza é a bandeira aparecer em toda partida.
 
 ## Critérios de desistência
 
@@ -60,7 +60,7 @@ Distância de cada jogador para o `guloso`, nas mesmas sementes (média do placa
 
 ## Recomendação
 
-Se as bandeiras entrarem, que entre a **H3 com 3 peças e 10 pontos por peça do grupo** (`flags` e `flagEras`), no lugar da b3 sozinha, porque uma regra que uma partida em cada cinco não mostra quase não existe para quem joga. E junto com a próxima mudança que já peça `SAVE_VERSION` novo. A H1 fica de fora.
+Se as bandeiras entrarem, que entre a **H3 com 3 peças e 10 pontos por peça do grupo** (`flags` e `flagEras`), no lugar da b3 sozinha, porque com a b3 de 11% a 40% das partidas, conforme o jogador, acabam sem nenhuma bandeira. E junto com a próxima mudança que já peça `SAVE_VERSION` novo. A H1 fica de fora.
 
 A ideia também se explica sozinha: a vila entra numa era nova e finca a bandeira dela no maior terreno que ainda está aberto.
 
