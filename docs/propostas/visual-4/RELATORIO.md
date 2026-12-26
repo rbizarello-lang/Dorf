@@ -507,12 +507,12 @@ Conferido por software (WebGL2), antes e depois: os nove temas no Relevo (Holand
 Sobra da leva 27: na encosta forte do Relevo e da Terra, dois terrenos vizinhos se cortavam numa reta (mata contra vila, nos Alpes).
 
 - **Causa.** A saia perde peso até o pé, e a troca de cor do campo contínuo depende desse peso. No pé, e onde o campo não trocou o terreno, valia a cor do vértice, que é a da borda de cada peça, e as saias de duas peças se encontram numa reta.
-- **Agora.** Na encosta (de ~26 a ~44 graus em diante) a cor puxa 85% para uma cor que só depende da posição: a do terreno que o campo escolheu e, no pé da saia e na lavoura, a média do mapa do chão, lida num ponto empurrado pelo ruído do mundo. A rocha leva a mesma cor. A lavoura entra já na encosta suave, porque duas culturas se cortavam ali no chão nu.
-- A primeira versão usava só a média, e a revisão independente achou um borrão claro numa encosta do Brasil: a média guarda a cor antiga, de antes de o campo trocar o terreno.
+- **Agora.** Na encosta (de ~26 a ~44 graus em diante) a cor puxa 85% para uma cor lida pela posição: a do terreno que o campo escolheu e, no pé da saia e na lavoura, a média do mapa do chão, lida num ponto empurrado pelo ruído do mundo. A rocha leva a mesma cor. A lavoura entra já na encosta suave, porque duas culturas se cortavam ali no chão nu.
+- A primeira versão usava só a média, e a revisão independente achou um borrão claro numa encosta do Brasil: a média guarda a cor antiga, de antes de o campo trocar o terreno. A segunda achou manchas rosadas num milharal ao lado da vila: na lavoura a média agora só vale longe de vila e mata.
 - Estrada, trilho, areia e degraus ficam de fora: a média apagava a via na encosta.
 - A peça da pilha fica de fora (`U.land` em 0): na primeira versão ela lia o chão de outra peça e saía com manchas.
-- `?arte=base` volta à divisa reta. Custo: duas leituras de textura por pixel, só na encosta do Relevo e da Terra. Nenhum triângulo nem draw call a mais. O chão dos outros modos é outro material e não muda.
+- `?arte=base` volta à divisa reta. Custo: três leituras de textura por pixel, só na encosta do Relevo e da Terra. Nenhum triângulo nem draw call a mais. O chão dos outros modos é outro material e não muda.
 
 Conferido por software (WebGL2), antes e depois: os nove temas no Relevo (Holanda e Alpes à noite no Ultra com a Maquete), a Terra nos Alpes e a beira d'água da Holanda e do Egito. É só shader, sem teste em Node. Falta a RTX 3060. Prancha: `relevo-divisas.jpg`.
 
-**Sobras:** na Capadócia a divisa entre duas lavouras ainda se adivinha, fraca, porque o talhão acaba onde a peça acaba; manchas escuras chapadas na encosta de mata, já antigas.
+**Sobras:** na Capadócia a divisa entre duas lavouras só fica mais fraca, não some, porque ali há mata perto e o talhão acaba onde a peça acaba; manchas escuras chapadas na encosta de mata, já antigas.
