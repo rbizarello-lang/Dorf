@@ -23,6 +23,7 @@ const P: Record<string, string> = {
   baixo: '<path d="M3 17h18M7 21h10"/><path d="M7 17a5 5 0 0 1 10 0"/><path d="M12 5.5v2.5M4.6 9.6l1.8 1.4M19.4 9.6l-1.8 1.4"/>',
   nasce: '<path d="M3 18h18"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M12 3v6M9.5 5.5 12 3l2.5 2.5"/>',
   poe: '<path d="M3 18h18"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M12 3v6M9.5 6.5 12 9l2.5-2.5"/>',
+  passa: '<circle cx="12" cy="12" r="3.2"/><path d="M4 12a8 8 0 0 1 13.6-5.7M18 2.8v3.8h-3.8M20 12a8 8 0 0 1-13.6 5.7M6 21.2v-3.8h3.8"/>',
   lua: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
   aurora: '<path d="M3 16c3-6 5-6 6-2s3 4 6-2 4-5 6-3"/><path d="M3 20c3-4 5-4 6-1.5s3 2.5 6-1.5 4-3 6-1.5"/>',
   nuvem: '<path d="M7 18h10a4 4 0 0 0 .4-8 6 6 0 0 0-11.6 1.6A3.3 3.3 0 0 0 7 18z"/>',
@@ -41,7 +42,7 @@ const ico = (k: string) =>
 
 // Glifo de texto que o jogo já escreve no `.short` do botão → ícone. Assim o estado (hora, clima, gravação) continua vindo
 // do código de sempre e o ícone acompanha.
-const GLYPH: Record<string, string> = { '◒': 'nasce', '✺': 'aurora', '☀': 'sol', '☼': 'baixo', '◐': 'poe', '☾': 'lua', '☂': 'nuvem', '❄': 'neve', '◉': 'cam', '●': 'rec' };
+const GLYPH: Record<string, string> = { '◒': 'nasce', '✺': 'aurora', '☀': 'sol', '☼': 'baixo', '◐': 'poe', '↻': 'passa', '☾': 'lua', '☂': 'nuvem', '❄': 'neve', '◉': 'cam', '●': 'rec' };
 const BTN: Record<string, (b: HTMLElement) => string> = {
   'btn-undo': () => 'undo',
   'btn-hints': () => 'alvo',
@@ -79,7 +80,7 @@ function syncBtn(b: HTMLElement) {
   }
   const base = b.dataset.rtTitle ?? TIP[b.id] ?? saved.get(b)?.aria ?? '';
   const state = b.id === 'btn-time' || b.id === 'btn-weather' ? b.querySelector('.long')?.textContent : '';
-  const tip = state && state !== 'Clima' ? `${base.replace(/:.*/, '')} · ${state}` : base;
+  const tip = state && state !== 'Clima' && state !== 'Auto' ? `${base.replace(/:.*/, '')} · ${state}` : base;
   if (tip && b.dataset.tip !== tip) b.dataset.tip = tip;
   // O nome acessível: o aria-label que o botão já tinha (mais completo, como o do clima) ou o rótulo.
   const aria = saved.get(b)?.aria ?? tip;
