@@ -72,6 +72,7 @@ const ALL = [
   ['street'],
   ['street-houses'],
   ['street-figures'],
+  ['street-things'],
   ['slices'],
   ['turning'],
   // Um tema por parte: a tropa do Brasil e a caravana da Capadócia.

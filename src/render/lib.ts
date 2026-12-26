@@ -4277,6 +4277,16 @@ export class Lib {
   private farGeos = new Map<string, THREE.BufferGeometry>();
   /** O `peak` do tema é o maciço esculpido (material `crag`). */
   private crag = false;
+  /** A moita do tema com a folha no tamanho certo para quem anda na rua, em fatias (`CloseTrees.bushes`). */
+  *bushJob(theme: Theme): Generator<void, true> {
+    if (this.closeGeos.has('bush')) return true;
+    const ug = theme.undergrowth, parts = bushParts(ug?.bush, false, ug?.bushAccent, true);
+    yield;
+    const g = kit(parts);
+    yield;
+    this.closeGeos.set('bush', crownVol(softCanopy(g, MINI_SOFT)));
+    return true;
+  }
   /** Versão de perto das árvores de miniatura (nível 0): só existe para a espécie que tem uma. */
   closeGeo(key: string) {
     return this.closeGeos.get(key) ?? null;

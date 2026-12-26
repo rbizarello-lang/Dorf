@@ -23,6 +23,7 @@ import { Slices } from './slices';
 import { makeStreetGrass } from './streetGrass';
 import { StreetFigures } from './streetFigures';
 import { StreetHouses } from './streetHouses';
+import { StreetThings } from './streetThings';
 import { createRenderer, type Backend } from './gpu';
 import { sweepRetired } from './retire';
 import { dropWarm, warmMeshes } from './warmKits';
@@ -1981,6 +1982,7 @@ export class World {
     for (const p of this.pools.values()) p.dispose();
     this.pools.clear();
     this.streetHouses.reset(true);
+    this.streetThings.reset(true);
     this.streetFigures.reset();
     this.plantLots.clear();
     this.warmFine.clear();
@@ -2742,6 +2744,8 @@ export class World {
   readonly streetHouses = new StreetHouses(this.streetHost());
   /** Gente e bichos de perto, no passeio. */
   readonly streetFigures = new StreetFigures(this.streetHost());
+  /** A feira e o que está parado na rua, de perto, no passeio. */
+  readonly streetThings = new StreetThings(this.streetHost());
   private streetHost() {
     const w = this;
     return {
@@ -2751,6 +2755,8 @@ export class World {
       get staticRoot() { return w.staticRoot; },
       get root() { return w.scene; },
       figures: () => w.life.figures(),
+      layers: () => w.propLayers.values(),
+      leafy: (on: boolean) => { w.trees.bushes = on; },
       /** O Centro da vila, quando está parado na era que a biblioteca mostra. */
       get center() { return w.centerAnim < 0 && w.centerEra === w.lib.era ? w.center : null; },
       shapeSails: (geo: THREE.BufferGeometry | null) => w.life.shapeSails(geo),
@@ -3143,6 +3149,7 @@ export class World {
 
   sceneSig() {
     this.streetHouses.restore();
+    this.streetThings.reset();
     this.trees.unlendAll();
     this.falls.flush();
     const r = (v: number) => (Math.round(v * 1000) / 1000 || 0).toFixed(3);
@@ -4122,7 +4129,9 @@ export class World {
       r.dist = r.goalDist = r.minDist;
     }
     // Com peça ainda por refazer as casas ficam no lote do mapa: a onda do tabuleiro que cresce lê a forma de lá.
-    this.streetHouses.step(this.theme, walk > 0 && !this.growth.grows.length && !this.livingQueue.length && !this.hillQueue.length, this.street?.x ?? 0, this.street?.z ?? 0);
+    const strolling = walk > 0 && !this.growth.grows.length && !this.livingQueue.length && !this.hillQueue.length;
+    this.streetHouses.step(this.theme, strolling, this.street?.x ?? 0, this.street?.z ?? 0);
+    this.streetThings.step(this.theme, strolling, this.street?.x ?? 0, this.street?.z ?? 0);
     if (walk) this.street!.light(U.night.value, this.sky.sunDir.y / this.sky.sunDir.length(), this.sky.hemiSky);
     // O que é do tabuleiro (casas vazias, carimbos, moldura da maquete) some no meio da descida.
     this.stamps.visible = this.stamped && walk < 0.5;

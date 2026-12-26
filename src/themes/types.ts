@@ -417,11 +417,16 @@ export interface DetailSpec {
  * árvores de quintal, a cerca de divisa, as bandeirolas da praça e a colheita em fileira. Camada 3: o segundo lavrador, outra
  * divisa, outro fio de bandeirolas e mais uma rodada de tudo.
  */
+/** Mercadoria de banca de feira (`ThemeDetails.wares`). `seco` = peixe seco. */
+export type Ware = 'queijo' | 'tulipa' | 'peixe' | 'seco' | 'pao' | 'repolho' | 'maca' | 'laranja' | 'roma' | 'caqui' | 'damasco' | 'cebola' | 'tamara' | 'especiaria' | 'banana' | 'manga' | 'abacaxi' | 'milho' | 'abobora' | 'melao' | 'uva' | 'nabo' | 'louca' | 'lavanda' | 'azeite' | 'mel' | 'la';
+
 interface ThemeDetails {
   /** Detalhes parados por lugar. Em cada camada, cada lugar da peça sorteia mais um entre os que já valem nela. */
   scatter?: DetailSpec[];
   /** Bancas na pracinha (peça com vila em 3 ou mais bordas e o poço no meio): as cores dos toldos. Uma na camada 0, outra e o vendedor na 1. */
   stalls?: string[];
+  /** O que essas bancas vendem, visto de perto no passeio na rua (`kits/feiraDaRua.ts`): três por banca, na ordem da lista. Omitir = maçã, pão e repolho. */
+  wares?: readonly Ware[];
   /** Lavrador de enxada na lavoura: chance por peça com plantação (um segundo na camada 3). */
   farmer?: number;
   /** Espantalho na lavoura: chance por peça com plantação e as cores da camisa. */
