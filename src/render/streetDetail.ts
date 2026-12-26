@@ -30,11 +30,12 @@ const TRIM_LOOKS: Partial<Record<TrimStyle, readonly [WallLook, WallLook]>> = {
   tijolo: ['reboco', 'tijolo'], tabuado: ['ripa', 'ripa'], ianque: ['tabua', 'tabua'], laft: ['tabua', 'tabua'], troncos: ['tabua', 'tabua'],
   chale: ['reboco', 'tabua'], koshi: ['reboco', 'ripa'], machiya: ['reboco', 'ripa'], pedra: ['cantaria', 'cantaria'],
 };
+export const looksCode = (pale: WallLook, deep: WallLook) => 1 + LOOKS.indexOf(pale) + 8 * LOOKS.indexOf(deep);
 /** As duas aparências num número só, o `userData.near` da geometria da parede; 0 (sem marca) = não é parede de casa. */
 export function wallCode(k: Pick<HouseKind, 'architecture' | 'trimStyle'>) {
   const cut = k.architecture === 'ashlar' || k.architecture === 'stepped' || k.architecture === 'drum';
   const [pale, deep] = cut ? (['cantaria', 'cantaria'] as const) : (k.trimStyle && TRIM_LOOKS[k.trimStyle]) || (['reboco', 'reboco'] as const);
-  return 1 + LOOKS.indexOf(pale) + 8 * LOOKS.indexOf(deep);
+  return looksCode(pale, deep);
 }
 /** O número que o kit leva para o shader (`userData.near`): o tamanho da planta na rua, ou nada. */
 export const plantNear = (key: string): number | undefined => (Object.hasOwn(NEAR_PLANT, key) ? NEAR_PLANT[key] : undefined);
@@ -145,7 +146,8 @@ export function wallNear(color: N, o: { tint: N; own: N; seed: N; scale: N; nois
       const own = hash(o.seed.add(77)).toVar();
       const k = STREET_REAL.mul(step(0.98, o.tint)).mul(smoothstep(0.75, 0.9, flat)).mul(float(1).sub(smoothstep(0.004, 0.011, px))).toVar();
       const looks = code.sub(1), deep = floor(looks.div(8)), pale = looks.sub(deep.mul(8));
-      const look = select(luminance(o.own).greaterThan(0.3), pale, deep).add(0.5).floor().toVar();
+      // Na casa, a parede escura é a da cor escura; na igreja e no Centro, que têm as duas, a tinta diz qual (`SECOND_LOOK`).
+      const look = select(luminance(o.own).greaterThan(0.3).and(o.tint.greaterThan(0.992)), pale, deep).add(0.5).floor().toVar();
       const at = (x: N, y: N) => texture(o.noise, vec2(x, y).add(own));
       If(k.greaterThan(0.001), () => {
         const wide = at(u.mul(2.6), v.mul(2.6)).toVar(), fine = at(u.mul(13), v.mul(13)).toVar();

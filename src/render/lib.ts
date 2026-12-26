@@ -3724,6 +3724,12 @@ function interleaved(base: THREE.BufferGeometry) {
   return out;
 }
 
+/** Deixa no kit só o array intercalado: os soltos dobrariam a memória das formas grandes que ninguém mais lê (as da rua). */
+export function packKit(g: THREE.BufferGeometry) {
+  for (const [k, a] of Object.entries(interleaved(g))) g.setAttribute(k, a);
+  return g;
+}
+
 /**
  * Geometria para um InstancedMesh: compartilha o array do kit (o buffer da GPU é de cada geometria) e acrescenta
  * `iColor`, a cor de cada instância (a mesma geometria base serve a vários meshes).

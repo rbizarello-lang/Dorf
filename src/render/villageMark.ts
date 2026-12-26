@@ -23,6 +23,8 @@ export const MARK_SPAN: Partial<Record<Landmark, number>> = { stellingmolen: 0.2
 export const MARK_MIN = 1.6;
 /** Escala de todo marco sobre o kit (a mesma `LANDMARK_SCALE` do `tileBuilder`). */
 const MARK_BASE = 1.25;
+/** A escala do marco do tema no tabuleiro. */
+export const markScale = (theme: Theme) => MARK_BASE * (theme.landmarkScale ?? 1);
 /** Teto do sorteio de lote e de altura da casa dominante no `tileBuilder` (que lê daqui); o corpo comprido sai × 0,9. */
 export const HOUSE_LOT_MAX = 1.95, HOUSE_HEIGHT_MAX = 1.12;
 const HOUSE_TOP = HOUSE_LOT_MAX * HOUSE_HEIGHT_MAX;
@@ -67,7 +69,7 @@ export function measureCoreMark(theme: Theme, geos: ReadonlyMap<string, THREE.Bu
   const all: [string, Landmark][] = [['landmark', theme.landmark], ...(theme.landmarks ?? []).map((m, i) => [`landmark:${i}`, m.kind] as [string, Landmark])];
   const marks = theme.coreMark && all.some(([, k]) => k === theme.coreMark) ? all.filter(([, k]) => k === theme.coreMark) : all;
   let best: CoreMark | null = null;
-  const base = MARK_BASE * (theme.landmarkScale ?? 1);
+  const base = markScale(theme);
   for (const [key, kind] of marks) {
     const b = box(key);
     if (!b) continue;

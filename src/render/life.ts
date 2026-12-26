@@ -180,6 +180,19 @@ export class AnimPool {
     else old.dispose();
   }
 
+  /** Troca a forma do lote, com as mesmas instâncias (as pás de perto do passeio na rua). */
+  reshape(geo: THREE.BufferGeometry) {
+    if (geo === this.geo) return;
+    const old = this.mesh, count = old.count;
+    this.geo = geo;
+    this.mesh = this.make(this.cap, old.geometry.getAttribute('iColor').array as Float32Array);
+    (this.mesh.instanceMatrix.array as Float32Array).set(old.instanceMatrix.array as Float32Array);
+    this.mesh.count = count;
+    this.parent.remove(old);
+    old.geometry.dispose();
+    retire(old);
+  }
+
   /**
    * O corpo de quem anda, direto na matriz `e`: o quadril desce quando as pernas se abrem (assim os pés ficam no chão), o peso vai
    * para a perna de apoio e o tronco se inclina um pouco à frente. Parado, o peso passa devagar de uma perna à outra. É um cisalhamento:
@@ -1026,6 +1039,12 @@ export class Life {
       this.pools.set(key, p);
     }
     return p;
+  }
+
+  /** As pás dos moinhos com a forma `geo`; sem ela, a do mapa. */
+  shapeSails(geo: THREE.BufferGeometry | null) {
+    const shape = geo ?? this.lib.geo('sails');
+    if (shape) this.pools.get('sails')?.reshape(shape);
   }
 
   /** Peça que está pondo os itens fixos de agora (`World.bake`); quem não tem dono (rotas, bandos) fica de fora de `dropOwner`. */
