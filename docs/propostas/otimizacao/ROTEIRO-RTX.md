@@ -10,7 +10,7 @@ Mudança que espera a placa entra aqui **no mesmo PR dela**, com a chave de volt
 
 ## Próxima sessão, nesta ordem
 
-1. **Depois dos cortes de GPU**, no jogo publicado: `?bench=grande&theme=holanda` e a Nova Inglaterra com 300 peças, Alta em 4K, contra a tabela de 26/12.
+1. **Depois dos cortes de GPU**, no jogo publicado: `?bench=grande&theme=holanda` e a Nova Inglaterra com 300 peças, Alta em 4K, contra a tabela de 26/12. Junto com os cortes entraram as peças de época (#361): meça também com `&epoca=base`, para não misturar as duas mudanças.
 2. **O que nenhuma sessão mediu desde as levas 11 a 23 do visual:** noite (`time=night`), Relevo, Egito e Provença, 300 peças, Alta em 4K, mapa inteiro e de perto.
 3. **Um par antes e depois na Nova Inglaterra**, `90ddee30` contra a versão do dia, no mesmo protocolo: o de 26/12 só tem a versão de hoje.
 4. **O 1% low pede repetição:** pelo menos três rodadas de cada caso, em alternância. Uma rodada só não separa nada.
