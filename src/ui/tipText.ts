@@ -5,6 +5,7 @@ import type { Rules } from '../core/board';
 import { modeById } from '../core/modes';
 import { T } from '../core/tiles';
 import type { Theme } from '../themes/types';
+import { HINT_START, hintSource } from './hintStock';
 import type { TipId } from './tutorial';
 
 /** O que a jogada trouxe, para a dica falar dela: tudo opcional. */
@@ -13,6 +14,8 @@ export interface TipEvent {
   quest?: { label: string; reward: number };
   /** Peça especial na mão: o nome e a regra dela (uma frase com ponto final). */
   special?: { name: string; rule: string };
+  /** Lavoura: as duas culturas que se encostaram. */
+  crops?: readonly [string, string];
   /** Terra contínua: a mancha fechada devolveu peça. */
   backTile?: boolean;
   /** Desafio do dia: a regra de hoje. */
@@ -51,6 +54,14 @@ export function tipText(id: TipId, theme: Theme, R: Rules, ev: TipEvent = {}): T
         title: 'Mancha fechada',
         html: `Uma mancha fechada, cercada sem borda aberta, paga de uma vez${(ev.backTile ?? R.terraBackTiles > 0) ? ' e devolve uma peça' : ''}. Fechar é o contrário de casar: cerque a mancha com outros terrenos.`,
       };
+    case 'lavoura': {
+      const field = theme.terrainNames[T.Field];
+      const [a, b] = ev.crops ?? ['', ''];
+      const what = a && a !== b ? `${a[0].toUpperCase()}${a.slice(1)} ao lado de ${b} encaixa e pontua igual` : 'Qualquer cultura ou cor encaixa e pontua igual';
+      return { title: 'Toda plantação combina', html: `${what}. Toda lavoura é o mesmo terreno, que aqui se chama <b>${field}</b>.${R.terra ? '' : ` Cada borda vale ${R.matchPoints + (R.matchBonus?.[T.Field] ?? 0)} pontos.`} Nos grupos e nas missões vale o mesmo.` };
+    }
+    case 'ajuda':
+      return { title: 'Onde encaixa', html: `Cada pedido mostra as três melhores casas da peça da vez e gasta uma ajuda. Girar a peça ou pedir de novo na mesma peça não gasta outra. A partida começa com ${HINT_START}. ${hintSource(R, 0)}`.trim() };
     case 'sitio':
       return { title: 'Sítio descoberto', html: 'Os carimbos no mapa escondem ruínas (pontos), tesouros (peças), relíquias (os dois) e mirantes (mostram as próximas peças). Coloque uma peça em cima para descobrir.' };
     case 'era':

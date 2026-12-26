@@ -13,7 +13,7 @@ import { VOLUME_STEP, parseVolumes, volumeText, type Volumes } from './ui/volume
 import type { SiteKind } from './core/sites';
 import { SPECIAL_KINDS, type SpecialKind } from './core/specials';
 import { T, rotateEdges } from './core/tiles';
-import { DIRS, hexDistance, HEX_R, hexToWorld, hkey, unkey } from './core/hex';
+import { DIRS, hexDistance, HEX_R, hexToWorld, hkey, opposite, unkey } from './core/hex';
 import { routeMarks, type RouteHit, type RouteMark } from './core/routes';
 import { PITCH_MAX, PITCH_MIN } from './render/cameraRig';
 import { RefreshMeter, capFor, dtCap, isEconomy, shouldRender, targetFps } from './render/framePacing';
@@ -63,6 +63,10 @@ import { BLOOM } from './ui/guide';
 import { blessingCard } from './ui/eraChoice';
 import { rewards } from './ui/rewards';
 import { hintJobs } from './ui/hintJobs';
+import { HintStock, hintLabel, hintsEarned, hintSource } from './ui/hintStock';
+import { Milestones, type MilestoneState } from './ui/milestones';
+import { cropName } from './ui/cropNames';
+import { tileCrop } from './render/tileBuilder';
 import { coach } from './ui/coach';
 import { Minimap, type TurnNote } from './ui/minimap';
 import { SAVE_VERSION, gameRules, newSessionId, parseSave, validSave, type Save } from './ui/save';
@@ -807,9 +811,27 @@ let bestAtStart = 0;
 let bestSeedAtStart = 0;
 let recordCheered = false;
 const special = bloomTour || params.has('stress') || params.has('auto') || params.has('demo') || params.has('bench');
+// As ajudas do "Onde encaixa" (src/ui/hintStock.ts). As partidas de teste não gravam o gasto.
+const hintStock = new HintStock(special ? { get: () => null, set: () => {} } : store);
+const hintsLeft = () => hintStock.left(hintsEarned(game.rules, game.board));
+const hintNote = () => hintLabel(hintsLeft(), hintSource(game.rules, game.board.era));
+function showHintStock() {
+  const left = hintsLeft();
+  hud.setHints(left, hintNote(), left === 0 && !hintStock.paid(moves.length));
+}
+// Os cartões de marco da partida (src/ui/milestones.ts).
+const milestones = new Milestones();
+const milestoneState = (): MilestoneState => ({
+  rules: game.rules, theme, placed: game.placedCount, score: game.board.score, era: game.board.era, eraName, groups: game.board.largestGroups(), production: game.board.production,
+});
 // "Onde encaixa" e a partida da IA (src/ui/hintJobs.ts): as contas que andam alguns ms por quadro.
 const { clearHints, clearStaleHints, stepHints, toggleHints, shownHints, startRival, rivalText, stepRival, rival, rivalDone } = hintJobs({
-  hud, store, special, isOver, revealCells,
+  hud, store, special, isOver, revealCells, stock: hintStock,
+  onSpent() {
+    showHintStock();
+    hud.say(hintNote());
+    offerTip('ajuda');
+  },
   get game() { return game; },
   get moves() { return moves; },
   get mode() { return mode; },
@@ -880,6 +902,8 @@ function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() 
   for (const t of synTimers.splice(0)) clearTimeout(t);
   game = g;
   sessionId = resumeId ?? newSessionId();
+  hintStock.open(sessionId);
+  milestones.open(milestoneState(), undoing);
   // Os níveis de altura (relevo) saem só da semente: o mundo os lê daqui até a próxima partida.
   world.reliefSeed = seed;
   // Modo Relevo: a altura é da peça (perfil sorteado com ela), não da casa.
@@ -1034,6 +1058,7 @@ function undo() {
   const before = bestAtStart, beforeSeed = bestSeedAtStart;
   if (!newGame(game.seed, keep, undefined, undone + 1, game.specials, sessionId, true)) return;
   guideUndone(moves.length);
+  for (const key of tutorial.recheckMarks()) milestones.forget(key);
   rig.goal.copy(cam.goal);
   rig.target.copy(cam.goal);
   rig.dist = rig.goalDist = cam.dist;
@@ -1103,6 +1128,7 @@ function refreshHud(instant = false) {
     modeLabel(),
   );
   hud.setBlessings(game.board.blessings.map((id) => blessingCard(id, theme, game.rules)));
+  showHintStock();
   hud.setUndo(Math.min(mode.undos - undone, moves.length > (bloomTour ? BLOOM.start.length : 0) ? 99 : 0));
   // Com 1 peça na pilha, a "próxima" só entraria se a jogada render peças: não mostra.
   hud.renderNext(game.stack <= 1 && !game.rules.infinite ? null : game.next, theme, game.board.lookout > 0 ? game.upcoming(3) : [], game.board.lookout);
@@ -1144,7 +1170,6 @@ function updateGhost() {
 function rotate(dir: 1 | -1) {
   if (!game.current) return;
   game.rotate(dir);
-  clearHints();
   guideRotated();
   rotSteps += dir;
   sfx.rotate(dir);
@@ -1205,6 +1230,8 @@ function place(q: number, r: number) {
   rotSteps = 0;
   hud.confirm.hidden = true;
   announce(res, fairConnected);
+  // Na virada com cartas, o diálogo delas já conta o que mudou.
+  for (const m of milestones.next(milestoneState())) if (!m.key.startsWith('nivel:') || !game.rules.blessings) tutorial.mark(m.key, () => milestones.card(m.key, milestoneState()));
   if (!special) {
     for (const k of progress.unlockLive(game.board, sessionId)) unlockedToast(k);
     const wonder = game.board.wonder;
@@ -1368,6 +1395,19 @@ function refreshTradeMarks() {
   tradeMarks = routeMarks(game.board);
 }
 
+/** Duas lavouras se encostam na casa do fantasma: é a hora da dúvida se culturas diferentes combinam (dica `lavoura`). */
+function askCrops(q: number, r: number) {
+  if (tutorial.has('lavoura') || game.rules.riverTrade) return;
+  const edges = rotateEdges(game.current!.edges, game.rot);
+  for (let i = 0; i < 6; i++) {
+    const nb = edges[i] === T.Field ? game.board.get(q + DIRS[i][0], r + DIRS[i][1]) : undefined;
+    if (nb?.edges[opposite(i)] !== T.Field) continue;
+    const crops = [cropName(tileCrop(theme, game.current!.seed)), cropName(tileCrop(theme, nb.def.seed))] as const;
+    // No tema de uma cultura só (as tulipas da Holanda), a dúvida é a das cores.
+    if (crops[0] !== crops[1] || theme.crops.length === 1) return offerTip('lavoura', { crops });
+  }
+}
+
 /** Prévia dos pontos na casa do fantasma. Só recalcula quando a casa ou o giro mudam. */
 function refreshRoutePeek() {
   if (!hover || !game.current) {
@@ -1385,6 +1425,7 @@ function refreshRoutePeek() {
   routePeekAt = key;
   const peek = game.preview(hover.q, hover.r);
   scorePeek = peek ? peek.points : null;
+  if (peek) askCrops(hover.q, hover.r);
   sourcePeek = peek && !game.rules.terra ? { matches: peek.matches, perfect: peek.perfect, synergies: peek.synergies.length } : { matches: 0, perfect: false, synergies: 0 };
   // Depois dos pontos, o que decide a jogada é a pilha: as peças que ela devolve e a missão que cumpre. E a missão
   // "exatamente N" estourava sem aviso. Fora dos modos em que a pilha não cresce (Zen, Partida rápida) e dos que já
@@ -1934,7 +1975,7 @@ document.getElementById('btn-more')!.addEventListener('click', () => {
       { id: 'camera', label: 'Foto e vídeo', key: key('P') },
       { id: 'weather', label: 'Clima', note: WEATHER_LABEL[world.passingWeather ?? 'none'] },
       { id: 'sound', label: 'Som', note: SOUND[soundMode()].note },
-      { id: 'hints', label: 'Onde encaixa', key: key('O') },
+      { id: 'hints', label: 'Onde encaixa', note: plural(hintsLeft(), 'ajuda', 'ajudas'), key: key('O') },
       { id: 'frame', label: 'Enquadrar a ilha', key: key('C') },
       { id: 'help', label: 'Como jogar', key: key('H') },
       { id: 'almanac', label: 'Almanaque', key: key('I') },
@@ -2138,7 +2179,7 @@ function step(now: number) {
     const dim = hover?.q === p.q && hover?.r === p.r;
     markers.push({ id: -100 - p.id, x: s.x + 4, y: s.y + 13, visible: s.visible, text: `${flag} ${harbor.name}`, color: harbor.color, dim, kind: 'harbor' });
   }
-  // Onde encaixa: some ao colocar a peça ou girar (a chave muda).
+  // Onde encaixa: some ao colocar a peça (a chave muda).
   clearStaleHints();
   stepHints();
   stepRival();

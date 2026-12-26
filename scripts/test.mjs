@@ -121,6 +121,7 @@ const ALL = [
   ['record'],
   ['hud-text'],
   ['scenes'],
+  ['clareza'],
   ['quadro-fim'],
   ['phone'],
   ['bench-veredito'],
