@@ -5,7 +5,7 @@ import { gustAt } from '../src/render/gust';
 import { FLAP_H0, flapTint } from '../src/render/flap';
 import { Lib } from '../src/render/lib';
 import { themeById } from '../src/themes/themes';
-import { PASSAGE, PASSAGE_LINGER, PASSAGE_STOPS, passageAt, passageHour, restHour } from '../src/core/worldRhythm';
+import { DAY_SLOW, DAY_SPAN, DayCycle, PASSAGE, PASSAGE_LINGER, PASSAGE_STOPS, nextHour, passageAt, passageHour, restHour } from '../src/core/worldRhythm';
 import { hourOf } from '../src/render/townDay';
 import { GROW, HOUR_FADE, SEASON_FADE, growDelay, growEase, growMix, onlyMoved, seedShape, WIND_FREQ, WIND_SPEED, fadeEase, newSeasonFade, seasonAnimates, seasonFading, seasonIndex, stepSeason, windAngle, windSlide } from '../src/core/worldRhythm';
 
@@ -31,6 +31,46 @@ ok(near(fadeEase(0.5), 0.5), 'fadeEase não é simétrica');
 
 // Dia e noite: a passagem corre pelas horas do meio, na ordem, sem salto, e a vila vive cada uma delas.
 ok(['dawn', 'aurora', 'day', 'golden'].every((h) => restHour(h) === 'day') && ['dusk', 'night'].every((h) => restHour(h) === 'night') && restHour('lixo') === 'day', 'restHour');
+
+// --- O dia que passa sozinho ---------------------------------------------------
+{
+  // Cada metade comporta a passagem lenta, a vila na última hora dela e ainda sobra luz parada: senão o dia seria só entardecer.
+  for (const to of ['day', 'night'] as const) ok(DAY_SPAN[to] > PASSAGE * DAY_SLOW + PASSAGE_LINGER[to] + 60, `a metade ${to} não comporta a passagem`);
+  // Duas voltas inteiras, com passos de tamanhos diferentes: as trocas caem no mesmo instante e alternam.
+  for (const dt of [1 / 60, 0.25]) {
+    const c = new DayCycle(true), at: number[] = [];
+    let hour: 'day' | 'night' = 'day', t = 0;
+    for (; t < 1200 + dt; t += dt) {
+      const n = c.step(dt, hour);
+      if (n) {
+        ok(n !== hour, 'o ciclo pediu a hora em que já estava');
+        hour = n;
+        at.push(t);
+      }
+    }
+    ok(at.length === 4 && [360, 600, 960, 1200].every((x, i) => Math.abs(at[i] - x) < 1), `trocas em ${at.map((x) => x.toFixed(1))}`);
+  }
+  // Fixo, não anda; posto na hora, a metade recomeça inteira.
+  const still = new DayCycle(false);
+  let moved = false;
+  for (let i = 0; i < 4000; i++) moved ||= still.step(0.25, 'day') !== null;
+  ok(!moved, 'a hora fixa andou');
+  const c = new DayCycle(true, { day: 10, night: 10 });
+  for (let i = 0; i < 36; i++) c.step(0.25, 'day');
+  c.restart();
+  ok(c.step(5, 'day') === null && c.step(5, 'day') === 'night', 'a espera não recomeçou');
+  ok(new DayCycle(true).slow('night') === DAY_SLOW && c.slow('day') * PASSAGE < 10, 'a passagem não cabe na metade');
+  // O botão dá a volta em três toques, partindo do dia ou da noite, e nenhum estado se repete no caminho.
+  for (const from of ['day', 'night'] as const) {
+    let s = { auto: true, flipped: false, hour: from as 'day' | 'night' };
+    const seen: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      s = nextHour(s.auto, s.flipped, s.hour);
+      seen.push(s.auto ? 'auto' : s.hour);
+    }
+    ok(seen.join() === `${from === 'day' ? 'night,day' : 'day,night'},auto`, `botão a partir de ${from}: ${seen}`);
+  }
+}
 for (const to of ['night', 'day'] as const) {
   let at = 0;
   for (let i = 0; i <= 2400; i++) {

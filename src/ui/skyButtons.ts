@@ -4,7 +4,7 @@ import type { Sfx } from '../audio';
 import { WEATHER_SECONDS, type PassingWeather, type TimeOfDay, type World } from '../render/world';
 import type { Capture } from './capture';
 import { WEATHER_ICON, WEATHER_LABEL, weatherOrder } from './weather';
-import { restHour } from '../core/worldRhythm';
+import { DayCycle, nextHour, restHour } from '../core/worldRhythm';
 import { TIME_ICON, TIME_LABEL } from './hud';
 
 /** O que os botões de hora, tempo e som usam do main.ts. */
@@ -14,6 +14,11 @@ export interface SkyButtonsHost {
   readonly params: URLSearchParams;
   readonly store: { get(k: string): string | null; set(k: string, v: string | null): void };
   readonly capture: Capture;
+  /** Sessão de teste ou de medida: a hora não anda sozinha. */
+  readonly fixed: boolean;
+  /** `?ciclo=`: segundos de cada metade do dia; 0 para o ciclo. */
+  readonly span: number | undefined;
+  readonly notify: (text: string) => void;
 }
 
 // Som em três estados: música e efeitos ('1'), só efeitos ('sfx'), mudo ('0').
@@ -29,21 +34,52 @@ export const SOUND: Record<SoundMode, { long: string; short: string; title: stri
 export function skyButtons(h: SkyButtonsHost) {
   const { world, sfx, params, store, capture } = h;
 
-  const setTimeLabel = (t: TimeOfDay) => {
-    timeBtn.querySelector('.long')!.textContent = TIME_LABEL[t];
-    timeBtn.querySelector('.short')!.textContent = TIME_ICON[t];
-  };
   const timeBtn = document.getElementById('btn-time')!;
-  function cycleTime() {
-    // Só dia e noite (23/12/2026): amanhecer e entardecer são a passagem entre os dois (`PASSAGE_STOPS`).
-    const next = restHour(world.timeOfDay) === 'day' ? 'night' : 'day';
+  // A hora: passa sozinha (padrão) ou fica na que a pessoa escolheu (`hourMode` = 'fixed'; `time` guarda a hora em que a partida estava).
+  // Fixa também em `?time=` e nas sessões de teste, onde a imagem tem de sair igual; `?ciclo=` (segundos do dia; 0 = parado) manda em tudo.
+  const query = params.get('time');
+  const auto = h.span !== undefined ? h.span > 0 : !query && !h.fixed && store.get('hourMode') !== 'fixed';
+  const cycle = new DayCycle(auto, h.span ? { day: h.span, night: h.span } : undefined);
+  let flipped = false;
+  /** "Dia fixo", "Noite fixa"; as outras horas só aparecem em `?time=`. */
+  const fixedLabel = () => (world.timeOfDay === 'night' ? 'Noite fixa' : world.timeOfDay === 'day' ? 'Dia fixo' : TIME_LABEL[world.timeOfDay]);
+  const syncTimeBtn = () => {
+    timeBtn.querySelector('.long')!.textContent = cycle.running ? 'Auto' : TIME_LABEL[world.timeOfDay];
+    timeBtn.querySelector('.short')!.textContent = cycle.running ? '◐' : TIME_ICON[world.timeOfDay];
+    timeBtn.title = cycle.running ? 'A hora passa sozinha; clique para fixar (L)' : `${fixedLabel()}: clique para trocar (L)`;
+  };
+  function setHour(next: TimeOfDay, slow = 1) {
     // Com a foto pausada a luz não anda: a troca é na hora.
-    world.setTimeOfDay(next, world.timeScale === 0);
-    setTimeLabel(next);
+    world.setTimeOfDay(next, world.timeScale === 0, slow);
+    cycle.restart();
+    syncTimeBtn();
     syncHour();
     store.set('time', next);
-    capture.take?.event({ kind: 'time', tod: next });
+    capture.take?.event({ kind: 'time', tod: next, slow });
     capture.timeChanged();
+  }
+  function cycleTime() {
+    // Só dia e noite (23/12/2026): amanhecer e entardecer são a passagem entre os dois (`PASSAGE_STOPS`).
+    const at = restHour(world.timeOfDay);
+    // Na foto o botão só escolhe a luz da imagem: o ciclo, parado ali, segue dela quando o jogo volta.
+    // Nas sessões de teste ele também só alterna.
+    if (capture.stage === 'photo' || h.fixed) return setHour(at === 'day' ? 'night' : 'day');
+    const n = nextHour(cycle.running, flipped, at);
+    cycle.running = n.auto;
+    flipped = n.flipped;
+    store.set('hourMode', n.auto ? null : 'fixed');
+    if (n.hour !== at) return setHour(n.hour);
+    cycle.restart();
+    syncTimeBtn();
+  }
+  /** O passo do ciclo, no laço do jogo (só jogando: na foto e no vídeo a hora é a de quem os faz). */
+  function stepCycle(dt: number) {
+    const next = cycle.step(dt, restHour(world.timeOfDay));
+    if (!next) return;
+    setHour(next, cycle.slow(next));
+    if (store.get('hourTold')) return;
+    store.set('hourTold', '1');
+    h.notify(`A hora passa sozinha. Para ficar no dia ou na noite, use o botão ${timeBtn.offsetWidth ? 'Auto' : '"Dia ou noite" do menu ⋯'}.`);
   }
   /** A música segue a hora do mundo, que na passagem muda sozinha. */
   let moodHour: TimeOfDay | null = null;
@@ -55,13 +91,13 @@ export function skyButtons(h: SkyButtonsHost) {
   timeBtn.addEventListener('click', cycleTime);
   {
     // `?time=` aceita as seis horas (capturas). O valor guardado pode ser de antes do corte: vai para o dia ou a noite mais perto.
-    const query = params.get('time'), kept = store.get('time');
+    const kept = store.get('time');
     const saved = (query ?? (kept && Object.hasOwn(TIME_LABEL, kept) ? restHour(kept) : null)) as TimeOfDay | null;
     if (saved && Object.hasOwn(TIME_LABEL, saved)) {
       world.setTimeOfDay(saved, true);
-      setTimeLabel(saved);
       syncHour();
     }
+    syncTimeBtn();
   }
 
   const weatherBtn = document.getElementById('btn-weather')!;
@@ -110,6 +146,9 @@ export function skyButtons(h: SkyButtonsHost) {
 
   return {
     cycleTime,
+    stepCycle,
+    /** O que o menu ⋯ diz da hora. */
+    hourNote: () => (cycle.running ? `Passa sozinha · ${TIME_LABEL[world.timeOfDay]}` : fixedLabel()),
     syncHour,
     setWeather,
     cycleWeather,

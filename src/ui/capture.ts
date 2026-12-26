@@ -17,7 +17,7 @@ import { drawPhotoFrame, type PhotoFrameSpec } from './photoFrame';
 /** O que a tela está fazendo: o jogo, o modo foto, ou um vídeo sendo desenhado (o laço não desenha). */
 type Stage = 'play' | 'photo' | 'export';
 /** O estado do jogo quando a gravação começou. */
-type TakeStart = Pick<Script, 'theme' | 'seed' | 'rules' | 'specials' | 'prefix' | 'tod' | 'passageAge'>;
+type TakeStart = Pick<Script, 'theme' | 'seed' | 'rules' | 'specials' | 'prefix' | 'tod' | 'passageAge' | 'passageSlow'>;
 
 interface CaptureHost {
   canvas: HTMLCanvasElement;
@@ -333,7 +333,7 @@ export class Capture {
     this.take = new Take();
     const wx = world.weatherNow;
     if (wx) this.take.event({ kind: 'weather', ...wx });
-    this.takeStart = { theme: this.h.theme(), seed: game.seed, rules: game.rules, specials: game.specials, prefix: this.h.moves().slice(), tod: world.timeOfDay, passageAge: world.passageAge };
+    this.takeStart = { theme: this.h.theme(), seed: game.seed, rules: game.rules, specials: game.specials, prefix: this.h.moves().slice(), tod: world.timeOfDay, passageAge: world.passageAge, passageSlow: world.passageSlow };
     // A peça que já está flutuando entra na gravação desde o começo.
     this.h.updateGhost();
     this.updateCameraBtn();
