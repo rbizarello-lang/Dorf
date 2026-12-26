@@ -546,6 +546,40 @@ type MillStyle =
 /** Construção do fim de linha (peça com uma só borda de estrada ou trilho): `dikeinn` estalagem de dique, `khan` caravançarai de adobe, `chaya` casa de chá do Tokaido, `venda` venda de beira de estrada, `sleighshed` abrigo de trenó, `chalet` estação de chalé, `relais` posto de muda de pedra, `store` armazém geral, `seljukhan` han seljúcida. */
 export type TerminusStyle = 'dikeinn' | 'khan' | 'chaya' | 'venda' | 'sleighshed' | 'chalet' | 'relais' | 'store' | 'seljukhan';
 
+/** O que era igual em todos os temas e pode ter o desenho do lugar (`Theme.epoch`). */
+export type EpochPiece = 'well' | 'station' | 'terminus' | 'ruin' | 'treasure' | 'coin' | 'watermill' | 'lighthouse';
+/** Os desenhos (`kits/epoca/`). */
+export type EpochKit =
+  // poços e fontes
+  | 'cisterna-adobe' | 'poco-ido' | 'chafariz' | 'cocho' | 'fonte-praca' | 'cisterna-tufo'
+  // o que brilha sobre quem parou no mercado, e os baús
+  | 'anel-espiral' | 'moeda-furada' | 'argola' | 'alabastro' | 'senryobako' | 'cofre-bizantino'
+  // paradas de estrada (`pedagio` casa de pedágio com a cancela) e o posto fortificado do Egito (fim de linha)
+  | 'pedagio' | 'toldo' | 'kosatsu' | 'rancho' | 'abrigo-toras' | 'bebedouro' | 'diligencia' | 'fonte-arco' | 'migdol'
+  // ruínas
+  | 'muralha-tijolo' | 'obelisco' | 'torii' | 'lavra' | 'pedra-runica' | 'torre-medieval' | 'aqueduto' | 'porao' | 'abside'
+  // no lugar do moinho de água: `wipmolen` moinho de vento de drenagem, `suisha` casa de roda japonesa, `fuba` moinho de fubá com monjolo, `naust` casa de barcos, `kvernhus` moinho de toras norueguês
+  | 'wipmolen' | 'shaduf-duplo' | 'suisha' | 'fuba' | 'naust' | 'kvernhus' | 'moinho-calcario' | 'moinho-tabuas' | 'moinho-tufo'
+  // no lugar do farol
+  | 'torre-arenito' | 'lanterna-edo' | 'pira' | 'mirante' | 'mirante-alpino' | 'torre-sinal' | 'torre-bizantina';
+export interface EpochChoice {
+  kit: EpochKit;
+  /** As duas aparecem, sorteadas pela semente da peça. Omitir = a nova no lugar da de hoje. */
+  both?: true;
+  /** Com `both`: a de hoje também ganha este desenho (o enxaimel que não cabia no lugar). */
+  base?: EpochKit;
+  /** Nome da peça especial nos avisos, quando só a nova aparece (`watermill`, `lighthouse`). */
+  name?: string;
+}
+/** A plataforma da parada (`Theme.platform`): o piso e as cores. */
+export interface PlatformLook {
+  deck: 'laje' | 'tabua';
+  wall: string;
+  wood: string;
+  roof: string;
+  trim: string;
+}
+
 /** Portal sobre a estrada na entrada da vila. */
 export type GateStyle =
   | 'torii' // dois pilares e duas travessas, a de cima recurvada
@@ -895,6 +929,13 @@ export interface Theme {
   gates?: { style: GateStyle; colors: [string, string] }[];
   /** Construção do fim de linha no lugar do kit genérico `station`. Omitir = a `station` de sempre. Sem sorteio; cores do tema (`houses[0]`, `houses[1]`, `rock`, `trunk`, `window`). */
   terminus?: TerminusStyle;
+  /**
+   * Peças de época: o desenho do lugar para o que era igual em todos os temas. Só aparência, sem mexer no sorteio do resto da peça. A parada
+   * (`station`) vale na estrada; onde a via é de trilho fica a plataforma. Omitir uma peça = a de sempre. `?epoca=base` volta.
+   */
+  epoch?: Partial<Record<EpochPiece, EpochChoice>>;
+  /** Plataforma da parada com o desenho do lugar, onde a via é de trilho. Omitir = a laje com cobertura chata. */
+  platform?: PlatformLook;
   /** Paiol da lavoura na beira da estrada, no lugar do silo de aduelas (fim do século XIX). Omitir = o silo. `barro` troca também o celeiro da interação (`mill: 'granary'`). */
   store?: StoreStyle;
   /** Colmeias da interação de antes da caixa de quadros. Omitir = caixas pintadas e cortiços. */

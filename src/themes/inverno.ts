@@ -83,6 +83,7 @@ export const inverno: Theme = {
   // Trilha de trenó: sulcos de patins na neve e um trenó de rena (o trem a vapor saiu).
   vehicle: 'sled',
   terminus: 'sleighshed',
+  epoch: { station: { kit: 'abrigo-toras' }, ruin: { kit: 'pedra-runica' }, coin: { kit: 'argola' }, watermill: { kit: 'naust', both: true, base: 'kvernhus' }, lighthouse: { kit: 'pira', both: true } },
   store: 'paiol',
   hives: 'tronco',
   lilies: false,

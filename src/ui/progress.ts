@@ -1,6 +1,7 @@
 import type { Board } from '../core/board';
 import type { SiteKind } from '../core/sites';
 import { SPECIAL_KINDS, type SpecialKind } from '../core/specials';
+import type { Theme } from '../themes/types';
 import { isSessionId } from './save';
 
 // Progresso entre partidas, guardado no navegador: totais que liberam as peças especiais e o
@@ -8,6 +9,8 @@ import { isSessionId } from './save';
 // acabar ou ao ser trocada por outra; as liberações valem já durante a partida, para a próxima.
 
 export const SPECIAL_NAME: Record<SpecialKind, string> = { station: 'Estação', watermill: "Moinho d'água", lighthouse: 'Farol' };
+/** O nome dela no tema da partida: a peça de época que tomou o lugar da de sempre pode ter o seu (`Theme.epoch`). */
+export const specialName = (kind: SpecialKind, theme: Pick<Theme, 'epoch'>) => (kind === 'station' ? undefined : theme.epoch?.[kind]?.name) ?? SPECIAL_NAME[kind];
 
 /** Enfeites da praça do Centro, desbloqueados por conquista e guardados entre as partidas. */
 export const MONUMENT_KINDS = ['log', 'statue', 'reliquary'] as const;

@@ -49,7 +49,7 @@ ok(withField === THEMES.length, `os ${THEMES.length} temas do catálogo têm ter
 // A peça de fim de linha usa o kit certo.
 const edges = [T.Rail, T.Meadow, T.Meadow, T.Meadow, T.Meadow, T.Meadow];
 for (const theme of THEMES) {
-  const keys = (th: Theme) => buildTile(edges, 7, th, {}).decos.map((d) => d.key);
+  const keys = (th: Theme) => buildTile(edges, 7, th, {}).decos.map((d) => d.key.replace(':epoca', ''));
   const want = theme.terminus ? 'terminus' : 'station';
   const other = theme.terminus ? 'station' : 'terminus';
   const k = keys(theme);

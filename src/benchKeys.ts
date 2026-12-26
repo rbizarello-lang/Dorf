@@ -5,7 +5,7 @@
  * Só pela query (o jogo publicado no GitHub Pages a recebe; a prévia do Claude, que só recebe o hash, não tem a série).
  * Chave nova de mudança visual entra aqui e em `docs/propostas/otimizacao/ROTEIRO-RTX.md`.
  */
-export const BENCH_KEYS: readonly string[] = ['', 'taau=0', 'longe=base', 'vilachao=base', 'falesia=base&quina=base', 'serra=base', 'macico=base', 'lago=base', 'nuvens=base', 'ar=base', 'foco=base', 'arte=base', 'vento=0&brisa=0', 'figuras=base', 'vida=base', 'vida=leva1', 'vida=leva2', 'vida=leva3', 'vida=leva4', 'trilho=base', 'arrozal=plano', 'bandeiras=base', 'plantas=base', 'lotes=talhoes', 'lotes=verdes', 'blocos=faixas', 'preparo=zoom', ''];
+export const BENCH_KEYS: readonly string[] = ['', 'taau=0', 'longe=base', 'vilachao=base', 'falesia=base&quina=base', 'serra=base', 'macico=base', 'lago=base', 'nuvens=base', 'ar=base', 'foco=base', 'arte=base', 'vento=0&brisa=0', 'figuras=base', 'vida=base', 'vida=leva1', 'vida=leva2', 'vida=leva3', 'vida=leva4', 'trilho=base', 'arrozal=plano', 'bandeiras=base', 'epoca=base', 'plantas=base', 'lotes=talhoes', 'lotes=verdes', 'blocos=faixas', 'preparo=zoom', ''];
 
 /** O passo da série que esta página mede, pela URL (`passo`), dentro da lista. */
 export function benchStep(params: URLSearchParams): number {

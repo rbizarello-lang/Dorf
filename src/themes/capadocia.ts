@@ -74,6 +74,7 @@ export const capadocia: Theme = {
   // A caravana da Rota da Seda, de um caravançarai seljúcida ao outro: camelos de carga atrás do jumento do guia.
   drove: { kind: 'camelos', beasts: [5, 7], coats: ['#b98d5e', '#a57a4c', '#c9a373', '#8a6240', '#d4b588'] },
   terminus: 'seljukhan',
+  epoch: { well: { kit: 'cisterna-tufo' }, station: { kit: 'fonte-arco' }, ruin: { kit: 'abside' }, treasure: { kit: 'cofre-bizantino' }, watermill: { kit: 'moinho-tufo' }, lighthouse: { kit: 'torre-bizantina', name: 'Torre de sinal' } },
   store: 'barro',
   hives: 'tubos',
   vehicleColors: ['#8a5a44', '#5e4c42'],
