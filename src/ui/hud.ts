@@ -300,6 +300,23 @@ export class Hud {
     $('undo-n').textContent = left >= 99 ? '' : String(left);
   }
 
+  /** Quantas ajudas o "Onde encaixa" ainda tem. `spent`: sem nenhuma para a peça da vez (o botão esmaece, e o clique diz de onde vem mais). */
+  setHints(left: number, title: string, spent: boolean) {
+    const b = $<HTMLButtonElement>('btn-hints'), n = $('hints-n');
+    const text = String(left);
+    if (n.textContent !== text) {
+      if (left > Number(n.textContent || left)) {
+        n.classList.remove('up');
+        void n.offsetWidth; // reinicia o pulso de quem ganhou uma
+        n.classList.add('up');
+      }
+      n.textContent = text;
+    }
+    // A interface costurada tira o `title` do botão e o guarda em `data-rt-title`.
+    if ((b.dataset.rtTitle ?? b.title) !== title) b.title = title;
+    b.classList.toggle('spent', spent);
+  }
+
   private hexSvg(def: TileDef, theme: Theme) {
     let out = '';
     for (let i = 0; i < 6; i++) {

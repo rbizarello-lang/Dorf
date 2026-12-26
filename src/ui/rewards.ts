@@ -8,6 +8,7 @@ import type { Theme } from '../themes/themes';
 import type { Capture } from './capture';
 import { blessingName, blessingRule, choiceHtml } from './eraChoice';
 import type { Hud } from './hud';
+import { levelText } from './milestones';
 import { MONUMENT_NAME, SPECIAL_NAME, type MonumentKind, type Progress } from './progress';
 
 /** O que as cartas e os avisos usam do main.ts. */
@@ -46,7 +47,8 @@ export function rewards(h: RewardsHost) {
     if (!offer || h.game.over) return;
     clearTimeout(choiceTimer);
     // A era da carta: a atual menos as escolhas que ainda vêm depois desta.
-    hud.showModal(choiceHtml(offer, `Era ${eraName(h.game.board.era - h.game.offers.length + 1)}`, h.theme, h.game.rules));
+    const era = h.game.board.era - h.game.offers.length + 1;
+    hud.showModal(choiceHtml(offer, `Era ${eraName(era)}`, h.theme, h.game.rules, levelText({ rules: h.game.rules, placed: h.game.placedCount }, era)));
   }
 
   /** Escolhe a carta 0 ou 1; a escolha fica gravada junto da última jogada (replay e desfazer). */

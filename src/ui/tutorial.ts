@@ -11,7 +11,7 @@
 /** Assuntos das dicas, na ordem em que costumam aparecer. A lista fixa valida o que vem do armazenamento. */
 /** Cartões de modo (J3.4): o id é o do modo, e o cartão aparece na primeira vez que o modo abre. O Clássico tem a dica `inicio`, e o Entrepostos, o diálogo da carta. */
 export const MODE_TIPS = ['zen', 'diario', 'exploradores', 'rotas', 'rapida', 'relevo', 'terra'] as const;
-export const TIP_IDS = ['inicio', 'estrito', 'perfeito', 'missao', 'interacao', 'sitio', 'era', 'pilha', 'maravilha', 'especial', 'influencia', 'mancha', ...MODE_TIPS] as const;
+export const TIP_IDS = ['inicio', 'estrito', 'perfeito', 'missao', 'interacao', 'sitio', 'era', 'pilha', 'maravilha', 'especial', 'influencia', 'mancha', 'lavoura', 'ajuda', ...MODE_TIPS] as const;
 export type TipId = (typeof TIP_IDS)[number];
 /** O cartão do modo, se ele tiver um. */
 export const modeTip = (mode: string): TipId | null => ((MODE_TIPS as readonly string[]).includes(mode) ? (mode as TipId) : null);
@@ -33,6 +33,8 @@ export const TIP_META: Record<TipId, { prio: 1 | 2 | 3; anchor?: TipAnchor }> = 
   maravilha: { prio: 2 },
   sitio: { prio: 2 },
   mancha: { prio: 2 },
+  lavoura: { prio: 2 },
+  ajuda: { prio: 2 },
   zen: { prio: 3 },
   diario: { prio: 3 },
   exploradores: { prio: 3 },
@@ -51,9 +53,15 @@ const TIP_GAP = 3;
 const TIP_GAP_URGENT = 1;
 /** Jogadas que uma dica comum espera na fila antes de desistir. */
 const TIP_KEEP = 3;
+/** O cartão de marco (`milestones.ts`) espera mais: ele não volta a acontecer. */
+const MARK_KEEP = 8;
+
+/** Um cartão de marco: usa a fila e o ritmo das dicas, mas não entra nas vistas (cada partida tem os seus). */
+type MarkId = `marco:${string}`;
+const isMark = (id: TipId | MarkId): id is MarkId => id.startsWith('marco:');
 
 /** `sticky`: a dica fica até a próxima jogada (ou o "Entendi"), sem sumir sozinha. */
-interface Tip { id: TipId; title: string; html: string; sticky: boolean; prio: number; anchor: TipAnchor | null; at: number; resume: boolean }
+interface Tip { id: TipId | MarkId; title: string; html: string; sticky: boolean; prio: number; anchor: TipAnchor | null; at: number; resume: boolean }
 
 interface TipStore {
   get(k: string): string | null;
@@ -101,7 +109,7 @@ export class Tutorial {
   private moves = 0;
   private lastAt = -Infinity;
   /** Registro do que saiu e em que jogada (gancho `__tips`): confere o ritmo numa partida de verdade. */
-  readonly log: { id: TipId; move: number }[] = [];
+  readonly log: { id: TipId | MarkId; move: number }[] = [];
   /** Desligado nos modos especiais (?auto, ?stress, ?demo) e na exportação de vídeo. */
   enabled = true;
   /** Chamado quando uma dica aparece, com a âncora dela (ou null): quem tem o DOM põe o cartão no lugar. */
@@ -122,6 +130,12 @@ export class Tutorial {
     if (!this.enabled || this.seen.has(id) || this.shown?.id === id || this.queue.some((t) => t.id === id)) return;
     const meta = TIP_META[id];
     this.queue.push({ id, title, html, sticky, prio: meta.prio, anchor: meta.anchor ?? null, at: this.moves, resume: false });
+  }
+
+  /** Pede um cartão de marco (peças encaixadas, nível da vila): a mesma fila e o mesmo lugar das dicas. */
+  mark(key: string, title: string, html: string) {
+    if (!this.enabled) return;
+    this.queue.push({ id: `marco:${key}`, title, html, sticky: false, prio: 2, anchor: key.startsWith('nivel:') ? 'era' : null, at: this.moves, resume: false });
   }
 
   /** Uma peça foi colocada: conta para o ritmo, e a dica que esperava por isso sai. */
@@ -147,7 +161,7 @@ export class Tutorial {
     }
     if (!this.el.hidden || blocked || !this.queue.length) return;
     // Dica comum que esperou demais desiste (não conta como vista: o assunto volta a acontecer).
-    this.queue = this.queue.filter((t) => t.resume || t.prio >= 3 || this.moves - t.at <= TIP_KEEP);
+    this.queue = this.queue.filter((t) => t.resume || t.prio >= 3 || this.moves - t.at <= (isMark(t.id) ? MARK_KEEP : TIP_KEEP));
     let t: Tip | null = null;
     for (const c of this.queue) if (!t || (c.resume && !t.resume) || (c.resume === t.resume && c.prio > t.prio)) t = c;
     if (!t) return;
@@ -158,8 +172,10 @@ export class Tutorial {
       this.lastAt = this.moves;
       this.log.push({ id: t.id, move: this.moves });
     }
-    this.seen.add(t.id);
-    this.store.set('tips', [...this.seen].join(','));
+    if (!isMark(t.id)) {
+      this.seen.add(t.id);
+      this.store.set('tips', [...this.seen].join(','));
+    }
     this.el.querySelector('b')!.textContent = t.title;
     this.el.querySelector('p')!.innerHTML = t.html;
     this.el.hidden = false;

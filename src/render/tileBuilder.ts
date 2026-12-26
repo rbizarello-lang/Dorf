@@ -1956,6 +1956,13 @@ const paddyEarth = (theme: Theme, crop: CropKind) => shade(tc(theme.side).clone(
 
 /** A cultura da peça no campo grande: a primeira que `lavouraCells` sorteia. */
 const fieldCrop = (seed: number, crops: readonly CropKind[]) => weighted(mulberry32((seed ^ LAV_SEED) >>> 0), crops.map((k) => [k, k.weight] as const));
+/** As culturas que `lavouraCells` pode sortear nesta peça: na lavoura mista (`pieceBand`), a peça fora das faixas planta as outras. */
+const cropsAt = (theme: Theme, seed: number) => {
+  const band = bandCrop(theme);
+  return band && !pieceBand(theme, seed) ? theme.crops.filter((c) => c !== band) : theme.crops;
+};
+/** A cultura que se vê na lavoura da peça de semente `seed`. */
+export const tileCrop = (theme: Theme, seed: number): CropKind => pieceBand(theme, seed) ?? fieldCrop(seed, cropsAt(theme, seed));
 /** A lavoura desta peça é arroz no campo grande alagado (`Theme.paddyFields`), na água ou já maduro: os dois sobem a encosta em patamares. */
 export const riceField = (theme: Theme, def: { edges: readonly T[]; seed: number }) => {
   if (!theme.paddyFields || LAVOURA !== 'campo' || !def.edges.includes(T.Field)) return false;
@@ -2004,10 +2011,10 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // Lavoura mista (`pieceBand`): a peça que não sorteia a cultura das faixas planta as outras culturas, e o chão não desenha o canteiro.
   const tulips = pieceBand(theme, seed);
   const offBand = !tulips && !!bandCrop(theme);
-  const fieldCrops = offBand ? theme.crops.filter((c) => c !== bandCrop(theme)) : theme.crops;
+  const fieldCrops = cropsAt(theme, seed);
   const lavGround = (() => {
     if (LAVOURA !== 'campo') return null;
-    const c = tulips ?? fieldCrop(seed, fieldCrops);
+    const c = tileCrop(theme, seed);
     // Arroz maduro em colheita (Theme.terraces.paddy.racks): o chão é lama de restolho, não a areia dourada da cor da cultura.
     if (!ARROZAL_BASE && c.dry && theme.terraces?.paddy?.racks) return shade(tc(c.soil).clone().lerp(tc(c.colors[0]), 0.3).lerp(tc(theme.side), 0.3), 0.84);
     return tc(c.soil).clone().lerp(tc(c.colors[0]), c.style === 'tulip' || c.style === 'bulb' || c.style === 'lavender' ? 0.15 : 0.5);
