@@ -78,7 +78,7 @@ html.ui-retalho .tools #btn-more {
 }
 /* No toque e em tela estreita fica a barra de três de sempre (tema, desfazer, ⋯): o style.css esconde os `.extra`. */
 @media not ((pointer: coarse) or (max-width: 520px)) {
-  html.ui-retalho .tools :is(#btn-hints, #btn-time, #btn-weather, #btn-camera, #btn-walk:not([hidden])) {
+  html.ui-retalho .tools :is(#btn-hints, #btn-time, #btn-weather, #btn-camera, #btn-walk) {
     display: inline-flex;
   }
 }

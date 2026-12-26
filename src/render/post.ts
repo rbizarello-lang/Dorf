@@ -69,6 +69,8 @@ const UPSCALE_SHARPNESS = 0.25;
 
 /** Força e limiar do brilho (bloom) de dia. */
 export const BLOOM = 0.35;
+/** Quanto da distância ao foco fica nítido no foco da Maquete (`P.macroDead`). */
+export const MACRO_DEAD = 0.15;
 export const BLOOM_THRESHOLD = 0.92;
 
 /** A vinheta de sempre (a `tinta` da miniatura a fecha mais, e ao desligar volta a este valor). */
@@ -114,7 +116,7 @@ export const P = {
    * (fração da profundidade do ponto); `macroNear` alarga a zona nítida do lado de cá do foco; `macroRadius` = raio máximo, em fração da altura da tela.
    */
   macro: uniform(0),
-  macroDead: uniform(0.15),
+  macroDead: uniform(MACRO_DEAD),
   macroNear: uniform(1.5),
   macroSpan: uniform(0.4),
   // Metade do de antes (0,02 até 05/12/2026): o Roger achou o esmaecimento da Maquete forte demais e pediu 50% menos.
@@ -407,7 +409,8 @@ const sceneNormal = (withRoughness: boolean) =>
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const ink = (input: any, depth: any, normal: any, camera: THREE.PerspectiveCamera) =>
   Fn(() => {
-    const near = uniform(camera.near);
+    // Lido a cada quadro: no passeio na rua o plano próximo chega mais perto.
+    const near = uniform(camera.near).onRenderUpdate(() => camera.near);
     const far = uniform(camera.far);
     const size = vec2(depth.size(0));
     // Com o pacote de arte compilado (o padrão) a largura passa por `P.inkDiv` e `P.inkW` (abaixo de 1 o piso de 2 px desce a 1 px);

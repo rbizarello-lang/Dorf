@@ -15,10 +15,16 @@ interface PasseioHost {
   sfx: Sfx;
   capture: Capture;
   cycleTime(): void;
+  /** Desceu à rua ou saiu dela: a qualidade do Auto trata os dois lugares à parte. */
+  onWalk(on: boolean): void;
 }
 
 /** Arrasto até este tanto de pixels ainda é um clique (ir até ali). */
 const CLICK = 6;
+/** Teclas do passeio; as outras do jogo ficam sem efeito na rua, e as do navegador (F5, F11) seguem com ele. */
+const MOVES = new Set(['w', 'a', 's', 'd', 'q', 'e', 'shift', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']);
+/** As teclas da barra da foto. As outras mexeriam na câmera do mapa, que espera como ficou. */
+const PHOTO_KEYS = new Set(['escape', 'p', 'l', ' ', 'enter', 'tab']);
 
 export function bindPasseio(h: PasseioHost) {
   const { world, canvas, hud, sfx, capture } = h;
@@ -36,7 +42,13 @@ export function bindPasseio(h: PasseioHost) {
 
   const walking = () => capture.stage === 'walk';
   // Na foto tirada da rua fica só a barra da foto.
-  capture.onStage = () => { bar.hidden = !walking(); };
+  // Quem estava andando para: a foto sai do lugar em que foi pedida.
+  capture.onStage = () => {
+    bar.hidden = !walking();
+    if (walking()) return;
+    held.clear();
+    world.street?.halt();
+  };
   const sync = () => {
     const down = (...k: string[]) => (k.some((x) => held.has(x)) ? 1 : 0);
     const i = world.street?.input;
@@ -50,23 +62,24 @@ export function bindPasseio(h: PasseioHost) {
   /** Desce no ponto pedido ou, se ali não se pisa (água, telhado, fora da ilha), no chão livre mais perto. */
   function enter(x = world.rig.target.x, z = world.rig.target.z) {
     if (capture.stage !== 'play' || hud.modalOpen) return;
+    if (capture.take) return void hud.toast('Pare a gravação antes (V).');
     if (world.quality === 'low' || world.quality === 'medium') return void hud.toast('O passeio pede a qualidade Alta: troque no menu ⋯, em Qualidade.');
     sfx.unlock();
     for (let r = 0; r < 12; r += 0.5) for (let k = 0; k < (r ? 12 : 1); k++) {
       const a = (k * Math.PI) / 6;
       if (!world.enterStreet(x + Math.cos(a) * r, z + Math.sin(a) * r)) continue;
       if (!capture.walk(true)) return world.leaveStreet();
+      h.onWalk(true);
       world.street!.onStep = (run) => sfx.footstep(footing(), run);
       return;
     }
-    hud.toast('Não há chão para pisar aqui. Coloque mais peças primeiro.');
+    hud.toast('Não há chão firme para pisar aqui.');
   }
   function leave() {
     if (!walking()) return;
-    held.clear();
-    sync();
     world.leaveStreet();
     capture.walk(false);
+    h.onWalk(false);
   }
 
   /** O piso sob os pés, para o som do passo: neve, calçamento (setor de vila ou de estrada) ou terra. */
@@ -111,16 +124,17 @@ export function bindPasseio(h: PasseioHost) {
     if (hud.modalOpen) return;
     if (!walking()) {
       if (k === 'g' && !e.repeat) enter();
+      else if (capture.stage === 'photo' && world.street?.on && !PHOTO_KEYS.has(k)) e.stopImmediatePropagation();
       return;
     }
     // O FPS e o Tab (que leva aos botões da barra) seguem com o jogo; o resto é do passeio.
     if (k === 'f' || k === 'tab' || ((k === ' ' || k === 'enter') && document.activeElement?.closest('.capture-bar'))) return;
     e.stopImmediatePropagation();
-    e.preventDefault();
+    if (MOVES.has(k)) e.preventDefault();
     if (k === 'escape' || k === 'g') { if (!e.repeat) leave(); }
     else if (k === 'l') { if (!e.repeat) h.cycleTime(); }
     else if (k === 'p') capture.enterPhoto();
-    else {
+    else if (MOVES.has(k)) {
       held.add(k);
       sync();
     }
@@ -134,7 +148,8 @@ export function bindPasseio(h: PasseioHost) {
 
   // No passeio e na foto tirada dele o arraste olha em volta. A escuta vem antes da do tabuleiro (fase de captura) e a detém.
   let drag: { id: number; x: number; y: number; far: boolean } | null = null;
-  const mine = () => !!world.street?.on;
+  // Vale também na subida: um clique ali poria uma peça vista do chão.
+  const mine = () => !!world.street?.active;
   canvas.addEventListener('pointerdown', (e) => {
     if (!mine()) return;
     e.stopImmediatePropagation();
@@ -162,5 +177,5 @@ export function bindPasseio(h: PasseioHost) {
     e.stopImmediatePropagation();
     e.preventDefault();
   }, { capture: true, passive: false });
-  return { enter };
+  return { enter, leave };
 }

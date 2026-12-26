@@ -877,6 +877,8 @@ function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() 
   if (expectScore !== undefined && g.board.score !== expectScore) return false;
   // A gravação vale para uma partida só (desfazer refaz a partida pelo replay).
   if (capture.take) capture.stopTake('A gravação terminou aqui: o vídeo não acompanha o desfazer nem uma partida nova.');
+  // O cartaz do fim pode abrir com quem joga na rua: a partida nova começa no mapa.
+  passeio?.leave();
   clearTimeout(overTimer);
   for (const t of synTimers.splice(0)) clearTimeout(t);
   game = g;
@@ -1832,7 +1834,7 @@ function ride(x: number, y: number, reach: number, peek = false) {
 }
 
 // Passeio na rua (src/ui/passeio.ts): botão, tecla G ou dois cliques numa peça. No toque ainda não há como andar.
-const passeio = coarsePointer || params.get('passeio') === '0' ? null : bindPasseio({ world, canvas, hud, sfx, capture, cycleTime: () => cycleTime() });
+const passeio = coarsePointer || params.get('passeio') === '0' ? null : bindPasseio({ world, canvas, hud, sfx, capture, cycleTime: () => cycleTime(), onWalk: (on) => quality.walking(on) });
 
 const input = bindInput({
   canvas,

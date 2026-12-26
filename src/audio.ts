@@ -263,6 +263,9 @@ export class Sfx {
     water.gain.value = 0;
     // De que lado a água corre, para quem passeia na rua (no mapa, no meio).
     const side = ctx.createStereoPanner();
+    // Entrada em estéreo: com ela o meio passa intacto; em mono ele sairia 3 dB mais baixo que a ligação direta.
+    side.channelCount = 2;
+    side.channelCountMode = 'explicit';
     this.via.set(side, bus);
     waterSrc.connect(hp).connect(lp).connect(babble).connect(water).connect(side).connect(bus);
     waterSrc.start(0, 0.7);

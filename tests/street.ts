@@ -9,9 +9,9 @@ import { hexToWorld, worldToHex } from '../src/core/hex';
 import { mulberry32 } from '../src/core/rng';
 import { Lib, instGeometry } from '../src/render/lib';
 import { Life } from '../src/render/life';
-import { STREET, StreetView } from '../src/render/street';
+import { FOV_STREET, NEAR, STREET, StreetView } from '../src/render/street';
 import { buildTile, waterReach } from '../src/render/tileBuilder';
-import { groundOf } from '../src/render/walkGrid';
+import { CLEAR, groundOf } from '../src/render/walkGrid';
 import { THEMES } from '../src/themes/themes';
 
 const DT = 1 / 60, FOV = 32;
@@ -80,10 +80,22 @@ const step = (s: StreetView, snap = false) => {
   for (let i = 0; i < 240; i++) step(s);
   const got = cam.position.clone(), turn = cam.quaternion.clone();
   aloft(cam);
-  assert(got.equals(cam.position) && Math.abs(turn.dot(cam.quaternion)) > 1 - 1e-12 && cam.fov === FOV && !s.sky.visible, 'sair não devolveu a câmera de mapa');
+  assert(got.equals(cam.position) && Math.abs(turn.dot(cam.quaternion)) > 1 - 1e-12 && cam.fov === FOV && cam.near === NEAR.map && !s.sky.visible, 'sair não devolveu a câmera de mapa');
   // Menos movimento: a descida vira um corte.
   s.enter(0, 0, 0);
   assert.equal(step(s, true), 1, 'com menos movimento a descida é um corte');
+  // O canto do plano próximo, numa tela 21:9, não alcança a parede em que se encosta: senão ela é cortada e mostra o outro lado.
+  const tan = Math.tan((FOV_STREET * Math.PI) / 360);
+  assert(cam.near === NEAR.street && cam.near * Math.hypot(1, tan, (tan * 21) / 9) < CLEAR, 'o plano próximo atravessa a parede');
+  // A foto para quem ia andando: nem o clique nem a tecla segurada seguem.
+  Object.assign(s, { pitch: -0.2 });
+  step(s);
+  assert(s.aim(cam.position, cam.getWorldDirection(dir)));
+  s.input.ahead = 1;
+  s.halt();
+  const still = [s.x, s.z];
+  for (let i = 0; i < 60; i++) step(s);
+  assert.deepEqual([s.x, s.z], still, 'parado, seguiu andando');
 }
 
 // --- nos nove temas, uma partida de verdade.

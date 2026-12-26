@@ -107,9 +107,10 @@ const cases = [
   // desfeita antes do contato não dá nenhum. Com o mundo parado pelo `__drop`, quadro a quadro.
   { name: 'pouso-webgl', q: 'theme=holanda&seed=3&auto=6&quality=low&mode=zen&webgl', backend: 'webgl2', tiles: 7, pouso: true },
   // Passeio na rua (`src/ui/passeio.ts`): descer pelo botão, andar, sair pela tecla e descer de novo, nos dois backends. No WebGPU, lento por
-  // software, com menos movimento: a descida vira um corte.
+  // software, com menos movimento: a descida vira um corte. No WebGL2, na Partida rápida, que não tem sítio: a malha dos carimbos é vazia, e o
+  // passeio, que a esconde na rua, já a tinha deixado à vista no mapa.
   { name: 'passeio', q: 'theme=holanda&seed=5&auto=8&quality=high&ciclo=0', backend: 'webgpu', tiles: 9, passeio: true, page: { viewport: { width: 640, height: 400 }, reducedMotion: 'reduce' } },
-  { name: 'passeio-webgl', q: 'theme=inverno&seed=5&auto=8&quality=high&ciclo=0&webgl', backend: 'webgl2', tiles: 9, passeio: true, page: { viewport: { width: 640, height: 400 } } },
+  { name: 'passeio-webgl', q: 'theme=inverno&seed=5&auto=8&quality=high&mode=rapida&ciclo=0&webgl', backend: 'webgl2', tiles: 9, passeio: true, page: { viewport: { width: 640, height: 400 } } },
 ];
 
 // Orçamentos de desempenho (O4, docs/propostas/otimizacao/PLANO.md, e ponto 5 da auditoria): o que se conta sem GPU e não depende da
@@ -396,7 +397,7 @@ for (const c of chosen) {
   const page = await browser.newPage(c.page ?? { viewport: { width: 960, height: 600 } });
   const errors = [];
   page.on('console', (m) => {
-    if (c.freightDialog && m.type() === 'warning' && m.text().includes('THREE.AttributeNode: Vertex attribute')) errors.push(m.text());
+    if ((c.freightDialog || c.passeio) && m.type() === 'warning' && m.text().includes('THREE.AttributeNode: Vertex attribute')) errors.push(m.text());
     if (m.type() === 'error' && !IGNORE.test(m.text())) errors.push(m.text());
   });
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -511,7 +512,8 @@ for (const c of chosen) {
       await page.waitForFunction((v) => window.__ticks() >= v, at + n, { timeout: TIMEOUT });
     };
     if (c.backend === 'webgl2') await warmed(page, errors);
-    const high = await dist();
+    const high = await dist(), lens = () => page.evaluate(() => window.__visualState().pose.camera.slice(7));
+    const mapLens = await lens();
     await page.evaluate(() => document.getElementById('btn-walk').click());
     await until(1);
     const a = await street();
@@ -529,6 +531,7 @@ for (const c of chosen) {
     await until(0);
     const back = await street();
     if (back.bar || back.ui) errors.push('passeio: a interface do jogo não voltou');
+    if (JSON.stringify(await lens()) !== JSON.stringify(mapLens)) errors.push('passeio: a lente do mapa não voltou');
     if (Math.abs((await dist()) - high) > 0.5) errors.push('passeio: a câmera não voltou à altura do mapa');
     await page.keyboard.press('g');
     await until(1);

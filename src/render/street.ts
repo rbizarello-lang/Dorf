@@ -10,7 +10,10 @@ import { STREET_REAL } from './streetDetail';
  * lente, a névoa, o traço de tinta e o céu, que a vista de mapa não tem.
  */
 const EYE = 0.13;
-const FOV_STREET = 58, SPEED = 0.34, RUN = 2.4, DESCENT = 2.6;
+/** Plano próximo na rua e no mapa: o canto da tela larga (21:9) ainda fica dentro da folga do corpo até a parede (`CLEAR`, `walkGrid.ts`). */
+export const NEAR = { street: 0.011, map: 0.1 };
+export const FOV_STREET = 58;
+const SPEED = 0.34, RUN = 2.4, DESCENT = 2.6;
 /** Chão andado entre dois passos (o som deles). */
 const STRIDE = 0.15;
 /** Desvios (rad) que o passo tenta quando a parede está à frente. */
@@ -129,7 +132,16 @@ export class StreetView {
     this.goal = null;
   }
 
-  leave() { this.on = false; }
+  leave() {
+    this.on = false;
+    this.halt();
+  }
+
+  /** Para onde está (a foto, a saída). */
+  halt() {
+    this.goal = null;
+    Object.assign(this.input, { ahead: 0, side: 0, turn: 0, run: false });
+  }
 
   /** Anda até onde o raio da câmera toca o chão (o clique), se for perto e não no céu. */
   aim(from: THREE.Vector3, dir: THREE.Vector3) {
@@ -156,7 +168,11 @@ export class StreetView {
     this.sky.visible = k > 0;
     if (this.grass) this.grass.visible = STREET.real.value > 0;
     if (!k) {
-      if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+      if (camera.fov !== fov || camera.near !== NEAR.map) {
+        camera.fov = fov;
+        camera.near = NEAR.map;
+        camera.updateProjectionMatrix();
+      }
       return 0;
     }
     if (this.on && this.t === 1) this.walk(dt);
@@ -168,6 +184,7 @@ export class StreetView {
     camera.position.set(THREE.MathUtils.lerp(posA.x, this.x, k), THREE.MathUtils.lerp(posA.y, this.y + EYE, k * k * (3 - 2 * k)), THREE.MathUtils.lerp(posA.z, this.z, k));
     camera.rotation.set(THREE.MathUtils.lerp(pitchA, this.pitch, k * k), yawA + turn * k, 0, 'YXZ');
     camera.fov = THREE.MathUtils.lerp(fov, FOV_STREET, k);
+    camera.near = NEAR.map * (NEAR.street / NEAR.map) ** k;
     camera.updateProjectionMatrix();
     this.sky.position.copy(camera.position);
     return k;

@@ -56,7 +56,7 @@ import { GhostLayer, type GhostHost } from './ghostLayer';
 import { SkyDriver, WEATHER, type SkyHost } from './skyDriver';
 import { flowBase, levelSig, synBase, synSig } from './pieceSig';
 import { PHONE } from './phone';
-import { BLOOM, INK_SOFT, P, VIGNETTE, buildPost, postOptions, type Post, type Quality } from './post';
+import { INK_SOFT, MACRO_DEAD, P, VIGNETTE, buildPost, postOptions, type Post, type Quality } from './post';
 import { taauSplit, upscaleSplit } from './upscale';
 import { SkyEnv } from './sky';
 import { AirLayer } from './airLayer';
@@ -629,6 +629,8 @@ export class World {
   /** Carimbos dos sítios ainda escondidos, no plano do vazio. */
   private stamps: THREE.Mesh;
   private stampSig = '';
+  /** Há carimbo no mapa (a malha vazia não se desenha). */
+  private stamped = false;
   private stampMat = new THREE.MeshBasicNodeMaterial({ transparent: true, opacity: 0.8, depthWrite: false, fog: false, side: THREE.DoubleSide });
   private slots: THREE.InstancedMesh;
   private slotMat = new THREE.MeshBasicNodeMaterial({ transparent: true, opacity: 0.55, depthWrite: false, fog: false });
@@ -3235,7 +3237,7 @@ export class World {
     }
     this.stamps.geometry.dispose();
     this.stamps.geometry = geos.length ? mergeGeometries(geos)! : new THREE.BufferGeometry();
-    this.stamps.visible = geos.length > 0;
+    this.stamped = geos.length > 0;
   }
 
   /** Coloca com animação: a peça assenta, levanta poeira e depois é "cozida" no bloco. */
@@ -4058,7 +4060,7 @@ export class World {
       this.rig.target.y = this.focusY;
     }
     this.rig.apply(this.camera);
-    const walk = this.street?.step(realDt, this.camera, FOV, this.rig.snap) ?? 0;
+    const walk = this.street?.step(realDt, this.camera, this.mini.lente ? FOV_MAQUETE : FOV, this.rig.snap) ?? 0;
     if (this.street && walk === 1) {
       // O nível de detalhe, a sombra e a vida seguem o alvo da câmera de mapa: ele anda um passo à frente de quem passeia.
       const v = this.street, r = this.rig;
@@ -4068,7 +4070,9 @@ export class World {
       r.dist = r.goalDist = r.minDist;
     }
     if (walk) this.street!.light(U.night.value, this.sky.sunDir.y / this.sky.sunDir.length(), this.sky.hemiSky);
-    this.slots.visible = this.stamps.visible = walk < 0.5;
+    // O que é do tabuleiro (casas vazias, carimbos, moldura da maquete) some no meio da descida.
+    this.stamps.visible = this.stamped && walk < 0.5;
+    if (this.maquete && this.mini.base) this.maquete.group.visible = walk < 0.5;
     // A serra recua pelo `dt` do mundo (invariante 13); o limite da câmera segue o tempo real, como a câmera: o maciço do lado de cá
     // baixa quando quem joga inclina a vista, mesmo no modo foto.
     if (this.range.on) {
@@ -4132,11 +4136,14 @@ export class World {
     if (walk) {
       P.tilt.value *= 1 - walk;
       // Flor e trigo claros enchem a tela a um palmo do olho: o brilho da vista de mapa estourava neles.
-      P.bloomStrength.value = BLOOM * (1 - 0.72 * walk);
+      P.bloomStrength.value *= 1 - 0.72 * walk;
       // O traço de tinta é da maquete: some na descida.
       P.inkNear.value *= 1 - walk;
       P.inkFar.value = THREE.MathUtils.lerp(P.inkFar.value, 0.02, walk);
+      // O foco segue o alvo da câmera de mapa, que na rua não é o que se olha: a foto (Cinema) e a Maquete saem nítidas de ponta a ponta.
+      P.focalLength.value += 1000 * walk ** 3;
     }
+    if (this.street) P.macroDead.value = MACRO_DEAD + 1000 * walk ** 3;
     P.inkSoft.value = INK_SOFT.on ? THREE.MathUtils.smoothstep(this.rig.dist, 7, 13) : 0;
     // Gradação: realces na cor do sol e sombras no tom oposto (frias com o sol quente da tarde).
     const day = 1 - this.sky.night;
@@ -4433,7 +4440,7 @@ export class World {
     this.effects.spawnMist(dt);
     this.sprites.update(dt);
     this.updateFxUniforms();
-    this.slots.visible = this.slotCount > 0 && this.showSlots;
+    this.slots.visible = this.slotCount > 0 && this.showSlots && walk < 0.5;
     this.infl.visible = this.infl.count > 0 && this.showSlots;
     // Grão: um padrão novo a cada quadro (passageiro, não precisa de semente). Sem o nó, o uniforme não entra no shader.
     P.grainSeed.value = Math.floor(Math.random() * 3e6);

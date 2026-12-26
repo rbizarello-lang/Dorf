@@ -139,6 +139,7 @@ sfx.pause(false);
 // --- 1. a saída: só o limitador chega à saída, e ao limitador só chega o `master`
 const into = (n: Node) => nodes.filter((m) => m.out.includes(n));
 const outs = into(c.destination);
+ok(nodes.some((n) => n.kind === 'pan' && (n as Node & { channelCountMode?: string; channelCount?: number }).channelCountMode === 'explicit' && (n as Node & { channelCount?: number }).channelCount === 2), 'a água do ambiente entra em estéreo no lado: em mono o meio sairia 3 dB mais baixo');
 ok(outs.length === 1 && outs[0].kind === 'gain', `à saída chega só o ajuste do limitador (${outs.map((n) => n.kind).join(', ')})`);
 const comp = outs[0] ? into(outs[0]) : [];
 ok(comp.length === 1 && comp[0].kind === 'compressor', 'ao ajuste chega só o compressor');

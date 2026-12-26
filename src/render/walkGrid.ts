@@ -11,7 +11,7 @@ type V2 = [number, number];
 /** Lado da célula e células por lado (o hexágono cabe em ±1). */
 const CELL = 0.05, N = 41, HALF = (N - 1) / 2;
 /** Folga do corpo até a parede ou o tronco. */
-const CLEAR = 0.024;
+export const CLEAR = 0.024;
 /** Meia-largura da via onde se pisa na estrada; até aqui a ponte e a estrada passam sobre a água. */
 const ROAD_FOOT = 0.075;
 /** Células livres e ligadas que fazem de um trecho um lugar para passear (100 = um décimo da peça). */
