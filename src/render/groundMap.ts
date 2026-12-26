@@ -38,7 +38,12 @@ onMagra((m) => {
 });
 const to8 = (v: number) => (v <= 0 ? 0 : v >= 1 ? 255 : Math.round(v * 255));
 
+/** Campo contínuo: menor componente vertical da normal de um triângulo de chão que ainda entra no mapa (~75 graus). */
+const STEEPEST = 0.25;
+
 export class GroundMap {
+  /** Encaixe fluido (Relevo e Terra) ligado: a encosta íngreme também entra no mapa. Não basta ver `land`, que fica alocado depois de sair do modo. */
+  steep = false;
   readonly data = new Uint8Array(GROUND_SIZE * GROUND_SIZE * 4);
   readonly texture: THREE.DataTexture;
   readonly cover = new Uint8Array(GROUND_SIZE * GROUND_SIZE);
@@ -327,7 +332,9 @@ export class GroundMap {
       const bx = pos[t + 6] - pos[t], by = pos[t + 7] - pos[t + 1], bz = pos[t + 8] - pos[t + 2];
       const nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
       const hasRelief = t < groundEnd || (!!mound && t >= mound[0] && t < mound[1]);
-      if (ny <= 0 || (!(hasRelief && t >= terraceStart) && ny < 0.5 * Math.hypot(nx, ny, nz))) continue;
+      // No campo contínuo (Relevo e Terra) a encosta de 60 a 75 graus também é chão: fora do mapa ela abria furos ovais, sem terreno nem normal.
+      const steepest = hasRelief && this.steep ? STEEPEST : 0.5;
+      if (ny <= 0 || (!(hasRelief && t >= terraceStart) && ny < steepest * Math.hypot(nx, ny, nz))) continue;
       for (let k = 0; k < 3; k++) {
         const x = pos[t + k * 3], y = pos[t + k * 3 + 1], z = pos[t + k * 3 + 2];
         u[k] = (e[0] * x + e[4] * y + e[8] * z + e[12] + GROUND_EXTENT) / TEXEL - 0.5;
