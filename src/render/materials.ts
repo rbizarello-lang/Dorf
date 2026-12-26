@@ -389,18 +389,19 @@ export const CLOUD_TOP = 6.6;
  */
 const cloudDrift = (): N => mix(vec2(U.time.mul(0.13), U.time.mul(0.071)), U.windDrift.mul(-WIND_SPEED.cloud), U.oneWind);
 
-/** Ruído da cobertura de nuvens em (x, z): manchas grandes que andam com o vento. */
-const cloudField = (xz: N2): N => texture(noiseTex, xz.add(cloudDrift()).div(42)).r;
-
 /**
- * Onde há nuvem de verdade (0 a 1): cúmulos menores agrupados dentro das manchas mais densas.
- * É o que clouds.ts desenha no céu com a câmera longe e o que faz a sombra funda no chão.
+ * Cobertura de nuvens em (x, z). `field` = o ruído, manchas grandes que andam com o vento; `puff` = onde há nuvem de verdade
+ * (0 a 1): cúmulos menores agrupados dentro das manchas mais densas. É o que clouds.ts desenha no céu com a câmera longe e o que
+ * faz a sombra funda no chão. Os dois saem da mesma leitura: esta conta roda em todo pixel iluminado.
  */
-export const cloudPuff = (xz: N2): N => {
-  const p = xz.add(cloudDrift());
-  const macro = smoothstep(0.56, 0.7, texture(noiseTex, p.div(42)).r);
-  return macro.mul(smoothstep(0.45, 0.68, texture(noiseTex, p.div(17)).g)).mul(U.clouds.div(0.16).min(1));
+const cloudCover = (xz: N2): { field: N; puff: N } => {
+  const p = xz.add(cloudDrift()).toVar();
+  const field = texture(noiseTex, p.div(42)).r.toVar();
+  const puff = smoothstep(0.56, 0.7, field).mul(smoothstep(0.45, 0.68, texture(noiseTex, p.div(17)).g)).mul(U.clouds.div(0.16).min(1));
+  return { field, puff };
 };
+/** Só onde há nuvem (ver `cloudCover`). */
+export const cloudPuff = (xz: N2): N => cloudCover(xz).puff;
 
 /**
  * Sombra das nuvens (1 = sol pleno): só escurece a luz direta. Lê a cobertura no ponto em que
@@ -409,7 +410,8 @@ export const cloudPuff = (xz: N2): N => {
 const cloudLight = Fn(([p]: [N2]) => {
   const q = p.add(U.sunDir.xz.div(U.sunDir.y.max(0.15)).mul((CLOUD_BASE + CLOUD_TOP) / 2));
   // Véu leve onde o ruído passa da metade e sombra mais funda sob os cúmulos.
-  const lit = float(1).sub(U.clouds.mul(smoothstep(0.47, 0.7, cloudField(q))).mul(1.8)).sub(cloudPuff(q).mul(0.3));
+  const { field, puff } = cloudCover(q);
+  const lit = float(1).sub(U.clouds.mul(smoothstep(0.47, 0.7, field)).mul(1.8)).sub(puff.mul(0.3));
   return AR.has('frente') ? lit.mul(float(1).sub(gloomAt(p))) : lit;
 });
 
@@ -493,13 +495,19 @@ const extraLight = Fn(() => {
   const ground = texture(groundMap.texture, uv).level(lod).rgb;
   const bounce = ground.mul(U.bounce).mul(float(1).sub(normalWorld.y).mul(0.5));
   // Lampiões: perto do chão, mais no chão que nas paredes, tremulando devagar.
-  const pool = texture(groundMap.texture, uv).level(float(0.5)).a;
-  const flicker = texture(noiseTex, p.xz.mul(0.5).add(vec2(U.time.mul(0.37), U.time.mul(-0.29)))).g.mul(0.5).add(0.75);
-  const lamp = U.glow.mul(U.lamps.mul(pool).mul(flicker).mul(smoothstep(0.5, 0, py)).mul(normalWorld.y.mul(0.7).add(0.3)));
-  // Halo: a mesma luz dos lampiões lida num nível grosso do mapa, então a poça vira uma
-  // mancha larga que alcança o chão, a água e as paredes ao redor (sem custo de passe).
-  const halo = U.glow.mul(U.halo.mul(texture(groundMap.texture, uv).level(float(3.5)).a).mul(smoothstep(0.9, 0, py)).mul(normalWorld.y.mul(0.5).add(0.5)));
-  return bounce.add(lamp).add(halo).mul(above);
+  // De dia, com `U.lamps` e `U.halo` em 0, as três leituras não acontecem.
+  const light = bounce.toVar();
+  const up = normalWorld.y.toVar(), high = py.toVar(), at = uv.toVar();
+  If(U.lamps.add(U.halo).greaterThan(0), () => {
+    const pool = texture(groundMap.texture, at).level(float(0.5)).a;
+    const flicker = texture(noiseTex, p.xz.mul(0.5).add(vec2(U.time.mul(0.37), U.time.mul(-0.29)))).g.mul(0.5).add(0.75);
+    const lamp = U.glow.mul(U.lamps.mul(pool).mul(flicker).mul(smoothstep(0.5, 0, high)).mul(up.mul(0.7).add(0.3)));
+    // Halo: a mesma luz dos lampiões lida num nível grosso do mapa, então a poça vira uma
+    // mancha larga que alcança o chão, a água e as paredes ao redor (sem custo de passe).
+    const halo = U.glow.mul(U.halo.mul(texture(groundMap.texture, at).level(float(3.5)).a).mul(smoothstep(0.9, 0, high)).mul(up.mul(0.5).add(0.5)));
+    light.addAssign(lamp.add(halo));
+  });
+  return light.mul(above);
 });
 
 class SplitLighting extends THREE.PhysicalLightingModel {
@@ -978,27 +986,40 @@ interface DecoOpts {
 const SNOW = vec3(0.957, 0.973, 0.984);
 
 /**
+ * Só faz a conta da neve quando há neve da estação (`U.snow`) ou frente no mapa: no resto do ano a leitura do ruído multiplicava zero
+ * em todo pixel de chão, copa e telhado. O que a conta lê e outra parte do material também usa entra pronto (`base`, `y`, `cap`): um
+ * nó calculado primeiro dentro do ramo não vale fora dele.
+ */
+const whenSnow = (base: N3, y: N, f: (base: N3, y: N, cap: N) => N3, cap: number | N = 1): N3 => Fn(() => {
+  const out = vec3(base).toVar(), up = float(y).toVar(), k = float(cap).toVar();
+  If(AR.has('frente') ? max(U.snow, FRONT.on).greaterThan(0) : U.snow.greaterThan(0), () => {
+    out.assign(f(out, up, k));
+  });
+  return out;
+})();
+
+/**
  * Neve do telhado. O véu igual em tudo soma branco à cor da telha, e no tema que vive no inverno a vila de longe virava uma mancha
  * cinza. Contida (`U.roofSnow`), cada casa guarda a cor dela e umas têm mais neve que outras, sem borda: em placas de borda dura o
  * telhado lia como camuflagem.
  */
-const roofSnowOn = (base: N3, cap: number): N3 => {
+const roofSnowOn = (base: N3, cap: number): N3 => whenSnow(base, normalWorld.y, (b, y) => {
   const n = texture(noiseTex, positionWorld.xz.mul(0.7)).r;
-  const up = smoothstep(0.7, 0.9, normalWorld.y);
+  const up = smoothstep(0.7, 0.9, y);
   const full = n.mul(0.35).add(0.65).mul(cap);
-  const snowed = mix(base, SNOW, up.mul(U.snow).mul(mix(full, smoothstep(0.35, 0.65, n).mul(0.24).add(0.06), U.roofSnow)));
+  const snowed = mix(b, SNOW, up.mul(U.snow).mul(mix(full, smoothstep(0.35, 0.65, n).mul(0.24).add(0.06), U.roofSnow)));
   // A neve ou a areia que a frente deixa vem inteira, como em `snowOn`: é a nevada que passa, não a da estação.
   return AR.has('frente') ? coated(snowed, positionWorld.xz, up.mul(full)) : snowed;
-};
+});
 
 /** Neve nas faces de cima. `cap` limita o branco para telhado e copa não sumirem no chão. */
-const snowOn = (base: N3, cap: number | N, lo = 0.7): N3 => {
+const snowOn = (base: N3, cap: number | N, lo = 0.7): N3 => whenSnow(base, normalWorld.y, (b, y, most) => {
   const n = texture(noiseTex, positionWorld.xz.mul(0.7)).r.mul(0.35).add(0.65);
-  const face = smoothstep(lo, lo + 0.2, normalWorld.y).mul(n).mul(cap);
-  const snowed = mix(base, SNOW, face.mul(U.snow));
+  const face = smoothstep(lo, lo + 0.2, y).mul(n).mul(most);
+  const snowed = mix(b, SNOW, face.mul(U.snow));
   // A neve ou a areia que a frente deixa (`front.ts`) por cima da estação.
   return AR.has('frente') ? coated(snowed, positionWorld.xz, face) : snowed;
-};
+}, cap);
 
 /** Folha nova da primavera: multiplica, para clarear sem lavar. Misturar branco-rosado (até 23/12/2026) deixava a mata cinza. */
 const SPRING_LEAF = vec3(1.3, 1.2, 0.8);
@@ -1485,33 +1506,38 @@ const seamAt = Fn(() => {
   const edge = float(0.8660254).sub(proj);
   const uv = p.xz.div(GROUND_EXTENT * 2).add(0.5);
   const inMap = step(max(abs(p.x), abs(p.z)), GROUND_EXTENT - 1);
-  const cov = texture(groundMap.coverTexture, uv).level(float(SEAM_LOD)).r;
-  const col = texture(groundMap.texture, uv).level(float(SEAM_LOD)).rgb.div(max(cov, 0.02));
-  // Só onde há peça do outro lado da borda: o ponto espelhado pela borda mais próxima cai na vizinha.
-  // Sem vizinha, a peça fica com a cor dela (uma peça isolada sai igual à de sempre).
-  const s1 = l.x.mul(0.8660254).add(l.y.mul(0.5)), s3 = l.x.mul(-0.8660254).add(l.y.mul(0.5));
-  const w1 = abs(s1).greaterThanEqual(abs(l.y)).and(abs(s1).greaterThanEqual(abs(s3)));
-  const w2 = w1.not().and(abs(l.y).greaterThanEqual(abs(s3)));
-  const out = select(w1, vec2(0.8660254, 0.5).mul(sign(s1)), select(w2, vec2(0, 1).mul(sign(l.y)), vec2(-0.8660254, 0.5).mul(sign(s3))));
-  const across = p.xz.add(out.mul(edge.mul(2).add(0.03)));
-  const nb = texture(groundMap.coverTexture, across.div(GROUND_EXTENT * 2).add(0.5)).level(float(1)).r;
-  const near = float(1).sub(smoothstep(0, SEAM_WIDTH, edge)).mul(smoothstep(0.25, 0.6, nb)).toVar();
-  // Perto do canto a borda mais próxima troca na bissetriz: com vizinha de um lado só, a costura acabava ali numa reta. A segunda
-  // borda entra também, e vale a maior das duas. `?arte=base` fica com uma borda só.
-  if (arteBuild.compiled) {
-    const a1 = abs(s1), a2 = abs(l.y), a3 = abs(s3);
-    const mid = max(min(a1, a2), min(max(a1, a2), a3));
-    const edge2 = float(0.8660254).sub(mid);
-    If(edge2.lessThan(SEAM_WIDTH), () => {
-      const m1 = w1.not().and(a1.greaterThanEqual(mid));
-      const m2 = w2.not().and(m1.not()).and(a2.greaterThanEqual(mid));
-      const out2 = select(m1, vec2(0.8660254, 0.5).mul(sign(s1)), select(m2, vec2(0, 1).mul(sign(l.y)), vec2(-0.8660254, 0.5).mul(sign(s3))));
-      const nb2 = texture(groundMap.coverTexture, p.xz.add(out2.mul(edge2.mul(2).add(0.03))).div(GROUND_EXTENT * 2).add(0.5)).level(float(1)).r;
-      near.assign(max(near, float(1).sub(smoothstep(0, SEAM_WIDTH, edge2)).mul(smoothstep(0.25, 0.6, nb2))));
-    });
-  }
-  const k = near.mul(U.seam).mul(inMap).mul(step(0.02, cov));
-  return vec4(col, k);
+  const seam = vec4(0).toVar();
+  // O miolo da peça e a pilha não têm costura e não pagam as leituras (todas com o nível explícito: o ramo muda de pixel para pixel).
+  If(edge.lessThan(SEAM_WIDTH).and(U.seam.greaterThan(0)), () => {
+    const cov = texture(groundMap.coverTexture, uv).level(float(SEAM_LOD)).r;
+    const col = texture(groundMap.texture, uv).level(float(SEAM_LOD)).rgb.div(max(cov, 0.02));
+    // Só onde há peça do outro lado da borda: o ponto espelhado pela borda mais próxima cai na vizinha.
+    // Sem vizinha, a peça fica com a cor dela (uma peça isolada sai igual à de sempre).
+    const s1 = l.x.mul(0.8660254).add(l.y.mul(0.5)), s3 = l.x.mul(-0.8660254).add(l.y.mul(0.5));
+    const w1 = abs(s1).greaterThanEqual(abs(l.y)).and(abs(s1).greaterThanEqual(abs(s3)));
+    const w2 = w1.not().and(abs(l.y).greaterThanEqual(abs(s3)));
+    const out = select(w1, vec2(0.8660254, 0.5).mul(sign(s1)), select(w2, vec2(0, 1).mul(sign(l.y)), vec2(-0.8660254, 0.5).mul(sign(s3))));
+    const across = p.xz.add(out.mul(edge.mul(2).add(0.03)));
+    const nb = texture(groundMap.coverTexture, across.div(GROUND_EXTENT * 2).add(0.5)).level(float(1)).r;
+    const near = float(1).sub(smoothstep(0, SEAM_WIDTH, edge)).mul(smoothstep(0.25, 0.6, nb)).toVar();
+    // Perto do canto a borda mais próxima troca na bissetriz: com vizinha de um lado só, a costura acabava ali numa reta. A segunda
+    // borda entra também, e vale a maior das duas. `?arte=base` fica com uma borda só.
+    if (arteBuild.compiled) {
+      const a1 = abs(s1), a2 = abs(l.y), a3 = abs(s3);
+      const mid = max(min(a1, a2), min(max(a1, a2), a3));
+      const edge2 = float(0.8660254).sub(mid);
+      If(edge2.lessThan(SEAM_WIDTH), () => {
+        const m1 = w1.not().and(a1.greaterThanEqual(mid));
+        const m2 = w2.not().and(m1.not()).and(a2.greaterThanEqual(mid));
+        const out2 = select(m1, vec2(0.8660254, 0.5).mul(sign(s1)), select(m2, vec2(0, 1).mul(sign(l.y)), vec2(-0.8660254, 0.5).mul(sign(s3))));
+        const nb2 = texture(groundMap.coverTexture, p.xz.add(out2.mul(edge2.mul(2).add(0.03))).div(GROUND_EXTENT * 2).add(0.5)).level(float(1)).r;
+        near.assign(max(near, float(1).sub(smoothstep(0, SEAM_WIDTH, edge2)).mul(smoothstep(0.25, 0.6, nb2))));
+      });
+    }
+    const k = near.mul(U.seam).mul(inMap).mul(step(0.02, cov));
+    seam.assign(vec4(col, k));
+  });
+  return seam;
 });
 
 /** Arrozal alagado (Theme.paddyFields): passo padrão dos talhões, giro da grade das taipas no mundo e meia largura da taipa (unidades do mundo). */
@@ -1519,6 +1545,28 @@ export const PADDY_PITCH = 0.34;
 const PADDY_TURN = 0.38, PADDY_BUND = 0.0075;
 /** Lago congelado (Theme.iceFields): rumo do vento que deita as línguas de neve, o mesmo em todo o mundo. */
 const ICE_WIND = 0.9, ICE_WIND_C = Math.cos(ICE_WIND), ICE_WIND_S = Math.sin(ICE_WIND);
+
+/** Conta que só acontece com o uniforme `on` acima de zero; sem ele vale `none`. Só para o que o resto do material não lê por conta própria. */
+const whenOn = (on: N, f: () => N, none: N): N => Fn(() => {
+  const out = none.toVar();
+  If(on.greaterThan(0), () => {
+    out.assign(f());
+  });
+  return out;
+})();
+
+/**
+ * Leitura que só acontece onde o peso `k` dela não é zero; no resto vale `none`. O ramo muda de pixel para pixel, então as derivadas
+ * da coordenada saem antes dele: lidas lá dentro, a beira do ramo pegaria o nível de mipmap errado.
+ */
+const readWhen = (k: N, map: THREE.Texture, uv: N2, f: (texel: N) => N, none: N): N => Fn(() => {
+  const at = vec2(uv).toVar(), dx = dFdx(at).toVar(), dy = dFdy(at).toVar(), w = float(k).toVar();
+  const out = none.toVar();
+  If(w.greaterThan(0), () => {
+    out.assign(f(texture(map, at).grad(dx, dy)));
+  });
+  return out;
+})();
 
 export function makeGroundMaterial(land = false) {
   const m = new LitMaterial({ roughness: 0.95, metalness: 0, flatShading: true });
@@ -1584,13 +1632,18 @@ export function makeGroundMaterial(land = false) {
   const grass = mix(cool, warm, blot).mul(patch).mul(blot2.mul(0.18).add(0.86)).mul(fine.sub(0.5).mul(0.14).add(1));
   const litter = smoothstep(0.62, 0.8, grain);
   const forest = mix(vec3(0.74, 0.8, 0.74), vec3(0.98, 0.96, 0.9), blot.mul(0.7).add(blot2.mul(0.3))).mul(mix(vec3(1), vec3(1.25, 1.02, 0.7), litter.mul(0.55)));
+  // Endurece os pesos com ruído para a fronteira entre terrenos virar lóbulos: o pincel da
+  // plantação e a terra da vila invadem o vizinho aos pedaços, e a soma é preservada.
+  const wn = texture(noiseTex, p.div(1.7).add(vec2(0.13, 0.41))).g.sub(0.5).mul(0.45);
+  const hard: N = smoothstep(float(0.2), float(0.8), sp.add(wn));
+  const sw = hard.mul(sp.x.add(sp.y).add(sp.z).add(sp.w).div(hard.x.add(hard.y).add(hard.z).add(hard.w).max(0.001)));
   // Plantação pintada: traços longos de pincel cuja direção gira devagar pelo mapa, e o tom
   // passa do rosado ao dourado de um traço para outro (os campos do Dorfromantik).
   const ang = texture(noiseTex, p.div(9)).a.mul(6.2832);
   const ca = cos(ang), sa = sin(ang);
   const rot = vec2(p.x.mul(ca).add(p.y.mul(sa)), p.y.mul(ca).sub(p.x.mul(sa)));
-  const stroke = texture(brushTex, rot.mul(vec2(0.35, 1.4)));
-  const field = vec3(stroke.r.sub(0.5).mul(0.36).mul(U.handmade).add(1)).mul(mix(vec3(1.07, 0.93, 0.96), vec3(1.06, 1.04, 0.84), stroke.b));
+  // Só onde a lavoura pesa (`sw.z`).
+  const field: N3 = readWhen(sw.z, brushTex, rot.mul(vec2(0.35, 1.4)), (stroke) => vec3(stroke.r.sub(0.5).mul(0.36).mul(U.handmade).add(1)).mul(mix(vec3(1.07, 0.93, 0.96), vec3(1.06, 1.04, 0.84), stroke.b)), vec3(1));
   // Fileiras da lavoura (`Theme.fieldRows`) no lugar das pinceladas, que giravam com o ruído e liam como veio de madeira. O alfa traz a
   // distância através das fileiras da peça: leira clara, sulco escuro e, a cada quatro, um eito de outro tom, que ainda se lê quando a
   // fileira não cabe mais em pixels.
@@ -1721,11 +1774,6 @@ export function makeGroundMaterial(land = false) {
   })();
   const rest = float(1).sub(sp.x.add(sp.y).add(sp.z).add(sp.w)).max(0);
   const plain = vec3(texture(noiseTex, p.div(3.5)).g.mul(0.2).add(0.9));
-  // Endurece os pesos com ruído para a fronteira entre terrenos virar lóbulos: o pincel da
-  // plantação e a terra da vila invadem o vizinho aos pedaços, e a soma é preservada.
-  const wn = texture(noiseTex, p.div(1.7).add(vec2(0.13, 0.41))).g.sub(0.5).mul(0.45);
-  const hard: N = smoothstep(float(0.2), float(0.8), sp.add(wn));
-  const sw = hard.mul(sp.x.add(sp.y).add(sp.z).add(sp.w).div(hard.x.add(hard.y).add(hard.z).add(hard.w).max(0.001)));
   const t2 = texture(waterTex, p.mul(2.3).add(vec2(0.17, 0.43)));
   const t3 = texture(waterTex, p.mul(6.4).add(vec2(0.61, 0.29)));
   // O micro-relevo só se lê quando cabe em vários pixels; no panorama prevalecem a cor e a encosta larga.
@@ -1749,8 +1797,10 @@ export function makeGroundMaterial(land = false) {
   const gustTone = mix(vec3(0.96, 0.98, 1.04), vec3(1.06, 1.04, 0.93), gustField.mul(2.2).add(0.5).clamp(0, 1));
   const gusted = mix(vec3(1), gustTone, gustAmt.mul(1.0)).mul(gustField.mul(gustAmt).mul(1.5).add(1));
   const sideP = positionWorld.x.add(positionWorld.z);
-  const strata = texture(noiseTex, vec2(sideP.mul(0.9), positionWorld.y.mul(7))).g;
-  const stones = smoothstep(0.66, 0.8, texture(noiseTex, vec2(sideP.mul(3.1), positionWorld.y.mul(9))).b);
+  // Só na lateral: no topo, que é quase tudo o que se vê, as duas leituras valeriam zero.
+  const side = float(1).sub(top);
+  const strata = readWhen(side, noiseTex, vec2(sideP.mul(0.9), positionWorld.y.mul(7)), (t) => t.g, float(0.5));
+  const stones = smoothstep(0.66, 0.8, readWhen(side, noiseTex, vec2(sideP.mul(3.1), positionWorld.y.mul(9)), (t) => t.b, float(0.5)));
   const sideF = vec3(strata.mul(0.32).add(0.8)).mul(mix(vec3(1), vec3(1.22, 1.18, 1.1), stones.mul(0.8)));
   // Costura de cor com a peça vizinha, só no topo (a lateral fica com a cor do vértice).
   const seam = seamAt();
@@ -1766,7 +1816,8 @@ export function makeGroundMaterial(land = false) {
   // Várzea: o prado e a plantação perto da água puxam para a cor fértil do tema (mapa de distância ao rio).
   // A plantação conta por inteiro já com 1/4 do peso: a célula da lavoura leva 0,6 e o bisel dela 0,25 (`tileBuilder`), e com o
   // peso cru o bisel ficava menos fértil que o chão em volta e desenhava um contorno claro em cada célula (lóbulos com borda).
-  const riverD = texture(riverMap.texture, positionWorld.xz.div(GROUND_EXTENT * 2).add(0.5)).r.mul(RIVER_DMAX);
+  // Só nos temas de várzea (`U.flood`).
+  const riverD = whenOn(U.flood, () => texture(riverMap.texture, positionWorld.xz.div(GROUND_EXTENT * 2).add(0.5)).r.mul(RIVER_DMAX), float(RIVER_DMAX));
   const nearRiver = float(1).sub(smoothstep(U.floodReach.mul(0.3), U.floodReach, riverD));
   const fertile = nearRiver.mul(U.flood).mul(sp.x.mul(1.4).add(sp.z.mul(4)).min(1)).mul(mix(float(1), U.floodField, sp.z.mul(4).min(1))).mul(top).mul(0.92);
   // Campo em faixas (`Theme.tulipFields`): a coordenada do canteiro fica fora do `If` porque a neve, mais abaixo, também a lê.
@@ -2009,8 +2060,10 @@ export function makeGroundMaterial(land = false) {
   // Rocha pela inclinação (modo Relevo): só onde a encosta é íngreme, em estratos discretos por altura (cada faixa com o seu valor).
   // A lateral quase vertical fica de fora: ela já tem as camadas de terra e rocha da própria malha.
   const lean = float(1).sub(nG.y);
-  const band = floor(positionWorld.y.mul(9).add(texture(noiseTex, p.mul(0.7)).g.mul(1.6)));
-  const rockTone = hash(band.add(17)).mul(0.34).add(0.78).mul(texture(noiseTex, vec2(p.x.mul(2.3).add(p.y), positionWorld.y.mul(11))).b.mul(0.22).add(0.9));
+  const rockTone = whenOn(U.rock, () => {
+    const band = floor(positionWorld.y.mul(9).add(texture(noiseTex, p.mul(0.7)).g.mul(1.6)));
+    return hash(band.add(17)).mul(0.34).add(0.78).mul(texture(noiseTex, vec2(p.x.mul(2.3).add(p.y), positionWorld.y.mul(11))).b.mul(0.22).add(0.9));
+  }, float(1));
   const rockK = smoothstep(0.28, 0.45, lean.add(grain.sub(0.5).mul(0.08))).mul(smoothstep(0.35, 0.55, nG.y)).mul(U.rock);
   // A rocha leva um tanto da cor do vértice (o pé da encosta é terra escura): nada de cinza chapado ao lado do verde.
   const rockCol = mix(U.rockColor, vcol.mul(1.15), 0.4).mul(rockTone);
@@ -2832,10 +2885,11 @@ export function makeVoidMaterial() {
     water = water.add(auroraSky(vec3(view.x.negate(), view.y, view.z.negate())).mul(float(1).sub(far)).mul(fres.mul(1.2).add(0.35)));
     if (arte) {
       // `?arte=nuvem`: reflexo das nuvens. O raio refletido sobe até a camada das nuvens e lê a mesma cobertura que faz a sombra
-      // (`cloudPuff`): manchas claras que andam no mar com as nuvens. Mais fraco onde o tema pede (`Theme.art.cloudGlint`); à noite quase somem.
+      // (`cloudCover`): manchas claras que andam no mar com as nuvens. Mais fraco onde o tema pede (`Theme.art.cloudGlint`); à noite quase somem.
       const R = reflect(view.negate(), nW);
       const at = p.add(R.xz.mul(float(CLOUD_BASE + 0.6).sub(positionWorld.y).div(R.y.max(0.08))));
-      const cloudR = cloudPuff(at).add(smoothstep(0.5, 0.72, cloudField(at)).mul(0.35)).min(1);
+      const cover = cloudCover(at);
+      const cloudR = cover.puff.add(smoothstep(0.5, 0.72, cover.field).mul(0.35)).min(1);
       const veil = cloudR.mul(fres.mul(0.9).add(0.1)).mul(ARTE.nuvem).mul(ARTE.cloudGlint).mul(float(1).sub(far)).mul(float(1).sub(U.night.mul(0.8)));
       water = mix(water, mix(u.sky, vec3(1), 0.3).mul(float(1).sub(U.night.mul(0.7))), veil);
     }

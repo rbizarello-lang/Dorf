@@ -210,6 +210,9 @@ console.log(`chão compacto: ${tiles} peças de ${THEMES.length} temas, ${loose}
   const parent = new Object3D();
   const base = new Chunk(lib, parent, false, false);
   const packed = new Chunk(lib, parent, false, true);
+  // O chão vem por último entre os opacos do tabuleiro: o que casas, copas e água já cobriram não paga o material mais caro da cena.
+  // A malha comum do three tem ordem 0; o entorno (`world.ts`), 10.
+  ok(packed.water.renderOrder > 0 && packed.ground.renderOrder > packed.water.renderOrder && packed.ground.renderOrder < 10, 'ordem de desenho: casas e copas, água, chão, entorno');
   const attrs = ['position', 'normal', 'wflow', 'wbed'] as const;
   const sameArray = (a: Float32Array, b: Float32Array) => a.length === b.length && a.every((x, i) => Object.is(x, b[i]));
   const compare = (from: WaterRange, to: WaterRange, name: string) => {

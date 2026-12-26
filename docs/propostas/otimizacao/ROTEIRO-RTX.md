@@ -4,14 +4,16 @@ Tudo o que espera a placa do Roger, num lugar só. Em 22/12/2026 ele decidiu que
 
 Mudança que espera a placa entra aqui **no mesmo PR dela**, com a chave de volta; se for de custo por quadro, entra também em `BENCH_KEYS` (`src/benchKeys.ts`), e a série a mede sozinha.
 
-**Feito em 23/12/2026:** a parte 1. A série das chaves saiu em três temas (Holanda, Nova Inglaterra e Capadócia); 1.000 peças e o Ultra com 61, em Holanda e Capadócia; o `?bench` completo, só em Capadócia ([medidas](BENCH.md)). Da parte 2 saíram o clima, o Auto e a primeira ativação da Maquete (falta só o WebGL2 na Alta). Em 24/12, com o painel escondido, 16 jogadas sem nenhum programa compilado ([medida](rtx-2026-12-24/pouso.md)). **Falta:** a fluidez ao pôr peça com o painel à mostra; uma vila com fumaça em 4K, zoom de 3 a 4,5, antes e depois do #319; e as linhas de baixo que pedem um build de antes ou estão fora da série.
+**Feito em 23/12/2026:** a parte 1. A série das chaves saiu em três temas (Holanda, Nova Inglaterra e Capadócia); 1.000 peças e o Ultra com 61, em Holanda e Capadócia; o `?bench` completo, só em Capadócia ([medidas](BENCH.md)). Da parte 2 saíram o clima, o Auto e a primeira ativação da Maquete (falta só o WebGL2 na Alta). Em 24/12, com o painel escondido, 16 jogadas sem nenhum programa compilado ([medida](rtx-2026-12-24/pouso.md)). **Falta:** as linhas de baixo que pedem um build de antes ou estão fora da série.
 
-## Próxima sessão, nesta ordem (uns 35 minutos)
+**Feito em 26/12/2026** (pelo Gemini, no computador do Roger, [medidas](BENCH.md)): a fluidez ao pôr peça com a janela à mostra, a Nova Inglaterra de perto (12,4 ms, com folga), o entorno de perto e a vila com fumaça.
 
-1. **Fluidez ao pôr peça**, painel à mostra, Alta em 4K, Provença e Holanda: umas 20 jogadas, pior quadro de cada uma. A causa do tranco já saiu (#318, #335); falta ver o que sobra.
-2. **Nova Inglaterra de perto** (`?bench=chaves&theme=novainglaterra`, 300 peças, Alta em 4K, ~15 min). Em 23/12 a GPU de perto ficou em **15,9 ms na mediana e 16,7 ms no p95**, o orçamento inteiro de 60 quadros por segundo, antes das levas visuais 11 a 23, dos trens, das bandeiras e da redução das plantas fora do quadro (`plantas=base`). A linha do padrão se compara com a de [23/12](rtx-2026-12-23/chaves-novainglaterra.md). Passou de 16,7 na mediana: o jogo perdeu os 60 quadros de perto, e as outras linhas dizem o que devolver primeiro. Em 23/12 nenhuma chave sozinha devolvia mais de 0,5 ms de perto (`longe=base`, a maior), então pode ser preciso somar duas ou cortar custo de base (sombra, copas sobrepostas).
-3. **Entorno de perto** (`?vazio=base`, já na série; levas 19 e 21, #347 e #353): repetir o padrão e essa chave nos Alpes, no Brasil e na Capadócia, 300 peças e a abertura com 6. A leva 21 pôs mais desenho por pixel ali: folhas em montes na Nova Inglaterra, névoa em novelos nos Alpes, espuma recortada na água.
-4. **Vila com fumaça** em 4K, zoom de 3 a 4,5, com e sem `?ar=base`.
+## Próxima sessão, nesta ordem
+
+1. **Depois dos cortes de GPU**, no jogo publicado: `?bench=grande&theme=holanda` e a Nova Inglaterra com 300 peças, Alta em 4K, contra a tabela de 26/12.
+2. **O que nenhuma sessão mediu desde as levas 11 a 23 do visual:** noite (`time=night`), Relevo, Egito e Provença, 300 peças, Alta em 4K, mapa inteiro e de perto.
+3. **Um par antes e depois na Nova Inglaterra**, `90ddee30` contra a versão do dia, no mesmo protocolo: o de 26/12 só tem a versão de hoje.
+4. **O 1% low pede repetição:** pelo menos três rodadas de cada caso, em alternância. Uma rodada só não separa nada.
 
 O resto da lista vem depois, na ordem que sobrar tempo.
 

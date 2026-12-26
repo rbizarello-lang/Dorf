@@ -111,6 +111,10 @@ export class Chunk {
     this.ground = new ChunkMesh(lib.ground, tight, byTile);
     this.water = new ChunkMesh(lib.water, tight, byTile);
     this.water.visible = false;
+    // Depois das casas e das copas e antes do entorno (10): o chão que elas já cobriram não paga o material mais caro da cena. A água
+    // vai antes do chão, que assim também não paga o leito embaixo dela.
+    this.water.renderOrder = 5;
+    this.ground.renderOrder = 6;
     parent.add(this.ground, this.water);
   }
 
