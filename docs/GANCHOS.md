@@ -168,6 +168,7 @@
 | `?vida=leva3` / `#vida=leva3` | o tabuleiro vivo sem o passo natural (`easyGait`): gente que parte e para de uma vez e se atravessa, sem balanço do corpo; rebanhos que podem se cruzar; sem poeira nas rodas, com a esteira e as figuras menores de longe |
 | `?vida=leva4` / `#vida=leva4` | o tabuleiro vivo sem o que deixa a vida mais legível na vista de jogo (`clearLife`): barcos, aves e o cortejo do Egito menores de longe, roupas de cor apagada e filas sem poeira |
 | `?epoca=base` / `#epoca=base` | as peças iguais em todos os temas (`Theme.epoch`, `Theme.platform`): poço, parada, ruína, baú, moeda, moinho e farol de antes |
+| `?jardim=base` / `#jardim=base` / `window.__jardim(i?, zoom?, giro?, inclinação?)` | volta à vila sem as casas de jardim (`Theme.jardim`), para capturas antes e depois com o mesmo build. `__jardim()` centraliza a câmera no i-ésimo jardim do mapa, de frente para a casa (`giro` 0; o padrão, 0,5, pega de quina); com `?theme=oriental&seed=4&auto=40`, o de número 1 está à vista inteiro |
 | `?trilho=base` / `#trilho=base` | sem a ferrovia que chega (`Theme.railway`): Brasil, Provença e Nova Inglaterra ficam só com a estrada, em qualquer era |
 | `?trilho=cedo` | a ferrovia chega já na primeira era, numa rede de duas peças (capturas e o teste de cena) |
 | `?bandeiras=base` / `#bandeiras=base` | as flâmulas lisas de antes, na cor de destaque, no lugar da bandeira de cada época (`Theme.flag`) e das grimpas dos telhados |
