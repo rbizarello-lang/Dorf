@@ -4010,10 +4010,11 @@ export class World {
     // Vistas de cima: com a câmera inclinada até perto delas, as nuvens somem.
     const cloudHigh = THREE.MathUtils.smoothstep(this.camera.position.y, CLOUD_TOP + 1.5, CLOUD_TOP + 4);
     // Com a base de maquete não há nuvens: a ilha está sobre uma mesa.
-    CL.fade.value = this.quality === 'low' || this.mini.base ? 0 : THREE.MathUtils.smoothstep(this.rig.dist, 20, 28) * cloudHigh;
+    const cloudy = this.quality !== 'low' && !this.mini.base;
+    CL.fade.value = !cloudy ? 0 : THREE.MathUtils.smoothstep(this.rig.dist, 20, 28) * cloudHigh;
     CL.focus.value.set(this.rig.target.x, this.rig.target.z, this.rig.dist);
     const surround = this.theme.surround;
-    this.clouds.update(dt, this.camera, this.rig.target, this.rig.dist, this.isle, this.boardCells, surround === 'areia' || surround === 'chapada');
+    this.clouds.update(cloudy, dt, this.camera, this.rig.target, this.rig.dist, this.isle, this.boardCells, surround === 'areia' || surround === 'chapada');
 
     // Foco da profundidade de campo: o ponto que a câmera olha.
     P.focus.value = eye;
