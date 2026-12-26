@@ -500,4 +500,4 @@ Sobra anotada desde a leva 24: no Relevo e na Terra, a encosta forte mostrava ch
 
 Conferido por software (WebGL2), antes e depois: os nove temas no Relevo (Holanda no Ultra com a Maquete, Provença na hora dourada, Capadócia à noite, os outros de dia na Alta), mais duas partidas de Relevo, e a Terra contínua na Capadócia e na Provença. Teste novo em `tests/fluidroute.ts`. Falta a RTX 3060. Prancha: `relevo-encostas.jpg`.
 
-**Sobras:** divisa vertical reta entre setores de terreno diferente numa encosta única (Alpes, terceira linha da prancha); facetas nas falésias de prado e vila, que são parede de propósito.
+**Sobras:** divisa vertical reta entre setores de terreno diferente numa encosta única (Alpes, terceira linha da prancha); facetas nas falésias de prado e vila, que são parede de propósito. A mudança tem um custo: os paredões da Capadócia, que liam como degraus de tufo por causa das facetas, ficaram lisos e um pouco mais cinzentos; as faixas de rocha por altura continuam, suaves.

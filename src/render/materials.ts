@@ -1629,7 +1629,7 @@ export function makeGroundMaterial(land = false) {
     // Só onde há peça assentada sob o ponto (a peça que cai e a pilha não estão no mapa) e na face de cima.
     const lHave = step(0.5, texture(groundMap.coverTexture, landUV(p)).level(float(0)).r);
     // Normal suave do relevo (U.land): diferença central do mapa de alturas, no lugar da normal plana de cada triângulo (as encostas
-    // deixam de ter quinas retas nas divisas dos setores). Só no topo (a lateral íngreme fica com a normal do triângulo).
+    // deixam de ter quinas retas nas divisas dos setores). A parede e o que se afasta do mapa ficam com a do triângulo.
     const hAt = (q: N2) => texture(groundMap.reliefTexture, landUV(q)).level(float(0)).r;
     const hdx = hAt(p.add(vec2(RELIEF_E, 0))).sub(hAt(p.sub(vec2(RELIEF_E, 0))));
     const hdz = hAt(p.add(vec2(0, RELIEF_E))).sub(hAt(p.sub(vec2(0, RELIEF_E))));
