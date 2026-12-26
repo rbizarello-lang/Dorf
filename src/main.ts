@@ -292,6 +292,7 @@ if (params.get('bichos') === 'base') restoreColors(THEMES);
 if (params.get('tom') === 'base') {
   restoreTones(THEMES);
   U.tulipMatte.value = 0;
+  U.silkKnee.value = 0;
 }
 // `?neve=base` (ou `#neve=base`): a luz, os telhados e o chão de vila de antes do Inverno (`Theme.neveBefore`). Vem antes de `paleta`,
 // que também troca os telhados dele.
