@@ -506,9 +506,10 @@ Conferido por software (WebGL2), antes e depois: os nove temas no Relevo (Holand
 
 Sobra da leva 27: na encosta forte do Relevo e da Terra, dois terrenos vizinhos se cortavam numa reta (mata contra vila, nos Alpes).
 
-- **Causa.** O campo contínuo só reparte os terrenos no chão pouco inclinado. Na encosta valiam de novo o peso e a cor do vértice, que são os da borda de cada peça, e as saias de duas peças se encontram numa reta.
-- **Agora.** Na encosta forte a cor puxa 85% para a média do mapa do chão, num ponto empurrado pelo ruído do mundo, e o desenho do terreno segue o campo. A rocha leva a mesma cor. A lavoura entra já na encosta suave, porque duas culturas se cortavam ali no chão nu.
-- Estrada, trilho e areia ficam de fora: a média apagava a via na encosta.
+- **Causa.** A saia perde peso até o pé, e a troca de cor do campo contínuo depende desse peso. No pé, e onde o campo não trocou o terreno, valia a cor do vértice, que é a da borda de cada peça, e as saias de duas peças se encontram numa reta.
+- **Agora.** Na encosta (de ~26 a ~44 graus em diante) a cor puxa 85% para uma cor que só depende da posição: a do terreno que o campo escolheu e, no pé da saia e na lavoura, a média do mapa do chão, lida num ponto empurrado pelo ruído do mundo. A rocha leva a mesma cor. A lavoura entra já na encosta suave, porque duas culturas se cortavam ali no chão nu.
+- A primeira versão usava só a média, e a revisão independente achou um borrão claro numa encosta do Brasil: a média guarda a cor antiga, de antes de o campo trocar o terreno.
+- Estrada, trilho, areia e degraus ficam de fora: a média apagava a via na encosta.
 - A peça da pilha fica de fora (`U.land` em 0): na primeira versão ela lia o chão de outra peça e saía com manchas.
 - `?arte=base` volta à divisa reta. Custo: duas leituras de textura por pixel, só na encosta do Relevo e da Terra. Nenhum triângulo nem draw call a mais. O chão dos outros modos é outro material e não muda.
 

@@ -1498,7 +1498,7 @@ const GUST_FINE = 0.057;
  */
 const LAND_LOD = 2.1;
 const LAND_SOFT = 0.2;
-/** Encosta forte do campo contínuo: o y da normal onde a cor começa a puxar para a média do mapa (e onde já puxou toda) e o mip dela. */
+/** Encosta do campo contínuo: o y da normal onde a cor deixa a do vértice por inteiro e onde começa a deixar (~44 e ~26 graus), e o mip da média do mapa. */
 const SLOPE_BLEND = [0.72, 0.9] as const;
 const SLOPE_LOD = 2.3;
 /** Deslocamento do ponto lido (unidades do mundo) e escala do ruído que o move. */
@@ -1656,22 +1656,26 @@ export function makeGroundMaterial(land = false) {
     const moved = abs(lField.sub(own)).dot(vec4(0.5)).min(1);
     const tone = clamp(vcol.div(max(landMix(own), vec3(0.01))), vec3(0.88), vec3(1.12));
     landed = mix(vcol, landMix(lField).mul(tone), smoothstep(0, 0.3, moved).mul(smoothstep(0.35, 0.9, sum0)).mul(lK));
-    // Na encosta forte o campo não reparte nada, e a cor de cada saia acabava numa reta contra a da saia ao lado (mata contra vila). Ali a cor
-    // puxa para a média do mapa do chão, lida num ponto empurrado pelo ruído do mundo: a divisa vira passagem ondulada. A pilha (`U.land` em 0) fica
-    // de fora: ela não está no mapa e leria o chão de outra peça.
+    // Na saia, que perde peso até o pé (`SPLAT_WALL`), e onde o campo não trocou o terreno, a cor segue a do vértice: na encosta, a de uma saia
+    // acabava numa reta contra a da vizinha (mata contra vila). Ali ela puxa para uma cor que só depende da posição: a do terreno que venceu
+    // e, onde o peso falta ou há lavoura (cada cultura tem a sua cor), a média do mapa do chão, lida num ponto empurrado pelo ruído do mundo.
+    // Só a média trazia de volta a cor velha onde o campo tinha trocado o terreno, e abria um borrão no meio da encosta.
     if (arteBuild.compiled) {
       // A lavoura entra já na encosta suave: as plantas não descem por ela, e no chão nu as cores de duas culturas se cortavam em reta.
       const hem = own.z.mul(smoothstep(0.98, 0.92, flatY));
-      // O piso da estrada e a areia (peso perto de zero) ficam com a cor deles: a média apagava a via na encosta.
-      const flank = U.land.mul(lHave).mul(smoothstep(0.03, 0.15, sum0)).mul(max(hem, smoothstep(SLOPE_BLEND[1], SLOPE_BLEND[0], flatY)));
+      // Ficam com a cor deles: a pilha (`U.land` em 0), que não está no mapa; o piso da estrada e a areia (peso perto de zero), senão a via
+      // some na encosta; e a paredinha que se afasta do mapa de alturas (degrau, arrimo).
+      const flank = U.land.mul(lHave).mul(follows).mul(smoothstep(0.03, 0.15, sum0)).mul(max(hem, smoothstep(SLOPE_BLEND[1], SLOPE_BLEND[0], flatY)));
+      const chosen = landMix(lField);
+      const byField = smoothstep(0.35, 0.9, sum0).mul(lK).mul(float(1).sub(smoothstep(0, 0.4, lField.z)));
+      const before = landed;
       sp = mix(sp, lField.mul(min(sum0, 1)), flank);
-      const own1 = landed;
       landed = Fn(() => {
-        const rgb = own1.toVar();
+        const rgb = before.toVar();
         If(flank.greaterThan(0), () => {
           const at = landUV(p.add(vec2(lCn.r, lCn.b).sub(0.5).mul(0.9)));
           const mean = texture(groundMap.texture, at).level(float(SLOPE_LOD)).rgb.div(max(texture(groundMap.coverTexture, at).level(float(SLOPE_LOD)).r, 0.05));
-          rgb.assign(mix(rgb, mean, flank.mul(0.85)));
+          rgb.assign(mix(rgb, mix(mean, chosen, byField), flank.mul(0.85)));
         });
         return rgb;
       })();
