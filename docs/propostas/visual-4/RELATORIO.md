@@ -501,3 +501,18 @@ Sobra anotada desde a leva 24: no Relevo e na Terra, a encosta forte mostrava ch
 Conferido por software (WebGL2), antes e depois: os nove temas no Relevo (Holanda no Ultra com a Maquete, Provença na hora dourada, Capadócia à noite, os outros de dia na Alta), mais duas partidas de Relevo, e a Terra contínua na Capadócia e na Provença. Teste novo em `tests/fluidroute.ts`. Falta a RTX 3060. Prancha: `relevo-encostas.jpg`.
 
 **Sobras:** divisa vertical reta entre setores de terreno diferente numa encosta única (Alpes, terceira linha da prancha); facetas nas falésias de prado e vila, que são parede de propósito. A mudança tem um custo: os paredões da Capadócia, que liam como degraus de tufo por causa das facetas, ficaram lisos e um pouco mais cinzentos; as faixas de rocha por altura continuam, suaves.
+
+# Leva 28: a divisa entre dois terrenos na encosta do Relevo (26/12/2026)
+
+Sobra da leva 27: na encosta forte do Relevo e da Terra, dois terrenos vizinhos se cortavam numa reta (mata contra vila, nos Alpes).
+
+- **Causa.** A saia perde peso até o pé, e a troca de cor do campo contínuo depende desse peso. No pé, e onde o campo não trocou o terreno, valia a cor do vértice, que é a da borda de cada peça, e as saias de duas peças se encontram numa reta.
+- **Agora.** Na encosta (de ~26 a ~44 graus em diante) a cor puxa 85% para a do terreno que o campo escolheu, que só depende da posição. A rocha leva a mesma cor.
+- Lavoura, estrada, trilho, areia, degraus e a peça da pilha ficam como estavam.
+- Junto muda: o sopé das mesas do Egito, em peça de mata, passa de areia para o verde da mata, e a rua da vila na encosta forte perde parte do contraste (já era translúcida ali), mas segue legível.
+- **Tentado e retirado:** a média do mapa do chão no lugar da cor do terreno. As revisões independentes acharam três defeitos dela: um borrão claro numa encosta do Brasil, manchas rosadas num milharal ao lado da vila e a cor da água na margem dos lagos. A cor do terreno não tem nenhum dos três e não lê textura.
+- `?arte=base` volta à divisa reta. Custo: umas contas por pixel, nenhuma leitura de textura, triângulo ou draw call a mais. O chão dos outros modos é outro material e não muda.
+
+Conferido por software (WebGL2), antes e depois: os nove temas no Relevo (Holanda e Alpes à noite no Ultra com a Maquete), a Terra no Brasil e na Provença e as vistas dos três defeitos. É só shader, sem teste em Node. Falta a RTX 3060. Prancha: `relevo-divisas.jpg`.
+
+**Sobras:** a divisa reta entre duas lavouras na encosta (Capadócia); manchas escuras chapadas na encosta de mata, já antigas.
