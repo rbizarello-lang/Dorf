@@ -6,7 +6,7 @@ Pedido do Roger em 26/12/2026: avaliar a possibilidade e o custo de um modo "str
 
 - **Entrar:** botão ao lado dos outros da partida, tecla G ou dois cliques numa peça. **Andar:** W A S D ou setas, ou um clique no chão; arrastar olha; Shift corre. **Sair:** Esc ou "Voltar ao tabuleiro", e a câmera volta à distância e ao ângulo de antes.
 - **Limites:** só passeio (nada vai no save nem mexe na partida), só peças já postas, sem interiores, da Alta para cima, só no computador (no toque o botão não aparece). `?passeio=0` tira o modo.
-- `src/render/street.ts`: descida de 2,6 s (`STREET.mix`), giro e inclinação em separado (a rotação direta deitava o horizonte), passos pela grade dos moradores (`Town.footing`), deslizando nas paredes.
+- `src/render/street.ts`: descida de 2,6 s (`STREET.mix`), giro e inclinação em separado (a rotação direta deitava o horizonte), passos pela grade dos moradores (`Town.stroll`), deslizando nas paredes.
 - `src/render/streetGrass.ts`: 130 mil lâminas num ladrilho em volta da câmera; lugar, cota e cor saem do mapa do chão, sem trabalho na CPU.
 - `src/ui/passeio.ts`: entradas e barra; durante o passeio o jogo fica no estágio `walk` da captura.
 - Som: passo na pedra, na terra e na neve; o ambiente da vista de perto; a água do lado em que ela está.
@@ -32,4 +32,4 @@ Tudo atrás de `STREET_REAL` (`src/render/streetDetail.ts`), que vai de 0 a 1 no
 - **Imagem:** `pranchas/temas.jpg` (nove temas, a Capadócia de noite), `pranchas/amostra.jpg` (a casa do Blender ao lado da de hoje, dia e noite).
 - **Falta:** a RTX 3060 (depois do merge, D5), ouvir o som e o celular, onde o modo ainda não existe.
 
-Três revisões por agentes de contexto limpo pediram mudanças antes desta forma. As lições: a célula livre da grade dos moradores só garante folga no meio dela; na divisa ela cai fora do hexágono e vira parede (`Town.stroll` usa o ponto um pouco para dentro, como `openAt`); a lente trocada pede as cascatas do Ultra de novo; e o plano próximo da rua (0,011) tem de caber na folga do olho (0,02).
+Quatro revisões por agentes de contexto limpo pediram mudanças antes desta forma. As lições: a célula livre da grade dos moradores só garante folga no meio dela; na divisa ela cai fora do hexágono e vira parede (`Town.stroll` usa o ponto um pouco para dentro, como `openAt`); no Relevo e na Terra a casa é deslocada inteira, e a folga se mede onde ela está desenhada; a lente trocada pede as cascatas do Ultra de novo; e o plano próximo da rua (0,011) tem de caber na folga do olho (0,02).

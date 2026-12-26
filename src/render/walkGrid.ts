@@ -40,8 +40,8 @@ export interface WalkGround {
   station: boolean;
   /** Via férrea: anda-se ao lado dela, e só se atravessa. */
   rails: boolean;
-  /** O que barra o caminho: kit, lugar, giro e escala. A pegada é medida ao montar a grade, porque a casa muda de forma na virada de era. */
-  things: { key: string; x: number; z: number; ry: number; sx: number; sy?: number; sz: number }[];
+  /** O que barra o caminho: kit, lugar, giro e escala (`drawn` = o lugar com o encaixe fluido). A pegada é medida ao montar a grade, porque a casa muda de forma na virada de era. */
+  things: { key: string; x: number; z: number; ry: number; sx: number; sy?: number; sz: number; drawn?: V2 }[];
   foot: (key: string, side?: -1 | 0 | 1, sy?: number) => Foot;
   /** O que barra o caminho sem ser decoração da peça (o Centro da vila, os monumentos, o pódio da maravilha), lido ao montar a grade. */
   extra?: () => WalkGround['things'];
@@ -158,7 +158,10 @@ export class WalkGrid {
   constructor(readonly g: WalkGround) {
     const { edges, undo } = g;
     if (undo) {
-      for (const d of g.things) [d.x, d.z] = undo(d.x, d.z);
+      for (const d of g.things) {
+        d.drawn = [d.x, d.z];
+        [d.x, d.z] = undo(d.x, d.z);
+      }
       for (const s of g.spots) [s.x, s.z] = undo(s.x, s.z);
       g.houses = g.houses.map(([x, z]) => undo(x, z));
       g.undo = undefined;
@@ -193,7 +196,7 @@ export class WalkGrid {
   }
 
   /** A pegada de cada coisa que barra o caminho: centro, metades e giro. */
-  private *boxes(): Generator<Box> {
+  private *boxes(drawn = false): Generator<Box> {
     const { g } = this;
     for (const d of g.extra ? [...g.things, ...g.extra()] : g.things) {
       // O portal da estrada barra só nos pilares, um de cada lado (x) do meio: o vão entre eles é o caminho.
@@ -201,7 +204,8 @@ export class WalkGrid {
         if (!f) continue;
         // Giro em y de `ry`: (x, z) local vira (x·cos + z·sen, -x·sen + z·cos). O centro da base nem sempre é a origem do kit.
         const c = Math.cos(d.ry), s = Math.sin(d.ry), mx = ((f[0] + f[1]) / 2) * d.sx, mz = ((f[2] + f[3]) / 2) * d.sz;
-        yield { key: d.key, bx: d.x + mx * c + mz * s, bz: d.z - mx * s + mz * c, hx: ((f[1] - f[0]) / 2) * d.sx, hz: ((f[3] - f[2]) / 2) * d.sz, c, s };
+        const [x, z] = (drawn && d.drawn) || [d.x, d.z];
+        yield { key: d.key, bx: x + mx * c + mz * s, bz: z - mx * s + mz * c, hx: ((f[1] - f[0]) / 2) * d.sx, hz: ((f[3] - f[2]) / 2) * d.sz, c, s };
       }
     }
   }
@@ -280,9 +284,12 @@ export class WalkGrid {
   }
 
   private solid: Box[] | null = null;
-  /** O ponto fica a `EYE_CLEAR` ou mais de toda pegada: a célula livre só garante a folga no meio dela, e na rua a câmera encosta na parede. */
+  /**
+   * O ponto fica a `EYE_CLEAR` ou mais de toda pegada: a célula livre só garante a folga no meio dela, e na rua a câmera encosta na parede.
+   * Mede onde a coisa está desenhada (o encaixe fluido leva a casa inteira, sem entortá-la), com o ponto na peça sem desfazer o encaixe.
+   */
   clear(x: number, z: number) {
-    for (const { bx, bz, hx, hz, c, s } of (this.solid ??= [...this.boxes()])) {
+    for (const { bx, bz, hx, hz, c, s } of (this.solid ??= [...this.boxes(true)])) {
       const dx = x - bx, dz = z - bz;
       if (Math.hypot(Math.max(Math.abs(dx * c - dz * s) - hx, 0), Math.max(Math.abs(dx * s + dz * c) - hz, 0)) < EYE_CLEAR) return false;
     }

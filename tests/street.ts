@@ -1,4 +1,4 @@
-// Passeio na rua (`src/render/street.ts` e `Town.footing`), em Node, sem GPU: a descida é contínua e não deita o horizonte, os passos não
+// Passeio na rua (`src/render/street.ts` e `Town.stroll`), em Node, sem GPU: a descida é contínua e não deita o horizonte, os passos não
 // entram em parede nem saem da ilha, o clique leva até o ponto ou para na parede, sair devolve a câmera de mapa, e nos nove temas a ilha
 // de uma partida tem chão de sobra para andar.
 import assert from 'node:assert/strict';
@@ -7,7 +7,7 @@ import { DEFAULT_RULES } from '../src/core/board';
 import { Game } from '../src/core/game';
 import { hexToWorld, worldToHex } from '../src/core/hex';
 import { mulberry32 } from '../src/core/rng';
-import { Warp } from '../src/render/fluid';
+import { Warp, warpBuild } from '../src/render/fluid';
 import { Lib, instGeometry } from '../src/render/lib';
 import { Life } from '../src/render/life';
 import { FOV_STREET, NEAR, STREET, StreetView } from '../src/render/street';
@@ -99,9 +99,9 @@ const step = (s: StreetView, snap = false) => {
   assert.deepEqual([s.x, s.z], still, 'parado, seguiu andando');
 }
 
-// --- nos nove temas, uma partida de verdade.
+// --- nos nove temas, uma partida de verdade; em dois deles também com o encaixe fluido do Relevo e da Terra, que desloca as casas.
 const lib = new Lib();
-for (const theme of THEMES) {
+for (const [theme, warp] of [...THEMES.map((t) => [t, null] as const), ...[0, 4].map((i) => [THEMES[i], new Warp(0x2a)] as const)]) {
   lib.applyTheme(theme);
   const game = new Game(42, { ...DEFAULT_RULES, ...theme.rules }, []), rnd = mulberry32(5);
   while (game.current && game.board.list.length < 30) {
@@ -113,17 +113,25 @@ for (const theme of THEMES) {
   const { board } = game;
   const life = new Life(lib, new THREE.Group());
   life.reset(theme);
+  life.warp = warp;
   const town = life.town!;
   assert(town, `${theme.id}: sem a grade dos moradores não há passeio`);
   const grounds: [(typeof board.list)[number], WalkGround][] = [];
   for (const p of board.list) {
-    const b = buildTile(p.def.edges, p.def.seed, theme, { detail: 1, houses: lib.houseMeta, continuous: true, center: p.index === 0, eraMark: p.eraMark });
-    const ground = () => groundOf(b, p.def, p.rot, (k, side, sy) => lib.foot(k, side, sy), theme.vehicle === 'steam' || theme.vehicle === 'maglev', () => waterReach(p.def.edges, p.def.seed, undefined, p.def.special));
+    let b = buildTile(p.def.edges, p.def.seed, theme, { detail: 1, houses: lib.houseMeta, continuous: true, center: p.index === 0, eraMark: p.eraMark });
+    const o = hexToWorld(p.q, p.r), a = (p.rot * Math.PI) / 3, c = Math.cos(a), n = Math.sin(a);
+    if (warp) b = warpBuild(b, new THREE.Matrix4().makeRotationY(-a).setPosition(o.x, 0, o.z).elements, warp);
+    // O ponto da peça sem o encaixe, como o jogo o devolve à grade (`World.walkGround`).
+    const undo = warp ? (x: number, z: number): [number, number] => {
+      const [wx, wz] = warp.inverse(o.x + x * c - z * n, o.z + x * n + z * c);
+      return [(wx - o.x) * c + (wz - o.z) * n, (wz - o.z) * c - (wx - o.x) * n];
+    } : undefined;
+    const ground = (fluid = true) => groundOf(b, p.def, p.rot, (k, side, sy) => lib.foot(k, side, sy), theme.vehicle === 'steam' || theme.vehicle === 'maglev', () => waterReach(p.def.edges, p.def.seed, undefined, p.def.special), fluid ? undo : undefined);
     life.setGround(p.key, ground());
-    grounds.push([p, ground()]);
+    grounds.push([p, ground(false)]);
   }
   life.sync(board);
-  // A folga medida por fora do jogo: a pegada mais perto de um ponto, em qualquer peça em volta.
+  // A folga medida por fora do jogo: a pegada mais perto de um ponto, onde a coisa está desenhada, em qualquer peça em volta.
   const grids = new Map(grounds.map(([p, g]) => [p, new WalkGrid(g)]));
   const touches = (x: number, z: number) => {
     for (const [p, g] of grids) {
@@ -135,7 +143,7 @@ for (const theme of THEMES) {
     }
     return null;
   };
-  const tileAt = (x: number, z: number) => board.get(...worldToHex(x, z));
+  const tileAt = (x: number, z: number) => board.get(...worldToHex(...(warp ? warp.inverse(x, z) : [x, z] as const)));
   const open = (x: number, z: number) => town.stroll(x, z);
   // Chão que se alcança a partir de um ponto, em área do mundo (a peça tem 2,6); para de contar em 1.
   const C = 0.025, area = (from: readonly [number, number]) => {
@@ -153,7 +161,7 @@ for (const theme of THEMES) {
     const c = hexToWorld(p.q, p.r), at = town.foothold(c.x, c.z);
     if (!at) continue;
     entries++;
-    assert.equal(tileAt(...at), p, `${theme.id}: o ponto de entrada caiu em outra peça`);
+    if (!warp) assert.equal(tileAt(...at), p, `${theme.id}: o ponto de entrada caiu em outra peça`);
     // Anda 20 s sem rumo a partir dali: nunca pisa onde não pode.
     const s = new StreetView({ ground: (x, z) => town.footY(x, z) ?? 0, open });
     s.enter(at[0], at[1], rnd() * 6.28);
@@ -168,7 +176,7 @@ for (const theme of THEMES) {
     }
     far += +(area(at) > 0.25);
   }
-  console.log(`${theme.id.padEnd(15)} entra em ${entries} de ${board.list.length} peças; ${far} delas com um décimo de peça ou mais para andar`);
+  console.log(`${(theme.id + (warp ? ' fluido' : '')).padEnd(22)} entra em ${entries} de ${board.list.length} peças; ${far} delas com um décimo de peça ou mais para andar`);
   assert(entries > board.list.length * 0.8, `${theme.id}: poucas peças com chão para entrar`);
   assert(far > entries * 0.9, `${theme.id}: quem entra fica preso`);
 }

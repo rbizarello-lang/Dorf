@@ -891,7 +891,7 @@ export class Town {
       const o = this.board!.get(...worldToHex(ux + Math.cos((i * Math.PI) / 3) * OVERHANG, uz + Math.sin((i * Math.PI) / 3) * OVERHANG));
       if (o) near.add(o);
     }
-    for (const p of near) if (this.need(p)?.clear(...this.inTile(p, ux, uz)) === false) return false;
+    for (const p of near) if (this.need(p)?.clear(...this.inTile(p, x, z)) === false) return false;
     return true;
   }
 

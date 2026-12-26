@@ -1903,7 +1903,7 @@ export class World {
     // O Centro, os monumentos e o pódio da maravilha são malhas avulsas, na orientação do mundo: a grade os lê de onde estão.
     ground.extra = () => this.landmarks(p.key).map(({ x, z, ry, ...rest }) => {
       const [wx, wz] = warp ? warp.inverse(x, z) : [x, z], dx = wx - o.x, dz = wz - o.z;
-      return { ...rest, x: dx * c + dz * s, z: dz * c - dx * s, ry: ry + a };
+      return { ...rest, x: dx * c + dz * s, z: dz * c - dx * s, ry: ry + a, drawn: [(x - o.x) * c + (z - o.z) * s, (z - o.z) * c - (x - o.x) * s] };
     });
     this.life.setGround(p.key, ground);
   }
