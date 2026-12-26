@@ -67,7 +67,7 @@ import { FallLayer } from './falls';
 import { RangeLayer } from './rangeLayer';
 import { MAGRA, setMagra } from './magra';
 import { skirtWidth } from './terrain';
-import type { HillSurface } from './hillSurface';
+import { Surfaces } from './hillSurface';
 import { Warp, isWarped, warpBuild } from './fluid';
 import { groundOf } from './walkGrid';
 import { CHIM } from './chimneys';
@@ -158,6 +158,8 @@ const SHADOW_MAP: Record<Quality, number> = { cinema: 4096, ultra: 4096, high: 2
  * O Cinema divide o perto em mais faixas: a sombra junto ao alvo fica mais fina.
  */
 const CASCADES: Record<Quality, number[]> = { cinema: [0.18, 0.34, 0.56, 1], ultra: [0.3, 0.5, 1], high: [], medium: [], low: [] };
+/** Giro (rad) e passo (em distâncias da câmera ao alvo) da câmera que refazem também as cascatas de longe: além disso elas deixam chão à vista sem sombra. */
+const CSM_TURN = 0.4, CSM_STEP = 0.4;
 /**
  * Altura da laje das casas vazias acima do entorno (o pé comum das peças, `voidMesh`). A laje é translúcida e não grava profundidade:
  * a meia altura (como era, a -0,12) ela deixava a parede e a encosta das peças vizinhas abaixo dela lavadas, como vidro. No pé nada
@@ -392,6 +394,9 @@ export class World {
   private csmSun = new THREE.Vector3();
   private csmCamPos = new THREE.Vector3(1e9, 0, 0);
   private csmCamQuat = new THREE.Quaternion();
+  /** A câmera no último redesenho de todas as cascatas (`csmCam*` é o da de perto). */
+  private csmAllPos = new THREE.Vector3(1e9, 0, 0);
+  private csmAllQuat = new THREE.Quaternion();
   private csmGated = false;
   /** Sombras em cascata do sol (Ultra e Cinema): nítidas perto da câmera, cobrindo até a névoa. */
   private csm: StableCSMShadowNode | null = null;
@@ -585,14 +590,14 @@ export class World {
   }
   /** Encaixe fluido (`?fluido`): o deslocamento do desenho das peças (`fluid.ts`); nulo = hexágonos de sempre. */
   private warp: Warp | null = null;
-  private unwarp?: (x: number, z: number) => readonly [number, number];
+  private unwarp?: (x: number, z: number, out?: [number, number]) => readonly [number, number];
   /** Liga o desenho fluido (antes da primeira peça): chão, água e decoração deslocados, casas vazias em mancha. */
   setFluid(on: boolean) {
     if (on === !!this.warp) return;
     this.warp = on ? new Warp(0x2a) : null;
     const w = this.warp;
     // Uma função só por deslocamento: o mapa do mar guarda o inverso de cada texel enquanto ela for a mesma.
-    this.unwarp = w ? (x, z) => w.inverse(x, z) : undefined;
+    this.unwarp = w ? (x, z, out) => w.inverse(x, z, 4, out) : undefined;
     this.life.warp = this.warp && this.ghostTrue ? this.warp : null;
     // Terra contínua: o chão lê o campo de terreno do mundo, que só existe com o desenho deslocado.
     if (on) groundMap.enableLand();
@@ -1648,7 +1653,7 @@ export class World {
   }
 
   /** Superfície (Encostas) de cada peça assentada: a `Life` lê daqui a altura do chão sob o que se move. */
-  private surfaces = new Map<number, HillSurface | undefined>();
+  private surfaces = new Surfaces(() => this.life.invalidateGround());
   private harbors: HarborLayer | null = null;
 
   private syncHarbors(board: Board) {
@@ -4060,41 +4065,63 @@ export class World {
     const ext = fit ? Math.min(view, shReach) : view;
     const lim = fit ? shReach - ext : Infinity;
     const tx = THREE.MathUtils.clamp(this.rig.target.x, -lim, lim), tz = THREE.MathUtils.clamp(this.rig.target.z, -lim, lim);
-    // Com cascatas (Ultra e Cinema) vale a mesma regra, com limiares mais finos: o mapa é de 4096
-    // sobre um recorte pequeno. O sol se mover mais de ~0,4°, a câmera andar ou girar, uma peça
-    // assentar (shadowClock forçado) ou passarem 0,25 s (árvores ao vento, barcos, moinhos) refaz.
+    // Com cascatas (Ultra e Cinema) a de perto, um mapa de 4096 sobre um recorte pequeno, é refeita quando a câmera anda ou gira um
+    // pouco. As de longe esperam o relógio de 0,25 s, o sol, uma peça que assenta, o alvo ou o zoom: refazê-las a cada passo da órbita
+    // era a maior parte do custo da sombra no Ultra. O mapa guardado vale enquanto a matriz dele também é a guardada (o three só a troca
+    // ao desenhar), então ele não escorrega; o que ele pode é não alcançar o chão que entrou na tela. Por isso um arrasto rápido
+    // (mais de `CSM_TURN` ou de `CSM_STEP` da distância da câmera desde o último redesenho inteiro) também refaz todas.
     const cam = this.camera;
-    let csmDue = false;
+    let csmAll = false;
+    let csmNear = false;
     if (this.csm) {
       const lit = this.csm.lights;
       if (lit.length && !this.csmGated) {
         // As cascatas nascem como cópia da sombra do sol (autoUpdate ligado) e desenham no
         // primeiro quadro; depois disso só quando pedimos.
         this.csmGated = true;
-        csmDue = true;
+        csmAll = true;
       }
       if (this.csmGated) {
         // O mapa próprio do sol não é lido com cascatas: não há motivo para redesenhá-lo.
         this.sun.shadow.autoUpdate = false;
         for (const l of lit) l.shadow!.autoUpdate = false;
       }
-      csmDue ||= this.shadowClock >= 0.25
+      csmAll ||= this.shadowClock >= 0.25
         || sd.dot(this.csmSun) < 0.99998
-        || cam.position.distanceToSquared(this.csmCamPos) > 0.0225
-        || cam.quaternion.angleTo(this.csmCamQuat) > 0.006;
+        || Math.hypot(tx - this.shadowAt.x, tz - this.shadowAt.y) > 0.35
+        || Math.abs(ext - this.shadowDist) > 0.38
+        || cam.quaternion.angleTo(this.csmAllQuat) > CSM_TURN
+        || cam.position.distanceTo(this.csmAllPos) > CSM_STEP * this.rig.eye;
+      csmNear = !csmAll && (
+        cam.position.distanceToSquared(this.csmCamPos) > 0.09
+        || cam.quaternion.angleTo(this.csmCamQuat) > 0.025
+      );
+      // O Cinema só desenha foto e vídeo, sem pressa: qualquer passo refaz todas.
+      if (csmNear && this.quality === 'cinema') {
+        csmAll = true;
+        csmNear = false;
+      }
     }
-    const shadowDue = this.csm ? csmDue
+    const shadowDue = this.csm ? (csmAll || csmNear)
       : this.shadowClock >= 0.25
         || Math.hypot(tx - this.shadowAt.x, tz - this.shadowAt.y) > 0.35
         || Math.abs(ext - this.shadowDist) > 0.38;
     if (shadowDue) {
-      this.shadowAt.set(tx, tz);
-      this.shadowDist = ext;
-      this.shadowClock = 0;
+      if (!this.csm || csmAll) {
+        this.shadowAt.set(tx, tz);
+        this.shadowDist = ext;
+        this.shadowClock = 0;
+      }
       if (!this.csm) this.sun.shadow.needsUpdate = true;
       else {
-        for (const l of this.csm.lights) l.shadow!.needsUpdate = true;
-        this.csmSun.copy(sd);
+        if (csmAll) {
+          for (const l of this.csm.lights) l.shadow!.needsUpdate = true;
+          this.csmSun.copy(sd);
+          this.csmAllPos.copy(cam.position);
+          this.csmAllQuat.copy(cam.quaternion);
+        } else if (this.csm.lights[0]) {
+          this.csm.lights[0].shadow!.needsUpdate = true;
+        }
         this.csmCamPos.copy(cam.position);
         this.csmCamQuat.copy(cam.quaternion);
       }

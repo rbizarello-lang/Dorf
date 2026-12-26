@@ -14,6 +14,8 @@ export const FLUID_AMP = 0.3;
 const WX: ReadonlyArray<readonly [number, number, number]> = [[0.55, 0.92, 1.37], [0.3, 2.1, -1.6], [0.15, 2.2, 3.9]];
 const WZ: ReadonlyArray<readonly [number, number, number]> = [[0.55, 1.31, -0.95], [0.3, 1.7, 2.2], [0.15, 4.1, -2.0]];
 
+const INV_D: [number, number] = [0, 0];
+
 export class Warp {
   private readonly px: number[];
   private readonly pz: number[];
@@ -36,13 +38,17 @@ export class Warp {
   }
 
   /** Inverso aproximado: o ponto do mundo "sem deslocamento" que cai em (x, z) (ponto fixo; o gradiente é < 1). */
-  inverse(x: number, z: number, steps = 4): [number, number] {
+  inverse(x: number, z: number, steps = 4, out?: [number, number]): [number, number] {
     let qx = x, qz = z;
-    const d: [number, number] = [0, 0];
     for (let i = 0; i < steps; i++) {
-      this.at(qx, qz, d);
-      qx = x - d[0];
-      qz = z - d[1];
+      this.at(qx, qz, INV_D);
+      qx = x - INV_D[0];
+      qz = z - INV_D[1];
+    }
+    if (out) {
+      out[0] = qx;
+      out[1] = qz;
+      return out;
     }
     return [qx, qz];
   }
