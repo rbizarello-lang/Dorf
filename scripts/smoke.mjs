@@ -106,6 +106,10 @@ const cases = [
   // Pouso da peça (A3, landing.ts): os efeitos e o som saem no quadro do contato com o chão (aos 0,27 s), uma vez só, e a jogada
   // desfeita antes do contato não dá nenhum. Com o mundo parado pelo `__drop`, quadro a quadro.
   { name: 'pouso-webgl', q: 'theme=holanda&seed=3&auto=6&quality=low&mode=zen&webgl', backend: 'webgl2', tiles: 7, pouso: true },
+  // Passeio na rua (`src/ui/passeio.ts`): descer pelo botão, andar, sair pela tecla e descer de novo, nos dois backends. No WebGPU, lento por
+  // software, com menos movimento: a descida vira um corte.
+  { name: 'passeio', q: 'theme=holanda&seed=5&auto=8&quality=high&ciclo=0', backend: 'webgpu', tiles: 9, passeio: true, page: { viewport: { width: 640, height: 400 }, reducedMotion: 'reduce' } },
+  { name: 'passeio-webgl', q: 'theme=inverno&seed=5&auto=8&quality=high&ciclo=0&webgl', backend: 'webgl2', tiles: 9, passeio: true, page: { viewport: { width: 640, height: 400 } } },
 ];
 
 // Orçamentos de desempenho (O4, docs/propostas/otimizacao/PLANO.md, e ponto 5 da auditoria): o que se conta sem GPU e não depende da
@@ -395,7 +399,7 @@ for (const c of chosen) {
   });
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('response', (r) => r.status() >= 400 && r.url().startsWith(base) && errors.push(`${r.status()} ${r.url()}`));
-  if (c.budget || c.maquete || c.zoomUltra || c.taau || c.celular) await page.addInitScript(countPrograms);
+  if (c.budget || c.maquete || c.zoomUltra || c.taau || c.celular || c.passeio) await page.addInitScript(countPrograms);
   if (c.vbuf) await page.addInitScript(watchGroundShader);
   const t0 = Date.now();
   // A carga pode passar de 30 s (o padrão do Playwright) quando o `?auto=` monta muitas peças com as Encostas no WebGL por software:
@@ -494,6 +498,41 @@ for (const c of chosen) {
     if (!returned || again < want(c)) errors.push(`celular: depois de perder a placa a página devia voltar sozinha (voltou: ${returned}, peças: ${again})`);
     if (!card) errors.push('celular: a segunda perda seguida devia mostrar o cartão, sem recarregar de novo');
     console.log(`  celular: quadro ${full.w}×${full.h}, cena a ${Math.round(full.upscale * 100)}%, foto ${photo.width}×${photo.height}, voltou sozinha: ${returned}, cartão na segunda: ${card}`);
+  }
+  if (c.passeio && stats?.tiles >= want(c) && !errors.length) {
+    // O passo do mundo por quadro tem teto, então por software a descida de 2,6 s leva uns 40 quadros.
+    const street = () => page.evaluate(() => { const s = window.__passeio(); return s && { x: s.x, z: s.z, bar: !document.querySelector('.capture-bar.walk').hidden, ui: document.body.classList.contains('capture') }; });
+    const until = (t) => page.waitForFunction((v) => window.__passeio()?.t === v, t, { timeout: TIMEOUT }).catch(() => errors.push(`passeio: a descida não chegou a ${t}`));
+    const dist = () => page.evaluate(() => window.__visualState().pose.goal?.[2] ?? window.__visualState().pose.at[2]);
+    const draw = async (n) => {
+      const at = await page.evaluate(() => window.__ticks());
+      await page.waitForFunction((v) => window.__ticks() >= v, at + n, { timeout: TIMEOUT });
+    };
+    if (c.backend === 'webgl2') await warmed(page, errors);
+    const high = await dist();
+    await page.evaluate(() => document.getElementById('btn-walk').click());
+    await until(1);
+    const a = await street();
+    if (!a?.bar || !a.ui) errors.push('passeio: a barra não apareceu ou a interface do jogo não saiu');
+    // Um dos quatro rumos está livre: anda em cada um até sair do lugar.
+    for (const k of ['w', 'a', 's', 'd']) {
+      await page.keyboard.down(k);
+      await draw(4);
+      await page.keyboard.up(k);
+    }
+    const walked = await street();
+    if (walked.x === a.x && walked.z === a.z) errors.push('passeio: nenhuma das teclas WASD saiu do lugar');
+    const p0 = c.backend === 'webgl2' ? await page.evaluate(() => window.__programs()) : 0;
+    await page.keyboard.press('Escape');
+    await until(0);
+    const back = await street();
+    if (back.bar || back.ui) errors.push('passeio: a interface do jogo não voltou');
+    if (Math.abs((await dist()) - high) > 0.5) errors.push('passeio: a câmera não voltou à altura do mapa');
+    await page.keyboard.press('g');
+    await until(1);
+    const made = c.backend === 'webgl2' ? (await page.evaluate(() => window.__programs())) - p0 : 0;
+    if (made > 0) errors.push(`passeio: a segunda descida compilou ${made} programas`);
+    console.log(`  passeio: desceu, andou ${Math.hypot(walked.x - a.x, walked.z - a.z).toFixed(3)}, voltou e desceu de novo com ${made} programas novos`);
   }
   if (c.maquete && stats?.tiles >= want(c) && !errors.length) {
     const toggle = () => page.evaluate(() => {

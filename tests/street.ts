@@ -1,0 +1,146 @@
+// Passeio na rua (`src/render/street.ts` e `Town.footing`), em Node, sem GPU: a descida é contínua e não deita o horizonte, os passos não
+// entram em parede nem saem da ilha, o clique leva até o ponto ou para na parede, sair devolve a câmera de mapa, e nos nove temas a ilha
+// de uma partida tem chão de sobra para andar.
+import assert from 'node:assert/strict';
+import * as THREE from 'three/webgpu';
+import { DEFAULT_RULES } from '../src/core/board';
+import { Game } from '../src/core/game';
+import { hexToWorld, worldToHex } from '../src/core/hex';
+import { mulberry32 } from '../src/core/rng';
+import { Lib } from '../src/render/lib';
+import { Life } from '../src/render/life';
+import { StreetView } from '../src/render/street';
+import { buildTile, waterReach } from '../src/render/tileBuilder';
+import { groundOf } from '../src/render/walkGrid';
+import { THEMES } from '../src/themes/themes';
+
+const DT = 1 / 60, FOV = 32;
+/** A câmera de mapa: alta, olhando para baixo, de lado. */
+const aloft = (cam: THREE.PerspectiveCamera) => {
+  cam.position.set(6, 9, 7);
+  cam.up.set(0, 1, 0);
+  cam.lookAt(0, 0, 0);
+  cam.updateMatrixWorld();
+};
+const cam = new THREE.PerspectiveCamera(FOV, 1.6, 0.1, 400), up = new THREE.Vector3(), before = new THREE.Vector3(), dir = new THREE.Vector3();
+const step = (s: StreetView, snap = false) => {
+  aloft(cam);
+  const k = s.step(DT, cam, FOV, snap);
+  cam.updateMatrixWorld();
+  return k;
+};
+
+// --- chão liso com uma parede em x = 1 e o fim da ilha em z = -3.
+{
+  const s = new StreetView({ ground: () => 0.2, open: (x, z) => x < 1 && z > -3 });
+  assert.equal(step(s), 0, 'antes de entrar a câmera é a do mapa');
+  // Meia-volta de propósito: era onde a rotação direta entre as duas poses deitava o horizonte.
+  s.enter(0, 0, Math.PI * 0.95);
+  aloft(cam);
+  before.copy(cam.position);
+  let worst = 0, tilt = 0, n = 0;
+  while (step(s) < 1) {
+    worst = Math.max(worst, before.distanceTo(cam.position));
+    before.copy(cam.position);
+    up.set(1, 0, 0).applyQuaternion(cam.quaternion);
+    tilt = Math.max(tilt, Math.abs(up.y));
+    assert(++n < 600, 'a descida não acaba');
+  }
+  assert(n * DT > 2 && n * DT < 3.2, `a descida dura ${(n * DT).toFixed(1)} s`);
+  assert(worst < 0.35, `a câmera salta ${worst.toFixed(2)} num quadro da descida`);
+  assert(tilt < 1e-6, `o horizonte deita na descida (${tilt})`);
+  assert(Math.abs(cam.position.y - 0.33) < 0.02, 'o olho fica na altura de uma pessoa');
+
+  // Andar contra a parede desliza por ela; correr não a atravessa.
+  s.yaw = -Math.PI / 3;
+  Object.assign(s.input, { ahead: 1, run: true });
+  for (let i = 0; i < 600; i++) {
+    step(s);
+    assert(s.x < 1 && s.z > -3, 'atravessou a parede ou saiu da ilha');
+  }
+  assert(s.x > 0.95 && s.z < -2.9, `devia deslizar pela parede até o canto (${s.x.toFixed(2)}, ${s.z.toFixed(2)})`);
+
+  // Clique: vai até o ponto e para; com a parede no meio, para nela; no céu, não anda.
+  Object.assign(s, { x: 0, z: 0, yaw: 0, pitch: -0.2 });
+  Object.assign(s.input, { ahead: 0, run: false });
+  let steps = 0;
+  s.onStep = () => steps++;
+  step(s);
+  assert(s.aim(cam.position, cam.getWorldDirection(dir)), 'o clique no chão não achou o chão');
+  for (let i = 0; i < 400; i++) step(s);
+  assert(s.z < -0.5 && s.z > -0.8 && Math.abs(s.x) < 0.01, `o clique parou fora do ponto (${s.x.toFixed(2)}, ${s.z.toFixed(2)})`);
+  assert(steps >= 3 && steps <= 6, `${steps} passos no caminho`);
+  const rest = s.z;
+  for (let i = 0; i < 60; i++) step(s);
+  assert.equal(s.z, rest, 'depois de chegar, fica parado');
+  assert(!s.aim(cam.position, dir.set(0, 0.2, -1).normalize()), 'o clique no céu fez andar');
+
+  // Sair: a câmera de mapa volta exata, com a lente dela.
+  s.leave();
+  for (let i = 0; i < 240; i++) step(s);
+  const got = cam.position.clone(), turn = cam.quaternion.clone();
+  aloft(cam);
+  assert(got.equals(cam.position) && Math.abs(turn.dot(cam.quaternion)) > 1 - 1e-12 && cam.fov === FOV && !s.sky.visible, 'sair não devolveu a câmera de mapa');
+  // Menos movimento: a descida vira um corte.
+  s.enter(0, 0, 0);
+  assert.equal(step(s, true), 1, 'com menos movimento a descida é um corte');
+}
+
+// --- nos nove temas, uma partida de verdade.
+const lib = new Lib();
+for (const theme of THEMES) {
+  lib.applyTheme(theme);
+  const game = new Game(42, { ...DEFAULT_RULES, ...theme.rules }, []), rnd = mulberry32(5);
+  while (game.current && game.board.list.length < 30) {
+    const m = game.bestMove(rnd);
+    if (!m) break;
+    game.rot = m.rot;
+    if (!game.place(m.q, m.r)) break;
+  }
+  const { board } = game;
+  const life = new Life(lib, new THREE.Group());
+  life.reset(theme);
+  const town = life.town!;
+  assert(town, `${theme.id}: sem a grade dos moradores não há passeio`);
+  for (const p of board.list) {
+    const b = buildTile(p.def.edges, p.def.seed, theme, { detail: 1, houses: lib.houseMeta, continuous: true, center: p.index === 0, eraMark: p.eraMark });
+    life.setGround(p.key, groundOf(b, p.def, p.rot, (k, side, sy) => lib.foot(k, side, sy), theme.vehicle === 'steam' || theme.vehicle === 'maglev', () => waterReach(p.def.edges, p.def.seed, undefined, p.def.special)));
+  }
+  life.sync(board);
+  const tileAt = (x: number, z: number) => board.get(...worldToHex(x, z));
+  const open = (x: number, z: number) => { const p = tileAt(x, z); return !!p && town.footing(p, x, z).open; };
+  // Chão que se alcança a partir de um ponto, em área do mundo (a peça tem 2,6); para de contar em 1.
+  const C = 0.025, area = (from: readonly [number, number]) => {
+    const seen = new Set<string>(), todo = [[Math.round(from[0] / C), Math.round(from[1] / C)]];
+    for (let cell = todo.pop(); cell && seen.size * C * C < 1; cell = todo.pop()) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const i = cell[0] + a, k = cell[1] + b, id = `${i},${k}`;
+      if (seen.has(id) || !open(i * C, k * C)) continue;
+      seen.add(id);
+      todo.push([i, k]);
+    }
+    return seen.size * C * C;
+  };
+  let entries = 0, far = 0;
+  for (const p of board.list) {
+    const c = hexToWorld(p.q, p.r), at = town.foothold(p, c.x, c.z);
+    if (!at) continue;
+    entries++;
+    assert.equal(tileAt(...at), p, `${theme.id}: o ponto de entrada caiu em outra peça`);
+    assert(open(...at), `${theme.id}: o ponto de entrada não é chão livre`);
+    // Anda 20 s sem rumo a partir dali: nunca pisa onde não pode.
+    const s = new StreetView({ ground: (x, z) => { const t = tileAt(x, z); return t ? town.footing(t, x, z).y : 0; }, open });
+    s.enter(at[0], at[1], rnd() * 6.28);
+    step(s, true);
+    s.input.ahead = 1;
+    for (let i = 0; i < 1200; i++) {
+      if (i % 90 === 0) s.yaw += (rnd() - 0.5) * 2.4;
+      step(s);
+      assert(open(s.x, s.z), `${theme.id}: o passeio entrou onde não se pisa`);
+    }
+    far += +(area(at) > 0.25);
+  }
+  console.log(`${theme.id.padEnd(15)} entra em ${entries} de ${board.list.length} peças; ${far} delas com um décimo de peça ou mais para andar`);
+  assert(entries > board.list.length * 0.8, `${theme.id}: poucas peças com chão para entrar`);
+  assert(far > entries * 0.9, `${theme.id}: quem entra fica preso`);
+}
+console.log('passeio na rua: ok');

@@ -103,8 +103,6 @@ interface Hot {
 }
 
 const params = new URLSearchParams(location.search);
-// Prévia do passeio (`VITE_PREVIEW=passeio npm run build`): abre com uma ilha já montada, para haver por onde andar.
-if (import.meta.env?.VITE_PREVIEW === 'passeio' && !params.has('auto')) for (const [k, v] of [['passeio', '1'], ['auto', '60'], ['seed', '11'], ['theme', 'holanda']]) if (!params.has(k)) params.set(k, v);
 setCrowns(params.get('copas'));
 const coarsePointer = window.matchMedia?.('(pointer: coarse)').matches ?? false;
 const bloomLink = !coarsePointer && params.get('floracao') !== '0';
@@ -1693,7 +1691,7 @@ function pickTheme(t: Theme) {
 // ------------------------------------------------------------------ qualidade
 
 const qualityBtn = document.getElementById('btn-quality')!;
-const quality = new QualityControl(world, qualityBtn, hud, startQuality, coarsePointer, params.get('nativa'), params.get('taau'), phone, () => capture.stage === 'play');
+const quality = new QualityControl(world, qualityBtn, hud, startQuality, coarsePointer, params.get('nativa'), params.get('taau'), phone, () => capture.stage === 'play' || capture.stage === 'walk');
 const { gpuLabel, dynres } = quality;
 
 // ------------------------------------------------------------------ entrada
@@ -1833,13 +1831,8 @@ function ride(x: number, y: number, reach: number, peek = false) {
   return true;
 }
 
-// Ensaio do passeio na altura da rua (`?passeio=1`, `#passeio=1`): sem a chave nada disto existe.
-const passeio = params.get('passeio') ?? hashParams.get('passeio');
-if (passeio === '1' || passeio === 'cru') {
-  const street = world.enableStreet();
-  street.real = passeio === '1';
-  bindPasseio(world, canvas, street);
-}
+// Passeio na rua (src/ui/passeio.ts): botão, tecla G ou dois cliques numa peça. No toque ainda não há como andar.
+const passeio = coarsePointer || params.get('passeio') === '0' ? null : bindPasseio({ world, canvas, hud, sfx, capture, cycleTime: () => cycleTime() });
 
 const input = bindInput({
   canvas,
@@ -1943,6 +1936,7 @@ document.getElementById('btn-more')!.addEventListener('click', () => {
       { id: 'time', label: 'Dia ou noite', note: hourNote(), key: key('L') },
       { id: 'quality', label: 'Qualidade', note: qualityLabel[quality.mode] },
       { id: 'camera', label: 'Foto e vídeo', key: key('P') },
+      ...(passeio ? [{ id: 'walk', label: 'Passear na rua', key: key('G') }] : []),
       { id: 'weather', label: 'Clima', note: WEATHER_LABEL[world.passingWeather ?? 'none'] },
       { id: 'sound', label: 'Som', note: SOUND[soundMode()].note },
       { id: 'hints', label: 'Onde encaixa', key: key('O') },
@@ -2097,7 +2091,7 @@ function step(now: number) {
   eggClock(now);
   if (world.passingWeather !== weatherShown()) syncWeatherBtn();
   // O ciclo do dia só anda jogando: na foto e no vídeo a hora é a de quem os faz. Uma aba que dormiu não pula a tarde.
-  if (capture.stage === 'play') stepCycle(Math.min(realDt, 0.25) * timeScale);
+  if (capture.stage === 'play' || capture.stage === 'walk') stepCycle(Math.min(realDt, 0.25) * timeScale);
   syncHour();
   if (world.weatherLevel !== null) sfx.weatherLevel(world.weatherLevel);
   watchScene(dt);

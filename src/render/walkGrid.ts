@@ -14,6 +14,8 @@ const CELL = 0.05, N = 41, HALF = (N - 1) / 2;
 const CLEAR = 0.024;
 /** Meia-largura da via onde se pisa na estrada; até aqui a ponte e a estrada passam sobre a água. */
 const ROAD_FOOT = 0.075;
+/** Células livres e ligadas que fazem de um trecho um lugar para passear (100 = um décimo da peça). */
+const ROOM = 100;
 const COST = { street: 4, road: 6, open: 9, yard: 12, crop: 15, wood: 20, rails: 40 };
 
 /** Lugar de trabalho ou de encontro dentro da peça, tirado da decoração. */
@@ -239,6 +241,21 @@ export class WalkGrid {
     for (let k = Math.max(0, k0 - r); k <= Math.min(N - 1, k0 + r); k++) for (let i = Math.max(0, i0 - r); i <= Math.min(N - 1, i0 + r); i++) {
       const c = k * N + i;
       if (!this.cost[c] || (region && this.region[c] !== region)) continue;
+      const p = at(c), d = (p[0] - x) ** 2 + (p[1] - z) ** 2;
+      if (d < top) (top = d), (best = p);
+    }
+    return best;
+  }
+
+  /** O ponto livre mais perto de (x, z) que não fica num bolso (o vão entre casas, um quintal fechado): só nas regiões grandes; null se a peça só tem bolsos. */
+  spacious(x: number, z: number): V2 | null {
+    const size = new Uint16Array(256);
+    let most = 0;
+    for (const r of this.region) if (r) most = Math.max(most, ++size[r]);
+    if (most < ROOM) return null;
+    let best: V2 | null = null, top = Infinity;
+    for (let c = 0; c < N * N; c++) {
+      if (!this.cost[c] || size[this.region[c]] < most * 0.4) continue;
       const p = at(c), d = (p[0] - x) ** 2 + (p[1] - z) ** 2;
       if (d < top) (top = d), (best = p);
     }

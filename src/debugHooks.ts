@@ -171,7 +171,7 @@ export interface DebugCtx {
 
 /** Põe os ganchos em `window`. Roda uma vez, no fim do main.ts, antes de a partida abrir (o `start` usa alguns). */
 export function installDebugHooks(ctx: DebugCtx) {
-  // Passeio (`?passeio=1`): o objeto vivo, para capturas na altura da rua.
+  // Passeio: o objeto vivo, para capturas na altura da rua.
   dbg.__passeio = () => ctx.world.street;
   dbg.__enterStreet = (x, z, yaw) => ctx.world.enterStreet(x, z, yaw);
   const { world, hud, capture, autoPlace, chooseBlessing, newGame, place, rotate, screenOf, setWeather, showGameOver, shownTheme, undo, updateGhost } = ctx;

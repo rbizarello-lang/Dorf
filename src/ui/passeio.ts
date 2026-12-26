@@ -1,84 +1,166 @@
+import type { Sfx } from '../audio';
+import { hexDistance, worldToHex } from '../core/hex';
+import { T } from '../core/tiles';
 import type { World } from '../render/world';
-import type { StreetView } from '../render/street';
+import type { Capture } from './capture';
+import type { Hud } from './hud';
 
-/** Teclas e arraste do passeio (`?passeio=1`): enquanto ele dura, nada chega à partida. */
-export function bindPasseio(world: World, canvas: HTMLElement, street: StreetView) {
+// Passeio na rua: o botão, as teclas e o arraste. A câmera e os passos ficam em `render/street.ts`. Durante o passeio `capture.stage`
+// vale 'walk', então nada do que joga (peça, dica, câmera que acompanha) anda, e a interface some como no modo foto.
+
+interface PasseioHost {
+  world: World;
+  canvas: HTMLElement;
+  hud: Hud;
+  sfx: Sfx;
+  capture: Capture;
+  cycleTime(): void;
+}
+
+/** Arrasto até este tanto de pixels ainda é um clique (ir até ali). */
+const CLICK = 6;
+
+export function bindPasseio(h: PasseioHost) {
+  const { world, canvas, hud, sfx, capture } = h;
   const held = new Set<string>();
-  const btn = document.createElement('button');
-  btn.id = 'btn-passeio';
-  btn.style.cssText = 'position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:60;padding:10px 18px;border:0;border-radius:999px;background:#fff8ea;color:#3a2e22;font:700 15px Nunito,sans-serif;box-shadow:0 3px 12px #0005;cursor:pointer';
-  const label = () => {
-    btn.textContent = street.on ? 'Voltar ao tabuleiro (Esc) · WASD anda, arraste olha, Shift corre, L dia ou noite' : 'Passear aqui';
-    btn.style.opacity = street.on ? '0.75' : '1';
-    document.body.classList.toggle('passeio', street.on);
-  };
-  const style = document.createElement('style');
-  style.textContent = 'body > * { transition: opacity 0.5s } body.passeio > :not(#scene):not(#btn-passeio):not(#boot) { opacity: 0; pointer-events: none }';
-  document.head.append(style);
-  document.body.append(btn);
-  const enter = () => {
-    // O alvo da câmera; se cair no mar ou num telhado, a peça mais perto com chão livre.
-    canvas.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' })); // tira o fantasma da peça
-    const { x, z } = world.rig.target;
-    for (let r = 0; r < 12; r += 0.5) for (let k = 0; k < (r ? 12 : 1); k++) {
-      if (world.enterStreet(x + Math.cos((k * Math.PI) / 6) * r, z + Math.sin((k * Math.PI) / 6) * r)) return label();
-    }
-  };
-  const leave = () => {
-    street.leave();
-    world.rig.goalDist = 8.5;
-    held.clear();
-    sync();
-    label();
-  };
-  btn.addEventListener('click', () => {
-    btn.blur();
-    if (street.on) leave();
-    else enter();
-  });
+  const btn = document.getElementById('btn-walk')!;
+  btn.hidden = false;
+  const bar = document.createElement('div');
+  bar.className = 'capture-bar walk';
+  bar.hidden = true;
+  bar.innerHTML = `<span class="label"><kbd>WASD</kbd> ou clique anda · arraste olha · <kbd>Shift</kbd> corre</span>
+    <button type="button" data-walk="time" title="Dia ou noite (L)">Dia ou noite</button>
+    <button type="button" data-walk="photo" title="Foto daqui (P)">Foto</button>
+    <button type="button" class="primary" data-walk="exit" title="Voltar ao tabuleiro (Esc)">Voltar ao tabuleiro</button>`;
+  document.body.append(bar);
+
+  const walking = () => capture.stage === 'walk';
+  // Na foto tirada da rua fica só a barra da foto.
+  capture.onStage = () => { bar.hidden = !walking(); };
   const sync = () => {
     const down = (...k: string[]) => (k.some((x) => held.has(x)) ? 1 : 0);
-    street.input.ahead = down('w', 'arrowup') - down('s', 'arrowdown');
-    street.input.side = down('d') - down('a');
-    street.input.turn = down('arrowright', 'e') - down('arrowleft', 'q');
-    street.input.run = held.has('shift');
+    const i = world.street?.input;
+    if (!i) return;
+    i.ahead = down('w', 'arrowup') - down('s', 'arrowdown');
+    i.side = down('d') - down('a');
+    i.turn = down('arrowright', 'e') - down('arrowleft', 'q');
+    i.run = held.has('shift');
   };
-  const stop = (e: Event) => {
+
+  /** Desce no ponto pedido ou, se ali não se pisa (água, telhado, fora da ilha), no chão livre mais perto. */
+  function enter(x = world.rig.target.x, z = world.rig.target.z) {
+    if (capture.stage !== 'play' || hud.modalOpen) return;
+    if (world.quality === 'low' || world.quality === 'medium') return void hud.toast('O passeio pede a qualidade Alta: troque no menu ⋯, em Qualidade.');
+    sfx.unlock();
+    for (let r = 0; r < 12; r += 0.5) for (let k = 0; k < (r ? 12 : 1); k++) {
+      const a = (k * Math.PI) / 6;
+      if (!world.enterStreet(x + Math.cos(a) * r, z + Math.sin(a) * r)) continue;
+      if (!capture.walk(true)) return world.leaveStreet();
+      world.street!.onStep = (run) => sfx.footstep(footing(), run);
+      return;
+    }
+    hud.toast('Não há chão para pisar aqui. Coloque mais peças primeiro.');
+  }
+  function leave() {
+    if (!walking()) return;
+    held.clear();
+    sync();
+    world.leaveStreet();
+    capture.walk(false);
+  }
+
+  /** O piso sob os pés, para o som do passo: neve, calçamento (setor de vila ou de estrada) ou terra. */
+  function footing() {
+    const { x, z } = world.street!;
+    if (world.snowy) return 'neve' as const;
+    const t = world.terrainAt(x, z);
+    return t === T.Village || t === T.Rail ? ('pedra' as const) : ('terra' as const);
+  }
+
+  btn.addEventListener('click', () => {
+    btn.blur();
+    enter();
+  });
+  bar.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('button');
+    b?.blur();
+    if (b?.dataset.walk === 'time') h.cycleTime();
+    else if (b?.dataset.walk === 'photo') capture.enterPhoto();
+    else if (b?.dataset.walk === 'exit') leave();
+  });
+
+  // Dois cliques numa peça já posta: desce ali. O primeiro clique decide, porque numa casa vazia ele põe a peça e o segundo já a acharia.
+  let first: string | null = null;
+  const tileAt = (e: MouseEvent) => {
+    const c = world.pickHex(e.clientX, e.clientY);
+    return c && world.hasTile(c[0], c[1]) ? `${c[0]},${c[1]}` : null;
+  };
+  canvas.addEventListener('mousedown', (e) => { if (e.detail === 1) first = e.button === 0 && capture.stage === 'play' ? tileAt(e) : null; });
+  canvas.addEventListener('dblclick', (e) => {
+    if (!first || tileAt(e) !== first || capture.stage !== 'play') return;
+    const [q, r] = first.split(',').map(Number), p = world.groundPoint(e.clientX, e.clientY);
+    // O plano do chão engana em cima de um platô: fora da peça vale o meio dela.
+    if (p && hexDistance(...worldToHex(p.x, p.z), q, r) === 0) enter(p.x, p.z);
+    else enter(...world.tileCenter(q, r));
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
+    const k = e.key.toLowerCase();
+    // As cartas da era podem abrir com a descida já começada: as teclas ficam com elas.
+    if (hud.modalOpen) return;
+    if (!walking()) {
+      if (k === 'g' && !e.repeat) enter();
+      return;
+    }
+    // O FPS e o Tab (que leva aos botões da barra) seguem com o jogo; o resto é do passeio.
+    if (k === 'f' || k === 'tab' || ((k === ' ' || k === 'enter') && document.activeElement?.closest('.capture-bar'))) return;
     e.stopImmediatePropagation();
     e.preventDefault();
-  };
-  window.addEventListener('keydown', (e) => {
-    if (!street.on || e.ctrlKey || e.metaKey || e.altKey) return;
-    const k = e.key.toLowerCase();
-    // A hora e a foto continuam valendo lá embaixo.
-    if (k === 'l' || k === 'f') return;
-    stop(e);
-    if (k === 'escape') return leave();
-    held.add(k);
-    sync();
+    if (k === 'escape' || k === 'g') { if (!e.repeat) leave(); }
+    else if (k === 'l') { if (!e.repeat) h.cycleTime(); }
+    else if (k === 'p') capture.enterPhoto();
+    else {
+      held.add(k);
+      sync();
+    }
   }, true);
   window.addEventListener('keyup', (e) => {
-    held.delete(e.key.toLowerCase());
+    if (e.key === 'Meta' || e.key === 'Control' || e.key === 'Alt') held.clear();
+    else held.delete(e.key.toLowerCase());
     sync();
   }, true);
   window.addEventListener('blur', () => { held.clear(); sync(); });
-  let drag: number | null = null;
+
+  // No passeio e na foto tirada dele o arraste olha em volta. A escuta vem antes da do tabuleiro (fase de captura) e a detém.
+  let drag: { id: number; x: number; y: number; far: boolean } | null = null;
+  const mine = () => !!world.street?.on;
   canvas.addEventListener('pointerdown', (e) => {
-    if (!street.on) return;
-    stop(e);
-    drag = e.pointerId;
-    canvas.setPointerCapture(e.pointerId);
+    if (!mine()) return;
+    e.stopImmediatePropagation();
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, far: false };
+    try { canvas.setPointerCapture(e.pointerId); } catch { /* evento sintético */ }
   }, true);
   canvas.addEventListener('pointermove', (e) => {
-    if (!street.on) return;
+    if (!mine()) return;
     e.stopImmediatePropagation();
-    if (drag === e.pointerId) street.turn(-e.movementX * 0.0032, -e.movementY * 0.0026);
+    if (drag?.id !== e.pointerId) return;
+    if (!drag.far && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) <= CLICK) return;
+    drag.far = true;
+    canvas.style.cursor = 'grabbing';
+    world.street!.turn(-e.movementX * 0.0032, -e.movementY * 0.0026);
   }, true);
   for (const t of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(t, (e) => {
-    if (drag === null && !street.on) return;
+    if (!drag && !mine()) return;
     e.stopImmediatePropagation();
+    if (drag && !drag.far && t === 'pointerup' && walking()) world.walkTo(e.clientX, e.clientY);
     drag = null;
+    canvas.style.cursor = '';
   }, true);
-  canvas.addEventListener('wheel', (e) => { if (street.on) stop(e); }, { capture: true, passive: false });
-  label();
+  canvas.addEventListener('wheel', (e) => {
+    if (!mine()) return;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+  }, { capture: true, passive: false });
+  return { enter };
 }

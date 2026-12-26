@@ -316,12 +316,14 @@ export class World {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 400);
   readonly rig = new CameraRig();
-  /** Passeio na altura da rua (ensaio `?passeio=1`); nulo = o jogo não tem o modo. */
+  /** Passeio na rua (`render/street.ts`); criado na primeira descida. */
   street: StreetView | null = null;
+  /** A câmera de mapa de antes da descida, para onde se volta: o ponto muda com quem andou, a altura e o ângulo não. */
+  private aloft: { dist: number; yaw: number } | null = null;
 
-  enableStreet() {
+  private makeStreet() {
     const tileAt = (x: number, z: number) => this.board?.get(...worldToHex(x, z));
-    this.street = new StreetView({
+    const street = new StreetView({
       ground: (x, z) => {
         const p = tileAt(x, z);
         return p && this.life.town ? this.life.town.footing(p, x, z).y : this.heightAt(x, z) + this.riseAt(x, z);
@@ -331,21 +333,63 @@ export class World {
         return !!p && !!this.life.town?.footing(p, x, z).open;
       },
     });
-    this.street.grass = makeStreetGrass(STREET_GRASS);
-    this.scene.add(this.street.sky, this.street.grass);
-    return this.street;
+    street.grass = makeStreetGrass(STREET_GRASS);
+    this.scene.add(street.sky, street.grass);
+    return street;
   }
 
-  /** Entra no passeio no ponto livre mais perto de (x, z); falso se ali não há chão que se pise. */
+  /** Começa o passeio no ponto livre mais perto de (x, z); falso se ali não há chão que se pise. */
   enterStreet(x: number, z: number, yaw = this.rig.yaw) {
     const p = this.board?.get(...worldToHex(x, z)), at = p && this.life.town?.foothold(p, x, z);
-    if (!this.street || !at) return false;
+    if (!at) return false;
+    this.street ??= this.makeStreet();
     this.follow(null);
+    if (!this.street.active) this.aloft = { dist: this.rig.goalDist, yaw: this.rig.goalYaw };
     this.street.enter(at[0], at[1], yaw);
     this.rig.goal.set(at[0], 0, at[1]);
     this.rig.goalDist = Math.min(this.rig.goalDist, 7);
     return true;
   }
+
+  leaveStreet() {
+    const { rig, aloft } = this;
+    this.street?.leave();
+    if (!aloft) return;
+    rig.goalDist = aloft.dist;
+    // Pelo caminho curto: quem deu voltas na rua não faz o mapa rodar várias vezes.
+    rig.goalYaw = rig.yaw + Math.atan2(Math.sin(aloft.yaw - rig.yaw), Math.cos(aloft.yaw - rig.yaw));
+  }
+
+  /** Clique no chão durante o passeio: anda até ali. */
+  walkTo(clientX: number, clientY: number) {
+    const rect = this.canvas.getBoundingClientRect();
+    this.ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+    this.ray.setFromCamera(this.ndc, this.camera);
+    this.street?.aim(this.ray.ray.origin, this.ray.ray.direction);
+  }
+
+  /** O terreno do setor da peça em (x, z), ou null fora dela. */
+  terrainAt(x: number, z: number) {
+    const [q, r] = worldToHex(x, z), p = this.board?.get(q, r);
+    if (!p) return null;
+    const c = hexToWorld(q, r);
+    let best = -Infinity, at = 0;
+    for (let i = 0; i < 6; i++) {
+      const n = hexToWorld(q + DIRS[i][0], r + DIRS[i][1]), d = (n.x - c.x) * (x - c.x) + (n.z - c.z) * (z - c.z);
+      if (d > best) (best = d), (at = i);
+    }
+    return p.edges[at];
+  }
+
+  hasTile(q: number, r: number) { return !!this.board?.get(q, r); }
+
+  tileCenter(q: number, r: number): [number, number] {
+    const c = hexToWorld(q, r);
+    return [c.x, c.z];
+  }
+
+  /** Há neve no chão: a da estação ou da frente, ou um tema de gelo (o som dele diz). */
+  get snowy() { return U.snow.value > 0.3 || !!this.theme.ambience?.some((a) => a.kind === 'gelo'); }
 
   readonly life: Life;
   theme!: Theme;

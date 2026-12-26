@@ -78,7 +78,7 @@ html.ui-retalho .tools #btn-more {
 }
 /* No toque e em tela estreita fica a barra de três de sempre (tema, desfazer, ⋯): o style.css esconde os `.extra`. */
 @media not ((pointer: coarse) or (max-width: 520px)) {
-  html.ui-retalho .tools :is(#btn-hints, #btn-time, #btn-weather, #btn-camera) {
+  html.ui-retalho .tools :is(#btn-hints, #btn-time, #btn-weather, #btn-camera, #btn-walk:not([hidden])) {
     display: inline-flex;
   }
 }
@@ -101,7 +101,8 @@ html.ui-retalho #btn-hints { order: 2; }
 html.ui-retalho #btn-time { order: 3; }
 html.ui-retalho #btn-weather { order: 4; }
 html.ui-retalho #btn-camera { order: 5; }
-html.ui-retalho #btn-more { order: 6; }
+html.ui-retalho #btn-walk { order: 6; }
+html.ui-retalho #btn-more { order: 7; }
 /* Pastilha do tema: hexágono com as faixas das cores dos terrenos. */
 html.ui-retalho .swatch {
   width: 26px;
