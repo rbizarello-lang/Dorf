@@ -84,14 +84,20 @@ export class StreetThings {
     this.touched.clear();
   }
 
-  /** Devolve tudo ao mapa e solta lotes e formas. `forget` = as malhas do mapa já se foram. */
-  reset(forget = false) {
-    this.h.leafy(false);
-    if (forget) this.loans.clear();
+  /** Devolve tudo ao mapa; lotes e formas ficam, para a próxima rodada. */
+  restore() {
     for (const of of [...this.loans.keys()]) this.release(of);
-    if (!forget) this.flush();
-    this.touched.clear();
-    for (const [, p] of this.h.pools) if (p.guard === this.giveBack) p.guard = null;
+    for (const p of this.h.pools.values()) if (p.guard === this.giveBack) p.guard = null;
+    this.flush();
+    this.dirty = true;
+  }
+
+  /** Devolve tudo e solta lotes e formas. `forget` = as malhas do mapa já se foram. */
+  reset(forget = false) {
+    if (forget) this.loans.clear(), this.touched.clear();
+    else this.restore();
+    this.h.leafy(false);
+    if (this.bush) this.h.lib.dropBush();
     for (const { mesh } of this.lots.values()) {
       this.h.staticRoot.remove(mesh);
       mesh.geometry.dispose();
@@ -119,7 +125,7 @@ export class StreetThings {
     this.dirty = true;
   }
 
-  /** Um quadro do passeio, com quem anda em (x, z); `on` falso = de volta ao mapa. */
+  /** Um quadro do passeio, com quem anda em (x, z); `on` falso = de volta ao mapa. Com peças a refazer no meio do passeio, o `World` chama `restore`. */
   step(theme: Theme, on: boolean, x: number, z: number) {
     if (!on) {
       if (this.theme) this.reset();

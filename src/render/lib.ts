@@ -4287,6 +4287,10 @@ export class Lib {
     this.closeGeos.set('bush', crownVol(softCanopy(g, MINI_SOFT)));
     return true;
   }
+  dropBush() {
+    this.closeGeos.get('bush')?.dispose();
+    this.closeGeos.delete('bush');
+  }
   /** Versão de perto das árvores de miniatura (nível 0): só existe para a espécie que tem uma. */
   closeGeo(key: string) {
     return this.closeGeos.get(key) ?? null;

@@ -139,11 +139,20 @@ rock.set(5, new THREE.Matrix4().makeRotationY(5).setPosition(0, 0.1, 0.05), colo
 for (const n of [0, 2, 4, 6, 12, 16, 18, 20]) layers[0].set(n, tile(n));
 settle(0, 0);
 
+// O mapa tem peça a refazer no meio do passeio: tudo volta num quadro, e as formas prontas esperam.
+const ready = things.stats().forms.length;
+things.restore();
+check('pausa');
+assert.deepEqual([lent().length, things.stats().forms.length], [0, ready]);
+things.step(holanda, true, 0, 0);
+assert(check('depois da pausa') > 12, 'a volta da pausa não remonta nada');
+
 things.step(holanda, false, 0, 0);
 check('de volta');
 assert.equal(lent().length, 0);
 assert.equal(root.children.length, base, 'os lotes de perto saem da cena');
 assert.deepEqual([things.stats().forms, leafy], [[], false], 'no mapa as formas não ocupam memória e a moita é a de sempre');
+assert.equal(lib.closeGeo('bush'), null, 'a moita de perto ficou guardada no mapa');
 
 // Outra paisagem: nada da anterior fica.
 settle(0, 0);

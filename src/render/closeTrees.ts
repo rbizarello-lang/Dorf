@@ -85,6 +85,16 @@ export class CloseTrees {
     if (on === this.bushesOn) return;
     this.bushesOn = on;
     this.closeDirty = true;
+    if (on) return;
+    // De volta ao mapa, a moita de perto não ocupa memória: devolve as emprestadas e solta o lote (a forma é de quem a montou).
+    for (const [p, to] of this.closePools) {
+      if (p.tag !== 'bush') continue;
+      for (const [i, rec] of [...(this.lent.get(p) ?? [])]) if (rec.tier === 0) this.unlend(p, i);
+      this.closePools.delete(p);
+      this.closeTouched.delete(to);
+      to.dispose();
+    }
+    this.flushClose();
   }
   private treesGrew = () => {
     this.closeDirty = true;
