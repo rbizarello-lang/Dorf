@@ -37,6 +37,7 @@ Na Holanda a plataforma de hoje estava enterrada no dique: só o telhado saía d
 
 - `tests/epoca.ts`: todos os desenhos montam dentro do teto de triângulos, com o pé no chão e na área da peça antiga; nenhum tema fica com as colunas gregas; 160 peças por tema saem iguais às de antes, tirando os lotes trocados.
 - Custo na Alta, partida automática até o fim, com e sem `?epoca=base`: Egito 440 contra 424 mil triângulos (+3,8%), Provença 323 contra 314 mil (+3,0%), Holanda 266 contra 263 mil (+0,9%); no máximo um draw call a mais.
+- Pacote: de 2.846 para 2.955 KB (de 960 para 998 comprimido). O teto do smoke subiu para 3.000 e 1.015.
 - Não medido em placa de vídeo real. As justificativas históricas são de conhecimento geral, sem fonte específica consultada.
 - Pranchas, tiradas de partidas (menos a de poços, da galeria): [ruínas](pranchas/ruinas.jpg), [torres e faróis](pranchas/torres.jpg), [moinhos](pranchas/moinhos.jpg), [paradas e plataformas](pranchas/paradas.jpg), [poços, baús e moedas](pranchas/pocos-baus-moedas.jpg), [à noite](pranchas/noite.jpg).
 

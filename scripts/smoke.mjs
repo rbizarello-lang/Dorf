@@ -189,10 +189,11 @@ const BUDGET = {
   // margem e ofícios em cadeia) soma 9 e 23. À noite o three passou a ir das fontes, só com o que o jogo usa (scripts/three-plugin.mjs): de 2923 para 2775 e de 964 para 925.
   // O teto ficou, para a folga ir para o jogo. Em 25/12 o jogo já tinha comido 63 KB dela, e saíram do three a gravação em JSON e a realidade
   // virtual: de 2838 para 2778 e de 948 para 935. O teto ficou onde estava. Antes de subir de novo, procure o que tirar com
-  // `node scripts/tamanho.mjs`.
+  // `node scripts/tamanho.mjs`. Em 26/12, de 2960 para 3000 e de 975 para 1015: os 47 desenhos das peças de época, escolhidos pelo Roger tema a tema
+  // (`kits/epoca/`), somam 109 KB crus e 38 comprimidos; é geometria escrita em números, sem repetição que valha tirar (as ajudas em comum dão ~1 KB).
   pacote: {
-    'pacote (KB)': [2778.3, 2960],
-    'pacote comprimido (KB)': [935, 975],
+    'pacote (KB)': [2955, 3000],
+    'pacote comprimido (KB)': [998, 1015],
   },
 };
 // Zoom da câmera de perto nos orçamentos de 300 peças (o de jogo fica entre 9 e 12; 7 já põe árvores e enfeites no anel de perto).
