@@ -58,6 +58,43 @@ export const PASSAGE_STOPS: Record<RestHour, readonly { hour: 'dawn' | 'golden' 
  */
 export const PASSAGE_LINGER: Record<RestHour, number> = { night: 45, day: 90 };
 
+/**
+ * O dia que passa sozinho (padrão desde 26/12/2026, escolha do Roger): quanto cada metade dura, em segundos, do começo da passagem que leva
+ * a ela até o começo da próxima. Um dia inteiro tem 10 minutos. Tocar em Dia ou Noite fixa a hora.
+ */
+export const DAY_SPAN: Record<RestHour, number> = { day: 360, night: 240 };
+/** A passagem do ciclo é mais lenta que a do botão: ninguém está à espera dela, e a hora dourada merece tempo (72 s em vez de 24). */
+export const DAY_SLOW = 3;
+
+/** O relógio do ciclo: quem joga pode tê-lo parado (hora fixa), e `span` encurta a espera nas capturas e nos testes. */
+export class DayCycle {
+  private age = 0;
+  constructor(public running: boolean, private readonly span: Record<RestHour, number> = DAY_SPAN) {}
+  /** A hora acabou de ser posta (abertura, botão, volta ao automático): a metade recomeça inteira. */
+  restart() {
+    this.age = 0;
+  }
+  /** Um quadro com o mundo em `at`. Devolve a hora para onde ir quando a metade termina. */
+  step(dt: number, at: RestHour): RestHour | null {
+    if (!this.running) return null;
+    this.age += dt;
+    if (this.age < this.span[at]) return null;
+    this.age = 0;
+    return at === 'day' ? 'night' : 'day';
+  }
+  /** Quantas vezes mais lenta que a do botão é a passagem que leva a `to`: com `span` curto ela encolhe, para caber na metade dela. */
+  slow(to: RestHour): number {
+    return Math.min(DAY_SLOW, (0.6 * this.span[to]) / PASSAGE);
+  }
+}
+
+/** Os três estados do botão de hora, em roda: automático, a outra hora fixa, a de antes fixa, automático. Todo toque muda alguma coisa à vista. */
+export function nextHour(auto: boolean, flipped: boolean, at: RestHour): { auto: boolean; flipped: boolean; hour: RestHour } {
+  const other: RestHour = at === 'day' ? 'night' : 'day';
+  if (auto) return { auto: false, flipped: false, hour: other };
+  return flipped ? { auto: true, flipped: false, hour: at } : { auto: false, flipped: true, hour: other };
+}
+
 /** Em que trecho da passagem a luz está (`leg`: 0 = do céu de partida à primeira hora) e quanto dele já andou, parando de leve em cada hora. */
 export function passageAt(to: RestHour, u: number): { leg: number; k: number } {
   const stops = PASSAGE_STOPS[to], x = Math.min(1, Math.max(0, u));
