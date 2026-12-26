@@ -1597,11 +1597,12 @@ export function makeGroundMaterial(land = false) {
   const grass = mix(cool, warm, blot).mul(patch).mul(blot2.mul(0.18).add(0.86)).mul(fine.sub(0.5).mul(0.14).add(1));
   const litter = smoothstep(0.62, 0.8, grain);
   const forest = mix(vec3(0.74, 0.8, 0.74), vec3(0.98, 0.96, 0.9), blot.mul(0.7).add(blot2.mul(0.3))).mul(mix(vec3(1), vec3(1.25, 1.02, 0.7), litter.mul(0.55)));
-  // Plantação pintada: traços longos de pincel cuja direção gira devagar pelo mapa, e o tom
-  // passa do rosado ao dourado de um traço para outro (os campos do Dorfromantik).
-  const ang = texture(noiseTex, p.div(9)).a.mul(6.2832);
-  const ca = cos(ang), sa = sin(ang);
-  const rot = vec2(p.x.mul(ca).add(p.y.mul(sa)), p.y.mul(ca).sub(p.x.mul(sa)));
+  // Plantação pintada: traços longos de pincel, e o tom passa do rosado ao dourado de um traço para outro (os campos do Dorfromantik).
+  // O traço ondula devagar pelo mapa: o ponto é empurrado pelo ruído e o rumo é um só. Girar o plano por um ângulo que muda de lugar
+  // para lugar apertava os traços quanto mais longe do centro do mapa, e o campo lia como veio de madeira.
+  const sway = texture(noiseTex, p.div(9));
+  const bent = p.add(vec2(sway.a, sway.r).sub(0.5).mul(0.4));
+  const rot = vec2(bent.x.mul(0.83).add(bent.y.mul(0.56)), bent.y.mul(0.83).sub(bent.x.mul(0.56)));
   const stroke = texture(brushTex, rot.mul(vec2(0.35, 1.4)));
   const field = vec3(stroke.r.sub(0.5).mul(0.36).mul(U.handmade).add(1)).mul(mix(vec3(1.07, 0.93, 0.96), vec3(1.06, 1.04, 0.84), stroke.b));
   // Fileiras da lavoura (`Theme.fieldRows`) no lugar das pinceladas, que giravam com o ruído e liam como veio de madeira. O alfa traz a
@@ -2124,10 +2125,10 @@ export function makeGroundMaterial(land = false) {
   const s1 = texture(waterTex, p.mul(0.45)).rg.sub(0.5).mul(sp.x.add(sp.y).mul(0.18).add(0.06));
   const s2 = t2.rg.sub(0.5).mul(wGrass.mul(1.25).add(wVill.mul(0.55)).add(wField.mul(0.4))).mul(micro.mul(0.88).add(0.12)).mul(roughPatch);
   const s3 = t3.rg.sub(0.5).mul(wGrass.mul(0.9).add(wVill.mul(1.1)).add(0.15)).mul(micro).mul(roughPatch);
-  // No campo em faixas os sulcos do pincel (que giram com o ruído e liam como veio de madeira) dão lugar ao canteiro abaulado:
+  // No campo em faixas os sulcos do pincel (ao longo do traço) dão lugar ao canteiro abaulado:
   // a normal inclina do meio da faixa para os corredores, na direção das fileiras.
   const banded = cultivated.mul(U.tulipCarpet);
-  const furrow = vec2(ca, sa).mul(cos(p.x.mul(ca).add(p.y.mul(sa)).mul(52)).mul(0.22).mul(wField).mul(micro).mul(float(1).sub(max(banded, rowsOn))).mul(lakeStudy ? float(1).sub(iceK) : float(1)));
+  const furrow = vec2(-0.56, 0.83).mul(cos(rot.y.mul(38)).mul(0.18).mul(wField).mul(micro).mul(float(1).sub(max(banded, rowsOn))).mul(lakeStudy ? float(1).sub(iceK) : float(1)));
   // Na pilha as fileiras seguem o eixo da casa-alvo (`U.tulipPreview`), como as faixas de cor.
   const bedSlope = gardenStudy ? mix(-0.55, -0.26, U.tulipGarden) : float(-0.55);
   const bedTilt = mix(U.tulipPreview.xy, vec2(TULIP_AXIS_X, TULIP_AXIS_Z), U.seam).mul(within.mul(bedSlope).mul(bed).mul(banded).mul(micro.mul(0.6).add(0.4)));
