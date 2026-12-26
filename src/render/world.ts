@@ -19,6 +19,7 @@ import { T, type TileDef } from '../core/tiles';
 import type { Theme } from '../themes/types';
 import { CameraRig, FOV, FOV_MAQUETE } from './cameraRig';
 import { NEAR, STREET, StreetView } from './street';
+import { Slices } from './slices';
 import { makeStreetGrass } from './streetGrass';
 import { StreetFigures } from './streetFigures';
 import { StreetHouses } from './streetHouses';
@@ -328,6 +329,8 @@ export class World {
   street: StreetView | null = null;
   /** A câmera de mapa de antes da descida, para onde se volta: o ponto muda com quem andou, a altura e o ângulo não. */
   private aloft: { dist: number; yaw: number } | null = null;
+  /** Há passeio nesta partida (`ui/passeio.ts`)? Só então o céu e a relva dele são preparados na abertura (`warmKits`). */
+  walks = false;
 
   private makeStreet() {
     const street = new StreetView({
@@ -2403,7 +2406,7 @@ export class World {
       // O primeiro enfeite parado de uma partida nova abre a malha deles (`PropLayer`), de formato próprio.
       const prop = new THREE.Mesh(propGeometry(new Float32Array(9), new Uint16Array(12), new Uint16Array(12), new Uint32Array(3)), this.lib.mats.prop);
       prop.castShadow = prop.receiveShadow = true;
-      this.kitParked = warmMeshes(this.lib, true, [PlaceEffects.warmMesh(), dash, stamp, prop]);
+      this.kitParked = warmMeshes(this.lib, true, [PlaceEffects.warmMesh(), dash, stamp, prop, ...this.warmStreet()]);
       for (const mesh of this.kitParked) {
         this.scene.add(mesh);
         mesh.visible = true;
@@ -2417,6 +2420,16 @@ export class World {
     void work().catch((e) => console.warn('Kits sem preparo', e)).finally(() => {
       if (run === this.kitRun) this.warming = false;
     });
+  }
+  /** O céu e a relva do passeio, sem tamanho nenhum: compilados na descida, paravam a câmera por até um quarto de segundo. */
+  private warmStreet() {
+    if (!this.walks || this.quality === 'medium') return [];
+    const { sky, grass } = (this.street ??= this.makeStreet()), dome = new THREE.Mesh(sky.geometry.clone(), sky.material);
+    dome.scale.setScalar(0);
+    const blade = new THREE.Mesh((grass!.geometry as THREE.InstancedBufferGeometry).clone(), grass!.material);
+    (blade.geometry as THREE.InstancedBufferGeometry).instanceCount = 1;
+    blade.receiveShadow = true;
+    return [dome, blade];
   }
   /** Uma vez por quadro, antes do desenho. */
   private stepWarmKits() {
@@ -2723,6 +2736,8 @@ export class World {
 
   /** Tabuleiro que cresce (`growth.ts`): a onda que parte do contato da peça; o que ela lê do mundo chega pelo `GrowthHost`. */
   private readonly growth = new Growth(this.growthHost());
+  /** O tempo de obra de cada quadro para as formas do passeio: as casas primeiro, gente e bichos com o resto. */
+  private readonly slices = new Slices();
   /** Casas, igrejas, moinhos e o Centro de perto, no passeio, no lugar dos do mapa (`Theme.streetHouses`). */
   readonly streetHouses = new StreetHouses(this.streetHost());
   /** Gente e bichos de perto, no passeio. */
@@ -2730,6 +2745,7 @@ export class World {
   private streetHost() {
     const w = this;
     return {
+      slices: this.slices,
       get pools() { return w.pools; },
       get lib() { return w.lib; },
       get staticRoot() { return w.staticRoot; },
@@ -4040,6 +4056,7 @@ export class World {
 
   tick(realDt: number) {
     this.ticks++;
+    this.slices.frame();
     shadowCount.draws = 0;
     this.renderer.info.reset();
     // A câmera, o fantasma e a troca de hora seguem o tempo real; o resto, o tempo do mundo.

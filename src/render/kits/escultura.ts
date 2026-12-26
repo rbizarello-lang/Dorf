@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { finish } from '../slices';
 import type { KPart, Prims } from './inverno';
 
 // Ferramentas de escultura dos kits de segredo: formas curvas no lugar de caixas. Tudo sai como triângulos soltos só
@@ -153,14 +154,21 @@ export function block(w: number, h: number, d: number, b: number, x = 0, y = 0, 
   return loft([rect(y, e), rect(y + e, 0), rect(y + h - e, 0), rect(y + h, e)]);
 }
 
+/** Triângulos (ou cantos) por fatia de `softenJob`. */
+const PIECE = 500;
 /** Normais suaves num trecho de vértices de uma geometria de triângulos soltos, com vinco em `deg` graus. */
-export function soften(g: THREE.BufferGeometry, from: number, count: number, deg: number) {
+function soften(g: THREE.BufferGeometry, from: number, count: number, deg: number) {
+  finish(softenJob(g, from, count, deg));
+}
+/** O mesmo, em fatias (`slices.ts`). */
+export function* softenJob(g: THREE.BufferGeometry, from: number, count: number, deg: number): Generator<void> {
   const pos = g.attributes.position as THREE.BufferAttribute, nor = g.attributes.normal as THREE.BufferAttribute;
   const faces = count / 3, fn = new Float32Array(faces * 3), w = new Float32Array(count);
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
   // Os cantos no mesmo ponto: pela conta de x e y, e dentro dela por z (chave em texto era metade do tempo de montar uma figura).
   const columns = new Map<number, { z: number; list: number[] }[]>(), buckets: number[][] = [];
   for (let f = 0; f < faces; f++) {
+    if (f % PIECE === PIECE - 1) yield;
     const i = from + f * 3;
     a.fromBufferAttribute(pos, i); b.fromBufferAttribute(pos, i + 1); c.fromBufferAttribute(pos, i + 2);
     const n = e1.subVectors(b, a).cross(e2.subVectors(c, a)).normalize();
@@ -179,7 +187,9 @@ export function soften(g: THREE.BufferGeometry, from: number, count: number, deg
     }
   }
   const cosT = Math.cos((deg * Math.PI) / 180);
+  let done = 0;
   for (const list of buckets) {
+    if (++done % PIECE === 0) yield;
     for (const i of list) {
       const f = Math.floor(i / 3);
       let x = 0, y = 0, z = 0;

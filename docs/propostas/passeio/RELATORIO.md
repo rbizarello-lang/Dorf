@@ -83,6 +83,15 @@ Escolha do Roger em 26/12/2026, depois de andar na prévia de igreja, moinho e C
 - **Pranchas:** `pranchas/vida.jpg`.
 - **Falta:** a RTX 3060; marmota, tamanduá e jacaré seguem com a forma do mapa, só alisada; frutas da feira e cestos são os do mapa.
 
+## Acertos da medida na RTX 3060 (26/12/2026)
+
+O Roger trouxe a auditoria do Gemini sobre a `3e5fbba` (4K, Alta, sem gente e bichos de perto): andar fica a 60 quadros por segundo, a descida tinha engasgos de 117 a 267 ms e havia quatro defeitos de imagem.
+
+- **Os engasgos eram três coisas.** O céu e a relva da rua compilavam o programa no meio da descida; a relva mandava à placa 16 MB de matrizes iguais; e casa, gente, bicho e veículo eram montados inteiros num quadro (30 a 250 ms cada). Agora o preparo do mapa já compila os dois programas, a relva não leva matriz, e toda forma é montada em fatias que dividem um orçamento por quadro (`render/slices.ts`: 5 ms, ou 30% do quadro numa máquina lenta). Por software (30 peças, Holanda, a mesma descida): o pior quadro foi de 1.240 para 115 ms, e nenhum programa é compilado na primeira descida nem na segunda.
+- **O custo com o mapa aberto** (o relatório suspeita de +0,7 a +1,1 ms de placa por causa de `streetDetail.ts`): `?passeio=0` agora tira também o código do passeio dos shaders, para medir com e sem na mesma versão. Falta a placa.
+- **A memória JS do Ultra** (317 para 615 MiB no relatório) não cresceu: depois da coleta, 300 peças dão 127,9 MB na `5cd107d` e 133,7 MB na `3e5fbba`. O resto era lixo à espera de coleta; medir com `--js-flags=--expose-gc`.
+- **Imagem:** a relva some debaixo da neve; o cartão de fim de partida cabe inteiro em janela baixa (o foco no botão rolava o título para fora); o lenhador, que podia nascer dentro do tronco ou da saia da conífera, dá a volta e para ao pé da árvore (`tests/details.ts` mede na malha: de 727 para 88 em 3.649, e os que sobram estão em mata sem espaço); o painel do pombal da Capadócia some na rocha num chanfro, e a janela lateral da chaminé ganha a rampa que faltava. O zebu facetado já tinha saído com a etapa 3. O burro escuro do Egito é a cor do tema, escolhida para se ler na areia, e fica.
+
 ## Conferência (26/12/2026)
 
 - **Mapa:** sete vistas contra a `main`. Quatro saem idênticas pixel por pixel; holanda, noite e vila-perto mudam só no enquadramento automático, que desvia da barra (um botão a mais, 46 px), e com `?passeio=0` saem idênticas também.

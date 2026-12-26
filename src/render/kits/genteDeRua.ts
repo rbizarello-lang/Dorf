@@ -149,17 +149,15 @@ function head(f: Figure, folk: Folk, look: Look, x: number, y: number, z: number
   for (let j = 0; j + 1 < grid.length; j++) for (let k = 0; k < COLS; k++) v.push(...grid[j][k], ...grid[j + 1][k], ...grid[j + 1][k + 1], ...grid[j][k], ...grid[j + 1][k + 1], ...grid[j][k + 1]);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3));
-  const lip = blend(skin, '#a0483c', woman ? 0.6 : 0.38), blush = '#c8604a', brow = blend(hair, '#2a201a', 0.3);
+  const blush = '#c8604a', bare = new THREE.Color(skin), lip = new THREE.Color(blend(skin, '#a0483c', woman ? 0.6 : 0.38)), rosy = new THREE.Color(blush), brow = new THREE.Color(blend(hair, '#2a201a', 0.3)), c = new THREE.Color();
   f.add(g, (px, py, pz) => {
     const u = (py - y) / H, w = Math.abs(pz - z) / H;
-    if ((px - x) / H < 0.2) return skin;
+    if ((px - x) / H < 0.2) return bare;
     const mouth = bell(u, -0.555, 0.07) * (w < 0.19 ? 1 - (w / 0.19) ** 3 : 0), crease = bell(u, -0.555, 0.018) * (w < 0.18 ? 1 : 0);
     const flush = Math.min(1, bell(w, 0.4, 0.17) * bell(u, -0.2, 0.15) + bell(w, 0, 0.1) * bell(u, -0.28, 0.08) * 0.7) * (woman ? 0.34 : 0.22);
     const arch = (w > 0.1 && w < 0.46 ? 1 : 0) * bell(u, 0.255 - Math.abs(w - 0.3) * 0.12, 0.034), socket = bell(w, EYE_Z, 0.15) * bell(u, EYE_Y, 0.1) * 0.22;
-    let c = blend(skin, blush, flush);
-    c = blend(c, lip, Math.min(1, mouth * 1.25));
-    c = blend(c, brow, Math.min(1, arch * (woman ? 0.9 : 1.2)));
-    return shade(c, (1 - socket) * (1 - crease * 0.5));
+    c.copy(bare).lerp(rosy, flush).lerp(lip, Math.min(1, mouth * 1.25)).lerp(brow, Math.min(1, arch * (woman ? 0.9 : 1.2)));
+    return c.multiplyScalar((1 - socket) * (1 - crease * 0.5));
   }, { soft: 80, of: 'pele' }, 'ponto');
   for (const k of [1, -1]) {
     // Olho: o branco fundo na órbita, a íris, o brilho e a pálpebra que o cobre em cima.

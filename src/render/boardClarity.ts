@@ -63,3 +63,5 @@ export const epochPieces = figures && on('epoca');
 export const ironRoads = figures && on('trilho');
 /** `?trilho=cedo`: a ferrovia chega já na primeira era, com duas peças (capturas e o teste de cena; numa partida curta ela é rara). */
 export const earlyRails = typeof window !== 'undefined' && !on('trilho', 'cedo');
+/** O passeio na rua. `?passeio=0` o tira por inteiro: também o acabamento de perto dos materiais do mapa, para medir o que ele custa ali (`streetDetail.ts`). */
+export const streetShaders = on('passeio', '0');

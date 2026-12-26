@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { finish } from '../slices';
 import { type Telha, dado } from './esquadrias';
 
 /**
@@ -119,11 +120,7 @@ export interface Acabado {
  * telha maior das igrejas, que têm muito telhado e ficam no alto.
  */
 export function acabamento(src: THREE.BufferGeometry, a: Acabamento, scale: number, grain = 1): Acabado {
-  const job = acabamentoJob(src, a, scale, grain);
-  for (;;) {
-    const r = job.next();
-    if (r.done) return r.value;
-  }
+  return finish(acabamentoJob(src, a, scale, grain));
 }
 
 /** A mesma conta em fatias: uma igreja leva mais que um quadro, e quem anda não pode parar por ela. Para entre um triângulo do mapa e outro. */

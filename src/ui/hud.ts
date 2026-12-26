@@ -648,7 +648,9 @@ export class Hud {
     } else sheet.setAttribute('aria-modal', 'true');
     this.modalBody.innerHTML = html;
     this.modal.hidden = false;
-    (this.modalBody.querySelector('button') as HTMLButtonElement | null)?.focus();
+    // O cartaz abre pelo título: o foco no primeiro botão rolava o que não cabe e cortava o começo. Nas outras telas o botão com foco fica à vista.
+    if (poster) sheet.scrollTop = 0;
+    (this.modalBody.querySelector('button') as HTMLButtonElement | null)?.focus({ preventScroll: !!poster });
   }
 
   hideModal() {

@@ -5,6 +5,8 @@ import * as THREE from 'three/webgpu';
 
 /** Um gomo: do ponto `a` ao `b`, com meia largura (em z) e meia altura em cada ponta. */
 interface Gomo { a: number[]; b: number[] }
+/** A pele pronta: triângulos soltos e o gomo mais perto de cada vértice. */
+export interface Malha { geo: THREE.BufferGeometry; group: Uint8Array }
 
 export class Pele {
   /** Cada corpo é uma fila de gomos: entre eles vale o mais perto, e só o corpo inteiro se funde nos outros (fundidos um a um, faziam anéis). */
@@ -19,9 +21,9 @@ export class Pele {
 
   /**
    * A superfície, em triângulos soltos: `cell` = tamanho da malha, `rough` = quanto a pele sai em cada ponto (a lã). Devolve também o grupo do
-   * gomo mais perto de cada vértice.
+   * gomo mais perto de cada vértice. Em fatias (`slices.ts`).
    */
-  mesh(cell: number, rough?: (x: number, y: number, z: number, group: number) => number): { geo: THREE.BufferGeometry; group: Uint8Array } {
+  *mesh(cell: number, rough?: (x: number, y: number, z: number, group: number) => number): Generator<void, Malha> {
     const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
     for (const { gomos } of this.bodies) for (const g of gomos) for (const p of [g.a, g.b]) for (let k = 0; k < 3; k++) {
       const r = Math.max(p[3], p[4]) + cell * 2.5;
@@ -31,6 +33,7 @@ export class Pele {
     const n = lo.map((v, k) => Math.ceil((hi[k] - v) / cell) + 1), [nx, ny, nz] = n, N = nx * ny * nz;
     const field = new Float32Array(N).fill(1e3), near = new Float32Array(N).fill(1e3), who = new Uint8Array(N), own = new Float32Array(N).fill(1e3);
     for (const { gomos, group, melt } of this.bodies) {
+     yield;
      const seen: number[] = [];
      for (const { a, b } of gomos) {
       const r = Math.max(a[3], a[4], b[3], b[4]) + melt + cell * 1.8;
@@ -62,7 +65,7 @@ export class Pele {
     // Um vértice por célula que a superfície corta, na média dos cortes das arestas dela; um quadrado por aresta cortada.
     const slot = new Int32Array(N).fill(-1), V: number[] = [], G: number[] = [];
     const step = [1, nx, nx * ny];
-    for (let k = 0; k + 1 < nz; k++) for (let j = 0; j + 1 < ny; j++) for (let i = 0; i + 1 < nx; i++) {
+    for (let k = 0; k + 1 < nz; k++, yield) for (let j = 0; j + 1 < ny; j++) for (let i = 0; i + 1 < nx; i++) {
       const o = i + nx * (j + ny * k);
       let cuts = 0, x = 0, y = 0, z = 0, inside = 0;
       for (let c = 0; c < 8; c++) if (field[o + (c & 1) + ((c >> 1) & 1) * nx + (c >> 2) * step[2]] < 0) inside++;
@@ -82,7 +85,7 @@ export class Pele {
       G.push(who[o]);
     }
     const tri: number[] = [];
-    for (let k = 1; k + 1 < nz; k++) for (let j = 1; j + 1 < ny; j++) for (let i = 1; i + 1 < nx; i++) {
+    for (let k = 1; k + 1 < nz; k++, yield) for (let j = 1; j + 1 < ny; j++) for (let i = 1; i + 1 < nx; i++) {
       const o = i + nx * (j + ny * k), f0 = field[o];
       for (let e = 0; e < 3; e++) {
         const f1 = field[o + step[e]];

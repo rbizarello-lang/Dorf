@@ -63,6 +63,8 @@ const TALL_CROPS: ReadonlySet<CropStyle> = new Set<CropStyle>(['corn', 'sugarcan
 const WASH_HOME = 0.24;
 /** Detalhes vivos: chance de cada casa ganhar mais um enfeite de quintal em cada camada (0 a 3). */
 const YARD_CHANCE = [0.32, 0.36, 0.36, 0.36];
+/** Raio, na altura das pernas, das árvores de copa ou saia até o chão (`Lib.foot`); as outras são só o tronco, até 0,055. */
+const WIDE_FOOT: Record<string, number> = { 'tree:mango': 0.165, 'tree:willow': 0.146, 'tree:orange': 0.128, 'tree:arolla': 0.117, 'tree:conifer': 0.117, 'tree:larch': 0.102, 'tree:bamboo': 0.07, 'tree:spire': 0.06 };
 /** Detalhes vivos: chance, por camada a partir da 1, de o lugar da peça ganhar mais um detalhe parado (`Theme.details.scatter`). */
 const SCATTER_CHANCE = { rua: 0.6, lavoura: 0.65, prado: 0.55, mata: 0.6, margem: 0.6 };
 /** Detalhes vivos: chance, por casa e por camada (0 a 3), de flores à porta. */
@@ -6685,8 +6687,22 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
               const d2 = (tx - c[0]) ** 2 + (tz - c[1]) ** 2;
               if (d2 < nd) (nd = d2), (near = [tx, tz]);
             }
-            D('folk:axe', c[0], 0, c[1], yawTo(near[0] - c[0], near[1] - c[1]), 1, shirt(12), 'chop');
+            // O sorteio aceita 0,048 do meio da árvore, que é dentro do tronco de um bordo e da saia de uma conífera: o lenhador dá a volta e
+            // para no pé dela, se houver lugar. `taken` guarda também o lugar sorteado, para o resto da peça mudar o mínimo.
+            const trees = decos.filter((o) => o.key.startsWith('tree:')).map((o) => [o.x, o.z, (WIDE_FOOT[o.key.replace(/~$/, '')] ?? 0.055) * o.sx + 0.02] as const);
+            const own = trees.find((o) => Math.hypot(o[0] - near[0], o[1] - near[1]) < 0.002)?.[2] ?? 0.06, dir = Math.atan2(c[1] - near[1], c[0] - near[0]), far = Math.max(own + 0.002, Math.sqrt(nd));
+            const stuff = decos.filter((o) => /^(prop:|folk:|yard:)/.test(o.key)).map((o): V2 => [o.x, o.z]);
+            let at = c;
+            for (const turn of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, 3.1]) {
+              const f: V2 = [near[0] + Math.cos(dir + turn) * far, near[1] + Math.sin(dir + turn) * far];
+              if (trees.some(([x, z, r]) => Math.hypot(x - f[0], z - f[1]) < r) || !inHex(f[0], f[1], 0.05) || clear(f[0], f[1]) < 0.04 || !offHomes(f[0], f[1], 0.04) || !plotFree(f[0], f[1])) continue;
+              if ([...taken, ...stuff].some((o) => Math.hypot(o[0] - f[0], o[1] - f[1]) < 0.05)) continue;
+              at = f;
+              break;
+            }
+            D('folk:axe', at[0], 0, at[1], yawTo(near[0] - at[0], near[1] - at[1]), 1, shirt(12), 'chop');
             taken.push(c);
+            if (at !== c) taken.push(at);
             break;
           }
       }

@@ -17,14 +17,15 @@ const tmp = path.join(CACHE, `casas-${process.pid}`), entry = `${tmp}.ts`, bundl
 process.on('exit', () => [entry, bundle, json].forEach((f) => fs.rmSync(f, { force: true })));
 fs.writeFileSync(
   entry,
-  `import { STREET_HOUSES } from '../src/render/kits/casasDaRua';
+  `import { finish } from '../src/render/slices';
+import { STREET_HOUSES } from '../src/render/kits/casasDaRua';
 import { housesAtEra } from '../src/themes/progress';
 import { themeById } from '../src/themes/themes';
 const theme = themeById(${JSON.stringify(theme)}), only: number[] | null = ${JSON.stringify(only)};
 if (theme.id !== ${JSON.stringify(theme)} || !theme.streetHouses) throw new Error('tema sem casas da rua: ${theme.replace(/[^\w-]/g, '')}');
 const lot = (g: any, tinta: string) => ({ pos: [...g.attributes.position.array], cor: [...g.attributes.color.array], tint: [...g.attributes.tint.array], tinta });
 process.stdout.write(JSON.stringify(housesAtEra(theme, ${Number(era)}).flatMap((k, i) => {
-  const g = (!only || only.includes(i)) && STREET_HOUSES[theme.streetHouses!](k, theme.window);
+  const job = (!only || only.includes(i)) && STREET_HOUSES[theme.streetHouses!](k, theme.window), g = job && finish(job);
   return g ? [{ id: i + ' ' + k.body + ' ' + k.roof, wall: lot(g.wall, k.walls[0]), roof: lot(g.roof, k.roofs[0]) }] : [];
 })));
 `,
