@@ -18,6 +18,8 @@ import type { SynKind } from '../core/synergy';
 import { T, type TileDef } from '../core/tiles';
 import type { Theme } from '../themes/types';
 import { CameraRig, FOV, FOV_MAQUETE } from './cameraRig';
+import { StreetView } from './street';
+import { makeStreetGrass } from './streetGrass';
 import { createRenderer, type Backend } from './gpu';
 import { sweepRetired } from './retire';
 import { dropWarm, warmMeshes } from './warmKits';
@@ -54,7 +56,7 @@ import { GhostLayer, type GhostHost } from './ghostLayer';
 import { SkyDriver, WEATHER, type SkyHost } from './skyDriver';
 import { flowBase, levelSig, synBase, synSig } from './pieceSig';
 import { PHONE } from './phone';
-import { INK_SOFT, P, VIGNETTE, buildPost, postOptions, type Post, type Quality } from './post';
+import { BLOOM, INK_SOFT, P, VIGNETTE, buildPost, postOptions, type Post, type Quality } from './post';
 import { taauSplit, upscaleSplit } from './upscale';
 import { SkyEnv } from './sky';
 import { AirLayer } from './airLayer';
@@ -131,6 +133,11 @@ const WARM_FRAMES = 2;
 const MINI_REST = 4;
 /** Quadros de jogo antes de começar a preparar os kits que ainda não apareceram (`World.warmKits`): o pós precisa ter desenhado a cena. */
 const KIT_WARM_DELAY = 10;
+/** Passeio: começo e fim da névoa de alcance na altura da rua. */
+const STREET_FOG = [5, 34] as const;
+/** Lâminas de relva em volta de quem passeia (3 triângulos cada). */
+const STREET_GRASS = 130_000;
+
 /** Abaixo desta distância de câmera (`rig.dist`) as árvores de miniatura mostram a versão de perto (nível 0); a partida abre em 9 a 15. */
 const TREE_CLOSE = 9.5;
 /** Até esta distância da câmera as plantas rasteiras fora da tela não são desenhadas (`viewLots.ts`). */
@@ -309,6 +316,37 @@ export class World {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 400);
   readonly rig = new CameraRig();
+  /** Passeio na altura da rua (ensaio `?passeio=1`); nulo = o jogo não tem o modo. */
+  street: StreetView | null = null;
+
+  enableStreet() {
+    const tileAt = (x: number, z: number) => this.board?.get(...worldToHex(x, z));
+    this.street = new StreetView({
+      ground: (x, z) => {
+        const p = tileAt(x, z);
+        return p && this.life.town ? this.life.town.footing(p, x, z).y : this.heightAt(x, z) + this.riseAt(x, z);
+      },
+      open: (x, z) => {
+        const p = tileAt(x, z);
+        return !!p && !!this.life.town?.footing(p, x, z).open;
+      },
+    });
+    this.street.grass = makeStreetGrass(STREET_GRASS);
+    this.scene.add(this.street.sky, this.street.grass);
+    return this.street;
+  }
+
+  /** Entra no passeio no ponto livre mais perto de (x, z); falso se ali não há chão que se pise. */
+  enterStreet(x: number, z: number, yaw = this.rig.yaw) {
+    const p = this.board?.get(...worldToHex(x, z)), at = p && this.life.town?.foothold(p, x, z);
+    if (!this.street || !at) return false;
+    this.follow(null);
+    this.street.enter(at[0], at[1], yaw);
+    this.rig.goal.set(at[0], 0, at[1]);
+    this.rig.goalDist = Math.min(this.rig.goalDist, 7);
+    return true;
+  }
+
   readonly life: Life;
   theme!: Theme;
   quality: Quality = 'high';
@@ -3967,6 +4005,16 @@ export class World {
       this.rig.target.y = this.focusY;
     }
     this.rig.apply(this.camera);
+    const walk = this.street?.step(realDt, this.camera, FOV, this.rig.snap) ?? 0;
+    if (this.street && walk === 1) {
+      // O nível de detalhe, a sombra e a vida seguem o alvo da câmera de mapa: ele anda um passo à frente de quem passeia.
+      const v = this.street, r = this.rig;
+      r.target.set(v.x - Math.sin(v.yaw) * 1.2, v.y, v.z - Math.cos(v.yaw) * 1.2);
+      r.goal.copy(r.target);
+      r.yaw = r.goalYaw = v.yaw;
+      r.dist = r.goalDist = r.minDist;
+    }
+    this.slots.visible = this.stamps.visible = walk < 0.5;
     // A serra recua pelo `dt` do mundo (invariante 13); o limite da câmera segue o tempo real, como a câmera: o maciço do lado de cá
     // baixa quando quem joga inclina a vista, mesmo no modo foto.
     if (this.range.on) {
@@ -3984,6 +4032,10 @@ export class World {
     const near = THREE.MathUtils.lerp(near0, Math.max(near0, eye + this.voidU.radius.value * 2.2), open);
     A.near.value = near;
     A.far.value = near + eye * 2.7;
+    if (walk) {
+      A.near.value = THREE.MathUtils.lerp(near, STREET_FOG[0], walk);
+      A.far.value = THREE.MathUtils.lerp(A.far.value, STREET_FOG[1], walk);
+    }
     this.ghostLayer.stepNeighbors(dt);
     this.restamp();
     this.terraTrace.stepTrace(dt);
@@ -4023,6 +4075,14 @@ export class World {
     // Com a câmera baixa o fundo fica longe: o traço vai até perto de onde a névoa fecha (4,2×).
     P.inkNear.value = eye * 2;
     P.inkFar.value = eye * 3.8;
+    if (walk) {
+      P.tilt.value *= 1 - walk;
+      // Flor e trigo claros enchem a tela a um palmo do olho: o brilho da vista de mapa estourava neles.
+      P.bloomStrength.value = BLOOM * (1 - 0.72 * walk);
+      // O traço de tinta é da maquete: some na descida.
+      P.inkNear.value *= 1 - walk;
+      P.inkFar.value = THREE.MathUtils.lerp(P.inkFar.value, 0.02, walk);
+    }
     P.inkSoft.value = INK_SOFT.on ? THREE.MathUtils.smoothstep(this.rig.dist, 7, 13) : 0;
     // Gradação: realces na cor do sol e sombras no tom oposto (frias com o sol quente da tarde).
     const day = 1 - this.sky.night;

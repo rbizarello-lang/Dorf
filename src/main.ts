@@ -53,6 +53,7 @@ import { Hud } from './ui/hud';
 import { edgeArrow, lastPieceNote, peekLines, questMarker, sceneryLabels } from './ui/questText';
 import { siteText, stackGrows } from './ui/placeNotes';
 import { edgeTint } from './ui/edgeTint';
+import { bindPasseio } from './ui/passeio';
 import { POSTER_KEYS, bindInput } from './ui/input';
 import type { ScreenCell } from './ui/keyCells';
 import { persist as requestPersistence, safeWrite, once, SAVE_FAIL_NOTICE } from './ui/storage';
@@ -102,6 +103,8 @@ interface Hot {
 }
 
 const params = new URLSearchParams(location.search);
+// Prévia do passeio (`VITE_PREVIEW=passeio npm run build`): abre com uma ilha já montada, para haver por onde andar.
+if (import.meta.env?.VITE_PREVIEW === 'passeio' && !params.has('auto')) for (const [k, v] of [['passeio', '1'], ['auto', '60'], ['seed', '11'], ['theme', 'holanda']]) if (!params.has(k)) params.set(k, v);
 setCrowns(params.get('copas'));
 const coarsePointer = window.matchMedia?.('(pointer: coarse)').matches ?? false;
 const bloomLink = !coarsePointer && params.get('floracao') !== '0';
@@ -1828,6 +1831,14 @@ function ride(x: number, y: number, reach: number, peek = false) {
   hud.toast(rideTaught ? `Você acompanha ${who.name}.` : `Você acompanha ${who.name}. Arraste o mapa para soltar.`);
   rideTaught = true;
   return true;
+}
+
+// Ensaio do passeio na altura da rua (`?passeio=1`, `#passeio=1`): sem a chave nada disto existe.
+const passeio = params.get('passeio') ?? hashParams.get('passeio');
+if (passeio === '1' || passeio === 'cru') {
+  const street = world.enableStreet();
+  street.real = passeio === '1';
+  bindPasseio(world, canvas, street);
 }
 
 const input = bindInput({

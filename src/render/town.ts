@@ -871,6 +871,20 @@ export class Town {
     return 0.005 + this.h.lift(x, z) + (g ? this.h.roadY(g.rails) * g.onRoad(...at) : 0);
   }
 
+  /** Passeio (`?passeio`): se o ponto da peça dá passagem e a cota do chão ali, pela mesma grade de quem anda na vila. */
+  footing(p: Placed, x: number, z: number) {
+    const at = this.local(p, x, z), g = this.need(p);
+    return { open: !!g?.open(...at), y: this.height(p, at, x, z) };
+  }
+
+  /** O ponto livre mais perto de (x, z) na peça, no mundo; null se a peça não tem chão que se pise. */
+  foothold(p: Placed, x: number, z: number): V2 | null {
+    const f = this.need(p)?.free(...this.local(p, x, z), 0, 0.9);
+    if (!f) return null;
+    const o = hexToWorld(p.q, p.r), a = (p.rot * Math.PI) / 3, c = Math.cos(a), s = Math.sin(a);
+    return [o.x + f[0] * c - f[1] * s, o.z + f[0] * s + f[1] * c];
+  }
+
   /** Traça o trecho dentro da peça de agora, da posição em que está até a próxima passagem ou até o fim da viagem. */
   private lay(b: Body): boolean {
     const g = this.need(b.tile), leg = b.legs[0];
