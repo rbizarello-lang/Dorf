@@ -22,6 +22,8 @@ export interface RewardsHost {
   readonly moves: number[][];
   readonly theme: Theme;
   eraName(i: number): string;
+  /** O cartão-postal do nível `era` (HTML), ou vazio se não há foto dele. */
+  levelPhoto(era: number): string;
   /** O tema como está na tela (a alta contraste troca as cores dos terrenos). */
   shownTheme(): Theme;
   refreshHud(): void;
@@ -34,11 +36,10 @@ export function rewards(h: RewardsHost) {
 
   let choiceTimer = 0;
 
-  /** Na virada de era, as cartas abrem com um atraso. */
-  function scheduleChoice() {
+  /** Sem o passeio da virada (`levelMoment.ts`), as cartas abrem com um atraso: primeiro a onda dourada e a fanfarra. */
+  function scheduleChoice(wait = 1500) {
     clearTimeout(choiceTimer);
-    // Primeiro a onda dourada e a fanfarra, depois as cartas.
-    choiceTimer = window.setTimeout(() => !hud.modalOpen && showChoice(), 1500);
+    choiceTimer = window.setTimeout(() => !hud.modalOpen && showChoice(), wait);
   }
 
   /** As duas cartas da escolha de era mais antiga ainda na mesa. */
@@ -48,7 +49,11 @@ export function rewards(h: RewardsHost) {
     clearTimeout(choiceTimer);
     // A era da carta: a atual menos as escolhas que ainda vêm depois desta.
     const era = h.game.board.era - h.game.offers.length + 1;
+<<<<<<< origin/main
     hud.showModal(choiceHtml(offer, `Era ${eraName(era)}`, h.theme, h.game.rules, levelText({ rules: h.game.rules, placed: h.game.placedCount }, era)));
+=======
+    hud.showModal(choiceHtml(offer, `Era ${eraName(era)}`, h.theme, h.game.rules, levelText({ rules: h.game.rules, placed: h.game.placedCount }, era), h.levelPhoto(era)));
+>>>>>>> HEAD
   }
 
   /** Escolhe a carta 0 ou 1; a escolha fica gravada junto da última jogada (replay e desfazer). */

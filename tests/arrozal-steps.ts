@@ -78,11 +78,13 @@ for (const mode of ['classico', 'zen', 'relevo', 'terra'] as ModeId[]) {
     }
     setMagra(mode === 'relevo' || mode === 'terra');
     const ctx = context(oriental, g, seed, !!rules.relief), flat = context(smooth, g, seed, !!rules.relief);
+    /** A cultura que o jogo planta na peça: a do campo a que ela se uniu. */
+    const cropOf = (p: Placed) => ctx.cropSeedAt(p.def, p, g.board);
     const built = new Map<Placed, { tile: TileBuild; plain: TileBuild; steps: ReturnType<TileContext['hillFor']>['steps']; y: number }>();
     for (const p of g.board.list) {
-      if (!riceField(oriental, p.def)) continue;
+      if (!riceField(oriental, { edges: p.def.edges, seed: cropOf(p) })) continue;
       const opts = ctx.hillFor(p.def, p);
-      const base = { detail: 0.65, houses: [], center: p.index === 0, continuous: rules.relief !== undefined && mode !== 'classico', ...opts, levels: ctx.levelsFor(p.q, p.r, p.rot, p.def) };
+      const base = { detail: 0.65, houses: [], center: p.index === 0, continuous: rules.relief !== undefined && mode !== 'classico', cropSeed: cropOf(p), ...opts, levels: ctx.levelsFor(p.q, p.r, p.rot, p.def) };
       const tile = buildTile(p.def.edges, p.def.seed, oriental, base);
       const plain = buildTile(p.def.edges, p.def.seed, oriental, { ...base, steps: undefined });
       built.set(p, { tile, plain, steps: opts.steps, y: ctx.heightOf(p.q, p.r) });
@@ -123,7 +125,7 @@ for (const mode of ['classico', 'zen', 'relevo', 'terra'] as ModeId[]) {
         if (!on) return;
         const w = (i + p.rot) % 6 + 6, wide = [w - 1, w, w + 1].some((k) => {
           const nb = around[k] === 'c' && g.board.get(p.q + DIRS[k % 6][0], p.r + DIRS[k % 6][1]);
-          return nb && riceField(oriental, nb.def) && /^cc|cc$/.test(ring(nb.edges).slice((k + 3) % 6 + 5, (k + 3) % 6 + 8));
+          return nb && riceField(oriental, { edges: nb.def.edges, seed: cropOf(nb) }) && /^cc|cc$/.test(ring(nb.edges).slice((k + 3) % 6 + 5, (k + 3) % 6 + 8));
         });
         assert(/ccc/.test(around.slice(w - 2, w + 3)) || (wide && /cc/.test(around.slice(w - 1, w + 2))), `${where}: degrau solto num retalho de lavoura`);
       });

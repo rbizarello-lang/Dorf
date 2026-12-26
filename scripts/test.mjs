@@ -122,6 +122,11 @@ const ALL = [
   ['hud-text'],
   ['scenes'],
   ['clareza'],
+<<<<<<< origin/main
+=======
+  ['crop-kin'],
+  ['level-moment'],
+>>>>>>> HEAD
   ['quadro-fim'],
   ['phone'],
   ['bench-veredito'],

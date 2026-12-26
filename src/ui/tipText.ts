@@ -57,7 +57,11 @@ export function tipText(id: TipId, theme: Theme, R: Rules, ev: TipEvent = {}): T
     case 'lavoura': {
       const field = theme.terrainNames[T.Field];
       const [a, b] = ev.crops ?? ['', ''];
+<<<<<<< origin/main
       const what = a && a !== b ? `${a[0].toUpperCase()}${a.slice(1)} ao lado de ${b} encaixa e pontua igual` : 'Qualquer cultura ou cor encaixa e pontua igual';
+=======
+      const what = a && a !== b ? `Unida a este campo, a peça troca ${a} por ${b}. É só aparência: qualquer cultura encaixa e pontua igual` : 'Qualquer cultura ou cor encaixa e pontua igual';
+>>>>>>> HEAD
       return { title: 'Toda plantação combina', html: `${what}. Toda lavoura é o mesmo terreno, que aqui se chama <b>${field}</b>.${R.terra ? '' : ` Cada borda vale ${R.matchPoints + (R.matchBonus?.[T.Field] ?? 0)} pontos.`} Nos grupos e nas missões vale o mesmo.` };
     }
     case 'ajuda':
