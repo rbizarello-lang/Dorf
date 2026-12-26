@@ -1860,6 +1860,11 @@ body.capture #floaters {
   pointer-events: none;
 }
 
+.capture-bar.walk {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
 .capture-bar.export {
   width: min(520px, calc(100vw - 2 * var(--gutter)));
   flex-wrap: nowrap;
@@ -1871,6 +1876,12 @@ body.capture #floaters {
   font-weight: 800;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 720px) {
+  .capture-bar.walk .label {
+    display: none;
+  }
 }
 
 .capture-bar .bar {

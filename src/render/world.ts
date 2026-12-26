@@ -18,6 +18,8 @@ import type { SynKind } from '../core/synergy';
 import { T, type TileDef } from '../core/tiles';
 import type { Theme } from '../themes/types';
 import { CameraRig, FOV, FOV_MAQUETE } from './cameraRig';
+import { NEAR, STREET, StreetView } from './street';
+import { makeStreetGrass } from './streetGrass';
 import { createRenderer, type Backend } from './gpu';
 import { sweepRetired } from './retire';
 import { dropWarm, warmMeshes } from './warmKits';
@@ -54,7 +56,7 @@ import { GhostLayer, type GhostHost } from './ghostLayer';
 import { SkyDriver, WEATHER, type SkyHost } from './skyDriver';
 import { flowBase, levelSig, synBase, synSig } from './pieceSig';
 import { PHONE } from './phone';
-import { INK_SOFT, P, VIGNETTE, buildPost, postOptions, type Post, type Quality } from './post';
+import { INK_SOFT, MACRO_DEAD, P, VIGNETTE, buildPost, postOptions, type Post, type Quality } from './post';
 import { taauSplit, upscaleSplit } from './upscale';
 import { SkyEnv } from './sky';
 import { AirLayer } from './airLayer';
@@ -131,6 +133,13 @@ const WARM_FRAMES = 2;
 const MINI_REST = 4;
 /** Quadros de jogo antes de começar a preparar os kits que ainda não apareceram (`World.warmKits`): o pós precisa ter desenhado a cena. */
 const KIT_WARM_DELAY = 10;
+/** Passeio: começo e fim da névoa de alcance na altura da rua. */
+const STREET_FOG = [5, 34] as const;
+/** Lâminas de relva em volta de quem passeia (3 triângulos cada). */
+const STREET_GRASS = 130_000;
+/** Clima na rua: tamanho das partículas (1 = o do mapa de perto) e a caixa em que elas caem. */
+const STREET_FX = { scale: 0.26, box: new THREE.Vector2(3, 1.8) } as const;
+
 /** Abaixo desta distância de câmera (`rig.dist`) as árvores de miniatura mostram a versão de perto (nível 0); a partida abre em 9 a 15. */
 const TREE_CLOSE = 9.5;
 /** Até esta distância da câmera as plantas rasteiras fora da tela não são desenhadas (`viewLots.ts`). */
@@ -309,8 +318,68 @@ const FOLLOW_DIST = 4.6;
 
 export class World {
   readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 400);
+  readonly camera = new THREE.PerspectiveCamera(FOV, 1, NEAR.map, 400);
   readonly rig = new CameraRig();
+  /** A lente do mapa, também com a câmera ainda voltando da rua: é por ela que se enquadra. */
+  get mapLens() { return { fov: this.mini.lente ? FOV_MAQUETE : FOV, near: NEAR.map, far: this.camera.far }; }
+  /** Passeio na rua (`render/street.ts`); criado na primeira descida. */
+  street: StreetView | null = null;
+  /** A câmera de mapa de antes da descida, para onde se volta: o ponto muda com quem andou, a altura e o ângulo não. */
+  private aloft: { dist: number; yaw: number } | null = null;
+
+  private makeStreet() {
+    const street = new StreetView({
+      ground: (x, z) => this.life.town?.footY(x, z) ?? this.heightAt(x, z) + this.riseAt(x, z),
+      open: (x, z) => !!this.life.town?.stroll(x, z),
+    });
+    street.grass = makeStreetGrass(STREET_GRASS);
+    this.scene.add(street.sky, street.grass);
+    return street;
+  }
+
+  /** Começa o passeio no ponto livre mais perto de (x, z); falso se ali não há chão que se pise. */
+  enterStreet(x: number, z: number, yaw = this.rig.yaw) {
+    const at = this.life.town?.foothold(x, z);
+    if (!at) return false;
+    this.street ??= this.makeStreet();
+    this.follow(null);
+    if (!this.street.active) this.aloft = { dist: this.rig.goalDist, yaw: this.rig.goalYaw };
+    this.street.enter(at[0], at[1], yaw);
+    this.rig.goal.set(at[0], 0, at[1]);
+    this.rig.goalDist = Math.min(this.rig.goalDist, 7);
+    return true;
+  }
+
+  leaveStreet() {
+    const { rig, aloft } = this;
+    this.street?.leave();
+    if (!aloft) return;
+    rig.goalDist = aloft.dist;
+    // Pelo caminho curto: quem deu voltas na rua não faz o mapa rodar várias vezes.
+    rig.goalYaw = rig.yaw + Math.atan2(Math.sin(aloft.yaw - rig.yaw), Math.cos(aloft.yaw - rig.yaw));
+  }
+
+  /** Clique no chão durante o passeio: anda até ali. */
+  walkTo(clientX: number, clientY: number) {
+    const rect = this.canvas.getBoundingClientRect();
+    this.ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+    this.ray.setFromCamera(this.ndc, this.camera);
+    this.street?.aim(this.ray.ray.origin, this.ray.ray.direction);
+  }
+
+  /** O terreno do setor da peça em (x, z), ou null fora dela. */
+  terrainAt(x: number, z: number) { return this.life.town?.landAt(x, z) ?? null; }
+
+  hasTile(q: number, r: number) { return !!this.board?.get(q, r); }
+
+  tileCenter(q: number, r: number): [number, number] {
+    const c = hexToWorld(q, r);
+    return [c.x, c.z];
+  }
+
+  /** Há neve no chão: a da estação ou da frente, ou um tema de gelo (o som dele diz). */
+  get snowy() { return U.snow.value > 0.3 || !!this.theme.ambience?.some((a) => a.kind === 'gelo'); }
+
   readonly life: Life;
   theme!: Theme;
   quality: Quality = 'high';
@@ -390,6 +459,8 @@ export class World {
   private shadowAt = new THREE.Vector2(1e9, 0);
   private shadowDist = 0;
   private shadowClock = 0.25;
+  /** A lente para a qual as cascatas foram recortadas (o passeio na rua a troca). */
+  private csmLens = 0;
   /** Sombra das cascatas guardada: direção do sol e pose da câmera do último redesenho. */
   private csmSun = new THREE.Vector3();
   private csmCamPos = new THREE.Vector3(1e9, 0, 0);
@@ -550,6 +621,8 @@ export class World {
   /** Carimbos dos sítios ainda escondidos, no plano do vazio. */
   private stamps: THREE.Mesh;
   private stampSig = '';
+  /** Há carimbo no mapa (a malha vazia não se desenha). */
+  private stamped = false;
   private stampMat = new THREE.MeshBasicNodeMaterial({ transparent: true, opacity: 0.8, depthWrite: false, fog: false, side: THREE.DoubleSide });
   private slots: THREE.InstancedMesh;
   private slotMat = new THREE.MeshBasicNodeMaterial({ transparent: true, opacity: 0.55, depthWrite: false, fog: false });
@@ -1836,7 +1909,7 @@ export class World {
     // O Centro, os monumentos e o pódio da maravilha são malhas avulsas, na orientação do mundo: a grade os lê de onde estão.
     ground.extra = () => this.landmarks(p.key).map(({ x, z, ry, ...rest }) => {
       const [wx, wz] = warp ? warp.inverse(x, z) : [x, z], dx = wx - o.x, dz = wz - o.z;
-      return { ...rest, x: dx * c + dz * s, z: dz * c - dx * s, ry: ry + a };
+      return { ...rest, x: dx * c + dz * s, z: dz * c - dx * s, ry: ry + a, drawn: [(x - o.x) * c + (z - o.z) * s, (z - o.z) * c - (x - o.x) * s] };
     });
     this.life.setGround(p.key, ground);
   }
@@ -3175,7 +3248,7 @@ export class World {
     }
     this.stamps.geometry.dispose();
     this.stamps.geometry = geos.length ? mergeGeometries(geos)! : new THREE.BufferGeometry();
-    this.stamps.visible = geos.length > 0;
+    this.stamped = geos.length > 0;
   }
 
   /** Coloca com animação: a peça assenta, levanta poeira e depois é "cozida" no bloco. */
@@ -3925,6 +3998,13 @@ export class World {
     const d = this.rig.dist;
     FX.box.value.set(THREE.MathUtils.clamp(d * 1.25, 5, 32), THREE.MathUtils.clamp(d * 0.42, 1.8, 7));
     FX.scale.value = 0.55 + d / 13;
+    // Na rua o floco, a pétala e o vaga-lume têm o tamanho deles, e caem numa caixa menor em volta de quem anda.
+    const near = STREET.real.value;
+    if (near) {
+      FX.scale.value = THREE.MathUtils.lerp(FX.scale.value, STREET_FX.scale, near);
+      FX.box.value.lerp(STREET_FX.box, near);
+      FX.focus.value.lerp(this.camera.position, near);
+    }
     const s = this.sky;
     FX.ambient.value.copy(s.hemiSky).multiplyScalar(0.45 * s.hemiI).add(tmpColor.copy(s.sun).multiplyScalar(0.3 * s.sunI));
   }
@@ -3991,6 +4071,19 @@ export class World {
       this.rig.target.y = this.focusY;
     }
     this.rig.apply(this.camera);
+    const walk = this.street?.step(realDt, this.camera, this.mapLens.fov, this.rig.snap) ?? 0;
+    if (this.street && walk === 1) {
+      // O nível de detalhe, a sombra e a vida seguem o alvo da câmera de mapa: ele anda um passo à frente de quem passeia.
+      const v = this.street, r = this.rig;
+      r.target.set(v.x - Math.sin(v.yaw) * 1.2, v.y, v.z - Math.cos(v.yaw) * 1.2);
+      r.goal.copy(r.target);
+      r.yaw = r.goalYaw = v.yaw;
+      r.dist = r.goalDist = r.minDist;
+    }
+    if (walk) this.street!.light(U.night.value, this.sky.sunDir.y / this.sky.sunDir.length(), this.sky.hemiSky);
+    // O que é do tabuleiro (casas vazias, carimbos, moldura da maquete) some no meio da descida.
+    this.stamps.visible = this.stamped && walk < 0.5;
+    if (this.maquete && this.mini.base) this.maquete.group.visible = walk < 0.5;
     // A serra recua pelo `dt` do mundo (invariante 13); o limite da câmera segue o tempo real, como a câmera: o maciço do lado de cá
     // baixa quando quem joga inclina a vista, mesmo no modo foto.
     if (this.range.on) {
@@ -4008,6 +4101,10 @@ export class World {
     const near = THREE.MathUtils.lerp(near0, Math.max(near0, eye + this.voidU.radius.value * 2.2), open);
     A.near.value = near;
     A.far.value = near + eye * 2.7;
+    if (walk) {
+      A.near.value = THREE.MathUtils.lerp(near, STREET_FOG[0], walk);
+      A.far.value = THREE.MathUtils.lerp(A.far.value, STREET_FOG[1], walk);
+    }
     this.ghostLayer.stepNeighbors(dt);
     this.restamp();
     this.terraTrace.stepTrace(dt);
@@ -4048,6 +4145,17 @@ export class World {
     // Com a câmera baixa o fundo fica longe: o traço vai até perto de onde a névoa fecha (4,2×).
     P.inkNear.value = eye * 2;
     P.inkFar.value = eye * 3.8;
+    if (walk) {
+      P.tilt.value *= 1 - walk;
+      // Flor e trigo claros enchem a tela a um palmo do olho: o brilho da vista de mapa estourava neles.
+      P.bloomStrength.value *= 1 - 0.72 * walk;
+      // O traço de tinta é da maquete: some na descida.
+      P.inkNear.value *= 1 - walk;
+      P.inkFar.value = THREE.MathUtils.lerp(P.inkFar.value, 0.02, walk);
+      // O foco segue o alvo da câmera de mapa, que na rua não é o que se olha: a foto (Cinema) e a Maquete saem nítidas de ponta a ponta.
+      P.focalLength.value += 1000 * walk ** 3;
+    }
+    if (this.street) P.macroDead.value = MACRO_DEAD + 1000 * walk ** 3;
     P.inkSoft.value = INK_SOFT.on ? THREE.MathUtils.smoothstep(this.rig.dist, 7, 13) : 0;
     // Gradação: realces na cor do sol e sombras no tom oposto (frias com o sol quente da tarde).
     const day = 1 - this.sky.night;
@@ -4157,8 +4265,9 @@ export class World {
       if (this.csm) {
         // As cascatas vão da câmera até onde a névoa fecha; acompanham o zoom.
         const far = Math.round(this.rig.eye * 4.7 * 4) / 4;
-        if (this.csm.maxFar !== far && this.csm.camera) {
+        if ((this.csm.maxFar !== far || this.csmLens !== cam.fov) && this.csm.camera) {
           this.csm.maxFar = far;
+          this.csmLens = cam.fov;
           this.csm.updateFrustums();
         }
       }
@@ -4366,7 +4475,7 @@ export class World {
     this.effects.spawnMist(dt);
     this.sprites.update(dt);
     this.updateFxUniforms();
-    this.slots.visible = this.slotCount > 0 && this.showSlots;
+    this.slots.visible = this.slotCount > 0 && this.showSlots && walk < 0.5;
     this.infl.visible = this.infl.count > 0 && this.showSlots;
     // Grão: um padrão novo a cada quadro (passageiro, não precisa de semente). Sem o nó, o uniforme não entra no shader.
     P.grainSeed.value = Math.floor(Math.random() * 3e6);

@@ -89,6 +89,7 @@ export function help(h: HelpHost) {
         <li>Mouse: clique coloca, botão direito ou <kbd>R</kbd> gira a peça, arrastar move, roda dá zoom, <kbd>Q</kbd>/<kbd>E</kbd> giram a câmera, <kbd>C</kbd> enquadra a ilha inteira.</li>
         <li>Clique ou toque em alguém, num rebanho, barco ou carroça: a câmera o acompanha. Arrastar o mapa solta.</li>
         <li>Só o teclado: as setas levam a peça de casa em casa, <kbd>Enter</kbd> a coloca e <kbd>R</kbd> ou <kbd>Espaço</kbd> giram; <kbd>WASD</kbd> (ou <kbd>Shift</kbd> com as setas) move a câmera. Com <kbd>Tab</kbd> o foco passa pelos botões, e aí <kbd>Espaço</kbd> e <kbd>Enter</kbd> os apertam; <kbd>Esc</kbd> devolve o teclado ao tabuleiro.</li>
+        <li>Passear na rua: <kbd>G</kbd>, o botão com a figura andando ou dois cliques numa peça. <kbd>WASD</kbd> ou um clique no chão anda, arrastar olha em volta, <kbd>Shift</kbd> corre e <kbd>Esc</kbd> volta ao tabuleiro. Pede a qualidade Alta.</li>
         <li>Inclinar a câmera: arrastar com o botão direito para cima ou para baixo, ou <kbd>PgUp</kbd>/<kbd>PgDn</kbd>; <kbd>Home</kbd> volta ao ângulo padrão.</li>
         <li>O menu ⋯ também enquadra a ilha inteira, no computador e no toque.</li>
         <li>No toque, um dedo arrasta o mapa. Com dois dedos: deslizar de lado ou torcer gira, deslizar para cima ou para baixo inclina, afastar ou juntar muda o zoom.</li>

@@ -111,17 +111,17 @@ export function cameraFraming(h: CameraFramingHost) {
         for (let i = 0; i < 6; i++) pts.push(new THREE.Vector3(c.x + HEX_R * 0.7 * Math.cos(i * Math.PI / 3), y, c.z + HEX_R * 0.7 * Math.sin(i * Math.PI / 3)));
       }
       if (narrow > 1) {
-        frameBoard(world.rig, world.camera, pts, undefined, 1.6 * narrow, NARROW_MAX_DIST, true);
+        frameBoard(world.rig, world.mapLens, pts, undefined, 1.6 * narrow, NARROW_MAX_DIST, true);
         // Um respiro de 4% além do justo (o `frameBoard` para no primeiro passo em que tudo cabe).
         if (world.rig.goalDist > maxR * 2.1 + 5) world.rig.goalDist = Math.min(NARROW_MAX_DIST, world.rig.goalDist * 1.04);
-      } else frameBoard(world.rig, world.camera, pts);
+      } else frameBoard(world.rig, world.mapLens, pts);
     }
     if (b.ports.length) {
       const marks = landmarks.map(({ q, r }) => {
         const { x, z } = hexToWorld(q, r);
         return new THREE.Vector3(x, world.heightOf(q, r) + 0.25, z);
       });
-      frameVoyage(world.rig, world.camera, marks);
+      frameVoyage(world.rig, world.mapLens, marks);
     }
     if (instant) {
       world.rig.target.copy(world.rig.goal);

@@ -12,8 +12,12 @@ type V2 = [number, number];
 const CELL = 0.05, N = 41, HALF = (N - 1) / 2;
 /** Folga do corpo até a parede ou o tronco. */
 const CLEAR = 0.024;
+/** Folga de quem passeia na rua, medida no ponto e não na célula. Menor que `CLEAR`: o meio de toda célula livre serve. */
+export const EYE_CLEAR = 0.02;
 /** Meia-largura da via onde se pisa na estrada; até aqui a ponte e a estrada passam sobre a água. */
 const ROAD_FOOT = 0.075;
+/** Células livres e ligadas que fazem de um trecho um lugar para passear (100 = um décimo da peça). */
+const ROOM = 100;
 const COST = { street: 4, road: 6, open: 9, yard: 12, crop: 15, wood: 20, rails: 40 };
 
 /** Lugar de trabalho ou de encontro dentro da peça, tirado da decoração. */
@@ -36,8 +40,8 @@ export interface WalkGround {
   station: boolean;
   /** Via férrea: anda-se ao lado dela, e só se atravessa. */
   rails: boolean;
-  /** O que barra o caminho: kit, lugar, giro e escala. A pegada é medida ao montar a grade, porque a casa muda de forma na virada de era. */
-  things: { key: string; x: number; z: number; ry: number; sx: number; sy?: number; sz: number }[];
+  /** O que barra o caminho: kit, lugar, giro e escala (`drawn` = o lugar com o encaixe fluido). A pegada é medida ao montar a grade, porque a casa muda de forma na virada de era. */
+  things: { key: string; x: number; z: number; ry: number; sx: number; sy?: number; sz: number; drawn?: V2 }[];
   foot: (key: string, side?: -1 | 0 | 1, sy?: number) => Foot;
   /** O que barra o caminho sem ser decoração da peça (o Centro da vila, os monumentos, o pódio da maravilha), lido ao montar a grade. */
   extra?: () => WalkGround['things'];
@@ -54,6 +58,9 @@ export interface WalkGround {
   /** Distância à água da peça, calculada só quando a grade é montada. */
   reach: () => ((x: number, z: number) => number) | null;
 }
+
+/** Pegada posta na peça: centro, metades e giro (cosseno e seno). */
+interface Box { key: string; bx: number; bz: number; hx: number; hz: number; c: number; s: number }
 
 /** Pegada do kit na altura das pernas: [x0, x1, z0, z1]; null = nada ali. */
 export type Foot = readonly [number, number, number, number] | null;
@@ -151,7 +158,10 @@ export class WalkGrid {
   constructor(readonly g: WalkGround) {
     const { edges, undo } = g;
     if (undo) {
-      for (const d of g.things) [d.x, d.z] = undo(d.x, d.z);
+      for (const d of g.things) {
+        d.drawn = [d.x, d.z];
+        [d.x, d.z] = undo(d.x, d.z);
+      }
       for (const s of g.spots) [s.x, s.z] = undo(s.x, s.z);
       g.houses = g.houses.map(([x, z]) => undo(x, z));
       g.undo = undefined;
@@ -186,7 +196,7 @@ export class WalkGrid {
   }
 
   /** A pegada de cada coisa que barra o caminho: centro, metades e giro. */
-  private *boxes() {
+  private *boxes(drawn = false): Generator<Box> {
     const { g } = this;
     for (const d of g.extra ? [...g.things, ...g.extra()] : g.things) {
       // O portal da estrada barra só nos pilares, um de cada lado (x) do meio: o vão entre eles é o caminho.
@@ -194,7 +204,8 @@ export class WalkGrid {
         if (!f) continue;
         // Giro em y de `ry`: (x, z) local vira (x·cos + z·sen, -x·sen + z·cos). O centro da base nem sempre é a origem do kit.
         const c = Math.cos(d.ry), s = Math.sin(d.ry), mx = ((f[0] + f[1]) / 2) * d.sx, mz = ((f[2] + f[3]) / 2) * d.sz;
-        yield { key: d.key, bx: d.x + mx * c + mz * s, bz: d.z - mx * s + mz * c, hx: ((f[1] - f[0]) / 2) * d.sx, hz: ((f[3] - f[2]) / 2) * d.sz, c, s };
+        const [x, z] = (drawn && d.drawn) || [d.x, d.z];
+        yield { key: d.key, bx: x + mx * c + mz * s, bz: z - mx * s + mz * c, hx: ((f[1] - f[0]) / 2) * d.sx, hz: ((f[3] - f[2]) / 2) * d.sz, c, s };
       }
     }
   }
@@ -245,6 +256,21 @@ export class WalkGrid {
     return best;
   }
 
+  /** O ponto livre mais perto de (x, z) que não fica num bolso (o vão entre casas, um quintal fechado): só nas regiões grandes; null se a peça só tem bolsos. */
+  spacious(x: number, z: number): V2 | null {
+    const size = new Uint16Array(256);
+    let most = 0;
+    for (const r of this.region) if (r) most = Math.max(most, ++size[r]);
+    if (most < ROOM) return null;
+    let best: V2 | null = null, top = Infinity;
+    for (let c = 0; c < N * N; c++) {
+      if (!this.cost[c] || size[this.region[c]] < most * 0.4) continue;
+      const p = at(c), d = (p[0] - x) ** 2 + (p[1] - z) ** 2;
+      if (d < top) (top = d), (best = p);
+    }
+    return best;
+  }
+
   /** Passagem no ponto da borda `e` deslocado `off` ao longo dela: a região e o custo (0 = fechada). `wide` pede folga de rebanho. */
   gate(e: number, off: number, wide = false): { region: number; cost: number } {
     const c = cellOf(...gatePoint(e, off, 0.94));
@@ -255,6 +281,19 @@ export class WalkGrid {
   open(x: number, z: number) {
     const c = cellOf(x, z);
     return c >= 0 && this.cost[c] > 0;
+  }
+
+  private solid: Box[] | null = null;
+  /**
+   * O ponto fica a `EYE_CLEAR` ou mais de toda pegada: a célula livre só garante a folga no meio dela, e na rua a câmera encosta na parede.
+   * Mede onde a coisa está desenhada (o encaixe fluido leva a casa inteira, sem entortá-la), com o ponto na peça sem desfazer o encaixe.
+   */
+  clear(x: number, z: number) {
+    for (const { bx, bz, hx, hz, c, s } of (this.solid ??= [...this.boxes(true)])) {
+      const dx = x - bx, dz = z - bz;
+      if (Math.hypot(Math.max(Math.abs(dx * c - dz * s) - hx, 0), Math.max(Math.abs(dx * s + dz * c) - hz, 0)) < EYE_CLEAR) return false;
+    }
+    return true;
   }
 
   /** Dá para ir de `a` a `b` em linha reta, sem arbusto, tronco ou gente no meio? */

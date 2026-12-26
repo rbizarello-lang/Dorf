@@ -11,11 +11,13 @@ import { warpPath, type Warp } from './fluid';
 import { DAY, FAIR, hourOf, pickJobs, WINTER_STAY, type Job } from './townDay';
 import type { Trade } from '../themes/types';
 import { STOCK, TRADES, type Stock } from './trade';
-import { gatePoint, WalkGrid, type SpotKind, type WalkGround } from './walkGrid';
+import { gatePoint, sectorOf, WalkGrid, type SpotKind, type WalkGround } from './walkGrid';
 import { spinTo, steer, turn } from './turning';
 
 type V2 = [number, number];
 
+/** Até onde se procura, em volta de quem passeia na rua, a peça ao lado que põe algo para cá da divisa. */
+const OVERHANG = 0.3;
 /** Teto do elenco e quanto dele cabe numa peça de vila. */
 export const CAST_MAX = 150;
 const TILE_CAST = 7;
@@ -869,6 +871,42 @@ export class Town {
   private height(p: Placed, at: V2, x: number, z: number) {
     const g = this.grids.get(p.key);
     return 0.005 + this.h.lift(x, z) + (g ? this.h.roadY(g.rails) * g.onRoad(...at) : 0);
+  }
+
+  /** Passeio na rua: a cota do chão no ponto do mundo, pela mesma grade de quem anda na vila; null fora do tabuleiro. */
+  footY(x: number, z: number) {
+    const s = this.spot(x, z);
+    if (!s) return null;
+    this.need(s.p);
+    return this.height(s.p, s.at, x, z);
+  }
+
+  /** Dá passagem a quem passeia na rua: célula livre e folga até a pegada mais perto, contando o que a peça ao lado põe para cá da divisa (a copa do salgueiro). */
+  stroll(x: number, z: number) {
+    const s = this.spot(x, z);
+    // Na beira da peça a célula cai do lado de fora: vale a de dentro, senão cada divisa seria uma parede. A folga se mede no ponto.
+    if (!s || !this.need(s.p)?.open(s.at[0] * 0.96, s.at[1] * 0.96)) return false;
+    const near = new Set([s.p]), [ux, uz] = this.h.warp ? this.h.warp.inverse(x, z) : [x, z];
+    for (let i = 0; i < 6; i++) {
+      const o = this.board!.get(...worldToHex(ux + Math.cos((i * Math.PI) / 3) * OVERHANG, uz + Math.sin((i * Math.PI) / 3) * OVERHANG));
+      if (o) near.add(o);
+    }
+    for (const p of near) if (this.need(p)?.clear(...this.inTile(p, x, z)) === false) return false;
+    return true;
+  }
+
+  /** O terreno do setor debaixo do ponto do mundo; null fora do tabuleiro. */
+  landAt(x: number, z: number): T | null {
+    const s = this.spot(x, z);
+    return s && s.p.def.edges[sectorOf(...s.at)];
+  }
+
+  /** Onde o passeio desce: o ponto livre mais perto de (x, z), na peça dele, fora dos vãos fechados; null se ela não tem chão que se pise. */
+  foothold(x: number, z: number): V2 | null {
+    const s = this.spot(x, z), f = s && this.need(s.p)?.spacious(...s.at);
+    if (!f) return null;
+    const [wx, , wz] = this.world(s.p, f);
+    return this.stroll(wx, wz) ? [wx, wz] : null;
   }
 
   /** Traça o trecho dentro da peça de agora, da posição em que está até a próxima passagem ou até o fim da viagem. */

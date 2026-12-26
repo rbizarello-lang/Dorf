@@ -54,6 +54,7 @@ import { Hud } from './ui/hud';
 import { edgeArrow, lastPieceNote, peekLines, questMarker, sceneryLabels } from './ui/questText';
 import { siteText, stackGrows } from './ui/placeNotes';
 import { edgeTint } from './ui/edgeTint';
+import { bindPasseio } from './ui/passeio';
 import { POSTER_KEYS, bindInput } from './ui/input';
 import type { ScreenCell } from './ui/keyCells';
 import { persist as requestPersistence, safeWrite, once, SAVE_FAIL_NOTICE } from './ui/storage';
@@ -721,7 +722,7 @@ function revealCells(cells: readonly { q: number; r: number }[], maxGrow?: numbe
     pts.push(new THREE.Vector3(c.x, y + 0.4, c.z), new THREE.Vector3(c.x, y + 1.3, c.z));
     for (let i = 0; i < 6; i++) pts.push(new THREE.Vector3(c.x + HEX_R * 0.7 * Math.cos(i * Math.PI / 3), y + 0.4, c.z + HEX_R * 0.7 * Math.sin(i * Math.PI / 3)));
   }
-  return frameBoard(world.rig, world.camera, pts, undefined, maxGrow);
+  return frameBoard(world.rig, world.mapLens, pts, undefined, maxGrow);
 }
 /** A câmera acompanha a ilha (opção em Aa, ligada por padrão; `?segue=0` ou `?segue=1` força). */
 let followOn = params.has('segue') ? params.get('segue') !== '0' : followWanted(store.get('follow'));
@@ -903,6 +904,8 @@ function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() 
   if (expectScore !== undefined && g.board.score !== expectScore) return false;
   // A gravação vale para uma partida só (desfazer refaz a partida pelo replay).
   if (capture.take) capture.stopTake('A gravação terminou aqui: o vídeo não acompanha o desfazer nem uma partida nova.');
+  // O cartaz do fim pode abrir com quem joga na rua: a partida nova começa no mapa.
+  passeio?.quit();
   clearTimeout(overTimer);
   moment.cancel();
   if (!undoing) dropShot();
@@ -1104,7 +1107,7 @@ function frameMaquete(instant: boolean) {
     rim.push(new THREE.Vector3(base.x + base.radius * Math.cos(a), base.y, base.z + base.radius * Math.sin(a)));
   }
   framedForMaquete = true;
-  frameBoard(rig, world.camera, rim, undefined, 1.45, rig.maxDist, true);
+  frameBoard(rig, world.mapLens, rim, undefined, 1.45, rig.maxDist, true);
   if (instant) {
     rig.target.copy(rig.goal);
     rig.dist = rig.goalDist;
@@ -1741,7 +1744,7 @@ function pickTheme(t: Theme) {
 // ------------------------------------------------------------------ qualidade
 
 const qualityBtn = document.getElementById('btn-quality')!;
-const quality = new QualityControl(world, qualityBtn, hud, startQuality, coarsePointer, params.get('nativa'), params.get('taau'), phone, () => capture.stage === 'play');
+const quality = new QualityControl(world, qualityBtn, hud, startQuality, coarsePointer, params.get('nativa'), params.get('taau'), phone, () => capture.stage === 'play' || capture.stage === 'walk');
 const { gpuLabel, dynres } = quality;
 
 // ------------------------------------------------------------------ entrada
@@ -1937,6 +1940,9 @@ function ride(x: number, y: number, reach: number, peek = false) {
   return true;
 }
 
+// Passeio na rua (src/ui/passeio.ts): botão, tecla G ou dois cliques numa peça. No toque ainda não há como andar.
+const passeio = coarsePointer || params.get('passeio') === '0' ? null : bindPasseio({ world, canvas, hud, sfx, capture, cycleTime: () => cycleTime(), settle: () => moment.settle(), onWalk: (on) => quality.walking(on) });
+
 const input = bindInput({
   canvas,
   world,
@@ -2039,6 +2045,7 @@ document.getElementById('btn-more')!.addEventListener('click', () => {
       { id: 'time', label: 'Dia ou noite', note: hourNote(), key: key('L') },
       { id: 'quality', label: 'Qualidade', note: qualityLabel[quality.mode] },
       { id: 'camera', label: 'Foto e vídeo', key: key('P') },
+      ...(passeio ? [{ id: 'walk', label: 'Passear na rua', key: key('G') }] : []),
       { id: 'weather', label: 'Clima', note: WEATHER_LABEL[world.passingWeather ?? 'none'] },
       { id: 'sound', label: 'Som', note: SOUND[soundMode()].note },
       { id: 'hints', label: 'Onde encaixa', note: plural(hintsLeft(), 'ajuda', 'ajudas'), key: key('O') },
@@ -2195,7 +2202,7 @@ function step(now: number) {
   eggClock(now);
   if (world.passingWeather !== weatherShown()) syncWeatherBtn();
   // O ciclo do dia só anda jogando: na foto e no vídeo a hora é a de quem os faz. Uma aba que dormiu não pula a tarde.
-  if (capture.stage === 'play') stepCycle(Math.min(realDt, 0.25) * timeScale);
+  if (capture.stage === 'play' || capture.stage === 'walk') stepCycle(Math.min(realDt, 0.25) * timeScale);
   syncHour();
   if (world.weatherLevel !== null) sfx.weatherLevel(world.weatherLevel);
   watchScene(dt);

@@ -123,6 +123,7 @@ Algumas construções aparecem sozinhas dentro das peças, sem pontuar: vila à 
 | Girar câmera | `Q` / `E`, ou arrastar com o botão direito | dois dedos de lado, ou torcer dois dedos |
 | Enquadrar a ilha inteira | `C`, ou menu ⋯ | menu ⋯, "Enquadrar a ilha" |
 | Acompanhar uma pessoa, um rebanho, um barco ou uma carroça | clique na figura; arrastar o mapa ou `Esc` solta | toque na figura; arrastar solta |
+| Passear na rua: a câmera desce até a altura dos olhos e você anda pela ilha. `WASD` ou um clique no chão anda, arrastar olha em volta, `Shift` corre, `L` troca a hora, `P` tira foto, `Esc` volta ao tabuleiro. Pede a qualidade Alta | botão com a figura andando, `G`, ou dois cliques numa peça posta | (ainda não tem) |
 | Inclinar câmera (do horizonte à vista de mapa) | arrastar com o botão direito para cima ou para baixo, `PgUp` / `PgDn`; `Home` volta ao ângulo padrão | dois dedos para cima ou para baixo |
 | Hora: passa sozinha (padrão: um dia inteiro a cada 10 minutos, pelo entardecer e pelo amanhecer) ou fica no dia ou na noite. O botão alterna: noite fixa, dia fixo, automático | `L` ou o botão da hora, na barra | "Dia ou noite" no ⋯ |
 | Clima passageiro: o do lugar, chuva, neve e sol, um depois do outro | botão Clima, ou clique no céu (fora do chão) | botão Clima (no ⋯), ou toque no céu |

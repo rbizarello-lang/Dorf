@@ -78,6 +78,8 @@ export interface DebugWindow {
   __sluice?: (i?: number, idade?: number, zoom?: number) => unknown;
   __fall?: (i?: number, zoom?: number) => unknown;
   __mill?: (i?: number, zoom?: number) => unknown;
+  __passeio?: () => unknown;
+  __enterStreet?: (x: number, z: number, yaw?: number) => boolean;
   __goto?: (q: number, r: number, zoom?: number, dx?: number, dz?: number, yaw?: number) => void;
   __tiles?: () => { q: number; r: number; level: number; edges: number[] }[];
   __isle?: () => [number, number][][];
@@ -172,6 +174,9 @@ export interface DebugCtx {
 
 /** Põe os ganchos em `window`. Roda uma vez, no fim do main.ts, antes de a partida abrir (o `start` usa alguns). */
 export function installDebugHooks(ctx: DebugCtx) {
+  // Passeio: o objeto vivo, para capturas na altura da rua.
+  dbg.__passeio = () => ctx.world.street;
+  dbg.__enterStreet = (x, z, yaw) => ctx.world.enterStreet(x, z, yaw);
   const { world, hud, capture, moment, autoPlace, chooseBlessing, newGame, place, rotate, screenOf, setWeather, showGameOver, shownTheme, undo, updateGhost } = ctx;
   // Ajuda para capturas de tela automatizadas: mostra a peça atual na melhor posição.
   dbg.__over = () => showGameOver();
