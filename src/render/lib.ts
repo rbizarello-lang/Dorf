@@ -1164,9 +1164,9 @@ function signalParts({ pennant, flag: banner, vane }: Pick<HouseKind, 'pennant' 
 }
 /** O telhado de perto do passeio (`streetHouses.ts`) com o que a casa tem na cumeeira, à altura `top` dele. */
 export function roofSignal(k: HouseKind, roof: THREE.BufferGeometry, top: number): THREE.BufferGeometry {
-  const parts = signalParts(k, 0, top, false);
+  const size = k.scale ?? 1, parts = signalParts(k, 0, top / size, false);
   if (!parts.length) return roof;
-  const signal = kit(parts), both = mergeGeometries([roof, signal])!;
+  const signal = kit(parts).scale(size, size, size), both = mergeGeometries([roof, signal])!;
   roof.dispose();
   signal.dispose();
   return both;

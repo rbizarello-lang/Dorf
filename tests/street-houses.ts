@@ -62,10 +62,12 @@ assert(forms >= 24, 'nenhum tema com casas da rua');
   const theme = themeById('holanda'), root = new THREE.Group(), pools = new Map<string, Pool>(), rng = mulberry32(7);
   lib.applyTheme(theme);
   lib.setEra(1);
-  const m = new THREE.Matrix4(), c = new THREE.Color('#aa5544');
+  const m = new THREE.Matrix4(), c = new THREE.Color(), places = new Set<string>();
   for (let n = 0; n < 300; n++) {
     const i = Math.floor(rng() * theme.houses.length), x = (rng() - 0.5) * 16, z = (rng() - 0.5) * 16;
     m.makeRotationY(rng() * 6).setPosition(x, 0.1, z);
+    c.setRGB(rng(), rng(), rng());
+    places.add([...new Float32Array(m.elements), ...new Float32Array([c.r, c.g, c.b])].join());
     for (const part of ['wall', 'roof']) {
       const key = `${part}:${i}`, id = `${key}@${x > 0 ? 1 : 0},0`;
       let p = pools.get(id);
@@ -79,6 +81,23 @@ assert(forms >= 24, 'nenhum tema com casas da rua');
   const shot = () => [...pools.values()].map((p) => Float32Array.from((p.mesh.instanceMatrix.array as Float32Array).subarray(0, p.count * 16)));
   const shown = (p: Pool) => { let n = 0; for (let i = 0; i < p.count; i++) if ((p.mesh.instanceMatrix.array as Float32Array)[i * 16 + 5]) n++; return n; };
   const inMap = () => [...pools.values()].filter((p) => p.tag.startsWith('wall')).reduce((n, p) => n + shown(p), 0);
+  // As casas desenhadas nos lotes de perto (os filhos da cena que não são do mapa), com lugar e cor.
+  const inStreet = () => {
+    const map = new Set([...pools.values()].map((p) => p.mesh as THREE.Object3D)), out: string[] = [];
+    for (const o of root.children) {
+      if (map.has(o) || !o.visible) continue;
+      const q = o as THREE.InstancedMesh, e = q.instanceMatrix.array, ink = q.geometry.getAttribute('iColor').array;
+      for (let i = 0; i < q.count; i++) if (e[i * 16 + 5]) out.push([...e.slice(i * 16, i * 16 + 16), ...ink.slice(i * 3, i * 3 + 3)].join());
+    }
+    return out;
+  };
+  /** Cada casa aparece uma vez só, com as duas partes, e a de perto está no lugar e na cor de uma casa do mapa. */
+  const once = (label: string) => {
+    const near = inStreet(), lent = h.stats().houses;
+    assert.equal(near.length, lent * 2, `${label}: ${near.length} partes de perto para ${lent} casas emprestadas`);
+    assert.equal(inMap(), 300 - lent, `${label}: casa desenhada duas vezes, ou nenhuma`);
+    for (const k of near) assert(places.has(k), `${label}: casa de perto fora do lugar ou da cor`);
+  };
   const before = shot(), h = new StreetHouses({ pools, lib, staticRoot: root }), settle = (x: number, z: number) => { for (let i = 0; i < 12; i++) h.step(theme, true, x, z); };
   h.step(theme, false, 0, 0);
   assert.deepEqual(shot(), before, 'no mapa nada sai do lote');
@@ -88,26 +107,30 @@ assert(forms >= 24, 'nenhum tema com casas da rua');
   settle(0, 0);
   const near = h.stats().houses;
   assert(near > 5 && near <= 40, `${near} casas emprestadas`);
-  assert.equal(inMap(), 300 - near, 'casa desenhada duas vezes, ou nenhuma');
+  once('parado');
   for (let i = 0; i <= 40; i++) h.step(theme, true, i * 0.2, i * 0.1);
   settle(8, 4);
-  assert.equal(inMap(), 300 - h.stats().houses, 'andar perdeu uma casa');
+  once('andando');
   // Uma peça refeita reescreve a casa emprestada: ela volta ao lote do mapa com a forma nova.
-  const p = [...pools.values()].find((q) => q.tag.startsWith('wall') && shown(q) < q.count)!;
+  const [id, p] = [...pools].find(([k, q]) => k.startsWith('wall') && shown(q) < q.count)!, roof = pools.get(id.replace('wall', 'roof'))!;
   const i = Array.from({ length: p.count }, (_, k) => k).find((k) => !(p.mesh.instanceMatrix.array as Float32Array)[k * 16 + 5])!;
-  p.set(i, m.identity().setPosition(50, 0, 50), c);
+  for (const q of [p, roof]) q.set(i, m.identity().setPosition(50, 0, 50), c);
   settle(8, 4);
   assert.equal(p.matrixAt(i, new Float32Array(16))[12], 50, 'a casa refeita perdeu a forma nova');
-  assert.equal(inMap(), 300 - h.stats().houses);
+  once('peça refeita');
   // A era vira: devolve tudo, e as formas da era nova entram.
   h.reset();
-  assert.equal(inMap(), 300, 'a virada de era deixou casa escondida');
+  assert.equal(h.stats().houses, 0);
+  once('virada de era');
   lib.setEra(3);
   settle(0, 0);
   assert(h.stats().houses > 5, 'depois da era nenhuma casa voltou');
+  once('era nova');
   h.step(theme, false, 0, 0);
-  const after = shot(), k = [...pools.values()].indexOf(p);
-  after[k].set(before[k].subarray(i * 16, i * 16 + 16), i * 16);
+  assert.equal(h.stats().houses, 0);
+  once('de volta ao mapa');
+  const after = shot();
+  for (const k of [p, roof].map((q) => [...pools.values()].indexOf(q))) after[k].set(before[k].subarray(i * 16, i * 16 + 16), i * 16);
   assert.deepEqual(after, before, 'de volta ao mapa os lotes mudaram');
   // Tema sem casas da rua: nada acontece.
   h.step({ ...theme, streetHouses: undefined }, true, 0, 0);

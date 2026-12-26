@@ -33,6 +33,7 @@ Escolha do Roger em 26/12/2026, depois de andar na prévia: publicar as etapas 1
 - **O mapa não muda:** as casas de perto são emprestadas do lote do mapa e voltam ao subir (`tests/street-houses.ts` compara os lotes byte a byte).
 - **Custo na rua** (Holanda, 60 peças, Alta, por software): 34 casas emprestadas, de 1,06 para 1,43 milhão de triângulos, de 123 para 135 draw calls, nenhum programa novo. Montar uma forma leva de 40 a 120 ms neste contêiner com três páginas abertas, e de 24 a 73 ms com uma só. No pacote, 24 KB crus e 10 comprimidos.
 - **Pranchas:** `pranchas/casas-holanda.jpg` (antes e depois do mesmo ponto) e `pranchas/casas-blender.jpg`.
+- **Antes dos Alpes:** a cordada (`ascentLayer.ts`) lê a matriz da casa direto do lote do mapa, que fica zerada enquanto a casa está emprestada; tratar isso quando os Alpes ganharem as casas deles.
 - **Falta:** os outros oito temas; igreja, moinho e Centro, que agora parecem lisos ao lado das casas; a medida na RTX 3060.
 
 ## Conferência (26/12/2026)
