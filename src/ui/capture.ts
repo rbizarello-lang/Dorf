@@ -399,7 +399,7 @@ export class Capture {
       }
     </form>
     <p class="muted">Cada quadro é desenhado com calma, então o vídeo sai liso mesmo numa placa lenta. ${this.h.phone ? 'Leva um bom tempo' : '1080p na Alta é o mais rápido; em 4K no Cinema leva um bom tempo'}; dá para cancelar.</p>
-    <div class="row"><button class="primary" type="button" data-act="export">Exportar MP4</button><button class="secondary" type="button" data-act="close">${kind === 'take' ? 'Descartar' : 'Cancelar'}</button></div>`);
+    <div class="row"><button class="primary" type="button" data-act="export-video">Exportar MP4</button><button class="secondary" type="button" data-act="close">${kind === 'take' ? 'Descartar' : 'Cancelar'}</button></div>`);
   }
 
   /** Botão Exportar do diálogo: lê as escolhas (só valores das listas fixas) e desenha o vídeo. */

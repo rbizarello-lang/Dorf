@@ -22,7 +22,7 @@ npm run saves        # o teste dos saves sozinho (tests/save.ts, também no `npm
 npm run build        # dist/index.html (arquivo único)
 npm run build:ferramentas   # depois do build: dist/ferramentas/index.html, o jogo com a mesa de ajuste e o inspetor do three (vite.ferramentas.config.ts); `node scripts/ferramentas.mjs estatico` confere que o jogo não leva nada dela e `node scripts/ferramentas.mjs` também a abre no navegador
 npm run smoke        # depois do build: abre o jogo em WebGPU e WebGL2 e falha com erro no console
-node scripts/pwa.mjs http://127.0.0.1:4173/   # depois do build e com o dist servido: service worker, offline, manifesto, exportar/importar (no contêiner sem GPU, com `EXTRA='&webgl'`; vale também para o `weather.mjs`)
+node scripts/pwa.mjs http://127.0.0.1:4173/   # depois do build e com o dist servido: service worker, offline, manifesto, exportar/importar o progresso e o "Exportar MP4" começando o vídeo (no contêiner sem GPU, com `EXTRA='&webgl'`; vale também para o `weather.mjs`)
 node scripts/artifact.mjs   # depois do build: dist/artifact/retalhos.html (formato de página publicável)
 node scripts/memoria.mjs    # depois do build e com o dist servido: memória JS de 300 peças depois da coleta de lixo e a origem dos vetores vivos (num build sem minificar a origem sai legível; ver o cabeçalho)
 node scripts/shaders.mjs    # idem: programas de shader compilados até poder jogar, por nível (o que segura a abertura e dá soluço na 1ª aparição de um kit)

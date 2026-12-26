@@ -1,4 +1,4 @@
-// Confere o jogo instalável e offline, e o backup do Almanaque, no Chromium headless.
+// Confere o jogo instalável e offline, o backup do Almanaque e o botão "Exportar MP4", no Chromium headless.
 // Uso: depois do build, sirva o dist (ex.: `cd dist && python3 -m http.server 4203`) e rode
 // `node scripts/pwa.mjs http://127.0.0.1:4203/`. O botão "Instalar" do Chrome não aparece em headless.
 // EXTRA='&webgl' acrescenta parâmetros a toda URL aberta (no contêiner sem GPU o WebGPU do SwiftShader perde o dispositivo).
@@ -84,7 +84,7 @@ await page.evaluate(() => {
 await page.goto(at());
 await page.waitForTimeout(2500);
 await openAlmanac();
-const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-act="export"]')]);
+const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-act="export-progress"]')]);
 ok(/^retalhos-\d{4}-\d{2}-\d{2}\.json$/.test(dl.suggestedFilename()), `exporta ${dl.suggestedFilename()}`);
 const file = path.join(os.tmpdir(), `retalhos-pwa-${process.pid}.json`);
 await dl.saveAs(file);
@@ -109,6 +109,23 @@ await page.waitForTimeout(800);
 ok((await page.locator('[data-act="import-go"]').count()) === 0 && (await page.evaluate(() => localStorage.getItem('retalhos.theme'))) === null, 'arquivo inválido é recusado sem gravar');
 fs.rmSync(file);
 fs.rmSync(bad);
+
+// Vídeo: o "Exportar MP4" começa a desenhar o vídeo. Até 26/12/2026 ele tinha o mesmo `data-act` do "Exportar progresso",
+// que respondia antes, e baixava o backup em .json. O vídeo inteiro leva minutos por software: aqui basta ver que começou.
+const film = await context.newPage();
+film.on('pageerror', (e) => errors.push(String(e)));
+await film.goto(at('seed=4&auto=3'));
+await film.click('#btn-camera');
+await film.waitForFunction(() => /\([1-9]\d* jogadas\)/.test(document.querySelector('.menu-opt[data-id="film"]')?.textContent ?? '') || (document.getElementById('btn-camera').click(), false), null, { timeout: 60000, polling: 1000 });
+await film.click('.menu-opt[data-id="film"]');
+const started = Promise.race([
+  film.waitForEvent('download', { timeout: 60000 }).then((d) => `baixou ${d.suggestedFilename()}`),
+  film.waitForSelector('.capture-bar.export', { timeout: 60000 }).then(() => 'vídeo'),
+]).catch(() => 'nada em 60 s');
+await film.getByRole('button', { name: 'Exportar MP4' }).click();
+const outcome = await started;
+ok(outcome === 'vídeo', `"Exportar MP4" começa a desenhar o vídeo (${outcome})`);
+await film.close();
 
 const errs = errors.filter((e) => !/fonts\.g|ERR_|net::|404|vertex count of 0|GL Driver/.test(e));
 ok(errs.length === 0, `sem erros no console ${errs.slice(0, 3).join(' | ')}`);

@@ -84,7 +84,7 @@ export function almanac(h: AlmanacHost) {
       segredos: almanacSecrets(),
       recordes: almanacRecords(),
       copia: `<p class="muted">O progresso fica só neste navegador. Exporte para um arquivo como cópia de segurança ou para levar a outro aparelho.</p>
-    <div class="row"><button class="secondary" type="button" data-act="export">Exportar progresso</button><button class="secondary" type="button" data-act="import">Importar progresso</button></div>`,
+    <div class="row"><button class="secondary" type="button" data-act="export-progress">Exportar progresso</button><button class="secondary" type="button" data-act="import">Importar progresso</button></div>`,
     };
     const pick = ALMANAC_TABS.some(([id]) => id === tab) ? tab : 'paisagens';
     hud.showModal(`
