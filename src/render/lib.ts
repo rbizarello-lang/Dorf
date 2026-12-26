@@ -1143,6 +1143,35 @@ function houseRoof(k: HouseKind, far = false) {
   return r;
 }
 
+/** O que a casa leva no alto da cumeeira: o cata-vento, a bandeira do lugar ou a flâmula. */
+function signalParts({ pennant, flag: banner, vane }: Pick<HouseKind, 'pennant' | 'flag' | 'vane'>, ox: number, top: number, far: boolean): Part[] {
+  const parts: Part[] = [];
+  if (vane) parts.push(...vaneParts(PRIMS, ox, top - 0.012));
+  else if (pennant && banner) {
+    // Mastro na cumeeira com a bandeira do lugar (`Theme.flag`), que tremula com a casa (`clothParts`).
+    parts.push({ geo: cyl(0.0024, 0.003, 0.092, 5, ox, top - 0.012), color: '#3a3028' }, { geo: oct(0.0052).translate(ox, top + 0.083, 0), color: GOLD });
+    for (const p of clothParts(banner, 0.058, 0.034, top + 0.058, far ? 2 : 5)) parts.push({ geo: p.geo.translate(ox, 0, 0), color: p.tint ? pennant : p.color });
+  } else if (pennant) {
+    // Mastro no alto do telhado e flâmula de rabo de andorinha, parada (a casa é instância estática).
+    const px = ox, mh = 0.06;
+    parts.push({ geo: cyl(0.0022, 0.0022, mh, 4, px, top - 0.012), color: '#3a3028' });
+    const pts = [[0, 0], [0.042, -0.004], [0.03, -0.012], [0, 0], [0.03, -0.012], [0.042, -0.02], [0, 0], [0.042, -0.02], [0, -0.024]].map(([x, y]) => new THREE.Vector3(x, y, 0));
+    // As duas faces: a mesma lista na ordem inversa.
+    const flag = new THREE.BufferGeometry().setFromPoints([...pts, ...pts.slice().reverse()]).translate(px, top - 0.012 + mh, 0);
+    parts.push({ geo: flag, color: pennant });
+  }
+  return parts;
+}
+/** O telhado de perto do passeio (`streetHouses.ts`) com o que a casa tem na cumeeira, à altura `top` dele. */
+export function roofSignal(k: HouseKind, roof: THREE.BufferGeometry, top: number): THREE.BufferGeometry {
+  const size = k.scale ?? 1, parts = signalParts(k, 0, top / size, false);
+  if (!parts.length) return roof;
+  const signal = kit(parts).scale(size, size, size), both = mergeGeometries([roof, signal])!;
+  roof.dispose();
+  signal.dispose();
+  return both;
+}
+
 function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean | 'pedra', { pennant, flag: banner, vane }: Pick<HouseKind, 'pennant' | 'flag' | 'vane'> = {}, architecture?: HouseKind['architecture'], far = false): { geo: THREE.BufferGeometry; top: number; chim: [number, number, number] | null } {
   // Casa escavada da Capadócia (kits/escavadas.ts): o telhado é o alto da rocha ou o chapéu de basalto da chaminé.
   if (CARVED_ROOFS.has(style)) {
@@ -1458,20 +1487,7 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean | 'ped
     if (stone) parts.push({ geo: box(cw + 0.008, 0.004, cw + 0.008, px, mouth + 0.003, pz), color: '#5f5c57' });
     chim = [px, mouth + 0.012, pz];
   }
-  if (vane) parts.push(...vaneParts(PRIMS, ox, top - 0.012));
-  else if (pennant && banner) {
-    // Mastro na cumeeira com a bandeira do lugar (`Theme.flag`), que tremula com a casa (`clothParts`).
-    parts.push({ geo: cyl(0.0024, 0.003, 0.092, 5, ox, top - 0.012), color: '#3a3028' }, { geo: oct(0.0052).translate(ox, top + 0.083, 0), color: GOLD });
-    for (const p of clothParts(banner, 0.058, 0.034, top + 0.058, far ? 2 : 5)) parts.push({ geo: p.geo.translate(ox, 0, 0), color: p.tint ? pennant : p.color });
-  } else if (pennant) {
-    // Mastro no alto do telhado e flâmula de rabo de andorinha, parada (a casa é instância estática).
-    const px = ox, mh = 0.06;
-    parts.push({ geo: cyl(0.0022, 0.0022, mh, 4, px, top - 0.012), color: '#3a3028' });
-    const pts = [[0, 0], [0.042, -0.004], [0.03, -0.012], [0, 0], [0.03, -0.012], [0.042, -0.02], [0, 0], [0.042, -0.02], [0, -0.024]].map(([x, y]) => new THREE.Vector3(x, y, 0));
-    // As duas faces: a mesma lista na ordem inversa.
-    const flag = new THREE.BufferGeometry().setFromPoints([...pts, ...pts.slice().reverse()]).translate(px, top - 0.012 + mh, 0);
-    parts.push({ geo: flag, color: pennant });
-  }
+  parts.push(...signalParts({ pennant, flag: banner, vane }, ox, top, far));
   return { geo: kit(parts, far), top, chim };
 }
 

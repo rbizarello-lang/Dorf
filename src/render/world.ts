@@ -20,6 +20,7 @@ import type { Theme } from '../themes/types';
 import { CameraRig, FOV, FOV_MAQUETE } from './cameraRig';
 import { NEAR, STREET, StreetView } from './street';
 import { makeStreetGrass } from './streetGrass';
+import { StreetHouses } from './streetHouses';
 import { createRenderer, type Backend } from './gpu';
 import { sweepRetired } from './retire';
 import { dropWarm, warmMeshes } from './warmKits';
@@ -1974,6 +1975,7 @@ export class World {
     this.falls.clear();
     for (const p of this.pools.values()) p.dispose();
     this.pools.clear();
+    this.streetHouses.reset(true);
     this.plantLots.clear();
     this.warmFine.clear();
     this.zoomQueue = null;
@@ -2147,6 +2149,7 @@ export class World {
    */
   private setHouseEra(era: number, dust: boolean) {
     this.airChim = null; // a altura das chaminés muda com a era (`Lib.chimTop`): as colunas de fumaça são refeitas
+    this.streetHouses.reset();
     const changed = this.lib.setEra(era);
     if (changed.length) this.life.refit();
     for (const k of changed) {
@@ -2717,6 +2720,8 @@ export class World {
 
   /** Tabuleiro que cresce (`growth.ts`): a onda que parte do contato da peça; o que ela lê do mundo chega pelo `GrowthHost`. */
   private readonly growth = new Growth(this.growthHost());
+  /** As casas de perto do passeio, emprestadas do lote do mapa (`Theme.streetHouses`). */
+  readonly streetHouses = new StreetHouses(this.closeTreesHost());
   private growthHost(): GrowthHost {
     const w = this;
     return {
@@ -3103,6 +3108,7 @@ export class World {
   }
 
   sceneSig() {
+    this.streetHouses.restore();
     this.trees.unlendAll();
     this.falls.flush();
     const r = (v: number) => (Math.round(v * 1000) / 1000 || 0).toFixed(3);
@@ -4080,6 +4086,8 @@ export class World {
       r.yaw = r.goalYaw = v.yaw;
       r.dist = r.goalDist = r.minDist;
     }
+    // Com peça ainda por refazer as casas ficam no lote do mapa: a onda do tabuleiro que cresce lê a forma de lá.
+    this.streetHouses.step(this.theme, walk > 0 && !this.growth.grows.length && !this.livingQueue.length && !this.hillQueue.length, this.street?.x ?? 0, this.street?.z ?? 0);
     if (walk) this.street!.light(U.night.value, this.sky.sunDir.y / this.sky.sunDir.length(), this.sky.hemiSky);
     // O que é do tabuleiro (casas vazias, carimbos, moldura da maquete) some no meio da descida.
     this.stamps.visible = this.stamped && walk < 0.5;

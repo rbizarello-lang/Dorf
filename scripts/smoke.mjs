@@ -198,9 +198,11 @@ const BUDGET = {
   // (`kits/epoca/`), somam 109 KB crus e 38 comprimidos; é geometria escrita em números, sem repetição que valha tirar (as ajudas em comum dão ~1 KB).
   // No mesmo dia, de 3000 para 3030 e de 1015 para 1025: o passeio na rua (`street*.ts`, 24 crus e 9 comprimidos) e a cena da virada de nível
   // (`ui/levelMoment.ts`, 10 e 3) juntos dão 3003 e 1016. O levantamento do `tamanho.mjs` não mostra nada sem uso a tirar.
+  // Ainda em 26/12, de 3030 para 3045 e de 1025 para 1035: as casas da rua da Holanda (`streetHouses.ts`, `kits/fachada.ts`, `kits/casasHolanda.ts`),
+  // pedidas pelo Roger, somam 24 e 10. É receita em código (a primeira casa gravada em malha dava 836 KB), e a oficina serve aos outros temas.
   pacote: {
-    'pacote (KB)': [3003, 3030],
-    'pacote comprimido (KB)': [1016, 1025],
+    'pacote (KB)': [3028, 3045],
+    'pacote comprimido (KB)': [1026, 1035],
   },
 };
 // Zoom da câmera de perto nos orçamentos de 300 peças (o de jogo fica entre 9 e 12; 7 já põe árvores e enfeites no anel de perto).

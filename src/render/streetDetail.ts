@@ -124,7 +124,7 @@ export function groundNear(color: N, o: { p: N; sp: N; vcol: N; flat: N; bare: N
 // ---------------------------------------------------------------- paredes
 
 /** Fiada, de tijolo ou de pedra lavrada: altura e largura da peça, junta. */
-const BRICK = { h: 0.0064, w: 0.019, joint: 0.0008 };
+const BRICK = { h: 0.0048, w: 0.0145, joint: 0.0006 };
 const ASHLAR = { h: 0.0225, w: 0.047, joint: 0.0011 };
 const BOARD = { h: 0.0128, len: 0.12 };
 
