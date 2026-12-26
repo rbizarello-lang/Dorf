@@ -190,6 +190,8 @@ export const U = {
   tulipCarpet: uniform(1),
   /** Pétala fosca: quanto do brilho de seda sai das corolas e quanto a cor do chão cede debaixo delas (0 = o de antes, `?tom=base`). */
   tulipMatte: uniform(1),
+  /** Joelho do brilho de seda das plantas: quanto maior, mais baixo o teto da soma (`g / (1 + joelho × g)`; 0 = sem teto, `?tom=base`). */
+  silkKnee: uniform(1.2),
   /**
    * Campo em faixas em repouso (`SeasonLook.fieldRest`, o inverno da Holanda): rgb é a cobertura dos canteiros (palha) e `w`, de
    * 0 a 1, quanto. Em repouso o chão mostra os canteiros cobertos, a neve fica nos sulcos e as flores (`crop:<faixa>`) afundam.
@@ -1382,10 +1384,12 @@ function decoMaterial(o: DecoOpts) {
     const th = dot(tan, hv);
     const kk = float(1).sub(th.mul(th)).max(0).pow(3);
     const wave = sheenV.mul(0.75).add(0.25);
-    // Contra o sol, a seda somava até 4,5 vezes a cor da pétala: a faixa branca e a amarela estouravam e o brilho do pós fazia halo nelas.
+    // Contra o sol, a seda somava até 4,5 vezes a cor da planta: o trigo, o capim e as faixas de tulipa estouravam e o pós fazia halo.
+    // O joelho segura o pico; a onda de vento continua visível, com cerca de metade do contraste de antes.
     const silk = o.petals ? mix(float(1), float(PETAL_SILK), tint.mul(U.tulipMatte)).mul(o.silk) : float(o.silk);
     // Na rua o talo enche a tela, e o fio de luz que se lia de cima viraria uma lâmina acesa.
-    emissive = emissive.add(U.sun.mul(base).mul(kk.mul(wave).mul(silk).mul(mix(float(1), float(0.4), STREET_REAL))).mul(smoothstep(0, 0.012, positionGeometry.y)).mul(float(1).sub(U.night)).mul(float(1).sub(U.snow.mul(0.7))));
+    const lit = kk.mul(wave).mul(silk).mul(mix(float(1), float(0.4), STREET_REAL));
+    emissive = emissive.add(U.sun.mul(base).mul(lit.div(lit.mul(U.silkKnee).add(1))).mul(smoothstep(0, 0.012, positionGeometry.y)).mul(float(1).sub(U.night)).mul(float(1).sub(U.snow.mul(0.7))));
   }
   if (o.rimSun) {
     const v = toCam.div(camDist);
