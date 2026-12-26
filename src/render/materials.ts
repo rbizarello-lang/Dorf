@@ -1529,7 +1529,8 @@ export function makeGroundMaterial(land = false) {
   const vcol = vertexColor().rgb.mul(GROUND_COLOR_RANGE);
   let sp: N = sp0;
   let nG: N = normalWorld;
-  let landShift: N = null;
+  /** Campo contínuo: a cor do chão no terreno que venceu. */
+  let landed: N = null;
   // --- Campo contínuo do terreno (`land`, um material à parte para o fluido: os outros modos compilam o chão de sempre).
   if (land) {
     // --- Campo contínuo do terreno (U.land): o mapa do chão lido borrado e deslocado, no lugar dos pesos por vértice.
@@ -1541,11 +1542,16 @@ export function makeGroundMaterial(land = false) {
     const lNoisy = lRaw.div(max(lSum, 0.02)).add(vec4(lCn.r, lCn.a, lCn.g, lCn.b).sub(0.5).mul(vec4(...LAND_NOISE_AMP)));
     const lTop = max(max(lNoisy.x, lNoisy.y), max(lNoisy.z, lNoisy.w));
     const lWin = smoothstep(lTop.sub(LAND_SOFT), lTop, lNoisy);
-    const lField = lWin.div(lWin.x.add(lWin.y).add(lWin.z).add(lWin.w).max(0.001));
+    // A lavoura não entra na peça que não planta: o campo borrado abria uma cunha laranja na vila, sem fileiras e na cor padrão do tema em
+    // vez da cor da cultura ao lado. O talhão acaba onde a peça dele acaba, como nos outros modos.
+    const sum0 = sp0.x.add(sp0.y).add(sp0.z).add(sp0.w);
+    const own = sp0.div(max(sum0, 0.001));
+    const shut = lWin.z.mul(float(1).sub(smoothstep(0, 0.2, own.z)));
+    const lKept = lWin.sub(vec4(0, 0, shut, 0)).add(own.mul(shut));
+    const lField = lKept.div(lKept.x.add(lKept.y).add(lKept.z).add(lKept.w).max(0.001));
     // Só onde há peça assentada sob o ponto (a peça que cai e a pilha não estão no mapa) e na face de cima.
     const lHave = step(0.5, texture(groundMap.coverTexture, landUV(p)).level(float(0)).r);
     const lK = U.land.mul(lHave).mul(smoothstep(U.topSlope.x, U.topSlope.y, normalWorld.y));
-    const sum0 = sp0.x.add(sp0.y).add(sp0.z).add(sp0.w);
     // Normal suave do relevo (U.land): diferença central do mapa de alturas, no lugar da normal plana de cada triângulo (as encostas
     // deixam de ter quinas retas nas divisas dos setores). Só no topo (a lateral íngreme fica com a normal do triângulo).
     const hAt = (q: N2) => texture(groundMap.reliefTexture, landUV(q)).level(float(0)).r;
@@ -1553,11 +1559,18 @@ export function makeGroundMaterial(land = false) {
     const hdz = hAt(p.add(vec2(0, RELIEF_E))).sub(hAt(p.sub(vec2(0, RELIEF_E))));
     const nSmooth = vec3(hdx.negate(), RELIEF_E * 2, hdz.negate()).normalize();
     nG = mix(normalWorld, nSmooth, U.land.mul(lHave).mul(smoothstep(0.35, 0.7, normalWorld.y)).mul(smoothstep(0.0, 0.12, sum0))).normalize();
+    // Cada cultura tem a sua cor, e a do tema é só uma delas: onde a peça planta, a da lavoura é a do vértice.
+    const crop = mix(U.landCol[2], vcol, smoothstep(0.1, 0.5, own.z));
     /** Cor média do terreno de um peso [prado, mata, plantação, vila] (normalizado: só a proporção conta). */
-    const landMix = (s: N) => U.landCol[0].mul(s.x).add(U.landCol[1].mul(s.y)).add(U.landCol[2].mul(s.z)).add(U.landCol[3].mul(s.w)).div(max(s.x.add(s.y).add(s.z).add(s.w), 0.001));
+    const landMix = (s: N) => U.landCol[0].mul(s.x).add(U.landCol[1].mul(s.y)).add(crop.mul(s.z)).add(U.landCol[3].mul(s.w)).div(max(s.x.add(s.y).add(s.z).add(s.w), 0.001));
     // A parte do chão que é terreno (e não areia de beira de rio, estrada...) fica a do vértice; o campo só reparte os terrenos.
     sp = mix(sp0, lField.mul(min(sum0, 1)), lK);
-    landShift = landMix(lField).sub(landMix(sp0)).mul(smoothstep(0.35, 0.9, sum0)).mul(lK);
+    // Onde o terreno mudou, a cor é a do terreno que venceu, com a variação da peça (a razão entre a cor do vértice e a do peso dele) presa
+    // a 12%. Somar a diferença entre as duas cores passava do ponto onde o vértice já trazia a passagem (o pé da árvore, a cunha entre
+    // dois setores) e abria chapas vermelhas e verdes; trocar só a parte ganha deixava uma reta na divisa, porque o resto ficava na cor velha.
+    const moved = abs(lField.sub(own)).dot(vec4(0.5)).min(1);
+    const tone = clamp(vcol.div(max(landMix(own), vec3(0.01))), vec3(0.88), vec3(1.12));
+    landed = mix(vcol, landMix(lField).mul(tone), smoothstep(0, 0.3, moved).mul(smoothstep(0.35, 0.9, sum0)).mul(lK));
   }
   if (!land) {
     // Encostas no Clássico e nos outros modos: normal suave do mapa de alturas, só no topo, sem inclinação forte (os paredões dos platôs ficam com a normal do triângulo).
@@ -1762,7 +1775,7 @@ export function makeGroundMaterial(land = false) {
   // Do lado da lavoura a passagem de cor é curta, seja qual for a vizinha: o campo termina como talhão, e não como mancha borrada.
   const seamK = mix(seam.a, smoothstep(0.55, 1, seam.a), rowsOn.mul(sp.z.mul(1.7).min(1)));
   const blend = seamK.mul(top).mul(select(lane.or(via), 0.18, 1));
-  const base0 = land ? mix(max(vcol.add(landShift), 0), seam.rgb, blend.mul(float(1).sub(U.land))) : mix(vcol, seam.rgb, blend);
+  const base0 = land ? mix(landed, seam.rgb, blend.mul(float(1).sub(U.land))) : mix(vcol, seam.rgb, blend);
   // Várzea: o prado e a plantação perto da água puxam para a cor fértil do tema (mapa de distância ao rio).
   // A plantação conta por inteiro já com 1/4 do peso: a célula da lavoura leva 0,6 e o bisel dela 0,25 (`tileBuilder`), e com o
   // peso cru o bisel ficava menos fértil que o chão em volta e desenhava um contorno claro em cada célula (lóbulos com borda).
