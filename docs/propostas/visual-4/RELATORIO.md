@@ -485,7 +485,7 @@ Olhada nos nove temas como o Roger joga (Ultra com a Maquete), com a câmera con
 
 - **Achado.** O trigo dos Alpes virava uma mancha amarela com halo, pior do que as tulipas; o papiro do Egito, o trigo da Capadócia e o capim da Nova Inglaterra acendiam demais. A nota da leva 25, que dava o Egito como bom, valia para outro ângulo.
 - **Causa.** A mesma: a seda (`silk` 4,5) somava à planta várias vezes a própria cor, sem limite.
-- **Conserto.** A soma passa por um joelho, `g / (1 + 1,2 × g)` (`U.silkKnee`). O brilho fraco quase não muda, então a onda de vento continua correndo; o pico para em cerca de 0,7 vez a cor da planta.
+- **Conserto.** A soma passa por um joelho, `g / (1 + 1,2 × g)` (`U.silkKnee`). O pico para em cerca de 0,7 vez a cor da planta. A onda de vento continua visível, com cerca de metade do contraste de antes. O pouco de seda que sobrou nas tulipas também passa por ele (de 0,45 para 0,29 no pico) e quase não se nota.
 - `?tom=base` volta à soma sem teto. Sem triângulo nem leitura de textura a mais.
 
-Conferido por software (WebGL2), no Ultra com a Maquete: de dia contra o sol nos nove temas antes da mudança e em cinco depois, hora dourada em três, à noite e com o sol por trás nos Alpes. Falta a RTX 3060. Prancha: `lavoura-brilho.jpg` (antes à esquerda).
+Conferido por software (WebGL2), no Ultra com a Maquete: de dia contra o sol nos nove temas antes da mudança e em oito depois (o Brasil, só na hora dourada), hora dourada em três, à noite, na neve e com o sol por trás nos Alpes. O passeio na rua foi conferido só pela conta. Falta a RTX 3060. Prancha: `lavoura-brilho.jpg` (antes à esquerda).

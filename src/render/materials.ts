@@ -1385,7 +1385,7 @@ function decoMaterial(o: DecoOpts) {
     const kk = float(1).sub(th.mul(th)).max(0).pow(3);
     const wave = sheenV.mul(0.75).add(0.25);
     // Contra o sol, a seda somava até 4,5 vezes a cor da planta: o trigo, o capim e as faixas de tulipa estouravam e o pós fazia halo.
-    // O joelho segura o pico e quase não mexe no brilho fraco, então a onda de vento continua correndo pela lavoura.
+    // O joelho segura o pico; a onda de vento continua visível, com cerca de metade do contraste de antes.
     const silk = o.petals ? mix(float(1), float(PETAL_SILK), tint.mul(U.tulipMatte)).mul(o.silk) : float(o.silk);
     // Na rua o talo enche a tela, e o fio de luz que se lia de cima viraria uma lâmina acesa.
     const lit = kk.mul(wave).mul(silk).mul(mix(float(1), float(0.4), STREET_REAL));
