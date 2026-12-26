@@ -113,6 +113,9 @@ export type RoofStyle =
 
 export type TrimStyle = 'laft' | 'enxaimel' | 'caiado' | 'faixa' | 'tabuado' | 'koshi' | 'tijolo' | 'chale' | 'esgrafito' | 'pedra' | 'batente' | 'rotula' | 'machiya' | 'persiana' | 'ianque' | 'troncos';
 
+/** Famílias de casas de perto do passeio (`Theme.streetHouses`). */
+export type StreetHousesStyle = 'holandesas';
+
 export interface HouseKind {
   weight: number;
   body: BodyStyle;
@@ -893,6 +896,8 @@ export interface Theme {
 
   // --- vila
   houses: HouseKind[];
+  /** A família das casas de perto no passeio na rua (`kits/casasDaRua.ts`). Omitir = as mesmas do mapa. */
+  streetHouses?: StreetHousesStyle;
   /** Máximo de casas adicionais nas esquinas livres ao redor do marco central. */
   cornerHomes?: number;
   landmark: Landmark;

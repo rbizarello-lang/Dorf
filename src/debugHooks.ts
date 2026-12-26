@@ -79,6 +79,7 @@ export interface DebugWindow {
   __fall?: (i?: number, zoom?: number) => unknown;
   __mill?: (i?: number, zoom?: number) => unknown;
   __passeio?: () => unknown;
+  __casas?: () => unknown;
   __enterStreet?: (x: number, z: number, yaw?: number) => boolean;
   __goto?: (q: number, r: number, zoom?: number, dx?: number, dz?: number, yaw?: number) => void;
   __tiles?: () => { q: number; r: number; level: number; edges: number[] }[];
@@ -176,6 +177,7 @@ export interface DebugCtx {
 export function installDebugHooks(ctx: DebugCtx) {
   // Passeio: o objeto vivo, para capturas na altura da rua.
   dbg.__passeio = () => ctx.world.street;
+  dbg.__casas = () => ctx.world.streetHouses;
   dbg.__enterStreet = (x, z, yaw) => ctx.world.enterStreet(x, z, yaw);
   const { world, hud, capture, moment, autoPlace, chooseBlessing, newGame, place, rotate, screenOf, setWeather, showGameOver, shownTheme, undo, updateGhost } = ctx;
   // Ajuda para capturas de tela automatizadas: mostra a peça atual na melhor posição.

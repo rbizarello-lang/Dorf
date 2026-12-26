@@ -83,6 +83,7 @@ export const holanda: Theme = {
   forestRows: true,
   trunk: '#5a4232',
   treesPerSector: [4, 7],
+  streetHouses: 'holandesas',
   houses: [
     // Casas de canal de tijolo (`tijolo`: cordões de arenito, janela de cruzeta, porta verde-escura), com uma fachada de
     // arenito de vez em quando; a casa baixa do campo é caiada ou de tijolo; o celeiro (anexo) é de tábua preta ou verde, do Zaan.

@@ -24,6 +24,17 @@ Tudo atrás de `STREET_REAL` (`src/render/streetDetail.ts`), que vai de 0 a 1 no
 
 `amostra/casa.py` modela no Blender (bpy) uma casa de canal com empena de pescoço: vãos recortados, caixilhos, vergas de tijolo com chave de arenito, garras com volutas, portal, telhas onduladas e a oclusão cozida nas cores. São 32,5 mil triângulos contra algumas centenas da casa de hoje. Ela está só na prévia, no lugar das casas de pescoço da Holanda, para o Roger comparar com as vizinhas antes de decidir a etapa 4. Não entra no jogo deste PR: na versão final a forma seria portada para código, como os marcos (A7), com menos triângulos e versão leve de longe.
 
+## Etapa 4: as casas de cada tema
+
+Escolha do Roger em 26/12/2026, depois de andar na prévia: publicar as etapas 1 e 2 e refazer as casas, a começar pela Holanda.
+
+- **O que muda:** na rua, as nove formas da Holanda (empena em degraus, de bico, de pescoço e de sino, a casa baixa, o sobrado, o celeiro de tábua com anexo e as duas casas de junco da primeira era) ganham porta com soleira, caixilhos recuados, vergas com chave de pedra, cordões, cunhais, portas de carga, viga de içar, telha por telha e janelas nos quatro lados. A flâmula e o cata-vento da última era continuam. O tijolo pintado ficou um quarto menor, também nos outros temas.
+- **Como:** a casa da amostra tinha 836 KB gravada. Aqui a forma é receita em código, desenhada e conferida no Blender (`scripts/casas.mjs`), e a oficina (`kits/fachada.ts`) serve aos próximos temas. O jogo monta cada forma na primeira vez que alguém chega perto, uma por quadro durante a descida.
+- **O mapa não muda:** as casas de perto são emprestadas do lote do mapa e voltam ao subir (`tests/street-houses.ts` compara os lotes byte a byte).
+- **Custo na rua** (Holanda, 60 peças, Alta, por software): 34 casas emprestadas, de 1,06 para 1,43 milhão de triângulos, de 123 para 135 draw calls, nenhum programa novo. Montar uma forma leva de 40 a 120 ms neste contêiner com três páginas abertas, e de 24 a 73 ms com uma só. No pacote, 24 KB crus e 10 comprimidos.
+- **Pranchas:** `pranchas/casas-holanda.jpg` (antes e depois do mesmo ponto) e `pranchas/casas-blender.jpg`.
+- **Falta:** os outros oito temas; igreja, moinho e Centro, que agora parecem lisos ao lado das casas; a medida na RTX 3060.
+
 ## Conferência (26/12/2026)
 
 - **Mapa:** sete vistas contra a `main`. Quatro saem idênticas pixel por pixel; holanda, noite e vila-perto mudam só no enquadramento automático, que desvia da barra (um botão a mais, 46 px), e com `?passeio=0` saem idênticas também.

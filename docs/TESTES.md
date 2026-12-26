@@ -27,6 +27,7 @@ node scripts/artifact.mjs   # depois do build: dist/artifact/retalhos.html (form
 node scripts/memoria.mjs    # depois do build e com o dist servido: memória JS de 300 peças depois da coleta de lixo e a origem dos vetores vivos (num build sem minificar a origem sai legível; ver o cabeçalho)
 node scripts/shaders.mjs    # idem: programas de shader compilados até poder jogar, por nível (o que segura a abertura e dá soluço na 1ª aparição de um kit)
 node scripts/marcos.mjs despeja && node scripts/marcos.mjs confere   # marcos da A7: roda os geradores do Blender (`BLENDER=<blender>` ou `BPY=<python com o pacote bpy>`; `pip install bpy==5.2.2` num Python 3.13 serve) e despeja polígonos e triângulos finais em .cache/marcos-a7/despejo/; `confere` compara as 34 malhas do jogo vértice a vértice, face a face, cor e diagonal com as do Blender; `grava` refaz `src/render/kits/marcos.data.ts` depois de mudar `marcos.py` ou `paisagens.py` (o sha256 dos dois fica no cabeçalho)
+node scripts/casas.mjs holanda 2 .cache/casas.png   # casas da rua no Blender (mesmos `BLENDER=` e `BPY=`): prancha de um tema numa era; `0,3` escolhe as casas e `costas` olha por trás
 ```
 
 ## A CI e o smoke

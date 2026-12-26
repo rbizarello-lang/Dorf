@@ -70,6 +70,7 @@ const ALL = [
   ['town-fete', 'novainglaterra'],
   ['town-gait'],
   ['street'],
+  ['street-houses'],
   ['turning'],
   // Um tema por parte: a tropa do Brasil e a caravana da Capadócia.
   ['town-drove', 'brasil'],
