@@ -478,3 +478,14 @@ Pedido do Roger, jogando na página: "O brilho das tulipas é excessivo".
 - `?tom=base` volta às pétalas e ao chão de antes (`U.tulipMatte`). Sem triângulo nem leitura de textura a mais.
 
 Conferido por software (WebGL2), no Ultra com a Maquete: de dia em quatro ângulos, na hora dourada, no entardecer, à noite, de longe e na primavera. Contra o sol, com a seda como está, Provença, Egito e Brasil não estouram. Falta a RTX 3060. Prancha: `tulipas-brilho.jpg` (antes à esquerda).
+
+# Leva 26: o brilho das outras lavouras contra o sol (26/12/2026)
+
+Olhada nos nove temas como o Roger joga (Ultra com a Maquete), com a câmera contra o sol, onde se escondia o brilho das tulipas.
+
+- **Achado.** O trigo dos Alpes virava uma mancha amarela com halo, pior do que as tulipas; o papiro do Egito, o trigo da Capadócia e o capim da Nova Inglaterra acendiam demais. A nota da leva 25, que dava o Egito como bom, valia para outro ângulo.
+- **Causa.** A mesma: a seda (`silk` 4,5) somava à planta várias vezes a própria cor, sem limite.
+- **Conserto.** A soma passa por um joelho, `g / (1 + 1,2 × g)` (`U.silkKnee`). O brilho fraco quase não muda, então a onda de vento continua correndo; o pico para em cerca de 0,7 vez a cor da planta.
+- `?tom=base` volta à soma sem teto. Sem triângulo nem leitura de textura a mais.
+
+Conferido por software (WebGL2), no Ultra com a Maquete: de dia contra o sol nos nove temas antes da mudança e em cinco depois, hora dourada em três, à noite e com o sol por trás nos Alpes. Falta a RTX 3060. Prancha: `lavoura-brilho.jpg` (antes à esquerda).
