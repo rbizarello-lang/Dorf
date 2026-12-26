@@ -226,10 +226,9 @@ const ruinOriental: Make = (P, c) => {
   for (const [x, y, z, r] of [[LX - 0.012, 0.086, LZ + 0.008, 0.011], [LX + 0.01, 0.089, LZ - 0.006, 0.008], [PX + 0.016, 0.009, Z + 0.012, 0.01], ] as const)
     add(P.oct(r * 1.15).scale(1.2, 0.45, 1).rotateY(x * 90).translate(x, y, z), MOSS);
   boulder(0.015, 0.094, 0.006, 0.02, tone(c.stone, 0.95), 2);
-  
-    for (const [x, z] of [[0.01, -0.01], [-0.085, 0.075]] as const) rock(0.024, 0.004, 0.018, x, 0, z, tone(c.stone, 1.15), 7 + x * 100, x * 9);
+  for (const [x, z] of [[0.01, -0.01], [-0.085, 0.075]] as const) rock(0.024, 0.004, 0.018, x, 0, z, tone(c.stone, 1.15), 7 + x * 100, x * 9);
   tuft(-0.096, 0.012, 0.022, '#7c9c4a');
-      return done();
+  return done();
 };
 
 // ---------------------------------------------------------------- Brasil: arco de pedra e muro de taipa

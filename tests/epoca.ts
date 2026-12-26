@@ -40,6 +40,10 @@ for (const theme of THEMES) {
     const sunk = piece === 'station' && theme.road === 'dike' ? 0.05 : low;
     ok(box.min.y > -sunk && (piece === 'coin' || box.min.y < 0.006), `${theme.id}: pé de ${choice.kit} em ${box.min.y.toFixed(4)}`);
   }
+  // À noite: a torre de fogo abre a sua poça de luz; o facho que gira é só do farol.
+  const tower = epoch.lighthouse;
+  if (tower) ok(!!lib.lamp(EPOCH_KEY.lighthouse + (tower.both ? EPOCH_ALT : '')), `${theme.id}: a torre ilumina o chão`);
+  ok(lib.beacon === (!tower || !!tower.both), `${theme.id}: facho só onde há farol`);
   if (theme.platform) {
     const g = lib.geo('station')!, tris = (g.index ? g.index.count : g.getAttribute('position').count) / 3;
     weights.push(`plataforma ${theme.id} ${tris}`);

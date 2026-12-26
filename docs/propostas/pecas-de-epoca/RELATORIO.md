@@ -29,9 +29,11 @@ Desenhos que não estavam na prancha que o Roger viu: a torre da Holanda (refeit
 
 ## Como funciona
 
-`Theme.epoch` e `Theme.platform` (`docs/MECANISMOS.md`). Só aparência: a peça nova fica no mesmo lugar da antiga, o sorteio do resto da peça não muda e os saves não são tocados. `?epoca=base` volta às de antes.
+`Theme.epoch` e `Theme.platform` (`docs/MECANISMOS.md`). Só aparência: a peça nova fica no mesmo lugar da antiga, o sorteio do resto da peça não muda e os saves não são tocados. `?epoca=base` volta às de antes (o nome da peça especial nos avisos continua o novo).
 
 Na Holanda a plataforma de hoje estava enterrada no dique: só o telhado saía da grama. A casa de pedágio fica na coroa do aterro, com muro de arrimo.
+
+À noite, as torres de fogo e de lanterna abrem uma poça de luz; o facho que gira ficou só no farol de verdade.
 
 ## Conferido
 
@@ -39,7 +41,7 @@ Na Holanda a plataforma de hoje estava enterrada no dique: só o telhado saía d
 - Custo na Alta, partida automática até o fim, com e sem `?epoca=base`: Egito 440 contra 424 mil triângulos (+3,8%), Provença 323 contra 314 mil (+3,0%), Holanda 266 contra 263 mil (+0,9%); no máximo um draw call a mais.
 - Pacote: de 2.846 para 2.955 KB (de 960 para 998 comprimido). O teto do smoke subiu para 3.000 e 1.015.
 - Não medido em placa de vídeo real. As justificativas históricas são de conhecimento geral, sem fonte específica consultada.
-- Pranchas, tiradas de partidas (menos a de poços, da galeria): [ruínas](pranchas/ruinas.jpg), [torres e faróis](pranchas/torres.jpg), [moinhos](pranchas/moinhos.jpg), [paradas e plataformas](pranchas/paradas.jpg), [poços, baús e moedas](pranchas/pocos-baus-moedas.jpg), [à noite](pranchas/noite.jpg).
+- Pranchas, tiradas de partidas (menos a de poços, da galeria): [ruínas](pranchas/ruinas.jpg), [torres e faróis](pranchas/torres.jpg), [moinhos](pranchas/moinhos.jpg), [paradas e plataformas](pranchas/paradas.jpg), [poços, baús e moedas](pranchas/pocos-baus-moedas.jpg), [as que entram ao lado das de hoje](pranchas/convivem.jpg), [à noite](pranchas/noite.jpg).
 
 ## Fica como estava
 

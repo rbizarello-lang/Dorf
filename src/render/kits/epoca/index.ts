@@ -18,5 +18,3 @@ export const EPOCH_KEY: Record<EpochPiece, string> = {
 export const EPOCH_ALT = ':epoca';
 /** Os que ficam no lugar do moinho de água sem usar a roda que o jogo põe no rio. */
 export const NO_WHEEL: ReadonlySet<EpochKit> = new Set<EpochKit>(['wipmolen', 'shaduf-duplo', 'naust']);
-/** As torres com fogo ou lanterna: abrem a poça de luz do farol, sem o facho. */
-export const TOWER_LIT: ReadonlySet<EpochKit> = new Set<EpochKit>(['torre-arenito', 'lanterna-edo', 'pira', 'torre-sinal', 'torre-bizantina']);

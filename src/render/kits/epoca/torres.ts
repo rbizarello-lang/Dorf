@@ -389,7 +389,8 @@ const naust: Kit = (P, c) => {
   add(lathe([[0.01, 0], [0.013, 0.014], [0.01, 0.028]], 9, X + W + 0.016, Z + D - 0.004), '#7a5434', { soft: 40 });
   add(new THREE.TorusGeometry(0.0124, 0.0012, 3, 9).rotateX(Q).translate(X + W + 0.016, 0.019, Z + D - 0.004), IRON);
   for (const [x, z, s] of [[X - W - 0.008, Z + 0.02, 1.2], [X - W - 0.004, Z - 0.05, 1], [RX + 0.006, -0.058, 0.9]] as const) add(P.jitter(P.ico(0.014 * s, 0), 0.002, 9).scale(1.1, 0.42, 1.4).translate(x, 0.003, z), SNOW, { soft: 80 });
-  return done();
+  // A porta e a proa (+z daqui) olham para o rio, que fica em +x no lugar do moinho.
+  return done().rotateY(Q);
 };
 
 // ---------------------------------------------------------------- Nova Inglaterra: moinho de tábuas vermelhas

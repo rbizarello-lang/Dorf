@@ -341,7 +341,6 @@ const moedaOriental: Kit = (P) => {
   return done();
 };
 
-/** Prata viking: argola aberta de três fios torcidos. */
 /** Inverno: argola de braço de prata, aberta, de dois fios torcidos com um filete de ouro e as pontas em botão. */
 const moedaInverno: Kit = (P) => {
   const { add, done } = bench(P), N = 20, R = 0.0255, A0 = 0.42;

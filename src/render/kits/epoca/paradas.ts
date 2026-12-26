@@ -88,7 +88,7 @@ function tol(P: Prims, c: OficioColors) {
     add(tube([[x, y, Z + 0.006], [x + 0.012, y + 0.0016, Z + 0.006]], r, r, 5, [false, false]), '#b23a2c');
   }
   add(slab(0.02, 0.018, 0.015, PX - 0.02, 0.024, Z + 0.006, 0.003), '#77716a');
-    add(post(0.0034, 0.033, 0.072, B, Z + 0.006, 5), c.wood);
+  add(post(0.0034, 0.033, 0.072, B, Z + 0.006, 5), c.wood);
   for (const s of [-1, 1]) add(bar([0.072, 0.036, Z + 0.006], [0.072 + s * 0.006, 0.047, Z + 0.006], 0.0016), c.wood);
   // A beira do canal: o cais de cantaria, a água e o poste de amarração com o cabo enrolado.
   add(box(0.062, 0.0012, 0.03, 0.082, B, -0.016), WATER);

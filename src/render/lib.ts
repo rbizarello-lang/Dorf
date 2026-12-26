@@ -44,7 +44,7 @@ import * as edo from './kits/edo';
 import { ianqueChimney, ianqueGables, ianqueRoof, ianqueTrim, isIanqueRoof, troncosTrim, type Chimney } from './kits/ianque';
 import { loft, sculpt, type V3 } from './kits/escultura';
 import { dairyHerd, epochPieces, figures, gardenStudy, ironRoads } from './boardClarity';
-import { EPOCH_ALT, EPOCH_KEY, TOWER_LIT, epochGeometry } from './kits/epoca';
+import { EPOCH_ALT, EPOCH_KEY, epochGeometry } from './kits/epoca';
 import { platformGeometry } from './kits/epoca/plataforma';
 import { dairyCow } from './kits/dairyCow';
 import { beastFigure, hasFigure } from './kits/bichos';
@@ -3769,15 +3769,20 @@ const LAMPS: Record<string, readonly [number, number]> = {
   fire: [0.55, 0.12],
   'special:lighthouse': [0.5, 0.2],
 };
-/** A torre com fogo (`Theme.epoch.lighthouse`): a poça do farol, mais quente e menor. */
-const TOWER_LAMP = [0.45, 0.17] as const, TOWER_KEY = EPOCH_KEY.lighthouse + EPOCH_ALT;
+/** A torre de época (`Theme.epoch.lighthouse`), com fogo ou lanterna: a poça do farol, mais fraca e menor, e sem o facho. */
+const TOWER_LAMP = [0.45, 0.17] as const;
 
 /** Faixa de altura em que um kit barra as pernas de quem passa (`Lib.foot`). */
 const FOOT_LOW = 0.012, FOOT_HIGH = 0.06, HEAD = 0.075;
 
 export class Lib {
   private readonly groundFlat = makeGroundMaterial();
-  private towerLit = false;
+  /** Lote da torre de época: o do farol, quando ela o substitui, ou o dela, quando os dois convivem. */
+  private towerKey = '';
+  /** O `special:lighthouse` deste tema é farol de verdade, com o facho que gira? */
+  get beacon() {
+    return this.towerKey !== EPOCH_KEY.lighthouse;
+  }
   private groundField: ReturnType<typeof makeGroundMaterial> | null = null;
   /** Terra contínua: o chão lê o campo de terreno do mundo (material à parte, compilado só quando o fluido liga; os outros modos ficam com o chão de sempre). */
   land = false;
@@ -4171,7 +4176,7 @@ export class Lib {
     const epoch = epochPieces ? theme.epoch : undefined, epochColors = oficioColors(theme, theme.houses[0].walls[0], theme.houses[0].roofs[0]);
     for (const [k, g] of Object.entries(siteGeometries(theme, epoch?.treasure && epochGeometry(PRIMS, epoch.treasure.kit, epochColors)))) set(k, g);
     // Peças de época (`Theme.epoch`): a que toma o lugar da de hoje fica com o lote dela; a que convive e a parada de estrada têm lote próprio.
-    this.towerLit = !!epoch?.lighthouse && TOWER_LIT.has(epoch.lighthouse.kit);
+    this.towerKey = epoch?.lighthouse ? EPOCH_KEY.lighthouse + (epoch.lighthouse.both ? EPOCH_ALT : '') : '';
     for (const [piece, choice] of Object.entries(epoch ?? {}) as [EpochPiece, EpochChoice][]) {
       if (piece === 'treasure') continue;
       const key = choice.both || piece === 'station' ? EPOCH_KEY[piece] + EPOCH_ALT : EPOCH_KEY[piece];
@@ -4286,7 +4291,7 @@ export class Lib {
 
   /** O kit é uma luz no chão por si (`LAMPS`)? Devolve [força, raio] da poça dele, ou undefined. */
   lamp(key: string): readonly [number, number] | undefined {
-    if (key === TOWER_KEY) return this.towerLit ? TOWER_LAMP : undefined;
+    if (key === this.towerKey) return TOWER_LAMP;
     return Object.hasOwn(LAMPS, key) ? LAMPS[key] : undefined;
   }
 
