@@ -1058,6 +1058,7 @@ function undo() {
   const before = bestAtStart, beforeSeed = bestSeedAtStart;
   if (!newGame(game.seed, keep, undefined, undone + 1, game.specials, sessionId, true)) return;
   guideUndone(moves.length);
+  for (const key of tutorial.recheckMarks()) milestones.forget(key);
   rig.goal.copy(cam.goal);
   rig.target.copy(cam.goal);
   rig.dist = rig.goalDist = cam.dist;
@@ -1230,7 +1231,7 @@ function place(q: number, r: number) {
   hud.confirm.hidden = true;
   announce(res, fairConnected);
   // Na virada com cartas, o diálogo delas já conta o que mudou.
-  for (const m of milestones.next(milestoneState())) if (!m.key.startsWith('nivel:') || !game.rules.blessings) tutorial.mark(m.key, m.title, m.html);
+  for (const m of milestones.next(milestoneState())) if (!m.key.startsWith('nivel:') || !game.rules.blessings) tutorial.mark(m.key, () => milestones.card(m.key, milestoneState()));
   if (!special) {
     for (const k of progress.unlockLive(game.board, sessionId)) unlockedToast(k);
     const wonder = game.board.wonder;

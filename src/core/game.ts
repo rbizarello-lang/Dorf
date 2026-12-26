@@ -239,7 +239,7 @@ export class Game {
    * O mesmo `rankMoves`, em fatias (O9): com 300 peças a conta leva de 30 ms (Clássico) a 130 ms (Terra) num computador e
    * várias vezes isso num celular, e de uma vez trava o quadro. `step(cells)` confere até `cells` casas da fronteira e
    * devolve `true` quando acabou; aí `moves` tem a resposta, igual à de `rankMoves`. A fronteira é copiada ao pedir:
-   * se a partida mudar no meio (jogada, giro, desfazer), quem chama joga o pedido fora.
+   * se a partida mudar no meio (jogada, desfazer), quem chama joga o pedido fora.
    */
   rankMovesJob(n: number): { step(cells: number): boolean; moves: (Move & { points: number; tiles: number })[] } {
     const def = this.current;

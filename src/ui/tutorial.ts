@@ -59,9 +59,11 @@ const MARK_KEEP = 8;
 /** Um cartão de marco: usa a fila e o ritmo das dicas, mas não entra nas vistas (cada partida tem os seus). */
 type MarkId = `marco:${string}`;
 const isMark = (id: TipId | MarkId): id is MarkId => id.startsWith('marco:');
+/** O texto do marco na hora de mostrar, ou null se a partida não está mais nele. */
+type MarkText = () => { title: string; html: string } | null;
 
 /** `sticky`: a dica fica até a próxima jogada (ou o "Entendi"), sem sumir sozinha. */
-interface Tip { id: TipId | MarkId; title: string; html: string; sticky: boolean; prio: number; anchor: TipAnchor | null; at: number; resume: boolean }
+interface Tip { id: TipId | MarkId; title: string; html: string; sticky: boolean; prio: number; anchor: TipAnchor | null; at: number; resume: boolean; live?: MarkText }
 
 interface TipStore {
   get(k: string): string | null;
@@ -132,10 +134,18 @@ export class Tutorial {
     this.queue.push({ id, title, html, sticky, prio: meta.prio, anchor: meta.anchor ?? null, at: this.moves, resume: false });
   }
 
-  /** Pede um cartão de marco (peças encaixadas, nível da vila): a mesma fila e o mesmo lugar das dicas. */
-  mark(key: string, title: string, html: string) {
-    if (!this.enabled) return;
-    this.queue.push({ id: `marco:${key}`, title, html, sticky: false, prio: 2, anchor: key.startsWith('nivel:') ? 'era' : null, at: this.moves, resume: false });
+  /** Pede um cartão de marco (peças encaixadas, nível da vila): a mesma fila e o mesmo lugar das dicas. O texto sai na hora de mostrar, com os números de então. */
+  mark(key: string, live: MarkText) {
+    if (!this.enabled || this.queue.some((t) => t.id === `marco:${key}`)) return;
+    this.queue.push({ id: `marco:${key}`, title: '', html: '', live, sticky: false, prio: 2, anchor: key.startsWith('nivel:') ? 'era' : null, at: this.moves, resume: false });
+  }
+
+  /** A jogada foi desfeita: tira os marcos em que a partida não está mais e devolve as chaves dos que nem chegaram a aparecer. */
+  recheckMarks(): string[] {
+    const gone = this.queue.filter((t) => t.live && !t.live());
+    this.queue = this.queue.filter((t) => !gone.includes(t));
+    if (this.shown?.live && !this.shown.live()) this.close();
+    return gone.filter((t) => !t.resume).map((t) => t.id.slice('marco:'.length));
   }
 
   /** Uma peça foi colocada: conta para o ritmo, e a dica que esperava por isso sai. */
@@ -167,6 +177,8 @@ export class Tutorial {
     if (!t) return;
     if (!t.resume && this.moves - this.lastAt < (t.prio >= 3 ? TIP_GAP_URGENT : TIP_GAP)) return;
     this.queue.splice(this.queue.indexOf(t), 1);
+    const text = t.live ? t.live() : t;
+    if (!text) return;
     this.shown = t;
     if (!t.resume) {
       this.lastAt = this.moves;
@@ -176,8 +188,8 @@ export class Tutorial {
       this.seen.add(t.id);
       this.store.set('tips', [...this.seen].join(','));
     }
-    this.el.querySelector('b')!.textContent = t.title;
-    this.el.querySelector('p')!.innerHTML = t.html;
+    this.el.querySelector('b')!.textContent = text.title;
+    this.el.querySelector('p')!.innerHTML = text.html;
     this.el.hidden = false;
     this.onShow?.(t.anchor);
     clearTimeout(this.timer);

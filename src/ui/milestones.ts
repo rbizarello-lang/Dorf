@@ -24,7 +24,7 @@ export interface MilestoneState {
   eraName(i: number): string;
   /** O maior grupo de cada terreno (`Board.largestGroups`). */
   groups: readonly number[];
-  /** Interações somadas pelas construções (`Board.production`). */
+  /** A produção das construções (`Board.production`): cada interação soma 1, e a carta de construção soma mais. */
   production: number;
 }
 
@@ -62,11 +62,11 @@ function reached(s: MilestoneState): Milestone[] {
   for (const n of [...PIECES].reverse()) if (s.placed >= n) out.push(pieces(n));
   const every = stackGrows(R) ? R.synergyTilesEvery : 0;
   if (every > 0 && s.production >= every)
-    out.push({ key: 'producao', title: 'As construções produzem', html: `Suas construções chegaram a ${every} interações e puseram 1 peça na pilha. A cada ${every}, vem outra.` });
+    out.push({ key: 'producao', title: 'As construções produzem', html: `A produção das suas construções chegou a ${every} e pôs 1 peça na pilha. Cada interação soma à produção, e a cada ${every} vem outra peça.` });
   const land = [T.Grass, T.Forest, T.Field, T.Village].reduce((a, b) => ((s.groups[b] ?? 0) > (s.groups[a] ?? 0) ? b : a));
   for (const n of [...PATCH].reverse())
     if ((s.groups[land] ?? 0) >= n)
-      out.push({ key: `mancha:${n}`, title: `${s.theme.terrainNames[land]}: ${n} peças ligadas`, html: `É o maior grupo da sua ilha.${hasQuests(R) ? ' O tamanho do grupo é o que as missões de terreno contam: antes de fechá-lo, veja se uma delas pede mais.' : ' Emendar o mesmo terreno rende em cada borda e deixa a paisagem contínua.'}` });
+      out.push({ key: `mancha:${n}`, title: `${s.theme.terrainNames[land]}: ${n} peças ligadas`, html: `É a maior mancha da ilha, sem contar rios e estradas.${hasQuests(R) ? ' O tamanho do grupo é o que as missões de terreno contam: antes de fechá-lo, veja se uma delas pede mais.' : ' Emendar o mesmo terreno rende em cada borda e deixa a paisagem contínua.'}` });
   return out;
 
   function pieces(n: number): Milestone {
@@ -81,6 +81,16 @@ export class Milestones {
   open(s: MilestoneState, keep = false) {
     if (!keep) this.seen.clear();
     for (const m of reached(s)) this.seen.add(m.key);
+  }
+
+  /** O marco com os números de agora, ou null se a partida não está mais nele (a jogada foi desfeita): o cartão espera a vez na fila. */
+  card(key: string, s: MilestoneState): Milestone | null {
+    return reached(s).find((m) => m.key === key) ?? null;
+  }
+
+  /** O cartão saiu da fila sem aparecer: se a partida chegar lá de novo, ele é anunciado. */
+  forget(key: string) {
+    this.seen.delete(key);
   }
 
   /** Os marcos novos desde a última conta. De cada escada (peças, grupo) sai só o maior. */

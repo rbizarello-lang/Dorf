@@ -2,12 +2,14 @@
 // (`milestones.ts`) e as culturas diferentes que valem o mesmo (`cropNames.ts`, com o núcleo conferido por jogadas de verdade).
 import assert from 'node:assert/strict';
 import { Board, DEFAULT_RULES } from '../src/core/board';
+import { Game } from '../src/core/game';
 import { MODES } from '../src/core/modes';
 import { T, type TileDef } from '../src/core/tiles';
 import { tileCrop } from '../src/render/tileBuilder';
 import { THEMES } from '../src/themes/themes';
 import { cropName } from '../src/ui/cropNames';
 import { HintStock, cleanHintLog, hintLabel, hintSource, hintsEarned } from '../src/ui/hintStock';
+import { hintJobs, type HintJobsHost } from '../src/ui/hintJobs';
 import { Milestones, levelText, type MilestoneState } from '../src/ui/milestones';
 import { gameRules } from '../src/ui/save';
 import { DEFAULT_VOYAGE } from '../src/ui/voyage';
@@ -72,6 +74,11 @@ const classic = rulesOf('classico'), quick = rulesOf('rapida'), voyage = rulesOf
   const resumed = new Milestones();
   resumed.open({ ...base, placed: 230, era: 3, score: 9000 });
   assert.deepEqual(resumed.next({ ...base, placed: 299, era: 3, score: 9000 }), [], 'partida retomada não anuncia o que já passou');
+  // O cartão que espera na fila é escrito na hora: números de agora, ou nada se a jogada foi desfeita.
+  assert(m.card('pecas:25', { ...base, placed: 27, score: 700, era: 1 })!.html.includes('800 pontos'));
+  assert.equal(m.card('nivel:1', { ...base, placed: 24, score: 400 }), null);
+  m.forget('nivel:1');
+  assert.deepEqual(m.next({ ...base, placed: 25, score: 620, era: 1 }).map((x) => x.key), ['nivel:1'], 'o que não chegou a aparecer é anunciado de novo');
   const top = resumed.next({ ...base, placed: 300, era: 3, score: 9000 });
   assert.deepEqual(top.map((x) => x.key), ['pecas:300']);
   assert(top[0].html.includes('último nível'));
@@ -83,6 +90,54 @@ const classic = rulesOf('classico'), quick = rulesOf('rapida'), voyage = rulesOf
     const z = new Milestones().next({ ...base, rules, placed: 25, score: 620, era: 1, production: 40 });
     assert(!z.some((x) => x.key === 'producao' || /traz \+/.test(x.html)), 'pilha que não cresce: peça prometida');
   }
+}
+
+// --- o botão: gasta quando as sugestões aparecem, uma vez por peça, e sem ajudas avisa em vez de calcular
+{
+  let pressed = '';
+  (globalThis as unknown as { document: unknown }).document = { getElementById: () => ({ setAttribute: (_: string, v: string) => void (pressed = v) }) };
+  const game = new Game(5, classic);
+  const stock = new HintStock({ get: () => null, set: () => {} });
+  stock.open('a');
+  const moves: number[][] = [], toasts: string[] = [];
+  let spent = 0;
+  const jobs = hintJobs({
+    hud: { modalOpen: false, toast: (t: string) => void toasts.push(t) }, store: { set() {} }, special: false, capture: { stage: 'play' },
+    game, moves, mode: MODES.find((x) => x.id === 'classico')!, hinted: false, markHinted() {}, stock,
+    onSpent: () => void spent++, isOver: () => false, revealCells() {},
+  } as unknown as HintJobsHost);
+  const ask = () => {
+    jobs.toggleHints();
+    for (let i = 0; i < 500 && pressed === 'true' && !jobs.shownHints(); i++) jobs.stepHints();
+  };
+  const place = () => {
+    const b = game.bestMove()!;
+    game.rot = b.rot;
+    assert(game.place(b.q, b.r));
+    moves.push([b.q, b.r, b.rot]);
+    jobs.clearStaleHints();
+  };
+  ask();
+  assert(jobs.shownHints()!.length > 0 && spent === 1);
+  game.rot = (game.rot + 1) % 6;
+  jobs.clearStaleHints();
+  assert(jobs.shownHints(), 'girar não apaga as sugestões');
+  ask();
+  assert(!jobs.shownHints(), 'o segundo clique guarda');
+  ask();
+  assert(jobs.shownHints() && spent === 1, 'a mesma peça não paga de novo');
+  for (let i = 0; i < 2; i++) {
+    place();
+    assert(!jobs.shownHints(), 'a jogada apaga as sugestões');
+    ask();
+  }
+  assert.equal(spent, 3);
+  place();
+  const left = stock.left(hintsEarned(game.rules, game.board));
+  if (left === 0) {
+    ask();
+    assert(!jobs.shownHints() && spent === 3 && toasts.length === 1 && toasts[0].startsWith('Sem ajudas agora.'), 'sem ajudas o botão só avisa');
+  } else assert.fail('a semente 5 ganhou ajuda nas três primeiras jogadas: troque a semente');
 }
 
 // --- culturas: toda uma tem nome, e a espécie não muda ponto, grupo nem encaixe
