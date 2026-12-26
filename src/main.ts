@@ -1555,6 +1555,10 @@ hud.modal.addEventListener('click', (e) => {
     capture.showExportDialog('film');
     return;
   }
+  if (act === 'export-video') {
+    capture.submitExport();
+    return;
+  }
   if (act === 'share') {
     void shareResult();
     return;
@@ -1578,7 +1582,7 @@ hud.modal.addEventListener('click', (e) => {
     world.rig.manual++;
     return;
   }
-  if (act === 'export') {
+  if (act === 'export-progress') {
     exportProgress();
     return;
   }
@@ -1635,8 +1639,6 @@ hud.modal.addEventListener('click', (e) => {
   } else if (act === 'theme') {
     hud.hideModal();
     openThemes();
-  } else if (act === 'export') {
-    capture.submitExport();
   }
 });
 
