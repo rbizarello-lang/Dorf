@@ -87,7 +87,7 @@ import { VertexBufferWatch } from './vbuf';
 import { Pool, poolKey } from './pool';
 import { plantsInView, ViewLots } from './viewLots';
 import { StableCSMShadowNode } from './stableCsm';
-import { CHUNK, Chunk, type GroundSlot, type WaterRange } from './chunk';
+import { CHUNK, Chunk, DRAW_ORDER, type GroundSlot, type WaterRange } from './chunk';
 
 export type { Quality };
 export { LUZ, WEATHER_SECONDS };
@@ -819,7 +819,7 @@ export class World {
     this.voidMesh = voidMesh;
     voidMesh.position.y = -TILE_T - 0.1; // um palmo abaixo do fundo das peças: elas pousam no entorno, não flutuam
     // Por último entre os opacos: o que a ilha e as serras já cobriram não paga o ruído e a sombra do entorno (os transparentes vêm depois).
-    voidMesh.renderOrder = 10;
+    voidMesh.renderOrder = DRAW_ORDER.around;
     voidMesh.receiveShadow = true;
     this.scene.add(voidMesh);
     this.scene.add(this.range.group);

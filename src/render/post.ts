@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, texture3D, cameraProjectionMatrixInverse, cameraWorldMatrix, convertToTexture, diffuseColor, dot, float, getViewPosition, hash, length, max, min, mix, mrt, normalView, output, packNormalToRGB, pass, perspectiveDepthToViewZ, renderOutput, rtt, roughness, sample, screenCoordinate, screenSize, screenUV, select, smoothstep, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity } from 'three/tsl';
+import { Fn, If, texture3D, cameraProjectionMatrixInverse, cameraWorldMatrix, convertToTexture, diffuseColor, dot, float, getViewPosition, hash, length, max, min, mix, mrt, normalView, output, packNormalToRGB, pass, perspectiveDepthToViewZ, renderOutput, rtt, roughness, sample, screenCoordinate, screenSize, screenUV, select, smoothstep, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity } from 'three/tsl';
 import { bilateralBlur } from 'three/addons/tsl/display/BilateralBlurNode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { denoise } from 'three/addons/tsl/display/DenoiseNode.js';
@@ -333,13 +333,6 @@ const tiltShift = (full: any, viewZ: any, taps = 16) => {
     const sharp = full.sample(screenUV);
     // Raio em fração da altura da tela, com o x corrigido pela proporção.
     const aspect = vec2(texel.x.div(texel.y), 1);
-    let acc: any = vec3(0); // eslint-disable-line @typescript-eslint/no-explicit-any
-    for (let i = 0; i < taps; i++) {
-      // Espiral de girassol: amostras bem espalhadas sem padrão de grade.
-      const a = i * 2.39996323;
-      const r = Math.sqrt((i + 0.5) / taps);
-      acc = acc.add(half.sample(screenUV.add(vec2(Math.cos(a) * r, Math.sin(a) * r).mul(aspect).mul(radius))).rgb);
-    }
     // A mistura vai pelo tamanho do borrão em pixels, não pela máscara: o borrão lê a cópia em MEIA resolução, e com a regra de
     // antes (`smoothstep(0, 0.1, m)`, `?nitidez=base`) a imagem já trocava pela meia resolução onde o raio mal passava de um
     // pixel. No zoom de jogo isso amolecia o alto e o pé da tela inteiros (58% da altura), sem desfoque que se visse; no foco
@@ -349,8 +342,21 @@ const tiltShift = (full: any, viewZ: any, taps = 16) => {
     // macro da Maquete fica como era.
     const rows = float(1).div(texel.y);
     const px = radius.mul(select(P.blurRows.greaterThan(0).and(P.macro.lessThan(0.5)), min(rows, P.blurRows), rows));
-    const blend = select(P.blurPx.greaterThan(0), smoothstep(P.blurPx, P.blurPx.mul(3), px), smoothstep(0, 0.1, m));
-    return vec4(mix(sharp.rgb, acc.div(taps), blend), sharp.a);
+    const blend = select(P.blurPx.greaterThan(0), smoothstep(P.blurPx, P.blurPx.mul(3), px), smoothstep(0, 0.1, m)).toVar();
+    // Na faixa nítida, que é boa parte da tela, as amostras do borrão não acontecem. O nível vai explícito: o ramo muda de pixel para
+    // pixel (a cópia não tem mipmaps, então é a mesma leitura).
+    const rgb = vec3(sharp.rgb).toVar(), reach = aspect.mul(radius).toVar();
+    If(blend.greaterThan(0), () => {
+      let acc: any = vec3(0); // eslint-disable-line @typescript-eslint/no-explicit-any
+      for (let i = 0; i < taps; i++) {
+        // Espiral de girassol: amostras bem espalhadas sem padrão de grade.
+        const a = i * 2.39996323;
+        const r = Math.sqrt((i + 0.5) / taps);
+        acc = acc.add(half.sample(screenUV.add(vec2(Math.cos(a) * r, Math.sin(a) * r).mul(reach))).level(float(0)).rgb);
+      }
+      rgb.assign(mix(rgb, acc.div(taps), blend));
+    });
+    return vec4(rgb, sharp.a);
   })();
   return { out, full, half };
 };

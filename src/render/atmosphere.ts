@@ -67,7 +67,11 @@ export const fogNode = Fn(() => {
   // Manchas da névoa rasteira, que andam devagar com o vento. Somado à coordenada lida, o caminho as levava contra o vento;
   // com `U.oneWind` ele é subtraído e elas andam a favor, à mesma velocidade (`WIND_SPEED.mist`, 0,108 unidade por segundo).
   const drift = U.windDrift.mul(0.012).mul(U.oneWind.mul(-2).add(1));
-  const patch = texture(noiseTex, positionWorld.xz.div(9).add(drift).add(vec2(0.37, 0.11))).a;
+  // Sem névoa rasteira nem frente (o dia limpo) a leitura não acontece: ela rodava em todo pixel da tela.
+  const patch = float(0).toVar();
+  If(max(A.mist, FRONT.on).greaterThan(0), () => {
+    patch.assign(texture(noiseTex, positionWorld.xz.div(9).add(drift).add(vec2(0.37, 0.11))).a);
+  });
   // Em bancos: só as manchas mais densas do ruído, sem o véu de fundo, e rala acima do pé das peças (a ilha fica limpa).
   const banks = mix(smoothstep(0.35, 0.72, patch).mul(1.6).add(0.15), smoothstep(0.55, 0.82, patch).mul(1.6).add(0.02), A.mistBanks);
   const land = mix(float(1), float(MIST_LAND), smoothstep(-0.1, -0.01, positionWorld.y).mul(A.mistBanks));

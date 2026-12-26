@@ -183,6 +183,7 @@ class SpriteLayer {
     }
     this.list = out;
     this.geo.instanceCount = i;
+    if (!i) return; // sem partícula à vista não há o que enviar
     pos.needsUpdate = col.needsUpdate = sd.needsUpdate = vel.needsUpdate = true;
   }
 
