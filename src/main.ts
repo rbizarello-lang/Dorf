@@ -146,6 +146,7 @@ if (params.get('ui') !== 'base') setRetalho(true);
 // e as flores sob a neve no inverno), para capturas antes e depois com o mesmo build.
 if (params.get('tulipas') === 'base') {
   U.tulipCarpet.value = 0;
+  U.tulipMatte.value = 0;
   // Também na volta do `?tom=base`, que as duas chaves podem vir juntas.
   for (const th of THEMES) for (const look of [th.seasonLook, th.tomBefore?.seasonLook].flatMap((s) => Object.values(s ?? {}))) if (look) delete look.fieldRest;
 }
@@ -288,7 +289,10 @@ INK_SOFT.on = params.get('tinta') !== 'base';
 // `?bichos=base` (ou `#bichos=base`): as cores de antes dos bichos, marcos e soltos (`Theme.coresBefore`). Vem antes de `paleta`.
 if (params.get('bichos') === 'base') restoreColors(THEMES);
 // `?tom=base` (ou `#tom=base`): a cor, a luz e o material de antes do acerto de tom (`Theme.tomBefore`). Vem antes de `neve` e `paleta`.
-if (params.get('tom') === 'base') restoreTones(THEMES);
+if (params.get('tom') === 'base') {
+  restoreTones(THEMES);
+  U.tulipMatte.value = 0;
+}
 // `?neve=base` (ou `#neve=base`): a luz, os telhados e o chão de vila de antes do Inverno (`Theme.neveBefore`). Vem antes de `paleta`,
 // que também troca os telhados dele.
 if (params.get('neve') === 'base') restoreSnow(THEMES);

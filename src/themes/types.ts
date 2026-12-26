@@ -50,7 +50,8 @@ export interface SeasonLook {
   ground?: { color: string; amount: number };
   /**
    * O campo em faixas (`Theme.tulipFields`) repousa nesta estação: os canteiros ficam cobertos (a cor é a da cobertura, a palha
-   * dos campos de bulbos no inverno), sem flor, e a neve fica nos corredores. Só aparência.
+   * dos campos de bulbos no inverno), sem flor, e a neve fica nos corredores. Só aparência. O tema que tem este campo ganha também o
+   * material das pétalas foscas nas faixas (`cropRest`).
    */
   fieldRest?: string;
   /** Neve soprada em manchas sobre a cobertura do campo em repouso (0 a 1; padrão 0). */
