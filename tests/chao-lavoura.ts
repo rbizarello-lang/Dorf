@@ -1,6 +1,7 @@
 // Chão contínuo da lavoura (`CHAO_CAMPO`, leva 23 do estudo visual), com `buildTile` em Node, a peça com e sem a chave. Onde a célula
 // é simples: nenhum triângulo do miolo dela sobra na malha, as plantas são as mesmas (lugar, giro, tamanho e cor) e só descem ao chão do setor.
 // Onde ela é desenho (arrozal, lago de gelo) e onde não há lavoura: a peça sai idêntica.
+import type { HillProfile } from '../src/core/hills';
 import { mulberry32 } from '../src/core/rng';
 import { T } from '../src/core/tiles';
 import { ICE_SPLAT } from '../src/render/groundMesh';
@@ -16,7 +17,9 @@ const ok = (c: boolean, msg: string) => {
 };
 
 const SEEDS = 25;
-const OPTS = { detail: 1, houses: [] };
+const HILL: HillProfile = { stage: 2, landform: 'Encosta', shoulders: [0.49, 0.46, 0.3, 0.17, 0.22, 0.24], rims: [0.31, 0, 0, 0, 0, 0] };
+/** Uma peça em cada três sai na encosta, como na partida. */
+const optsFor = (seed: number) => ({ detail: 1, houses: [], hill: seed % 3 ? undefined : HILL });
 const layouts: T[][] = [
   [T.Field, T.Field, T.Field, T.Field, T.Field, T.Field],
   [T.Field, T.Field, T.Field, T.Grass, T.Grass, T.Forest],
@@ -56,9 +59,9 @@ for (const theme of THEMES) {
   for (const edges of layouts)
     for (let seed = 1; seed <= SEEDS; seed++) {
       CHAO_CAMPO.continuo = false;
-      const a = buildTile(edges, seed, theme, OPTS);
+      const a = buildTile(edges, seed, theme, optsFor(seed));
       CHAO_CAMPO.continuo = true;
-      const b = buildTile(edges, seed, theme, OPTS);
+      const b = buildTile(edges, seed, theme, optsFor(seed));
       const at = `${theme.id} (${edges}, ${seed})`, was = cells(a), now = cells(b);
       before += a.pos.length / 9;
       after += b.pos.length / 9;
@@ -77,7 +80,8 @@ for (const theme of THEMES) {
         if (!d.key.startsWith('crop') || pick() > 0.15) continue;
         plants++;
         const gap = d.y - topAt(b.pos, d.x, d.z);
-        ok(Math.abs(gap) < 0.004, `${at}: ${d.key} a ${gap.toFixed(4)} do chão`);
+        // Na encosta a planta segue a curva e o chão, os triângulos: a barriga entre dois vértices cobre até 1 centésimo do pé dela.
+        ok(gap > (seed % 3 ? -0.004 : -0.01) && gap < 0.004, `${at}: ${d.key} a ${gap.toFixed(4)} do chão`);
       }
     }
   if (after < before) lost++;
