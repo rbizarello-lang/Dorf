@@ -109,6 +109,7 @@ export interface DebugWindow {
   __folk?: (i?: number, zoom?: number, kind?: string) => boolean;
   __fishing?: (i?: number, pier?: boolean, zoom?: number) => boolean;
   __deco?: (prefix: string, i?: number, zoom?: number) => string | null;
+  __jardim?: (i?: number, zoom?: number, giro?: number, tilt?: number) => { x: number; z: number } | null;
   __fauna?: (i?: number, zoom?: number) => string | null;
   __pasto?: (i?: number, zoom?: number) => { x: number; z: number; n: number } | null;
   __spur?: () => boolean;
@@ -915,6 +916,17 @@ export function installDebugHooks(ctx: DebugCtx) {
     world.rig.target.set(f.x, 0, f.z);
     if (zoom) world.rig.dist = world.rig.goalDist = zoom;
     return f.key;
+  };
+  // Centraliza de frente na i-ésima casa com jardim; `giro` (radianos) olha de lado e `tilt` inclina a câmera.
+  dbg.__jardim = (i = 0, zoom, giro = 0.5, tilt) => {
+    const f = world.decoPos('jardim', i);
+    if (!f) return null;
+    world.rig.goal.set(f.x, 0, f.z);
+    world.rig.target.set(f.x, 0, f.z);
+    world.rig.yaw = world.rig.goalYaw = Math.atan2(f.fx ?? 0, f.fz ?? 1) + giro;
+    if (zoom) world.rig.dist = world.rig.goalDist = zoom;
+    if (tilt !== undefined) world.rig.tilt = world.rig.goalTilt = tilt;
+    return { x: f.x, z: f.z };
   };
   // Centraliza no i-ésimo bicho da fauna do tema à vista e devolve o kit dele (capturas da fauna).
   dbg.__fauna = (i = 0, zoom) => {

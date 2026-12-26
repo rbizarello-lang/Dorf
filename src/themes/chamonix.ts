@@ -114,6 +114,7 @@ export const chamonix: Theme = {
     eras: ['Povoado', 'Vila do vale', 'Estação alpina', 'Chamonix'],
   },
   // A igreja de torre de bulbo, em escala: passa de duas vezes a cumeeira de um chalé.
+  jardim: 'alpes',
   landmark: 'bulbo',
   cornerHomes: 2,
   // O campanário românico de pedra do lado italiano (Aosta, Ticino) divide as vilas com a torre de bulbo.

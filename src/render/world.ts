@@ -3806,7 +3806,7 @@ export class World {
   }
 
   /** Posição da i-ésima instância dos kits cuja chave começa com `prefix` (`gate`, `egg:`, `fauna:`...), ou null (capturas). */
-  decoPos(prefix: string, i: number): { x: number; z: number; key: string } | null {
+  decoPos(prefix: string, i: number): { x: number; z: number; key: string; fx?: number; fz?: number } | null {
     let n = 0;
     // Os enfeites parados moram nas camadas por região, não em lotes.
     for (const layer of this.propLayers.values()) {
@@ -3819,7 +3819,7 @@ export class World {
       if (!key.startsWith(prefix)) continue;
       if (i - n < p.count) {
         const e = p.mesh.instanceMatrix.array as Float32Array;
-        return { x: e[(i - n) * 16 + 12], z: e[(i - n) * 16 + 14], key };
+        return { x: e[(i - n) * 16 + 12], z: e[(i - n) * 16 + 14], key, fx: e[(i - n) * 16 + 8], fz: e[(i - n) * 16 + 10] };
       }
       n += p.count;
     }

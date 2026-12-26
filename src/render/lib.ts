@@ -46,6 +46,7 @@ import { ianqueChimney, ianqueGables, ianqueRoof, ianqueTrim, isIanqueRoof, tron
 import { loft, sculpt, type V3 } from './kits/escultura';
 import { dairyHerd, epochPieces, figures, gardenStudy, ironRoads } from './boardClarity';
 import { EPOCH_ALT, EPOCH_KEY, epochGeometry } from './kits/epoca';
+import { jardimGeometry, JARDIM_KEY } from './kits/jardins';
 import { platformGeometry } from './kits/epoca/plataforma';
 import { dairyCow } from './kits/dairyCow';
 import { beastFigure, hasFigure } from './kits/bichos';
@@ -4210,6 +4211,13 @@ export class Lib {
       this.farGeos.delete(key);
       if (piece !== 'coin') this.softKeys.add(key);
       if (choice.base) set(EPOCH_KEY[piece], epochGeometry(PRIMS, choice.base, epochColors));
+    }
+    // Casa especial com jardim (`Theme.jardim`), com a versão leve do zoom aberto.
+    this.farGeos.delete(JARDIM_KEY);
+    if (theme.jardim) {
+      set(JARDIM_KEY, jardimGeometry(PRIMS, theme.jardim));
+      this.farGeos.set(JARDIM_KEY, jardimGeometry(PRIMS, theme.jardim, true));
+      this.softKeys.add(JARDIM_KEY);
     }
     for (const [k, g] of Object.entries(workedGeometries(theme))) set(k, g);
     for (const [k, g] of Object.entries(fishingGeometries(theme))) set(k, g);

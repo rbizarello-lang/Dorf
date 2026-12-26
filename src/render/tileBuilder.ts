@@ -2,10 +2,12 @@ import { flagField } from './kits/bandeiras';
 import { CHIM } from './chimneys';
 import { dairyHerd, epochPieces, figures, gardenStudy, lakeStudy } from './boardClarity';
 import { EPOCH_ALT, EPOCH_KEY, NO_WHEEL } from './kits/epoca';
+import { JARDIM_KEY, jardimEscala, jardimRaio, JARDINS, jardinsLigados } from './kits/jardins';
 import { RAIL_GAUGE } from './kits/veiculos';
 import { spaceHerd, penHerd } from './kits/dairyCow';
 import * as THREE from 'three/webgpu';
 import { corner as corner0, edgeMid as edgeMid0, INR } from '../core/hex';
+import { gardenTile } from '../core/gardens';
 import { hillFlat, hillHeight, hillRiser, STEP_SEAM, stepStrength, type HillProfile, type StepSeams } from '../core/hills';
 import { onPaddyBank, PADDY_SHAPE } from './villageTerraces';
 import { TIER_MAX } from '../core/settled';
@@ -306,6 +308,8 @@ export interface Deco {
   support?: readonly [number, number];
   /** Encaixe fluido: o item anda com o ponto (x, z) do chão em vez do próprio (o marco da cordada fica no ombro da serra deslocada). */
   anchor?: readonly [number, number];
+  /** Faz parte do jardim da casa especial: fica na cota dele e, na Terra contínua, anda inteiro com o meio da peça. */
+  garden?: boolean;
   /** Planta numa prateleira da serra: a cota dela é a da rocha, não a do sopé. */
   perch?: boolean;
 }
@@ -330,6 +334,8 @@ export interface TileBuild {
   hill?: HillSurface;
   /** Setores de lavoura em patamares (`Theme.paddyFields.steps`), por borda de origem. */
   stepped?: boolean[];
+  /** Onde começa, em `water`, o lago do jardim da casa especial (o que vem antes é rio e arrozal). */
+  pond?: number;
   /** Floração holandesa, de 0 (broto) a 3 (canteiro maduro). */
   tulipStage?: number;
   /** Rumo local através das fileiras da lavoura (`Theme.fieldRows`): vai no alfa da cor do chão (`packGround`). */
@@ -1695,6 +1701,13 @@ class PaddyBuf {
   }
 }
 
+/** O chão (`lift`) é o mesmo no disco de raio `r`, a menos de uma fresta que a beira do jardim esconde? */
+const level = (lift: (x: number, z: number) => number, r: number) => {
+  const y = lift(0, 0);
+  for (let k = 0; k < 12; k++) for (const f of [0.5, 1]) if (Math.abs(lift(Math.cos(k * 0.5236) * r * f, Math.sin(k * 0.5236) * r * f) - y) > 0.006) return false;
+  return true;
+};
+
 /** Mantém (x, z) a no máximo `lim` do centro do hexágono em cada uma das 6 bordas. */
 function clampTile(x: number, z: number, lim: number): V2 {
   for (let e = 0; e < 6; e++) {
@@ -2183,7 +2196,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const inWater = (x: number, z: number) => !!field && field.e(x, z) < BANK_W;
   const wb = wField ? new WaterBuf(wField, inWater) : null;
   // Lâmina d'água dos patamares alagados (Theme.terraces.flooded): vai para o mesmo mesh da água dos rios.
-  const pad = theme.terraces?.flooded || theme.crops.some((c) => c.glaze) ? new PaddyBuf() : null;
+  const pad = theme.terraces?.flooded || theme.crops.some((c) => c.glaze) || theme.jardim ? new PaddyBuf() : null;
 
   // --- Topo: 6 setores subdivididos, com cores misturadas nas divisas. Peças com rio
   // usam uma malha mais fina para o leito e as margens inclinadas.
@@ -2194,10 +2207,15 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const fineHill = hillOn && (!!opts.hill!.corners || opts.hill!.stage > 0 || opts.hill!.rims.some((v) => v > 0) || Math.max(...opts.hill!.shoulders) > 0.3);
   const N = hasWater || hasRamp || (hillOn && road.paths.length) ? 12 : fineHill ? 6 : hillOn ? 4 : terr ? 8 : 4;
   /** O meio da peça fica plano onde há objeto no centro (Centro da vila, canteiro da maravilha, peça especial, marco de era). */
-  const flatCore = !!(opts.center || opts.wonder || opts.special || opts.eraMark || opts.site || opts.spring);
+  const busy = !!(opts.center || opts.wonder || opts.special || opts.eraMark || opts.site || opts.spring);
+  /** O jardim da casa especial (`Theme.jardim`): só em chão nivelado, porque o lago dele é um espelho só. */
+  const plot = theme.jardim && !busy && jardinsLigados() && gardenTile(edges, seed) ? JARDINS[theme.jardim] : null;
+  const gardenS = plot ? jardimEscala(plot) : 1, gardenR = plot ? jardimRaio(plot) : 0;
+  const garden = plot && level(liftAt, gardenR) ? plot : null;
+  const flatCore = busy || !!garden;
   // O Centro da vila em escala (`Theme.centerScale`) pede uma praça maior: o miolo plano da peça inicial cresce com ela.
   const centerK = theme.centerScale ?? 1;
-  const podiumIn = opts.center ? Math.max(0.43, Math.min(0.64, 0.3 * centerK + 0.03)) : 0.43, podiumOut = podiumIn + 0.22;
+  const podiumIn = opts.center ? Math.max(0.43, Math.min(0.64, 0.3 * centerK + 0.03)) : garden ? gardenR + 0.02 : 0.43, podiumOut = podiumIn + 0.22;
   // A praça do Centro cabe no miolo plano: fora dele o decalque pega a encosta, cada triângulo do leque sobe um tanto diferente
   // e a diferença aparece como riscos do meio à beira (Centro com escala acima de 2,1).
   const plazaR = Math.min(0.29 * centerK, podiumIn - 0.02);
@@ -3626,26 +3644,74 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // escala que o põe acima de 1,6 vez a casa mais alta (`Lib.coreMark`), mesmo que o sorteio desta peça não desse marco.
   const core = !coreBase && !!opts.villageCore && !!opts.coreMark && !opts.center ? opts.coreMark : null;
   const rolled = landmarkRoll < theme.landmarkChance * (villageCount - 1) * 0.8;
-  if (theme.landmark !== 'none' && villageCount >= 2 && clear(0, 0) > 0.2 * markRoom && free(0, 0, 0.2) && (rolled || core)) {
+  /** Volta a fachada (+Z) para a rua de vila mais próxima de `ry`; uma via desimpedida tem preferência. Nas coordenadas da própria peça. */
+  const facade = (ry: number) => {
+    const dx = Math.sin(ry), dz = Math.cos(ry);
+    let best = -Infinity;
+    for (let i = 0; i < 6; i++) if (edges[i] === T.Village) {
+      const [x, z] = edgeMid(i);
+      const score = x * dx + z * dz + (clear(x * 0.6, z * 0.6) > 0.1 && free(x * 0.6, z * 0.6, 0.1) ? 2 : 0);
+      if (score > best) {
+        entrySide = i;
+        best = score;
+        ry = Math.atan2(x, z);
+      }
+    }
+    return ry;
+  };
+  /** O que é do jardim e a altura de cada coisa sobre o chão dele, somada no fim (`gardenY`). */
+  const gardenDecos: [Deco, number][] = [];
+  let gardenTurn = 0;
+  /** Do plano do kit do jardim para o da peça. */
+  const onTile = (x: number, z: number): V2 => {
+    const c = Math.cos(gardenTurn) * gardenS, sn = Math.sin(gardenTurn) * gardenS;
+    return [x * c + z * sn, z * c - x * sn];
+  };
+  if (garden) {
+    // O sorteio do marco que esta peça teria sai do mesmo jeito: o resto dela não muda.
+    if (theme.landmark !== 'none' && villageCount >= 2 && rolled) rng();
+    const ry = gardenTurn = facade(mulberry32((seed ^ 0x1a6de1) >>> 0)() * Math.PI * 2);
+    const put = (key: string, x: number, z: number, turn: number, s: number | [number, number, number], color: THREE.Color, y = 0, anim?: Anim) => {
+      const [px, pz] = onTile(x, z);
+      D(key, px, 0, pz, turn, s, color, anim);
+      const d = decos[decos.length - 1];
+      d.garden = true;
+      d.anchor = [0, 0];
+      gardenDecos.push([d, y]);
+      return d;
+    };
+    for (const [k, p] of garden.chao.entries()) {
+      const q = p.poly.map(([x, z]) => onTile(x, z)), col = tc(p.color), sp: Splat = p.relva ? [1, 0, 0, 0] : [0, 0, 0, 1];
+      const mx = q.reduce((a, v) => a + v[0], 0) / q.length, mz = q.reduce((a, v) => a + v[1], 0) / q.length, y = 0.0036 + k * 0.0006;
+      for (let i = 0; i < q.length; i++) {
+        const a = q[i], b = q[(i + 1) % q.length];
+        g.tri([mx, y, mz], [a[0], y, a[1]], [b[0], y, b[1]], col, col, col, UP, sp);
+      }
+    }
+    put(JARDIM_KEY, 0, 0, ry, gardenS, WHITE);
+    for (const [i, [key, x, z, s, color, y]] of garden.plantas.entries()) {
+      const k = key.startsWith('tree:') ? s * TREE_SCALE : s;
+      put(key, x, z, i * 2.4 + ry, k * gardenS, tc(color), y ?? 0);
+    }
+    const f = garden.peixes;
+    if (f) for (const [i, color] of f.cores.entries()) {
+      const a = (i / f.cores.length) * Math.PI * 2 + i * 0.5, w = i % 2 ? 1 : -1, r = f.r * (0.7 + (i % 3) * 0.2), t = a - ry;
+      put('fish', f.x + Math.cos(a) * r, f.z + Math.sin(a) * r, yawTo(-Math.sin(t) * w, Math.cos(t) * w), 1, tc(color), garden.agua[0].y + 0.002, 'swim').orbit = r * w * gardenS;
+    }
+    for (const [x, y, z, s] of garden.fogo ?? []) put('fire', x, z, ry, s * gardenS, WHITE, y);
+    for (const [key, x, z, turn] of garden.gente ?? []) put(key, x, z, turn + ry, 1, shirt(Math.round(x * 100)), 0, 'watch');
+    reserved.push([0, 0, gardenR + 0.01]);
+    court = [Math.sin(ry) * (gardenR + 0.1), Math.cos(ry) * (gardenR + 0.1), 0.14];
+    reserved.push(court);
+    markR = landmarkRadius = gardenR;
+  } else if (theme.landmark !== 'none' && villageCount >= 2 && clear(0, 0) > 0.2 * markRoom && free(0, 0, 0.2) && (rolled || core)) {
     // O giro do marco que só o miolo pôs sai de um gerador à parte: o resto da peça segue o sorteio de sempre.
     let ry = (rolled ? rng() : mulberry32((seed ^ 0xc0e3a6) >>> 0)()) * Math.PI * 2;
     let sc = LANDMARK_SCALE * markScale, lift = 1;
     // Qual marco: o do tema ou um dos outros (`Theme.landmarks`), por um gerador à parte (o resto da peça não muda).
     let key = 'landmark', kind: Landmark = theme.landmark;
     if (core) {
-      // A fachada (+Z) procura a rua de vila mais próxima do giro sorteado. Uma via
-      // desimpedida tem preferência, sempre nas coordenadas da própria peça.
-      const dx = Math.sin(ry), dz = Math.cos(ry);
-      let best = -Infinity;
-      for (let i = 0; i < 6; i++) if (edges[i] === T.Village) {
-        const [x, z] = edgeMid(i);
-        const score = x * dx + z * dz + (clear(x * 0.6, z * 0.6) > 0.1 && free(x * 0.6, z * 0.6, 0.1) ? 2 : 0);
-        if (score > best) {
-          entrySide = i;
-          best = score;
-          ry = Math.atan2(x, z);
-        }
-      }
+      ry = facade(ry);
       key = core.key;
       kind = core.kind;
       sc *= core.scale;
@@ -4520,7 +4586,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     }
     // Ritmo de alturas (A6): a casa da borda da vila fica mais baixa, a do miolo como sempre; o piso de altura da porta vale depois dele.
     if (sector >= 0) {
-      const rk = rhythm(villageCount, Math.hypot(x, z) / INR);
+      // Em volta do jardim as casas são mais baixas: a casa dele é a que manda, e o lago aparece de qualquer lado.
+      const rk = rhythm(villageCount, Math.hypot(x, z) / INR) * (garden ? 0.74 : 1);
       if (rk < 1) {
         sy = gardenStudy ? Math.max(height * rk, 1.42 / s) : height * rk;
         sc[1] = s * sy;
@@ -7199,6 +7266,18 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
 
   // Sem Encostas a lâmina guardada do arrozal entra na água sem levantar.
   pad?.settle();
+  // O jardim fica inteiro na cota do meio da peça (o miolo plano), e o lago dele é a última água da lista (`TileBuild.pond`).
+  let pond: number | undefined;
+  if (garden && pad) {
+    const gardenY = groundY(0, 0) + (hill ? hill.at(0, 0) : 0) + liftAt(0, 0);
+    for (const [d, y] of gardenDecos) d.y = d.anim === 'watch' ? 0 : gardenY + y * gardenS;
+    for (let k = 0; k < (garden.fumaca?.length ?? 0); k++) {
+      const [x, y, z] = garden.fumaca![k], [px, pz] = onTile(x, z);
+      chimneys.push(px, gardenY + y * gardenS, pz, 0, 0);
+    }
+    pond = (wb?.pos.length ?? 0) + pad.pos.length;
+    for (const a of garden.agua) pad.fan(a.poly.map(([x, z]) => onTile(x, z)), gardenY + a.y * gardenS, tc(a.fundo), a.fundura);
+  }
   return {
     hill,
     stepped: stepC && stepped,
@@ -7214,6 +7293,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     terraceStart,
     terracePatches,
     water: new Float32Array([...(wb?.pos ?? []), ...(pad?.pos ?? [])]),
+    pond,
     wflow: new Float32Array([...(wb?.flow ?? []), ...(pad?.flow ?? [])]),
     wbed: new Float32Array([...(wb?.bed ?? []), ...(pad?.bed ?? [])]),
     decos,
