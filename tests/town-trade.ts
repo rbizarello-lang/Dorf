@@ -127,7 +127,7 @@ for (const seed of (process.env.TOWN_SEEDS ?? '42,7,3,42,7,3').split(',').map(Nu
       lines.set(p.key, { in: ends[on ? 0 : 1], out: ends[on ? 1 : 0] });
       // As plantas que os estágios da Paisagem viva acrescentam também ficam fora dele.
       const lush = buildTile(p.def.edges, p.def.seed, holanda, { ...opts, tow, tier: 3 });
-      developBuild(lush, p.def.edges, [3, 3, 3, 3, 3, 3]);
+      developBuild(lush, p.def.edges, [3, 3, 3, 3, 3, 3], holanda.barn.style);
       for (const d of lush.decos) if (d.key.startsWith('tree:')) assert(near(d.x, d.z) > 0.05, `árvore de estágio no caminho: a ${near(d.x, d.z).toFixed(3)}`);
       // E o cavalo passa pelo caminho inteiro: canal com caminho e sem barca é obra à toa. Casa, sítio e píer ficam: ali ele desvia.
       const wall = new WalkGrid(groundOf(lush, p.def, p.rot, (k, side, sy) => lib.foot(k, side, sy), false, () => reach.get(p.key)!)).hits(track.pts, 0.006);
@@ -282,10 +282,10 @@ assert(given > 20 && goods.size === 3 && carted > 0 && sold > 0, 'a cadeia dos o
       const y = (s[1] * pos[i + 1] + s[2] * pos[i + 4] + s[0] * pos[i + 7]) / (s[0] + s[1] + s[2]);
       top = Math.max(top, y);
     }
-    developBuild(tile, edges, [3, 3, 3, 3, 3, 3]);
+    developBuild(tile, edges, [3, 3, 3, 3, 3, 3], holanda.barn.style);
     for (const d of tile.decos) if (d.key.startsWith('barn')) {
       barns++;
-      for (const [x, z] of pts) assert(Math.hypot(d.x - x, d.z - z) > 0.12, `peça ${n}: celeiro no caminho`);
+      for (const [x, z] of pts) assert(Math.hypot(d.x - x, d.z - z) > 0.17, `peça ${n}: celeiro no caminho`);
     }
   }
   console.log(`peças sorteadas: ${mounds} com morro, até ${top.toFixed(4)} sobre o caminho; ${barns} celeiros`);

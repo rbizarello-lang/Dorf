@@ -3316,10 +3316,12 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   for (const s of opts.synergies ?? []) {
     const [mx, mz] = edgeMid(s.sector);
     const x = mx * 0.64, z = mz * 0.64;
-    reserved.push([x, z, s.kind === 'mill' && theme.mill === 'windmill' ? 0.19 : 0.15]);
+    // O pé de pedra do moinho de vento é largo: a reserva, o moleiro e a fogueira se afastam com ele.
+    const wide = s.kind === 'mill' && theme.mill === 'windmill';
+    reserved.push([x, z, wide ? 0.2 : 0.15]);
     const ry = yawTo(mx, mz) + Math.PI / 2;
     // Aldeão do ofício, dentro da área reservada, entre a construção e o meio da peça (sem sorteio).
-    const wx = x - mx * 0.13 - mz * 0.06, wz = z - mz * 0.13 + mx * 0.06;
+    const out = wide ? 0.2 : 0.13, wx = x - mx * out - mz * 0.06, wz = z - mz * out + mx * 0.06;
     if (s.kind === 'mill') D('folk:sack', wx, 0, wz, yawTo(-mx, -mz), 1, shirt(s.sector), 'carry');
     else D(s.kind === 'lumber' ? 'folk:axe' : 'folk:hoe', wx, 0, wz, yawTo(x - wx, z - wz), 1, shirt(s.sector), s.kind === 'lumber' ? 'chop' : 'tend');
     if (s.kind === 'lumber') {
@@ -3369,7 +3371,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       }
     }
     // Fogueira ao lado da construção: o material só acende à noite.
-    D('fire', x - mz * 0.1, 0, z + mx * 0.1, ry, 0.5, WHITE);
+    const side = wide ? 0.21 : 0.1;
+    D('fire', x - mz * side, 0, z + mx * side, ry, 0.5, WHITE);
   }
 
   // --- Sítios de lavoura (`Theme.farmstead`, só paisagem): a construção de fazenda sai das bordas da própria peça e de um gerador à

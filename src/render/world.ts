@@ -4178,8 +4178,9 @@ export class World {
 
     // Foco da profundidade de campo: o ponto que a câmera olha.
     P.focus.value = eye;
-    // De longe a faixa nítida estreita: o mapa inteiro vira maquete (tilt-shift).
+    // De perto o foco macro abre (`MACRO_CLOSE`).
     P.macroClose.value = this.isleFocus ? 1 - THREE.MathUtils.smoothstep(this.rig.dist, 6, 15) : 0;
+    // De longe a faixa nítida estreita: o mapa inteiro vira maquete (tilt-shift).
     P.focalLength.value = eye * THREE.MathUtils.lerp(0.42, 0.16, THREE.MathUtils.smoothstep(this.rig.dist, 10, 30));
     this.followIsle(eye, realDt);
     // Desfoque de miniatura (Alta e Ultra): quase some de perto, é pleno no zoom médio e recua no aberto.

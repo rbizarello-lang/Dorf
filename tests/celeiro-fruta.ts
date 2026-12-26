@@ -1,6 +1,7 @@
 // O que divide o mesmo chão numa peça, nos nove temas com `buildTile` em Node:
 //   1. nenhuma planta dentro da planta baixa do celeiro da Paisagem viva (o stolp da Holanda é maior que os outros);
-//   2. todo cacho de fruta (`berry`) tem a moita dele no mesmo ponto: os cachos sozinhos ficariam no ar.
+//   2. quem trabalha no moinho de vento (vila + plantação) e a fogueira dele ficam fora do pé de pedra;
+//   3. todo cacho de fruta (`berry`) tem a moita dele no mesmo ponto: os cachos sozinhos ficariam no ar.
 import type { HillProfile } from '../src/core/hills';
 import { mulberry32 } from '../src/core/rng';
 import { T } from '../src/core/tiles';
@@ -21,7 +22,7 @@ const HILL: HillProfile = { stage: 2, landform: 'Encosta', shoulders: [0.49, 0.4
 const LAND = [T.Grass, T.Forest, T.Field, T.Village, T.Water, T.Rail];
 const lib = new Lib();
 const pick = mulberry32(29);
-let barns = 0, berries = 0;
+let barns = 0, berries = 0, mills = 0;
 for (const theme of THEMES) {
   lib.applyTheme(theme);
   // A planta baixa é a da parede, pelos vértices rentes ao chão: sob o beiral a planta pode ficar.
@@ -57,10 +58,26 @@ for (const theme of THEMES) {
       if (!tile.decos.some((o) => o.key === host && o.x === d.x && o.z === d.z)) loose++;
     }
   }
+  if (theme.mill === 'windmill') {
+    const p = lib.geo('mill').attributes.position;
+    let foot = 0;
+    for (let i = 0; i < p.count; i++) if (p.getY(i) < 0.012) foot = Math.max(foot, Math.hypot(p.getX(i), p.getZ(i)));
+    for (let sector = 0; sector < 6; sector++) {
+      const edges = Array.from({ length: 6 }, (_, i) => (i === sector ? T.Field : T.Village));
+      const { decos } = buildTile(edges, 7 + sector, theme, { detail: 1, houses: lib.houseMeta, synergies: [{ sector, kind: 'mill' }] });
+      const mill = decos.find((d) => d.key === 'mill')!;
+      for (const key of ['folk:sack', 'fire']) {
+        const gap = Math.min(...decos.filter((d) => d.key === key).map((d) => Math.hypot(d.x - mill.x, d.z - mill.z))) - foot * mill.sx;
+        check(gap > 0.012 && gap < 0.1, `${theme.id}, setor ${sector}: ${key} a ${gap.toFixed(3)} do pé do moinho`);
+      }
+    }
+    mills++;
+  }
   check(!buried, `${theme.id}: ${buried} celeiros com planta dentro da parede`);
   check(!loose, `${theme.id}: ${loose} de ${was} cachos de fruta sem moita`);
 }
 check(barns > 200, `só ${barns} celeiros: o teste não mede nada`);
+check(mills > 0, 'nenhum tema com moinho de vento');
 check(berries > 40, `só ${berries} cachos de fruta: o teste não mede nada`);
 console.log(`celeiro e fruta: ${barns} celeiros, ${berries} cachos, ${fails} falhas`);
 if (fails) process.exit(1);
