@@ -168,7 +168,7 @@ for (const c of cases) {
     // esperar a onda inteira e as fatias da CI estouraram os 30 min. Os casos que não dizem `cresce=` conferem o resto da cena sem
     // a onda; os casos `cresce-*` (com `cresce=1`) conferem a onda, em três montagens diferentes.
     const grow = /(^|&)cresce=/.test(c.q) ? '' : '&cresce=0';
-    await page.goto(`${base}?${c.q}&quality=medium&webgl${garden}${grow}`);
+    await page.goto(`${base}?${c.q}&quality=medium&webgl&ciclo=0${garden}${grow}`);
     await page.waitForFunction(() => typeof window.__sceneSig === 'function' && window.__stats, null, { timeout: TIMEOUT });
     const settle = async () => {
       // Faz as quedas assentarem e espera esvaziar as filas de Encostas e Paisagem viva. Só desiste quando a fila PARA de

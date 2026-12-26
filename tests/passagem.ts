@@ -120,6 +120,24 @@ ok(gap(light(d), still(theme, 'day')) < 1e-3, 'a volta direta não termina no di
   film.resumePassage('night', slow.passageAge, slow.passageSlow);
   for (const x of [slow, film]) for (let t = 0; t < 6; t += DT) x.stepSky(DT);
   ok(gap(light(slow), light(film)) < 1e-3, 'a gravação no meio da passagem lenta perde o passo');
+  // Tema novo no meio dela: segue do mesmo ponto, na luz do tema novo.
+  const other = THEMES[1], moved = driver(theme), born = driver(other);
+  for (const x of [moved, born]) {
+    x.setTimeOfDay('day', true);
+    x.setTimeOfDay('night', false, 3);
+    for (let t = 0; t < 30; t += DT) x.stepSky(DT);
+  }
+  (moved as unknown as { h: { theme: Theme } }).h.theme = other;
+  moved.setThemeSky(other);
+  ok(gap(light(moved), light(born)) < 1e-3 && moved.hour === born.hour && moved.passageSlow === 3, 'trocar de tema no meio da passagem corta a luz');
+  // Na foto a passagem lenta espera, e a pedida no botão anda.
+  born.holdSlow = true;
+  const kept = light(born);
+  for (let t = 0; t < 5; t += DT) born.stepSky(DT);
+  ok(gap(kept, light(born)) === 0, 'a passagem lenta andou na foto');
+  born.setTimeOfDay('day');
+  for (let t = 0; t < 9; t += DT) born.stepSky(DT);
+  ok(gap(light(born), still(other, 'day')) < 1e-3, 'o botão não anda na foto');
   for (let t = 0; t < 60; t += DT) slow.stepSky(DT);
   ok(slow.passageSlow === 1 && slow.hour === 'dusk', 'com a luz chegada, a vila devia seguir na última hora no passo normal');
 }

@@ -452,7 +452,8 @@ Decisão do Roger no cartão de 26/12: ligado por padrão, e tocar em Dia ou Noi
 
 - **Ritmo.** Seis minutos de dia e quatro de noite (`DAY_SPAN`), contados do começo de uma passagem ao da outra. A passagem do ciclo dura 72 s, o triplo da do botão (`DAY_SLOW`), pelas mesmas horas (`PASSAGE_STOPS`): a hora dourada e o entardecer deixam de ser só um clarão entre dois toques, e os bichos da tarde aparecem de verdade.
 - **Botão.** Automático, a outra hora fixa, a de antes fixa, automático: todo toque muda algo à vista (`nextHour`). O ícone do automático é um sol com duas setas. `retalhos.hourMode` = `fixed` guarda a escolha; a hora em que a partida estava continua em `retalhos.time`, e recarregar volta nela. Quem tinha tocado no botão antes desta versão recebe o ciclo também, a partir da hora guardada.
-- **Onde ele não anda.** Foto e exportação de vídeo, `?time=` e sessões de teste. Na gravação ao vivo ele anda, e o vídeo repete a passagem lenta.
+- **Onde ele não anda.** Foto (a passagem lenta também espera: a hora dourada fica enquanto se enquadra), exportação de vídeo, `?time=`, sessões de teste e a mesa de ajuste. Na gravação ao vivo ele anda, e o vídeo repete a passagem lenta.
 - **Aviso.** Uma vez só, na primeira troca que acontece sozinha.
+- **Trocar de tema no meio da passagem** continua do mesmo ponto; antes a luz saltava para a hora final.
 - **Custo.** O mesmo da passagem de antes por quadro. A economia de quadros continua valendo na passagem lenta.
 - **Comparar.** `?ciclo=20` encurta cada metade para 20 s; `?ciclo=0` para.

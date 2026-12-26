@@ -1082,6 +1082,10 @@ export class World {
   get passageAge() {
     return this.skyDriver.passageAge;
   }
+  /** Foto: a passagem lenta do ciclo do dia espera (`SkyDriver.holdSlow`). */
+  holdDay(on: boolean) {
+    this.skyDriver.holdSlow = on;
+  }
   get passageSlow() {
     return this.skyDriver.passageSlow;
   }
@@ -3765,7 +3769,7 @@ export class World {
     if (this.rig.moving(this.focusGoalY)) return 'câmera';
     if (this.ghostLayer.moving()) return 'fantasma';
     const a = this.sky, b = this.skyTarget;
-    // A passagem lenta do ciclo do dia (72 s) não segura a taxa cheia: em 30 quadros por segundo ela já é lisa.
+    // A passagem lenta do ciclo do dia (72 s) não segura a taxa cheia: com menos quadros por segundo ela já é lisa.
     if (a && b && this.passageSlow === 1 && (Math.abs(a.night - b.night) > 1e-3 || Math.abs(a.sunI - b.sunI) > 1e-3 || a.sunDir.distanceToSquared(b.sunDir) > 1e-6 || Math.abs(a.haze - b.haze) > 1e-3)) return 'hora';
     return Math.abs(this.voidU.radius.value - this.voidGoal) > 1e-2 ? 'vazio' : '';
   }

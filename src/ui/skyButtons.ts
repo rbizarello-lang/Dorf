@@ -67,14 +67,16 @@ export function skyButtons(h: SkyButtonsHost) {
     const n = nextHour(cycle.running, flipped, at);
     cycle.running = n.auto;
     flipped = n.flipped;
-    store.set('hourMode', n.auto ? null : 'fixed');
+    // Uma página aberta com `?time=` ou `?ciclo=` é de captura: a escolha dela não vale para as próximas partidas.
+    if (!query && h.span === undefined) store.set('hourMode', n.auto ? null : 'fixed');
     if (n.hour !== at) return setHour(n.hour);
     cycle.restart();
     syncTimeBtn();
   }
   /** O passo do ciclo, no laço do jogo (só jogando: na foto e no vídeo a hora é a de quem os faz). */
   function stepCycle(dt: number) {
-    const next = cycle.step(dt, restHour(world.timeOfDay));
+    // Mundo parado (a foto do quadro de fim de partida): espera junto.
+    const next = world.timeScale === 0 ? null : cycle.step(dt, restHour(world.timeOfDay));
     if (!next) return;
     setHour(next, cycle.slow(next));
     if (store.get('hourTold')) return;

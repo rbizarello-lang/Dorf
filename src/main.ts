@@ -1918,7 +1918,7 @@ qualityBtn.addEventListener('click', () => {
 });
 // Os botões de hora, tempo e som (src/ui/skyButtons.ts): restaurados e ligados aqui.
 const { cycleTime, stepCycle, hourNote, syncHour, setWeather, cycleWeather, syncWeatherBtn, weatherShown, soundMode } = skyButtons({
-  world, sfx, params, store, capture, fixed: special || params.has('perf'), span: numQ('ciclo', 0, 3600), notify: (text) => hud.toast(text),
+  world, sfx, params, store, capture, fixed: special || params.has('perf') || import.meta.env.MODE === 'ferramentas', span: numQ('ciclo', 0, 3600), notify: (text) => hud.toast(text),
 });
 document.getElementById('btn-more')!.addEventListener('click', () => {
   const btn = document.getElementById('btn-more')!;

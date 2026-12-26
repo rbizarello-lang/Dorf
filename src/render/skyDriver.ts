@@ -155,13 +155,18 @@ export class SkyDriver {
     U.clouds.value = this.cloudsBase;
   }
 
-  /** O céu do tema novo, na hora e sem fusão. */
+  /** Na foto a passagem lenta do ciclo espera: a hora dourada fica enquanto se enquadra. A do botão, pedida ali, anda. */
+  holdSlow = false;
+
+  /** O céu do tema novo, na hora e sem fusão. Uma passagem em curso continua do mesmo ponto: o ciclo do dia está nela boa parte do tempo. */
   setThemeSky(theme: Theme) {
+    const going = this.passage;
     this.skyTarget = this.skyOf(theme, this.timeOfDay);
     this.sky = this.skyOf(theme, this.timeOfDay);
     this.skyAge = HOUR_FADE;
     this.passage = null;
     this.applySky();
+    if (going) this.resumePassage(going.to, going.age, going.slow);
   }
 
   /** A densidade da chuva e da neve no nível de qualidade. */
@@ -669,7 +674,7 @@ export class SkyDriver {
     let b = this.skyTarget;
     if (!a || !b) return;
     const P = this.passage;
-    if (P && this.skyHold === null) P.age += P.age < PASSAGE ? dt / P.slow : dt;
+    if (P && this.skyHold === null && !(this.holdSlow && this.passageSlow !== 1)) P.age += P.age < PASSAGE ? dt / P.slow : dt;
     const passing = !!P && (this.skyHold !== null || P.age < PASSAGE);
     if (this.skyFrom && (passing || this.skyHold !== null || (this.fade && this.skyAge < HOUR_FADE))) {
       // Hora em fusão: do céu de partida ao novo numa curva que entra e sai devagar; no fim, exatamente o novo.
