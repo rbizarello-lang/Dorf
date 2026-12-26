@@ -7,6 +7,7 @@ import { DEFAULT_RULES } from '../src/core/board';
 import { Game } from '../src/core/game';
 import { hexToWorld, worldToHex } from '../src/core/hex';
 import { mulberry32 } from '../src/core/rng';
+import { Warp } from '../src/render/fluid';
 import { Lib, instGeometry } from '../src/render/lib';
 import { Life } from '../src/render/life';
 import { FOV_STREET, NEAR, STREET, StreetView } from '../src/render/street';
@@ -135,7 +136,7 @@ for (const theme of THEMES) {
     return null;
   };
   const tileAt = (x: number, z: number) => board.get(...worldToHex(x, z));
-  const open = (x: number, z: number) => town.stroll(tileAt, x, z);
+  const open = (x: number, z: number) => town.stroll(x, z);
   // Chão que se alcança a partir de um ponto, em área do mundo (a peça tem 2,6); para de contar em 1.
   const C = 0.025, area = (from: readonly [number, number]) => {
     const seen = new Set<string>(), todo = [[Math.round(from[0] / C), Math.round(from[1] / C)]];
@@ -149,12 +150,12 @@ for (const theme of THEMES) {
   };
   let entries = 0, far = 0;
   for (const p of board.list) {
-    const c = hexToWorld(p.q, p.r), at = town.foothold(p, c.x, c.z);
-    if (!at || !open(...at)) continue;
+    const c = hexToWorld(p.q, p.r), at = town.foothold(c.x, c.z);
+    if (!at) continue;
     entries++;
     assert.equal(tileAt(...at), p, `${theme.id}: o ponto de entrada caiu em outra peça`);
     // Anda 20 s sem rumo a partir dali: nunca pisa onde não pode.
-    const s = new StreetView({ ground: (x, z) => { const t = tileAt(x, z); return t ? town.footing(t, x, z).y : 0; }, open });
+    const s = new StreetView({ ground: (x, z) => town.footY(x, z) ?? 0, open });
     s.enter(at[0], at[1], rnd() * 6.28);
     step(s, true);
     s.input.ahead = 1;
@@ -170,6 +171,43 @@ for (const theme of THEMES) {
   console.log(`${theme.id.padEnd(15)} entra em ${entries} de ${board.list.length} peças; ${far} delas com um décimo de peça ou mais para andar`);
   assert(entries > board.list.length * 0.8, `${theme.id}: poucas peças com chão para entrar`);
   assert(far > entries * 0.9, `${theme.id}: quem entra fica preso`);
+}
+
+// --- a divisa entre peças não é parede: num campo vazio, quem anda reto só para na beira da ilha. Também com o encaixe fluido do Relevo e da
+// Terra, em que a divisa desenhada não é a do hexágono, e ali o ponto de entrada cai onde a peça está desenhada.
+for (const warp of [null, new Warp(0x2a)]) {
+  const game = new Game(42, DEFAULT_RULES, []), rnd = mulberry32(5);
+  while (game.current && game.board.list.length < 30) {
+    const m = game.bestMove(rnd)!;
+    game.rot = m.rot;
+    game.place(m.q, m.r);
+  }
+  const { board } = game, life = new Life(lib, new THREE.Group());
+  life.reset(THEMES[0]);
+  life.warp = warp;
+  for (const p of board.list) life.setGround(p.key, groundOf({ decos: [], streets: [] } as never, { edges: [0, 0, 0, 0, 0, 0], seed: 1 }, p.rot, () => null, false, () => null));
+  life.sync(board);
+  const town = life.town!, inIsle = (x: number, z: number) => !!board.get(...worldToHex(...(warp ? warp.inverse(x, z) : [x, z] as const)));
+  let walks = 0;
+  for (let n = 0; n < 200; n++) {
+    const p = board.list[n % board.list.length], c = hexToWorld(p.q, p.r), at = town.foothold(c.x, c.z)!;
+    assert(Math.hypot(at[0] - c.x, at[1] - c.z) < 0.04, `a entrada caiu a ${Math.hypot(at[0] - c.x, at[1] - c.z).toFixed(2)} do ponto pedido${warp ? ', com o encaixe fluido' : ''}`);
+    const s = new StreetView({ ground: () => 0, open: (x, z) => town.stroll(x, z) }), yaw = rnd() * 6.28;
+    s.enter(at[0], at[1], yaw);
+    step(s, true);
+    s.input.ahead = 1;
+    for (let i = 0; i < 600; i++) {
+      const [x, z] = [s.x, s.z];
+      step(s);
+      if (Math.hypot(s.x - x, s.z - z) > 1e-4) continue;
+      let rim = false;
+      for (let a = 0; a < 12; a++) rim ||= !inIsle(x + Math.cos(a * 0.5236) * 0.09, z + Math.sin(a * 0.5236) * 0.09);
+      assert(rim, `parou no meio do campo em (${x.toFixed(2)}, ${z.toFixed(2)})${warp ? ', com o encaixe fluido' : ''}`);
+      break;
+    }
+    walks += +(board.get(...worldToHex(s.x, s.z)) !== p);
+  }
+  assert(walks > 100, `só ${walks} de 200 caminhadas saíram da peça em que começaram`);
 }
 
 // --- o que só aparece na rua fica em zero no mapa: a camada realista entra no fim da descida e sai na volta.

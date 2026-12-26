@@ -24,3 +24,12 @@ Tudo atrás de `STREET_REAL` (`src/render/streetDetail.ts`), que vai de 0 a 1 no
 
 `amostra/casa.py` modela no Blender (bpy) uma casa de canal com empena de pescoço: vãos recortados, caixilhos, vergas de tijolo com chave de arenito, garras com volutas, portal, telhas onduladas e a oclusão cozida nas cores. São 32,5 mil triângulos contra algumas centenas da casa de hoje. Ela está só na prévia, no lugar das casas de pescoço da Holanda, para o Roger comparar com as vizinhas antes de decidir a etapa 4. Não entra no jogo deste PR: na versão final a forma seria portada para código, como os marcos (A7), com menos triângulos e versão leve de longe.
 
+## Conferência (26/12/2026)
+
+- **Mapa:** sete vistas contra a `main`. Quatro saem idênticas pixel por pixel; holanda, noite e vila-perto mudam só no enquadramento automático, que desvia da barra (um botão a mais, 46 px), e com `?passeio=0` saem idênticas também.
+- **Andar:** `tests/street.ts` passeia por peças de verdade nos nove temas sem encostar o olho em parede, e cruza as divisas em linha reta, com e sem o encaixe fluido do Relevo e da Terra contínua.
+- **Navegador:** smoke do passeio em WebGPU e WebGL2 (desce, anda, volta com a lente e a altura de antes, desce de novo sem programa novo) e os três casos de orçamento dentro dos tetos.
+- **Imagem:** `pranchas/temas.jpg` (nove temas, a Capadócia de noite), `pranchas/amostra.jpg` (a casa do Blender ao lado da de hoje, dia e noite).
+- **Falta:** a RTX 3060 (depois do merge, D5), ouvir o som e o celular, onde o modo ainda não existe.
+
+Três revisões por agentes de contexto limpo pediram mudanças antes desta forma. As lições: a célula livre da grade dos moradores só garante folga no meio dela; na divisa ela cai fora do hexágono e vira parede (`Town.stroll` usa o ponto um pouco para dentro, como `openAt`); a lente trocada pede as cascatas do Ultra de novo; e o plano próximo da rua (0,011) tem de caber na folga do olho (0,02).

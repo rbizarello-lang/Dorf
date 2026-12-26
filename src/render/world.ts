@@ -328,13 +328,9 @@ export class World {
   private aloft: { dist: number; yaw: number } | null = null;
 
   private makeStreet() {
-    const tileAt = (x: number, z: number) => this.board?.get(...worldToHex(x, z));
     const street = new StreetView({
-      ground: (x, z) => {
-        const p = tileAt(x, z);
-        return p && this.life.town ? this.life.town.footing(p, x, z).y : this.heightAt(x, z) + this.riseAt(x, z);
-      },
-      open: (x, z) => !!this.life.town?.stroll(tileAt, x, z),
+      ground: (x, z) => this.life.town?.footY(x, z) ?? this.heightAt(x, z) + this.riseAt(x, z),
+      open: (x, z) => !!this.life.town?.stroll(x, z),
     });
     street.grass = makeStreetGrass(STREET_GRASS);
     this.scene.add(street.sky, street.grass);
@@ -343,8 +339,8 @@ export class World {
 
   /** Começa o passeio no ponto livre mais perto de (x, z); falso se ali não há chão que se pise. */
   enterStreet(x: number, z: number, yaw = this.rig.yaw) {
-    const p = this.board?.get(...worldToHex(x, z)), at = p && this.life.town?.foothold(p, x, z);
-    if (!at || !this.life.town!.stroll((a, b) => this.board?.get(...worldToHex(a, b)), ...at)) return false;
+    const at = this.life.town?.foothold(x, z);
+    if (!at) return false;
     this.street ??= this.makeStreet();
     this.follow(null);
     if (!this.street.active) this.aloft = { dist: this.rig.goalDist, yaw: this.rig.goalYaw };
@@ -372,17 +368,7 @@ export class World {
   }
 
   /** O terreno do setor da peça em (x, z), ou null fora dela. */
-  terrainAt(x: number, z: number) {
-    const [q, r] = worldToHex(x, z), p = this.board?.get(q, r);
-    if (!p) return null;
-    const c = hexToWorld(q, r);
-    let best = -Infinity, at = 0;
-    for (let i = 0; i < 6; i++) {
-      const n = hexToWorld(q + DIRS[i][0], r + DIRS[i][1]), d = (n.x - c.x) * (x - c.x) + (n.z - c.z) * (z - c.z);
-      if (d > best) (best = d), (at = i);
-    }
-    return p.edges[at];
-  }
+  terrainAt(x: number, z: number) { return this.life.town?.landAt(x, z) ?? null; }
 
   hasTile(q: number, r: number) { return !!this.board?.get(q, r); }
 
@@ -473,9 +459,9 @@ export class World {
   private shadowAt = new THREE.Vector2(1e9, 0);
   private shadowDist = 0;
   private shadowClock = 0.25;
-  /** Sombra das cascatas guardada: direção do sol e pose da câmera do último redesenho. */
   /** A lente para a qual as cascatas foram recortadas (o passeio na rua a troca). */
   private csmLens = 0;
+  /** Sombra das cascatas guardada: direção do sol e pose da câmera do último redesenho. */
   private csmSun = new THREE.Vector3();
   private csmCamPos = new THREE.Vector3(1e9, 0, 0);
   private csmCamQuat = new THREE.Quaternion();
