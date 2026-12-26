@@ -58,7 +58,7 @@ O recorde é guardado por modo e por tema, com a semente; no fim da partida, "Re
 
 **Monumentos:** conquistas enfeitam a praça do Centro e ficam para as partidas seguintes. Dez serrarias numa partida erguem uma tora entalhada, a primeira maravilha uma estátua dourada, e vinte relíquias no total um relicário. O almanaque mostra quais já estão na praça.
 
-**Sítios escondidos:** carimbos no mapa marcam ruínas (+60 pontos), tesouros (+2 peças), relíquias (+100 pontos e +1 peça) e mirantes (+20 pontos e as próximas 3 peças à vista por 10 jogadas). Com a peça em cima, uma etiqueta mostra a recompensa; coloque para descobrir, e o sítio vira uma ruína, um baú, um relicário ou uma torre de vigia na peça. Ficam em anéis cada vez mais longe do centro. O vazio é um mapa antigo: a tinta desbota longe das peças e uma névoa clara cobre o desconhecido. No começo da partida, um batedor sai do Centro na direção do sítio mais perto.
+**Sítios escondidos:** carimbos no mapa marcam ruínas (+60 pontos), tesouros (+2 peças), relíquias (+100 pontos e +1 peça) e mirantes (+20 pontos e as próximas 3 peças à vista por 10 jogadas). Com a peça em cima, uma etiqueta mostra a recompensa (o minimapa os traz só no contorno, e na borda os que estão fora dele); coloque para descobrir, e o sítio vira uma ruína, um baú, um relicário ou uma torre de vigia na peça. Ficam em anéis cada vez mais longe do centro. O vazio é um mapa antigo: a tinta desbota longe das peças e uma névoa clara cobre o desconhecido. No começo da partida, um batedor sai do Centro na direção do sítio mais perto.
 
 **Peças especiais:** liberadas jogando, valem para as partidas seguintes e entram duas vezes em cada uma (menos no Desafio do dia, que é igual para todos). A **Estação** (8 missões cumpridas no total) vale +12 por peça com trilho a até 2 casas e +2 peças; o **Moinho d'água** (30 interações) vale +20 por vizinha com plantação e +1 peça; o **Farol** (6 sítios descobertos) vale +10 por peça com rio a até 2 casas e mostra as próximas peças por 5 jogadas. O fim da partida mostra quanto falta para a próxima.
 
@@ -117,7 +117,7 @@ Algumas construções aparecem sozinhas dentro das peças, sem pontuar: vila à 
 | Botões e menus pelo teclado | `Tab` passa pelos botões e pelo tabuleiro; com o foco num botão, Espaço e `Enter` o apertam (não giram nem colocam a peça); nos menus as setas andam entre as opções e `Esc` fecha e devolve o foco ao botão; sem nada aberto, `Esc` devolve o teclado ao tabuleiro | (não tem) |
 | Zoom | roda do mouse, `+` / `-` | pinça |
 | Girar câmera | `Q` / `E`, ou arrastar com o botão direito | dois dedos de lado, ou torcer dois dedos |
-| Enquadrar a ilha inteira | `C` | (não tem) |
+| Enquadrar a ilha inteira | `C`, ou menu ⋯ | menu ⋯, "Enquadrar a ilha" |
 | Acompanhar uma pessoa, um rebanho, um barco ou uma carroça | clique na figura; arrastar o mapa ou `Esc` solta | toque na figura; arrastar solta |
 | Inclinar câmera (do horizonte à vista de mapa) | arrastar com o botão direito para cima ou para baixo, `PgUp` / `PgDn`; `Home` volta ao ângulo padrão | dois dedos para cima ou para baixo |
 | Dia ou noite (a luz passa pelo entardecer e pelo amanhecer no caminho) | `L` ou botão ☀ | botão ☀ |

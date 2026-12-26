@@ -46,7 +46,7 @@ export function rewards(h: RewardsHost) {
     if (!offer || h.game.over) return;
     clearTimeout(choiceTimer);
     // A era da carta: a atual menos as escolhas que ainda vêm depois desta.
-    hud.showModal(choiceHtml(offer, `Era ${eraName(h.game.board.era - h.game.offers.length + 1)}`, h.theme));
+    hud.showModal(choiceHtml(offer, `Era ${eraName(h.game.board.era - h.game.offers.length + 1)}`, h.theme, h.game.rules));
   }
 
   /** Escolhe a carta 0 ou 1; a escolha fica gravada junto da última jogada (replay e desfazer). */
@@ -57,7 +57,7 @@ export function rewards(h: RewardsHost) {
     h.capture.take?.event({ kind: 'choose', pick });
     hud.hideModal();
     sfx.quest();
-    hud.toast(`${blessingName(id, h.theme)}: ${blessingRule(id, h.theme)}`, 'good');
+    hud.toast(`${blessingName(id, h.theme)}: ${blessingRule(id, h.theme, h.game.rules)}`, 'good');
     refreshHud();
     // A carta pode mudar o que as missões pagam (Peregrinos).
     hud.renderQuests(h.game.board.quests, h.shownTheme());

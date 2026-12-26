@@ -87,6 +87,7 @@ export function help(h: HelpHost) {
         <li>Clique ou toque em alguém, num rebanho, barco ou carroça: a câmera o acompanha. Arrastar o mapa solta.</li>
         <li>Só o teclado: as setas levam a peça de casa em casa, <kbd>Enter</kbd> a coloca e <kbd>R</kbd> ou <kbd>Espaço</kbd> giram; <kbd>WASD</kbd> (ou <kbd>Shift</kbd> com as setas) move a câmera. Com <kbd>Tab</kbd> o foco passa pelos botões, e aí <kbd>Espaço</kbd> e <kbd>Enter</kbd> os apertam; <kbd>Esc</kbd> devolve o teclado ao tabuleiro.</li>
         <li>Inclinar a câmera: arrastar com o botão direito para cima ou para baixo, ou <kbd>PgUp</kbd>/<kbd>PgDn</kbd>; <kbd>Home</kbd> volta ao ângulo padrão.</li>
+        <li>O menu ⋯ também enquadra a ilha inteira, no computador e no toque.</li>
         <li>No toque, um dedo arrasta o mapa. Com dois dedos: deslizar de lado ou torcer gira, deslizar para cima ou para baixo inclina, afastar ou juntar muda o zoom.</li>
         <li>Toque: toque num espaço para ver a peça, toque de novo (ou ✓) para colocar. No celular o topo fica com o tema, o desfazer e o menu ⋯, e as missões cabem num botão.</li>
         <li>O botão Aa (no ⋯, no celular) abre o tamanho do texto, as cores para daltônicos e o menos movimento.</li>
