@@ -509,6 +509,7 @@ Sobra da leva 27: na encosta forte do Relevo e da Terra, dois terrenos vizinhos 
 - **Causa.** A saia perde peso até o pé, e a troca de cor do campo contínuo depende desse peso. No pé, e onde o campo não trocou o terreno, valia a cor do vértice, que é a da borda de cada peça, e as saias de duas peças se encontram numa reta.
 - **Agora.** Na encosta (de ~26 a ~44 graus em diante) a cor puxa 85% para a do terreno que o campo escolheu, que só depende da posição. A rocha leva a mesma cor.
 - Lavoura, estrada, trilho, areia, degraus e a peça da pilha ficam como estavam.
+- Junto muda: o sopé das mesas do Egito, em peça de mata, passa de areia para o verde da mata, e a rua da vila na encosta forte perde parte do contraste (já era translúcida ali), mas segue legível.
 - **Tentado e retirado:** a média do mapa do chão no lugar da cor do terreno. As revisões independentes acharam três defeitos dela: um borrão claro numa encosta do Brasil, manchas rosadas num milharal ao lado da vila e a cor da água na margem dos lagos. A cor do terreno não tem nenhum dos três e não lê textura.
 - `?arte=base` volta à divisa reta. Custo: umas contas por pixel, nenhuma leitura de textura, triângulo ou draw call a mais. O chão dos outros modos é outro material e não muda.
 
