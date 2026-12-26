@@ -120,7 +120,7 @@ Algumas construções aparecem sozinhas dentro das peças, sem pontuar: vila à 
 | Enquadrar a ilha inteira | `C`, ou menu ⋯ | menu ⋯, "Enquadrar a ilha" |
 | Acompanhar uma pessoa, um rebanho, um barco ou uma carroça | clique na figura; arrastar o mapa ou `Esc` solta | toque na figura; arrastar solta |
 | Inclinar câmera (do horizonte à vista de mapa) | arrastar com o botão direito para cima ou para baixo, `PgUp` / `PgDn`; `Home` volta ao ângulo padrão | dois dedos para cima ou para baixo |
-| Hora: passa sozinha (padrão: um dia inteiro a cada 10 minutos, pelo entardecer e pelo amanhecer) ou fica no dia ou na noite. O botão alterna: noite fixa, dia fixo, automático | `L` ou botão "Auto" | "Dia ou noite" no ⋯ |
+| Hora: passa sozinha (padrão: um dia inteiro a cada 10 minutos, pelo entardecer e pelo amanhecer) ou fica no dia ou na noite. O botão alterna: noite fixa, dia fixo, automático | `L` ou o botão da hora, na barra | "Dia ou noite" no ⋯ |
 | Clima passageiro: o do lugar, chuva, neve e sol, um depois do outro | botão Clima, ou clique no céu (fora do chão) | botão Clima (no ⋯), ou toque no céu |
 | Som: música e efeitos, só efeitos, mudo | botão Som (cada clique alterna) | botão ♫ |
 | Volume da música, dos efeitos e do ambiente | Aa, "Volume": três controles de 0 a 100% | o mesmo |

@@ -45,8 +45,8 @@ export function skyButtons(h: SkyButtonsHost) {
   const fixedLabel = () => (world.timeOfDay === 'night' ? 'Noite fixa' : world.timeOfDay === 'day' ? 'Dia fixo' : TIME_LABEL[world.timeOfDay]);
   const syncTimeBtn = () => {
     timeBtn.querySelector('.long')!.textContent = cycle.running ? 'Auto' : TIME_LABEL[world.timeOfDay];
-    timeBtn.querySelector('.short')!.textContent = cycle.running ? '◐' : TIME_ICON[world.timeOfDay];
-    timeBtn.title = cycle.running ? 'A hora passa sozinha; clique para fixar (L)' : `${fixedLabel()}: clique para trocar (L)`;
+    timeBtn.querySelector('.short')!.textContent = cycle.running ? '↻' : TIME_ICON[world.timeOfDay];
+    timeBtn.title = cycle.running ? 'A hora passa sozinha; clique para fixar (L)' : 'Hora fixa (L): clique para trocar';
   };
   function setHour(next: TimeOfDay, slow = 1) {
     // Com a foto pausada a luz não anda: a troca é na hora.
@@ -79,7 +79,7 @@ export function skyButtons(h: SkyButtonsHost) {
     setHour(next, cycle.slow(next));
     if (store.get('hourTold')) return;
     store.set('hourTold', '1');
-    h.notify(`A hora passa sozinha. Para ficar no dia ou na noite, use o botão ${timeBtn.offsetWidth ? 'Auto' : '"Dia ou noite" do menu ⋯'}.`);
+    h.notify(`A hora passa sozinha. Para fixar o dia ou a noite, use ${timeBtn.offsetWidth ? 'o botão da hora, na barra do alto' : '"Dia ou noite", no menu ⋯'}.`);
   }
   /** A música segue a hora do mundo, que na passagem muda sozinha. */
   let moodHour: TimeOfDay | null = null;

@@ -445,3 +445,14 @@ Três pontos da lista que o Roger mandou trazer do canal "dorf":
 O chão das peças com lavoura cai a um terço dos triângulos (Capadócia: 894 para 144 numa peça cheia). O tom levemente diferente de célula para célula, dentro do mesmo campo, deixa de existir. As plantas descem até 1 centésimo, para o chão do setor. `tests/chao-lavoura.ts` confere que não sobra triângulo de célula, que as plantas são as mesmas e que o arrozal e o lago de gelo saem idênticos.
 
 Conferido por software (WebGL2): Nova Inglaterra no Clássico, no Relevo, na Terra, de perto e à noite; lavoura de perto na Capadócia, no Brasil e na Provença; vista de jogo na Capadócia, na Holanda, no Oriente, nos Alpes, no Egito e no Inverno; Relevo no Brasil, nos Alpes e no Inverno. Falta a RTX 3060. As facetas do paredão do Relevo ainda têm beira reta. Prancha: `copas-encosta-lavoura.jpg` (antes à esquerda).
+
+# O dia que passa sozinho (26/12/2026)
+
+Decisão do Roger no cartão de 26/12: ligado por padrão, e tocar em Dia ou Noite fixa a hora. Prancha: `dia-que-passa.jpg` (dia, hora dourada, entardecer e noite na Holanda).
+
+- **Ritmo.** Seis minutos de dia e quatro de noite (`DAY_SPAN`), contados do começo de uma passagem ao da outra. A passagem do ciclo dura 72 s, o triplo da do botão (`DAY_SLOW`), pelas mesmas horas (`PASSAGE_STOPS`): a hora dourada e o entardecer deixam de ser só um clarão entre dois toques, e os bichos da tarde aparecem de verdade.
+- **Botão.** Automático, a outra hora fixa, a de antes fixa, automático: todo toque muda algo à vista (`nextHour`). O ícone do automático é um sol com duas setas. `retalhos.hourMode` = `fixed` guarda a escolha; a hora em que a partida estava continua em `retalhos.time`, e recarregar volta nela. Quem tinha tocado no botão antes desta versão recebe o ciclo também, a partir da hora guardada.
+- **Onde ele não anda.** Foto e exportação de vídeo, `?time=` e sessões de teste. Na gravação ao vivo ele anda, e o vídeo repete a passagem lenta.
+- **Aviso.** Uma vez só, na primeira troca que acontece sozinha.
+- **Custo.** O mesmo da passagem de antes por quadro. A economia de quadros continua valendo na passagem lenta.
+- **Comparar.** `?ciclo=20` encurta cada metade para 20 s; `?ciclo=0` para.
