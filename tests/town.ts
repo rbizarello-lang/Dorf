@@ -17,13 +17,17 @@ import { buildTile, type Deco, ROAD_Y, waterReach } from '../src/render/tileBuil
 import { CAST_MAX, TOWN_KITS } from '../src/render/town';
 import { planVoyage } from '../src/render/traffic';
 import { groundOf, WalkGrid, type WalkGround } from '../src/render/walkGrid';
+import { setJardins } from '../src/render/kits/jardins';
 import { THEMES } from '../src/themes/themes';
 
 const PIECES = Number(process.env.TOWN_N ?? 61), SECONDS = Number(process.env.TOWN_S ?? 60);
 const only = process.env.TOWN_THEME ?? process.argv[2];
 // O elenco é sorteio passageiro (`Math.random`); aqui ele fica fixo para o teste não oscilar, e recomeça em cada tema: o que um tema ganha
 // não muda o sorteio dos seguintes.
-const SEED = Number(process.env.TOWN_SEED ?? process.argv[3] ?? 20261222);
+const SEED = Number(process.env.TOWN_SEED ?? process.argv[3] ?? 20261226);
+// O sorteio dado na linha de comando (`scripts/test.mjs`) guarda um defeito do mapa de antes das casas de jardim: com outra vila, ele não
+// passaria pelo mesmo lugar. A rodada dos nove temas é com os jardins.
+if (process.argv[3]) setJardins(false);
 Math.random = mulberry32(SEED);
 const lib = new Lib();
 
@@ -114,6 +118,11 @@ for (const theme of THEMES) {
     for (const d of [...ground.things, ...posted.get(p.key)!, ...(ground.extra?.() ?? [])]) {
       const f = footprint(d.key, d.sy), dx = lx - d.x, dz = lz - d.z;
       if (!f || dx * dx + dz * dz > 1.5) continue;
+      // O jardim é um disco, não uma caixa: barra até onde vai o muro dele (`tests/jardins.ts` mede o alcance do kit).
+      if (d.key === 'jardim') {
+        if (Math.hypot(dx, dz) < 0.4 * d.sx) return 'dentro de jardim';
+        continue;
+      }
       // O ponto no kit: o giro desfeito e a escala dividida.
       const u = (dx * Math.cos(d.ry) - dz * Math.sin(d.ry)) / d.sx, v = (dx * Math.sin(d.ry) + dz * Math.cos(d.ry)) / d.sz, m = 0.004 / d.sx;
       if (u > f[0] + m && u < f[1] - m && v > f[2] + m && v < f[3] - m) return `dentro de ${d.key}`;

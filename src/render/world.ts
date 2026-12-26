@@ -77,7 +77,7 @@ import { Surfaces } from './hillSurface';
 import { Warp, isWarped, warpBuild } from './fluid';
 import { groundOf } from './walkGrid';
 import { CHIM } from './chimneys';
-import { LEVEL_STEP, forestDark, TILE_T, buildTile, riceField, tileCrop, decoMatrix, riverAxis, tc, waterReach, waterShape, WATER_Y, type BuildOpts, type Deco, type TileBuild } from './tileBuilder';
+import { LEVEL_STEP, forestDark, TILE_T, buildTile, riceField, tileCrop, decoMatrix, riverAxis, tc, waterReach, waterShape, type BuildOpts, type Deco, type TileBuild } from './tileBuilder';
 import { LUZ, WEATHER_SECONDS, tintOf, type Luz, type LuzSpec, type PassingWeather, type Sky, type TimeOfDay } from './skyPalette';
 import { contactAt, fxAtContact, landingPlant, landingPose, type LandingMode } from './landing';
 import { coreBase } from './villageMark';
@@ -834,7 +834,7 @@ export class World {
     };
     this.life.onIron = (p) => !!this.baked.get(p.key)?.sig.endsWith(RAIL_MARK);
     this.life.towChains = () => this.context.towMap()?.chains ?? [];
-    this.life.onSplash = (x, z) => this.sprites.splash(x, WATER_Y, z, 7);
+    this.life.onSplash = (x, y, z) => this.sprites.splash(x, y, z, 7);
     this.life.onTrade = (x, z) => this.burst(x, z, 'sparkle', 12, 0.12);
     this.life.levelOf = (q, r) => (this.context.flatDraw ? 0 : this.levelOf(q, r));
     this.life.groundRise = (x, z) => this.riseAt(x, z);
@@ -1731,7 +1731,7 @@ export class World {
     }
     const villageCore = this.context.coreAt(def, at && { ...at, eraMark: rest.eraMark, site: rest.site, wonder: rest.wonder });
     const margins = at ? bandMargins(this.theme, def, at, this.board, (p) => this.context.cropSeedAt(p.def, p)) : 0;
-    const tb = buildTile(def.edges, def.seed, this.theme, { detail: DETAIL[this.quality], tier: at ? this.context.tierOf(at.q, at.r) : 0, synergies, houses: this.lib.houseMeta, villageCore, coreMark: this.lib.coreMark, flow, special: def.special, continuous: !!this.warp, fieldPose, bandMargins: margins, cropSeed: at && this.context.cropSeedAt(def, at), ...this.context.hillFor(def, at), ...rest });
+    const tb = buildTile(def.edges, def.seed, this.theme, { detail: DETAIL[this.quality], tier: at ? this.context.tierOf(at.q, at.r) : 0, synergies, houses: this.lib.houseMeta, villageCore, coreMark: this.lib.coreMark, flow, special: def.special, continuous: !!this.warp, fieldPose, bandMargins: margins, cropSeed: at && this.context.cropSeedAt(def, at), ...this.context.hillFor(def, at), ...rest, spanned: !!at && !!this.theme.wonder?.span && this.wonderLayer.spanSig(at) !== '' });
     if (stages) developBuild(tb, def.edges, stages);
     if (at && this.theme.wonder?.span) this.wonderLayer.clearSpan(tb, at);
     return tb;
@@ -2593,7 +2593,7 @@ export class World {
     return true;
   }
 
-  /** Quem se move numa peça (kit, anim e posição no plano): se muda ao refazer a peça, os itens dela na `Life` são trocados. */
+  /** Quem se move numa peça (kit, anim e posição no plano; o peixe também na altura, porque o lago do jardim sobe com a encosta): se muda ao refazer a peça, os itens dela na `Life` são trocados. */
   private moversSig(b: TileBuild, m: THREE.Matrix4): string {
     const out: string[] = [];
     for (const d of b.decos) {
@@ -2601,7 +2601,7 @@ export class World {
       if (d.herdArc !== undefined) out.push(`pasto:${d.ry},${d.herdArc}`);
       decoMatrix(d, tmpM);
       tmpM.premultiply(m);
-      out.push(`${d.key}:${d.anim ?? ''}:${(Math.round(tmpM.elements[12] * 1000) / 1000).toFixed(3)},${(Math.round(tmpM.elements[14] * 1000) / 1000).toFixed(3)}`);
+      out.push(`${d.key}:${d.anim ?? ''}:${(Math.round(tmpM.elements[12] * 1000) / 1000).toFixed(3)},${(Math.round(tmpM.elements[14] * 1000) / 1000).toFixed(3)}${d.anim === 'swim' ? ',' + tmpM.elements[13].toFixed(3) : ''}`);
     }
     return out.join('|');
   }

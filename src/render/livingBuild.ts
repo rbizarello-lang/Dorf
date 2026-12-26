@@ -73,6 +73,8 @@ export function developBuild(tile: TileBuild, edges: readonly T[], stages: Stage
   const coreGrow = 1 + (GROW.house + GROW.houseTall) * town;
   const coreBase = town ? tile.decos.find((d) => d.core) : undefined;
   for (const d of tile.decos) {
+    // As plantas do jardim são podadas: não crescem nem se multiplicam com a mata.
+    if (d.garden) continue;
     const k = d.key;
     if (coreBase && d.core) {
       d.sy *= coreGrow;

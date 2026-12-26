@@ -485,6 +485,8 @@ export interface BuildOpts {
   spring?: boolean;
   /** Peça inicial: o meio fica livre para o Centro da vila (objeto à parte, no World). */
   center?: boolean;
+  /** Uma obra de paisagem passa por esta peça (viaduto, muralha): sem casa de jardim, que ficaria debaixo dela. */
+  spanned?: boolean;
   /** Marco da era erguido nesta peça (índice da era: uma flâmula por era). */
   eraMark?: number;
   /** Sítio descoberto nesta peça: ruína, baú, relicário ou torre de vigia. */
@@ -2209,7 +2211,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   /** O meio da peça fica plano onde há objeto no centro (Centro da vila, canteiro da maravilha, peça especial, marco de era). */
   const busy = !!(opts.center || opts.wonder || opts.special || opts.eraMark || opts.site || opts.spring);
   /** O jardim da casa especial (`Theme.jardim`): só em chão nivelado, porque o lago dele é um espelho só. */
-  const plot = theme.jardim && !busy && jardinsLigados() && gardenTile(edges, seed) ? JARDINS[theme.jardim] : null;
+  const plot = theme.jardim && !busy && !opts.spanned && jardinsLigados() && gardenTile(edges, seed) ? JARDINS[theme.jardim] : null;
   const gardenS = plot ? jardimEscala(plot) : 1, gardenR = plot ? jardimRaio(plot) : 0;
   const garden = plot && level(liftAt, gardenR) ? plot : null;
   const flatCore = busy || !!garden;
@@ -7274,6 +7276,11 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     for (let k = 0; k < (garden.fumaca?.length ?? 0); k++) {
       const [x, y, z] = garden.fumaca![k], [px, pz] = onTile(x, z);
       chimneys.push(px, gardenY + y * gardenS, pz, 0, 0);
+    }
+    // Planta solta que o resto da peça semeou dentro do jardim sai; a chaminé de fada e o cupinzeiro, que são largos, também rente a ele.
+    for (let k = decos.length - 1; k >= 0; k--) {
+      const d = decos[k], wild = /^(tree:|bush|flower|grass|rock|ground:)/.exec(d.key);
+      if (wild && !d.garden && Math.hypot(d.x, d.z) < gardenR + (wild[0] === 'ground:' ? 0.14 : -0.01)) decos.splice(k, 1);
     }
     pond = (wb?.pos.length ?? 0) + pad.pos.length;
     for (const a of garden.agua) pad.fan(a.poly.map(([x, z]) => onTile(x, z)), gardenY + a.y * gardenS, tc(a.fundo), a.fundura, true);

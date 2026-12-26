@@ -1,5 +1,6 @@
 // Jardins das casas especiais: quais peças de vila trazem a casa com jardim e lago no meio. Só aparência: não entra na pontuação, no
-// replay nem no save. Depende só das bordas e da semente da peça (invariante 3), então a peça da pilha já mostra o jardim que vai pousar,
+// replay nem no save. Depende só das bordas e da semente da peça (invariante 3), então a peça da pilha já mostra o jardim que vai pousar
+// (ele só não sai onde o chão da casa é inclinado, no Relevo e na Terra contínua, e onde passa uma obra: viaduto, muralha, marco de era),
 // e o marco da vila (`villageCore.ts`) escolhe outra peça sem depender da ordem das jogadas.
 import { T } from './tiles';
 

@@ -139,6 +139,8 @@ const BUDGET = {
   // mais contando a sombra: os tetos foram de 168 a 198 draw calls, de 378 a 394 mil triângulos e de 14 a 26 KB de vida.
   // Em 22/12/2026 a memória passou de 81 a 86 MB na CI (92 no ensaio `preparo=zoom`, que reserva o outro nível de detalhe): as figuras
   // esculpidas (docs/propostas/figuras/RELATORIO.md) guardam três níveis cada uma e somam 4,4 MB de arrays na Holanda. O teto foi a 96.
+  // Em 26/12/2026 as casas de jardim (docs/propostas/jardins/RELATORIO.md) somaram 22 mil triângulos (+6%) e 5 MB nesta cena: a casa, o lago, os muros
+  // e as plantas podadas são uma forma só de até 7.500 triângulos, com a de longe ao lado. Os tetos foram a 418 mil e a 102 MB.
   base: {
     // 59 desde o ponto 4 da auditoria (11/12/2026): os 4 programas do que só aparece de perto (metade fina das plantas, enfeites e a
     // sombra deles) compilam no aquecimento (`World.warmNear`), não no primeiro zoom. Não são programas a mais na sessão.
@@ -149,11 +151,11 @@ const BUDGET = {
     // crescer com o número de lotes, algum voltou a ser `THREE.InstancedMesh` ou o three mudou a chave do cache.
     'montagens de material': [62, 70],
     'draw calls': [183, 198],
-    'triângulos desenhados': [365693, 394000],
+    'triângulos desenhados': [406276, 418000],
     'instâncias': [15920, 18300],
     'triângulos de chão por peça': [1106, 1270],
     'bytes de chão por peça': [61513, 70700],
-    'memória JS (MB)': [86, 96],
+    'memória JS (MB)': [97, 102],
     cortes: [0, 0],
     // O que os lotes visíveis da vida (barcos, bichos, gente, moinhos) mandam à GPU por quadro, em KB, na cena deste caso, com o que
     // nela anda (ponto 5 da auditoria, 11/12/2026): só a faixa das instâncias que mudaram (`AnimPool.commit` em life.ts). Antes iam os

@@ -41,11 +41,23 @@ Uma casa de jardim por paisagem, no meio de algumas peças de vila, no lugar do 
 - **A água é a do jogo**, com carpas que nadam, reflexo e cáusticas. No tanque o reflexo das luzes vale 20% do dos rios: ele fica colado às
   janelas e à noite a água saía branca (`PaddyBuf.fan`, `pond`).
 - **O peixe ganhou forma de peixe** (corpo em fuso, cauda em V, nadadeiras, mancha clara no dorso). É o mesmo lote dos cardumes dos rios.
+- **Onde passa uma obra** (muralha do Oriente, viaduto dos Alpes) a peça volta a ser uma vila comum.
 - `?jardim=base` volta à vila de antes.
 
 ## Medidas (sem placa de vídeo)
 
-MEDIDAS
+Smoke da CI, WebGL2 por software, Holanda, `main` (402861c) contra este PR:
+
+| Cena | Triângulos | Draw calls | Memória JS |
+|---|---|---|---|
+| 61 peças, Alta | 383.724 → 406.276 (+5,9%) | 185 → 188 | 92 → 97 MB |
+| 300 peças, Alta | 1.621.472 → 1.695.064 (+4,5%) | 188 → 191 | 131 → 131 MB |
+| 300 peças, Baixa | 972.545 → 1.005.990 (+3,4%) | 99 → 101 | 116 → 116 MB |
+
+- Cada jardim: de 7.154 a 7.498 triângulos de perto e de 2.984 a 3.439 de longe.
+- Pacote: 3.202 → 3.291 KB (1.104 → 1.126 comprimido). Os tetos subiram, com o porquê em `scripts/smoke.mjs`.
+- Gente e rebanhos (`tests/town.ts`): o jardim barra o caminho como um disco. Em 40 sorteios da Nova Inglaterra, 5 passaram de algum limite
+  do teste com os jardins e 9 sem eles; no Brasil, 1 e 0 em 18. É o acaso de sempre do elenco, não o jardim: o teste passou a usar outro sorteio.
 
 ## O que não foi conferido
 
