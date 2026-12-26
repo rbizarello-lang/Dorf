@@ -85,7 +85,8 @@ export function announcements(h: AnnounceHost) {
     if (res.synergies.length) offerTip('interacao');
     if (res.terra?.closedPatches) offerTip('mancha', { backTile: !!res.terra.backTiles });
     if (res.site) offerTip('sitio');
-    if (res.eraUp !== null) offerTip('era');
+    // Sem as cartas da era, quem conta a virada é o cartão do marco (`milestones.ts`), em toda partida.
+    if (res.eraUp !== null && R.blessings) offerTip('era');
     if (res.wonder?.started) offerTip('maravilha');
     // Na pilha fixa (Partida rápida) nada devolve peça: a dica ali mentia.
     if (!R.infinite && !R.fixedStack && h.game.stack > 0 && h.game.stack <= 10) offerTip('pilha');

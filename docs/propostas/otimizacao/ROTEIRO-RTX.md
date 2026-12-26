@@ -15,6 +15,9 @@ Mudança que espera a placa entra aqui **no mesmo PR dela**, com a chave de volt
 3. **Um par antes e depois na Nova Inglaterra**, `90ddee30` contra a versão do dia, no mesmo protocolo: o de 26/12 só tem a versão de hoje.
 4. **O 1% low pede repetição:** pelo menos três rodadas de cada caso, em alternância. Uma rodada só não separa nada.
 
+5. **WebGL2 com e sem os cortes de 26/12**, em alternância, três rodadas de cada: Holanda com 1.000 peças na Alta em 4K e o perfil de celular (`?celular=1&webgl`, 300 peças, Alta, de perto), anotando a memória dedicada. Uma rodada só deu mais memória e um caso mais lento.
+6. **A versão final da sombra do Ultra e da CPU da vida** (a que está no jogo), 1.000 peças na Holanda, Alta e Ultra, contra o commit `3e9ba349` (a `main` logo antes dela; não há chave de volta, porque a imagem é a mesma): o esperado é ~7,7 e ~8,7 ms de CPU.
+
 O resto da lista vem depois, na ordem que sobrar tempo.
 
 ## Antes

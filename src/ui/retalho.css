@@ -124,8 +124,8 @@ html.ui-retalho .tools :is(#btn-undo, #btn-undo[hidden] + #btn-hints, #btn-time,
   background: repeating-linear-gradient(180deg, var(--thread, var(--accent)) 0 4px, transparent 4px 7px);
   opacity: 0.6;
 }
-/* Contador do desfazer: pastilha no canto do ícone. */
-html.ui-retalho #undo-n:not(:empty) {
+/* Contadores do desfazer e das ajudas: pastilha no canto do ícone. */
+html.ui-retalho :is(#undo-n, #hints-n):not(:empty) {
   position: absolute;
   top: 2px;
   right: 1px;
@@ -139,6 +139,7 @@ html.ui-retalho #undo-n:not(:empty) {
   font-size: 12px;
   font-weight: 800;
   line-height: 17px;
+  opacity: 1;
 }
 /* Ligado (onde encaixa, clima passando): fundo na cor do acento. */
 html.ui-retalho .tools .icon-btn[aria-pressed='true']:not(#btn-sound) {
@@ -182,6 +183,12 @@ html.ui-retalho [data-tip]::after {
 html.ui-retalho [data-tip]:is(:hover, :focus-visible)::after {
   opacity: 1;
   translate: -50% 0;
+}
+/* Sem ajudas, o rótulo diz de onde vem mais: quebra em linhas. */
+html.ui-retalho #btn-hints.spent[data-tip]::after {
+  width: 210px;
+  white-space: normal;
+  text-align: center;
 }
 html.ui-retalho #btn-more[data-tip]::after {
   left: auto;

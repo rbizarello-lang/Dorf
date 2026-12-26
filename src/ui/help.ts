@@ -6,6 +6,7 @@ import { SPECIAL_KINDS, type SpecialKind } from '../core/specials';
 import type { Theme } from '../themes/themes';
 import { glyph, type Hud } from './hud';
 import { blessingName } from './eraChoice';
+import { HINT_START, hintSource } from './hintStock';
 import { SPECIAL_NAME, UNLOCKS } from './progress';
 import { tipText } from './tipText';
 import type { Tutorial } from './tutorial';
@@ -45,10 +46,12 @@ export function help(h: HelpHost) {
       ${R.terra ? terraHelp(R) : ''}
       <ul>
         <li><b>${h.theme.terrainNames[4]}</b> e <b>${h.theme.terrainNames[5]}</b> precisam continuar: só encostam neles mesmos.</li>
+        <li>Toda plantação é o mesmo terreno, <b>${h.theme.terrainNames[2]}</b>: espécies e cores diferentes encaixam, pontuam e contam nas missões como iguais. Com matas e casas é a mesma coisa.</li>
         <li><b>Encaixe perfeito</b>: a peça encosta em 2 ou mais vizinhas e todas as bordas combinam (+${R.perfectBonus}).</li>
         <li>Cercar uma peça com 6 vizinhas encaixadas rende <b>+${R.closedTiles} peça</b>${R.closedCap > 0 ? `, até ${R.closedCap} peças por partida (depois, só os pontos)` : ''}.</li>
         <li>A cada 20 jogadas a estação muda (primavera, verão, outono, inverno) e uma interação rende +3: colmeias, moinho, serraria e pasto, nessa ordem.</li>
         <li>Com o fantasma sobre a casa, a etiqueta mostra os pontos da jogada antes de colocar.</li>
+        <li><b>Onde encaixa</b> (<kbd>O</kbd>) mostra as três melhores casas da peça e gasta uma ajuda. A partida começa com ${HINT_START}. ${hintSource(R, 0)}</li>
         ${R.routes ? `<li><b>Estrada Real</b>: mercados e portos da mesma rede rendem pela distância, uma vez. 2 casas valem 22, 4 valem 54 e 6 valem 96 e devolvem uma peça. A etiqueta marca cada um no mapa, e a prévia soma a rota no total.</li>` : ''}
         <li>${R.riverTrade ? 'A viagem termina quando os três fretes forem pagos ou a pilha esvaziar.' : 'A partida acaba quando a pilha esvazia.'} <kbd>U</kbd> desfaz a última jogada (o número de vezes depende do modo).</li>
       </ul>`,

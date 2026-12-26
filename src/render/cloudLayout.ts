@@ -49,15 +49,21 @@ interface P3 { x: number; y: number; z: number }
  * Quanto a nuvem pode aparecer (0 a 1) sem cobrir na tela o círculo do chão: o que se compara é o lugar do chão que o olhar
  * alcança através dela, no pé e no alto, com o raio aumentado pela mesma perspectiva. `soft` é a largura da transição.
  */
-export function screenClear(cam: P3, at: P3, radius: number, height: number, circle: { x: number; z: number; r: number }, soft: number): number {
-  let gap = Infinity;
-  for (const y of [at.y, at.y + height]) {
-    const h = cam.y - y;
-    if (h < 0.5) return 0;
-    const k = cam.y / h;
-    gap = Math.min(gap, Math.hypot(cam.x + (at.x - cam.x) * k - circle.x, cam.z + (at.z - cam.z) * k - circle.z) - radius * k - circle.r);
-  }
+function screenClearAt(cam: P3, at: P3, radius: number, height: number, cx: number, cz: number, cr: number, soft: number): number {
+  const h0 = cam.y - at.y;
+  if (h0 < 0.5) return 0;
+  const k0 = cam.y / h0;
+  let gap = Math.hypot(cam.x + (at.x - cam.x) * k0 - cx, cam.z + (at.z - cam.z) * k0 - cz) - radius * k0 - cr;
+  const h1 = cam.y - (at.y + height);
+  if (h1 < 0.5) return 0;
+  const k1 = cam.y / h1;
+  const g1 = Math.hypot(cam.x + (at.x - cam.x) * k1 - cx, cam.z + (at.z - cam.z) * k1 - cz) - radius * k1 - cr;
+  if (g1 < gap) gap = g1;
   return smooth(0, soft, gap);
+}
+
+export function screenClear(cam: P3, at: P3, radius: number, height: number, circle: { x: number; z: number; r: number }, soft: number): number {
+  return screenClearAt(cam, at, radius, height, circle.x, circle.z, circle.r, soft);
 }
 
 /** Raio de uma casa do tabuleiro (peça ou vaga), com um fio de folga. */
@@ -68,13 +74,36 @@ const CELL = 1.15;
  * (longe dele nem olha casa por casa). A nuvem pode passar nas enseadas entre os braços da ilha, nunca sobre uma casa.
  */
 export function boardClear(cam: P3, at: P3, radius: number, height: number, bound: { x: number; z: number; r: number }, cells: readonly { x: number; z: number }[], soft: number): number {
-  let k = screenClear(cam, at, radius, height, bound, soft);
-  if (k === 1) return 1;
-  if (!cells.length) return k;
-  k = 1;
-  for (const c of cells) {
-    k = Math.min(k, screenClear(cam, at, radius, height, { x: c.x, z: c.z, r: CELL }, soft));
-    if (k === 0) break;
+  const h0 = cam.y - at.y;
+  if (h0 < 0.5) return 0;
+  const h1 = cam.y - (at.y + height);
+  if (h1 < 0.5) return 0;
+  const k0 = cam.y / h0, px0 = cam.x + (at.x - cam.x) * k0, pz0 = cam.z + (at.z - cam.z) * k0, r0 = radius * k0;
+  const k1 = cam.y / h1, px1 = cam.x + (at.x - cam.x) * k1, pz1 = cam.z + (at.z - cam.z) * k1, r1 = radius * k1;
+  let gap = Math.hypot(px0 - bound.x, pz0 - bound.z) - r0 - bound.r;
+  const g1 = Math.hypot(px1 - bound.x, pz1 - bound.z) - r1 - bound.r;
+  if (g1 < gap) gap = g1;
+  const bk = smooth(0, soft, gap);
+  if (bk === 1) return 1;
+  if (!cells.length) return bk;
+  // Rejeição por distância ao quadrado: só tira raiz das casas dentro da faixa da nuvem.
+  const min0 = r0 + CELL, max0 = min0 + soft, min0Sq = min0 * min0, max0Sq = max0 * max0;
+  const min1 = r1 + CELL, max1 = min1 + soft, min1Sq = min1 * min1, max1Sq = max1 * max1;
+  let bestGap = soft;
+  for (let i = 0; i < cells.length; i++) {
+    const c = cells[i];
+    const dx0 = px0 - c.x, dz0 = pz0 - c.z, d0Sq = dx0 * dx0 + dz0 * dz0;
+    if (d0Sq < max0Sq) {
+      if (d0Sq <= min0Sq) return 0;
+      const g = Math.sqrt(d0Sq) - min0;
+      if (g < bestGap) bestGap = g;
+    }
+    const dx1 = px1 - c.x, dz1 = pz1 - c.z, d1Sq = dx1 * dx1 + dz1 * dz1;
+    if (d1Sq < max1Sq) {
+      if (d1Sq <= min1Sq) return 0;
+      const g = Math.sqrt(d1Sq) - min1;
+      if (g < bestGap) bestGap = g;
+    }
   }
-  return k;
+  return smooth(0, soft, bestGap);
 }

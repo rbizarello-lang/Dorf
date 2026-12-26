@@ -6,6 +6,7 @@ import { cleanDaily } from './daily';
 import { cleanFieldbook } from './fieldbook';
 import { cleanScenes } from './scenes';
 import type { Hud } from './hud';
+import { cleanHintLog } from './hintStock';
 import { cleanMarks } from './marks';
 import { cleanProgress } from './progress';
 import { validSave } from './save';
@@ -66,6 +67,7 @@ export function backup(h: BackupHost) {
         : k === 'daily' ? JSON.stringify(cleanDaily(v))
         : k === 'caderno' ? JSON.stringify(cleanFieldbook(v, themeIds))
         : k === 'cenas' ? JSON.stringify(cleanScenes(v, themeIds))
+        : k === 'ajudas' ? JSON.stringify(cleanHintLog(v))
         : k === 'volume' ? volumeText(parseVolumes(v))
         : v;
       const dry = importKeys(json, 'retalhos.', check, fake);

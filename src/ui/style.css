@@ -11,6 +11,8 @@
   --shadow: 0 6px 22px rgb(60 30 20 / 0.14), 0 1px 3px rgb(60 30 20 / 0.12);
   --font-display: 'Caprasimo', 'Georgia', 'Times New Roman', serif;
   --font-body: 'Nunito', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  /* Números de placar: na Caprasimo o 3 tem o topo reto e se confunde com o 5 (Roger, 26/12/2026). Sempre com peso 800. */
+  --font-number: var(--font-body);
   --gutter: 16px;
   /* Escala do texto escolhida em Aa (`data-text`): largura em `vw` dentro de um cartão com `zoom` divide por ela. */
   --ui-zoom: 1;
@@ -159,7 +161,8 @@ kbd {
 }
 
 .score {
-  font-family: var(--font-display);
+  font-family: var(--font-number);
+  font-weight: 800;
   font-size: 40px;
   font-variant-numeric: tabular-nums;
 }
@@ -626,7 +629,8 @@ kbd {
 }
 
 .stack-count output {
-  font-family: var(--font-display);
+  font-family: var(--font-number);
+  font-weight: 800;
   font-size: 24px;
   font-variant-numeric: tabular-nums;
 }
@@ -800,7 +804,7 @@ body.capture .over-chip {
   display: none;
 }
 
-.tip b {
+.tip > b {
   grid-column: 1 / -1;
   font-family: var(--font-display);
   font-weight: 400;
@@ -1090,8 +1094,9 @@ body.capture .over-chip {
   position: absolute;
   left: 0;
   top: 0;
-  font-family: var(--font-display);
-  font-size: 24px;
+  font-family: var(--font-number);
+  font-weight: 800;
+  font-size: 25px;
   color: var(--panel);
   -webkit-text-stroke: 5px var(--ink);
   paint-order: stroke fill;
@@ -1313,6 +1318,9 @@ body.capture .over-chip {
   margin: 10px 0;
 }
 
+.sheet .level {
+  margin: 0 0 8px;
+}
 .sheet .muted {
   color: var(--soft);
   font-size: 13.5px;
@@ -1453,8 +1461,8 @@ body.capture .over-chip {
 }
 
 .final b {
-  font-family: var(--font-display);
-  font-weight: 400;
+  font-family: var(--font-number);
+  font-weight: 800;
   font-size: 24px;
   font-variant-numeric: tabular-nums;
 }
@@ -2486,6 +2494,22 @@ html.min-ui .crest {
   color: #fff3c4;
   -webkit-text-stroke: 4px var(--ink);
 }
+/* As ajudas do "Onde encaixa": quantas sobram; sem nenhuma, o botão esmaece (o clique diz de onde vem mais). */
+#btn-hints.spent > * {
+  opacity: 0.45;
+}
+#hints-n.up {
+  animation: hints-up 0.9s ease-out;
+}
+@keyframes hints-up {
+  40% {
+    scale: 1.5;
+  }
+}
+html.calm #hints-n.up {
+  animation: none;
+}
+#btn-hints small,
 #btn-undo small {
   font-size: 12px;
   opacity: 0.7;
@@ -2863,7 +2887,7 @@ html.poster .sheet {
     transform: none;
     animation-name: tip-pop;
   }
-  .tip:not(.anchored) b {
+  .tip:not(.anchored) > b {
     font-size: 16px;
   }
   .tip:not(.anchored) p {

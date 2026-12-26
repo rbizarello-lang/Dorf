@@ -30,9 +30,18 @@ RTX 3060 do Roger (driver 621.01, Windows), commit `5cd107d`, medidas pelo Gemin
 - Na placa, quase todo o ganho do passe da cena vem da ordem de desenho (−1,1 ms na Alta, −1,6 no Ultra); o desfoque de maquete dá mais 0,5 ms, e as leituras de textura que não acontecem mais, de 0,1 a 0,4 (no Ultra, no mapa inteiro, nada que se meça). Por software o mesmo conjunto dava −26% no quadro: aquele número não se transporta para a placa.
 - **Fluidez ao pôr peça, com a janela à mostra** (1920×1080, Alta, 20 jogadas em Provença e 20 na Holanda): pior quadro de 16,8 ms, nenhum acima de 25. O tranco acabou.
 - **Entorno de perto e fumaça** (`vazio=base`, `ar=base`; Alpes, Brasil e Capadócia com 300 peças, Brasil com 6, vila com fumaça): os dez casos a 60 quadros por segundo, com e sem a chave.
-- **O 1% low deste lote não decide nada:** cada experimento rodou uma vez, e com uns 900 quadros por rodada o número sai de uns nove deles. Na Nova Inglaterra os cortes sozinhos deram 44,5 e, somados a dois ensaios que nem mexem nesse caso da GPU, 59,2.
+- **O 1% low deste lote não decide nada:** cada experimento rodou uma vez, e com uns 900 quadros por rodada o número sai de uns nove deles. Na Nova Inglaterra os cortes sozinhos deram 44,5 e, somados a dois ensaios de CPU e de sombra do Ultra, que não mudam a GPU desse caso, 59,2.
 - **Medido e recusado:** filtro de sombra com 9 amostras em vez de 16 (−0,4 ms) e cascatas de 2048 no Ultra (−0,03 ms na sombra).
 - **Onde vai a CPU com 1.000 peças em órbita** (9,6 ms): 4,6 ms na vida (`Life.update`, quase metade dela na altura do chão sob cada bicho) e 4,4 na submissão do three.
+- **Sombra do Ultra e CPU da vida** (`docs/DESEMPENHO.md`, "Sombra guardada" e "O chão sob os bichos"), somadas aos cortes de GPU. A placa mediu a primeira versão das duas; a que entrou no jogo guarda a imagem em dois casos que aquela perdia (chão sem sombra num arrasto rápido e bichos que sumiam com a câmera baixa), e a medida dela está no roteiro:
+
+  | Holanda, 1.000 peças | CPU antes | CPU depois | GPU antes | GPU depois | Sombra por quadro |
+  |---|---:|---:|---:|---:|---|
+  | Alta | 9,3 | **7,7** | 16,0 | 14,7 | igual |
+  | Ultra | 10,5 | **8,7** | 26,5 | **22,3** (41 FPS, eram 35) | 3,05 → 0,66 |
+  | Alta, WebGL2 | 13,1 | **9,8** | 21,1 | 18,9 (50 FPS, eram 45) | não medida |
+
+- **Uma dúvida em aberto:** nas rodadas de WebGL2 a memória da placa subiu de 40 a 300 MB com os cortes, e o perfil de celular na Alta, de perto, foi de 10,2 para 13,6 ms (na Média, de 9,2 para 7,8). Cada caso rodou uma vez, a mesma versão já varia 184 MB entre duas rodadas, e os cortes não criam textura nem buffer. Está no roteiro com repetição.
 - **Falta medir:** a noite, o Relevo, o Egito e a Provença, e a Nova Inglaterra de 23/12 no mesmo protocolo.
 
 ## Medidas de 23 de dezembro de 2026, 4K
