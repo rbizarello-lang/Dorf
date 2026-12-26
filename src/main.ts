@@ -1943,6 +1943,7 @@ function ride(x: number, y: number, reach: number, peek = false) {
 
 // Passeio na rua (src/ui/passeio.ts): botão, tecla G ou dois cliques numa peça. No toque ainda não há como andar.
 const passeio = coarsePointer || params.get('passeio') === '0' ? null : bindPasseio({ world, canvas, hud, sfx, capture, cycleTime: () => cycleTime(), settle: () => moment.settle(), onWalk: (on) => quality.walking(on) });
+world.walks = !!passeio;
 
 const input = bindInput({
   canvas,

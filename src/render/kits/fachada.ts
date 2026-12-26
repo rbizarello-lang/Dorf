@@ -187,10 +187,11 @@ export class Face {
   }
 
   /** Passa a fachada ao lote, no lugar dela. `place` leva (u, v, n) ao mundo do kit. */
-  close(out: Heap, glass: Heap, place: (p: P3) => P3) {
+  *close(out: Heap, glass: Heap, place: (p: P3) => P3): Generator<void> {
     // Os dois triângulos de um quadrilátero dividem dois cantos: a conta do canto repetido se aproveita.
-    let was: Tri | null = null, shades: number[] = [];
+    let was: Tri | null = null, shades: number[] = [], done = 0;
     for (const t of this.tris) {
+      if (++done % 400 === 0) yield;
       const { p, n, s } = t, same: Tri | null = was && was.n === n ? was : null, prev = shades;
       tint.set(s.color);
       was = t;
@@ -211,46 +212,59 @@ export class Obra {
   private readonly roof = new Heap();
   /** O lote das peças soltas (`quad`, `block`, `tube`, `slope`): o do telhado ou o da parede, que levam cores sorteadas diferentes. */
   part: 'roof' | 'wall' = 'roof';
+  /** O que falta erguer, na ordem: a casa só anota aqui, e `build` levanta um pedaço por vez. */
+  private readonly todo: (() => void | Generator<void>)[] = [];
+  private raising = false;
+  private later(fn: () => void) {
+    const { part } = this;
+    if (this.raising) fn();
+    else this.todo.push(() => {
+      this.part = part;
+      fn();
+    });
+  }
 
   /** As quatro fachadas de um corpo de `w` por `d`, com o meio em (`cx`, `cz`) e o pé em `y`; `draw` desenha a que lhe pedem. */
   body(w: number, d: number, top: number, draw: (f: Face, side: 'frente' | 'fundo' | 'lado', half: number, dir: number) => void, cx = 0, sides: readonly (-1 | 1)[] = [-1, 1], cz = 0, y = 0) {
-    for (const s of [1, -1]) {
-      const f = new Face(w / 2, top);
-      draw(f, s > 0 ? 'frente' : 'fundo', w / 2, s);
-      f.close(this.wall, this.glass, ([u, v, n]) => [cx + s * u, y + v, cz + s * (d / 2 + n)]);
-    }
-    for (const s of sides) {
-      const f = new Face(d / 2, top);
-      draw(f, 'lado', d / 2, s);
-      f.close(this.wall, this.glass, ([u, v, n]) => [cx + s * (w / 2 + n), y + v, cz - s * u]);
-    }
+    const raise = (half: number, side: 'frente' | 'fundo' | 'lado', s: number, place: (p: P3) => P3) => {
+      const f = new Face(half, top);
+      this.todo.push(() => draw(f, side, half, s), () => f.close(this.wall, this.glass, place));
+    };
+    for (const s of [1, -1]) raise(w / 2, s > 0 ? 'frente' : 'fundo', s, ([u, v, n]) => [cx + s * u, y + v, cz + s * (d / 2 + n)]);
+    for (const s of sides) raise(d / 2, 'lado', s, ([u, v, n]) => [cx + s * (w / 2 + n), y + v, cz - s * u]);
   }
 
   /** Quadrilátero solto, com um tom por canto. */
   quad(a: P3, b: P3, c: P3, d: P3, s: Skin, ka = 1, kc = ka) {
-    tint.set(s.color);
-    const all = [[a, ka], [b, ka], [c, kc], [a, ka], [c, kc], [d, kc]] as const;
-    for (const [p, k] of d === a ? all.slice(0, 3) : all) this[this.part].put(p, tint.r * k, tint.g * k, tint.b * k, s);
+    this.later(() => {
+      tint.set(s.color);
+      const all = [[a, ka], [b, ka], [c, kc], [a, ka], [c, kc], [d, kc]] as const;
+      for (const [p, k] of d === a ? all.slice(0, 3) : all) this[this.part].put(p, tint.r * k, tint.g * k, tint.b * k, s);
+    });
   }
 
   /** Caixa no telhado (chaminé, viga), escurecida no pé. */
   block(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, s: Skin, foot = 0.7) {
-    const c: P2[] = [[x0, z1], [x1, z1], [x1, z0], [x0, z0]];
-    c.forEach(([x, z], i) => { const [p, q] = c[(i + 1) % 4]; this.quad([x, y0, z], [p, y0, q], [p, y1, q], [x, y1, z], s, foot, 1); });
-    this.quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], s);
-    this.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], s, 0.45);
+    this.later(() => {
+      const c: P2[] = [[x0, z1], [x1, z1], [x1, z0], [x0, z0]];
+      c.forEach(([x, z], i) => { const [p, q] = c[(i + 1) % 4]; this.quad([x, y0, z], [p, y0, q], [p, y1, q], [x, y1, z], s, foot, 1); });
+      this.quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], s);
+      this.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], s, 0.45);
+    });
   }
 
   /** Tubo deitado ou em pé entre dois pontos (cumeeira, vareta, pote de chaminé). */
   tube(a: P3, b: P3, r0: number, r1: number, seg: number, s: Skin) {
-    const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
-    const e = new THREE.Vector3(Math.abs(d.y) > 0.9 ? 1 : 0, Math.abs(d.y) > 0.9 ? 0 : 1, 0).cross(d).normalize(), f = d.clone().cross(e);
-    const at = (o: P3, r: number, i: number): P3 => { const t = (i / seg) * Math.PI * 2, c = Math.cos(t) * r, k = Math.sin(t) * r; return [o[0] + e.x * c + f.x * k, o[1] + e.y * c + f.y * k, o[2] + e.z * c + f.z * k]; };
-    for (let i = 0; i < seg; i++) {
-      this.quad(at(a, r0, i), at(a, r0, i + 1), at(b, r1, i + 1), at(b, r1, i), s, 0.92, 1);
-      this.quad(b, at(b, r1, i), at(b, r1, i + 1), b, s, 0.8);
-      this.quad(a, at(a, r0, i + 1), at(a, r0, i), a, s, 0.6);
-    }
+    this.later(() => {
+      const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
+      const e = new THREE.Vector3(Math.abs(d.y) > 0.9 ? 1 : 0, Math.abs(d.y) > 0.9 ? 0 : 1, 0).cross(d).normalize(), f = d.clone().cross(e);
+      const at = (o: P3, r: number, i: number): P3 => { const t = (i / seg) * Math.PI * 2, c = Math.cos(t) * r, k = Math.sin(t) * r; return [o[0] + e.x * c + f.x * k, o[1] + e.y * c + f.y * k, o[2] + e.z * c + f.z * k]; };
+      for (let i = 0; i < seg; i++) {
+        this.quad(at(a, r0, i), at(a, r0, i + 1), at(b, r1, i + 1), at(b, r1, i), s, 0.92, 1);
+        this.quad(b, at(b, r1, i), at(b, r1, i + 1), b, s, 0.8);
+        this.quad(a, at(a, r0, i + 1), at(a, r0, i), a, s, 0.6);
+      }
+    });
   }
 
   /**
@@ -259,30 +273,41 @@ export class Obra {
    * e `thick`, a do colchão por baixo (o junco). `hip` = quanto cada ponta recua até a cumeeira, em fração do beiral (o espigão).
    */
   slope(e0: P3, e1: P3, up: P3, rows: number, cols: number, lip: number, wave: (i: number, row: number) => number, s: Skin, thick = 0, hip: P2 = [0, 0]) {
-    const E = new THREE.Vector3(...e0), A = new THREE.Vector3(...e1).sub(E), S = new THREE.Vector3(...up), N = A.clone().cross(S).normalize();
-    const cut = (i: number, t: number) => Math.max(hip[0] * t, Math.min(1 - hip[1] * t, i / cols));
-    const at = (i: number, t: number, h: number): P3 => { const p = E.clone().addScaledVector(A, cut(i, t)).addScaledVector(S, t).addScaledVector(N, h); return [p.x, p.y, p.z]; };
-    for (let r = 0; r < rows; r++) {
-      const a = r / rows, b = Math.min(1, (r + 1.08) / rows);
-      for (let i = 0; i < cols; i++) {
-        if (cut(i + 1, a) - cut(i, a) < 1e-4) continue;
-        const low = r ? thick : 0, h0 = thick + lip + wave(i, r), h1 = thick + lip + wave(i + 1, r);
-        this.quad(at(i, a, low), at(i + 1, a, low), at(i + 1, a, h1), at(i, a, h0), s, 0.42, 0.8);
-        this.quad(at(i, a, h0), at(i + 1, a, h1), at(i + 1, b, h1 - lip * 0.82), at(i, b, h0 - lip * 0.82), s, 1.05, 0.72);
+    this.later(() => {
+      const E = new THREE.Vector3(...e0), A = new THREE.Vector3(...e1).sub(E), S = new THREE.Vector3(...up), N = A.clone().cross(S).normalize();
+      const cut = (i: number, t: number) => Math.max(hip[0] * t, Math.min(1 - hip[1] * t, i / cols));
+      const at = (i: number, t: number, h: number): P3 => { const p = E.clone().addScaledVector(A, cut(i, t)).addScaledVector(S, t).addScaledVector(N, h); return [p.x, p.y, p.z]; };
+      for (let r = 0; r < rows; r++) {
+        const a = r / rows, b = Math.min(1, (r + 1.08) / rows);
+        for (let i = 0; i < cols; i++) {
+          if (cut(i + 1, a) - cut(i, a) < 1e-4) continue;
+          const low = r ? thick : 0, h0 = thick + lip + wave(i, r), h1 = thick + lip + wave(i + 1, r);
+          this.quad(at(i, a, low), at(i + 1, a, low), at(i + 1, a, h1), at(i, a, h0), s, 0.42, 0.8);
+          this.quad(at(i, a, h0), at(i + 1, a, h1), at(i + 1, b, h1 - lip * 0.82), at(i, b, h0 - lip * 0.82), s, 1.05, 0.72);
+        }
+        // As beiras de lado fecham a fiada, senão a empena mostra o vão por baixo dela.
+        for (const [i, k] of [[0, 1], [cols, -1]] as const) {
+          const h = thick + lip + wave(i, r), q = [at(i, a, 0), at(i, a, h), at(i, b, h - lip * 0.82), at(i, b, 0)];
+          if (k > 0) this.quad(q[0], q[1], q[2], q[3], s, 0.7);
+          else this.quad(q[3], q[2], q[1], q[0], s, 0.7);
+        }
       }
-      // As beiras de lado fecham a fiada, senão a empena mostra o vão por baixo dela.
-      for (const [i, k] of [[0, 1], [cols, -1]] as const) {
-        const h = thick + lip + wave(i, r), q = [at(i, a, 0), at(i, a, h), at(i, b, h - lip * 0.82), at(i, b, 0)];
-        if (k > 0) this.quad(q[0], q[1], q[2], q[3], s, 0.7);
-        else this.quad(q[3], q[2], q[1], q[0], s, 0.7);
-      }
-    }
-    // O forro do beiral, visto de baixo.
-    this.quad(at(0, 0, 0), at(0, 1, 0), at(cols, 1, 0), at(cols, 0, 0), { ...s, tint: 0, color: '#4a3c30' }, 0.6);
+      // O forro do beiral, visto de baixo.
+      this.quad(at(0, 0, 0), at(0, 1, 0), at(cols, 1, 0), at(cols, 0, 0), { ...s, tint: 0, color: '#4a3c30' }, 0.6);
+    });
   }
 
-  /** Os dois lotes, prontos para o jogo, na escala da era, e a altura da cumeeira (`ridge`), onde vai a flâmula. */
-  build(scale = 1, ridge = 0) {
+  /**
+   * Levanta a casa, um pedaço por vez (`slices.ts`), e devolve os dois lotes, prontos para o jogo, na escala da era, e a altura da cumeeira
+   * (`ridge`), onde vai a flâmula.
+   */
+  *build(scale = 1, ridge = 0): Generator<void, { wall: THREE.BufferGeometry; roof: THREE.BufferGeometry; ridge: number }> {
+    this.raising = true;
+    for (const work of this.todo) {
+      const more = work();
+      if (more) yield* more;
+      yield;
+    }
     const geo = (...heaps: Heap[]) => {
       const g = new THREE.BufferGeometry(), k = 0.01 * scale;
       const all = (key: 'pos' | 'col' | 'tint' | 'glow', size: number, mul = 1) => {
@@ -299,7 +324,9 @@ export class Obra {
       return g;
     };
     // Os vidros primeiro: os pares que o jogo acende começam no zero.
-    return { wall: geo(this.glass, this.wall), roof: geo(this.roof), ridge: ridge * 0.01 * scale };
+    const wall = geo(this.glass, this.wall);
+    yield;
+    return { wall, roof: geo(this.roof), ridge: ridge * 0.01 * scale };
   }
 }
 

@@ -10,8 +10,8 @@ import { yankeeHouse } from './casasNovaInglaterra';
 import { edoHouse } from './casasOriente';
 import { provencalHouse } from './casasProvenca';
 
-/** As casas de perto do passeio, por família (`Theme.streetHouses`): os dois lotes da casa, ou nada se a família não a desenha. */
-export const STREET_HOUSES: Record<StreetHousesStyle, (k: HouseKind, win: string) => { wall: BufferGeometry; roof: BufferGeometry; ridge: number } | null> = {
+/** As casas de perto do passeio, por família (`Theme.streetHouses`): a obra dos dois lotes da casa (`slices.ts`), ou nada se a família não a desenha. */
+export const STREET_HOUSES: Record<StreetHousesStyle, (k: HouseKind, win: string) => Generator<void, { wall: BufferGeometry; roof: BufferGeometry; ridge: number }> | null> = {
   holandesas: dutchHouse,
   egipcias: nileHouse,
   japonesas: edoHouse,

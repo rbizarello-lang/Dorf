@@ -4,6 +4,7 @@ import { KitMesh } from './kitMesh';
 import type { AnimPool } from './life';
 import { type Lib, instGeometry, packKit } from './lib';
 import { retire } from './retire';
+import type { Slices } from './slices';
 import { STREET_CUT } from './streetDetail';
 
 // A gente e os bichos do passeio na rua: os mais próximos de quem anda são desenhados num lote à parte, com a forma de um palmo (nível 3 de
@@ -26,15 +27,15 @@ const SHOWN = 0.6;
 interface Lot { mesh: KitMesh; of: { pool: AnimPool; i: number }[]; free: number[] }
 
 export class StreetFigures {
-  constructor(private readonly h: { figures(): Iterable<[string, AnimPool]>; readonly lib: Lib; readonly root: THREE.Object3D }) {}
+  constructor(private readonly h: { readonly slices: Pick<Slices, 'run'>; figures(): Iterable<[string, AnimPool]>; readonly lib: Lib; readonly root: THREE.Object3D }) {}
 
   private readonly forms = new Map<string, THREE.BufferGeometry>();
   private readonly lots = new Map<string, Lot>();
   /** Falta montar uma forma de quem está perto. */
   dirty = false;
   private on = false;
-  /** Quadros até poder montar outra forma. */
-  private rest = 0;
+  /** A forma em obra (`slices.ts`): leva alguns quadros e termina antes de a próxima começar. */
+  private job: { id: string; run: Generator<void, THREE.BufferGeometry> } | null = null;
 
   /** Depuração (`__gente`). */
   stats() {
@@ -57,6 +58,7 @@ export class StreetFigures {
     for (const id of [...this.lots.keys()]) this.close(id);
     for (const g of this.forms.values()) g.dispose();
     this.forms.clear();
+    this.job = null;
     this.on = false;
     STREET_CUT.value.z = 0;
   }
@@ -76,9 +78,9 @@ export class StreetFigures {
     }
     this.on = true;
     const near: { key: string; pool: AnimPool; i: number; d: number }[] = [], around = new Set<string>();
-    let missing: { id: string; make: (v: number) => THREE.BufferGeometry; v: number; d: number } | null = null;
+    let missing: { id: string; make: (v: number) => Generator<void, THREE.BufferGeometry>; v: number; d: number } | null = null;
     for (const [key, pool] of this.h.figures()) {
-      const make = pool.form.userData.street as ((v: number) => THREE.BufferGeometry) | undefined, a = pool.mesh.instanceMatrix.array;
+      const make = pool.form.userData.street as ((v: number) => Generator<void, THREE.BufferGeometry>) | undefined, a = pool.mesh.instanceMatrix.array;
       if (!make || !pool.mesh.visible) continue;
       pool.mesh.geometry.userData.near = t >= SHOWN ? 1 : 0;
       for (let i = 0; i < pool.count; i++) {
@@ -119,10 +121,12 @@ export class StreetFigures {
       this.copy(id, lot, x, z);
     }
     this.dirty = !!missing;
-    // Montar uma forma leva uns dois quadros: uma por vez, com folga entre elas.
-    if (!missing || --this.rest > 0) return;
-    this.rest = 3;
-    this.forms.set(missing.id, packKit(missing.make(missing.v)));
+    // Uma forma leva mais que um quadro: em fatias, uma por vez.
+    if (missing) this.job ??= { id: missing.id, run: missing.make(missing.v) };
+    const made = this.job && this.h.slices.run(this.job.run);
+    if (!made) return;
+    this.forms.set(this.job!.id, packKit(made));
+    this.job = null;
     for (const [id, g] of this.forms) {
       if (this.forms.size <= KEEP) break;
       if (around.has(id)) continue;

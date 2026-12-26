@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { Beast, Bird, P5 } from './bichos';
 import type { V3 } from './escultura';
 import { type Figure, type Paint, rounded } from './figura';
-import { Pele, ramp } from './pele';
+import { type Malha, Pele, ramp } from './pele';
 
 // Bichos a um palmo do olho, no passeio na rua (nível 3 de `kits/figura.ts`). As medidas são as mesmas de `bichos.ts`; aqui tronco, pescoço e
 // patas são uma pele só (`kits/pele.ts`), com ombro, garupa, joelho e jarrete, e por cima vão olho, orelha em concha, narina, casco e pena.
@@ -100,7 +100,8 @@ export function fourLegsNear(f: Figure, b: Beast) {
   });
   if (b.hump) p.path(b.hump, 0, 5);
   const wool = b.wool ?? 0;
-  const body = p.mesh(cell, wool ? (x, y, z, g) => (g === 0 || (g === 1 && x < brow[0] - brow[3] * 1.4) ? wool * (0.35 + 0.65 * Math.sin(x * 0.95 + Math.sin(z * 0.8) * 1.4) * Math.sin(y * 0.9 + Math.sin(x * 0.7) * 1.3) * Math.cos(z * 0.85 + y * 0.3)) : 0) : undefined);
+  let body!: Malha;
+  f.later(function* () { body = yield* p.mesh(cell, wool ? (x, y, z, g) => (g === 0 || (g === 1 && x < brow[0] - brow[3] * 1.4) ? wool * (0.35 + 0.65 * Math.sin(x * 0.95 + Math.sin(z * 0.8) * 1.4) * Math.sin(y * 0.9 + Math.sin(x * 0.7) * 1.3) * Math.cos(z * 0.85 + y * 0.3)) : 0) : undefined); });
   // Quanto a cabeça gira para o focinho chegar ao chão (a mesma conta do nível de perto).
   const dx = tip[0] - px, dy = tip[1] - tip[4] - py;
   let a = 0;
@@ -113,7 +114,7 @@ export function fourLegsNear(f: Figure, b: Beast) {
     if (g === 1 && x > cut && y < brow[1] + brow[4]) return typeof muzzle === 'string' ? muzzle : muzzle(x, y, z);
     return ask(b.coat, x, y, z);
   };
-  f.skin(body, paint, (x, y, g) => {
+  f.skin(() => body, paint, (x, y, g) => {
     if (g > 1) {
       const front = g < 4, s = g % 2 ? -1 : 1;
       // O peso entra devagar abaixo do quadril: a pele do ombro acompanha a pata sem rasgar.
@@ -128,7 +129,7 @@ export function fourLegsNear(f: Figure, b: Beast) {
   f.at(px, py, a / 1.12, 0, () => {
     ears(f, b.ear, b.earPaint ?? undefined);
     const r = Math.max(0.85, brow[4] * 0.21);
-    eye(f, [b.eye[0], b.eye[1], skinAt(body.geo, b.eye, cell) - r * 0.3], r, (x, y, z) => darker(ask(b.coat, x, y, z), 0.8));
+    f.later(() => eye(f, [b.eye[0], b.eye[1], skinAt(body.geo, b.eye, cell) - r * 0.3], r, (x, y, z) => darker(ask(b.coat, x, y, z), 0.8)));
     // Narinas e a linha da boca.
     for (const s of [1, -1]) f.ball(tip[0] + tip[3] * 0.92, tip[1] + tip[4] * 0.12, s * tip[3] * 0.46, tip[3] * 0.2, tip[4] * 0.17, tip[3] * 0.15, '#1d1311');
     const lip = (k: number): P5 => { const t = k * 1.25, c = Math.cos(t), z = Math.sin(t); return [tip[0] + tip[3] * (0.12 + 1.02 * c), tip[1] - tip[4] * 0.44, z * tip[3] * 0.84, 0.16, 0.13]; };
@@ -154,11 +155,12 @@ export function birdNear(f: Figure, b: Bird) {
   p.path(rounded(b.body.map(([x, y, w, h]) => [x, y, 0, w, h]), 2), 0, 1);
   p.path(rounded(b.neck.map((q) => [...q]), 2), 1, 3);
   if (thigh) for (const s of [1, -1]) p.path([[mid[0] + 1, mid[1] - mid[3] * 0.45, s * thigh[1], mid[2] * 0.4, mid[3] * 0.42], [mid[0] + 0.6, thigh[0] * 0.86, s * thigh[1], thigh[2] * 1.7, thigh[2] * 1.9]], 0, 1.6);
-  const body = p.mesh(cell);
+  let body!: Malha;
+  f.later(function* () { body = yield* p.mesh(cell); });
   let a = 0;
   while (a < 2.2 && py + (tip[1] - py) * Math.cos(a) - (tip[0] - px) * Math.sin(a) > (b.reach ?? 5)) a += 0.02;
   const second = b.neck[1], nx = second[0] - px, ny = second[1] - py, nn = nx * nx + ny * ny || 1;
-  f.skin(body, (x, y, z, g) => ask(g === 1 ? b.head ?? b.coat : b.coat, x, y, z), (x, y, g) => (g === 1 ? [px, py, (a / 1.12) * ramp(0, 1.1, ((x - px) * nx + (y - py) * ny) / nn), 0] : [0, 0, 0, 0]), () => 'pena', (y) => 0.82 + 0.22 * ramp(mid[1] - mid[3], mid[1] + mid[3], y));
+  f.skin(() => body, (x, y, z, g) => ask(g === 1 ? b.head ?? b.coat : b.coat, x, y, z), (x, y, g) => (g === 1 ? [px, py, (a / 1.12) * ramp(0, 1.1, ((x - px) * nx + (y - py) * ny) / nn), 0] : [0, 0, 0, 0]), () => 'pena', (y) => 0.82 + 0.22 * ramp(mid[1] - mid[3], mid[1] + mid[3], y));
   // Asa fechada: coberteiras por cima, rêmiges compridas embaixo, cada fila cobrindo a raiz da de trás.
   const wing = b.wing ?? (() => COAT);
   for (const s of [1, -1]) {
@@ -199,7 +201,7 @@ export function birdNear(f: Figure, b: Bird) {
     f.limb([[q[0] - last[3] * 0.3, q[1], 0, w * 1.05, w], [m[0], m[1] + w * 0.15, 0, w * 0.75, w * 0.6], [t[0], t[1], 0, w * 0.22, w * 0.22]], 5, b.billPaint, { of: 'couro' });
     f.limb([[q[0] - last[3] * 0.3, q[1] - w * 0.55, 0, w * 0.85, w * 0.5], [m[0] - w * 0.3, m[1] - w * 0.45, 0, w * 0.6, w * 0.34], [t[0] - w * 0.5, t[1] - w * 0.12, 0, w * 0.18, w * 0.15]], 4, darker(b.billPaint, 0.78)[0], { of: 'couro' });
     const r = Math.max(0.4, last[4] * 0.24);
-    eye(f, [b.eye[0], b.eye[1], skinAt(body.geo, b.eye, cell) - r * 0.3], r, (x, y, z) => darker(ask(b.head ?? b.coat, x, y, z), 0.8));
+    f.later(() => eye(f, [b.eye[0], b.eye[1], skinAt(body.geo, b.eye, cell) - r * 0.3], r, (x, y, z) => darker(ask(b.head ?? b.coat, x, y, z), 0.8)));
     b.extra?.(f);
   });
   f.stuff = was;

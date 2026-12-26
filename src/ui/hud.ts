@@ -648,7 +648,9 @@ export class Hud {
     } else sheet.setAttribute('aria-modal', 'true');
     this.modalBody.innerHTML = html;
     this.modal.hidden = false;
-    (this.modalBody.querySelector('button') as HTMLButtonElement | null)?.focus();
+    // O cartão abre pelo título: o foco no primeiro botão rolava o que não cabe e cortava o começo.
+    (this.modalBody.querySelector('button') as HTMLButtonElement | null)?.focus({ preventScroll: true });
+    sheet.scrollTop = 0;
   }
 
   hideModal() {

@@ -1,8 +1,7 @@
-import type * as THREE from 'three/webgpu';
 import type { HouseKind } from '../../themes/types';
 import { type Telha, type Vao, corpo, dado, duasAguas, folha, porta, quatroAguas, rect, tom, vao, vaso } from './esquadrias';
 import { CHAMINE, PATIO, ROCHA } from './escavadas';
-import { soften } from './escultura';
+import { softenJob } from './escultura';
 import { type Face, Obra, type P2, type P3, type Skin, arc, steps } from './fachada';
 
 /**
@@ -225,6 +224,14 @@ function chamine(o: Obra, L: Look) {
     bifora(f, L, all[0], L.rock);
     f.slab(-half - 0.08, half + 0.08, 2.55, 2.8, 0, 0.14, L.pale, 0.05);
   });
+  // Acima dela a rocha volta ao fuste numa rampa: sem isso o quadro acaba num degrau.
+  o.part = 'wall';
+  for (const s of [-1, 1]) {
+    const e: P3[] = [[s * 3.36, 15.36, s], [s * 3.36, 15.36, -s], [s * 2.1, 17.3, -s * 0.8], [s * 2.1, 17.3, s * 0.8]], pe: P3[] = [[s * 1.9, 15.36, s], [s * 1.9, 15.36, -s]];
+    o.quad(e[0], e[1], e[2], e[3], L.rock, 0.98, 1.02);
+    o.quad(pe[0], e[0], e[3], pe[0], L.rock, 0.96, 1);
+    o.quad(e[1], pe[1], e[2], e[1], L.rock, 0.96, 1);
+  }
   o.part = 'roof';
   // O chapéu, tombado e lascado.
   const hat: P2[] = [[2.2, -0.5], [4, 0.05], [4.05, 0.75], [3.5, 1.5], [2.3, 2.7], [1.1, 3.35], [0, 3.5]], n = 16;
@@ -292,8 +299,11 @@ export function caveHouse(k: HouseKind, win: string) {
   else if (k.roof === 'chamine') ridge = chamine(o, L);
   else if (k.architecture === 'ashlar' && k.roof === 'flat' && k.body === 'cube') return o.build(k.scale, cantaria(o, L, { color: k.trim ?? '#9a4a32' }));
   else return null;
-  const made = o.build(k.scale, ridge);
-  // A rocha é redonda e o material dela lê a normal do kit: as quinas da fachada seguem vivas.
-  for (const g of [made.wall, made.roof] as THREE.BufferGeometry[]) soften(g, 0, g.attributes.position.count, 38);
+  return lisa(o.build(k.scale, ridge));
+}
+/** A rocha é redonda e o material dela lê a normal do kit: as quinas da fachada seguem vivas. */
+function* lisa(obra: ReturnType<Obra['build']>): ReturnType<Obra['build']> {
+  const made = yield* obra;
+  for (const g of [made.wall, made.roof]) yield* softenJob(g, 0, g.attributes.position.count, 38);
   return made;
 }

@@ -103,7 +103,7 @@ export const gloomAt = gated((e) => smoothstep(-3, 1.5, e).mul(float(1).sub(smoo
 /** Molhado (0 a 1): sobe com a chuva e seca devagar atrás dela. */
 export const wetAt = gated((e) => cover(e).mul(FRONT.wet));
 /** Neve ou areia assentada (a cor é `FRONT.coat.rgb`). */
-const coatAt = gated((e) => cover(e).mul(FRONT.coat.w));
+export const coatAt = gated((e) => cover(e).mul(FRONT.coat.w));
 /** Névoa da frente: entra e sai macia. */
 export const frontFog = (p: N): N => {
   const e = past(p).toVar();

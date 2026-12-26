@@ -311,7 +311,8 @@ html.ui-retalho .rt-poster .sheet {
   /* Com a borda e o recuo dentro da largura: na de sempre (content-box) o cartão passa da tela em pé. */
   box-sizing: border-box;
   width: min(420px, 100%);
-  max-height: calc(100% - var(--rt-top) - var(--rt-stack));
+  /* A porcentagem já é a da área sem o recuo de cima (`--rt-top`). */
+  max-height: calc(100% - var(--rt-stack));
   padding: 28px 30px 22px;
   rotate: 0.8deg;
   pointer-events: auto;
@@ -477,7 +478,35 @@ html:not(.ui-retalho) .rt-seal {
     font-size: 56px;
   }
 }
+/* Janela baixa: o cartão aperta para caber inteiro acima da pilha; mais baixa ainda, vai para o lado dela e usa a altura toda. */
+@media (max-height: 800px) {
+  html.ui-retalho .rt-poster .sheet {
+    padding: 20px 26px 16px;
+  }
+  html.ui-retalho .rt-poster h2 {
+    font-size: 32px;
+  }
+  html.ui-retalho .rt-poster .final {
+    margin: 8px 0 2px;
+  }
+  html.ui-retalho .rt-poster .final div:first-child b {
+    font-size: 56px;
+  }
+}
+@media (max-height: 700px) and (min-width: 621px) {
+  html.ui-retalho .modal.rt-poster {
+    --rt-stack: 14px;
+    padding-right: calc(var(--gutter-r) + 186px);
+  }
+}
 @media (max-height: 560px) {
+  /* Celular deitado: os números numa linha só, e a legenda sai de baixo do cartão. */
+  html.ui-retalho .rt-poster .final div:first-child {
+    flex-basis: auto;
+  }
+  html.ui-retalho .rt-caption {
+    display: none;
+  }
   html.ui-retalho .rt-poster .sheet {
     padding: 18px 22px 16px;
   }

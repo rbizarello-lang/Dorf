@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { housesAtEra } from '../themes/progress';
 import type { Theme } from '../themes/types';
-import { type Acabado, acabamentoJob } from './kits/acabamento';
+import { acabamentoJob } from './kits/acabamento';
 import { ACABAMENTOS } from './kits/acabamentosDaRua';
 import { STREET_HOUSES } from './kits/casasDaRua';
 import { fechaPorBaixo } from './kits/fachada';
@@ -10,6 +10,7 @@ import { KitMesh } from './kitMesh';
 import { BODY, type Lib, instGeometry, packKit, roofSignal, setInstColor } from './lib';
 import { Pool, poolKey } from './pool';
 import { retire } from './retire';
+import type { Slices } from './slices';
 import { wallCode } from './streetDetail';
 import { FOOT_HALF } from './tileBuilder';
 import { markScale } from './villageMark';
@@ -19,13 +20,11 @@ import { markScale } from './villageMark';
 // Igreja, moinho e Centro da vila entram do mesmo jeito, com a forma do mapa coberta de telha, tábua e caixilho (`kits/acabamento.ts`); o
 // Centro é uma malha só, fora dos lotes: a dele some enquanto a da rua está no lugar.
 // As pás do moinho trocam de forma no lote da vida, todas de uma vez (`kits/pasDaRua.ts`).
-// Cada forma é montada na primeira vez que alguém chega perto dela, uma por quadro, durante a descida.
+// Cada forma é montada na primeira vez que alguém chega perto dela, uma por vez e em fatias (`slices.ts`), durante a descida.
 /** Alcance em volta de quem anda e teto de cada espécie, a folga de quem já está emprestada e o passo que pede outra rodada. */
 const KINDS = { wall: [3, 40], roof: [3, 40], mark: [4.2, 4], mill: [3, 5] } as const;
 type Kind = keyof typeof KINDS;
 const KEEP = 0.5, STEP = 0.12;
-/** Milissegundos por quadro para montar uma igreja, um moinho ou o Centro: o piso, e a parte do quadro anterior numa máquina lenta. */
-const SLICE = 6, SHARE = 0.3;
 /** A telha das igrejas e do Centro é maior que a das casas: há muito mais telhado, e ele fica no alto. */
 const GRAIN = { mark: 1.5, mill: 1.1, center: 1.3 };
 const tmpM = new THREE.Matrix4(), tmpColor = new THREE.Color(), white = new THREE.Color('#ffffff');
@@ -34,7 +33,7 @@ const kindOf = (key: string): Kind | null => (key.startsWith('wall:') ? 'wall' :
 interface Loan { to: Pool; ci: number; m: Float32Array }
 
 export class StreetHouses {
-  constructor(private readonly h: { readonly pools: ReadonlyMap<string, Pool>; readonly lib: Lib; readonly staticRoot: THREE.Group; readonly center?: THREE.InstancedMesh | null; shapeSails?(geo: THREE.BufferGeometry | null): void }) {}
+  constructor(private readonly h: { readonly slices: Pick<Slices, 'run'>; readonly pools: ReadonlyMap<string, Pool>; readonly lib: Lib; readonly staticRoot: THREE.Group; readonly center?: THREE.InstancedMesh | null; shapeSails?(geo: THREE.BufferGeometry | null): void }) {}
 
   private theme: Theme | null = null;
   /** Por chave do kit (`idOf`); nulo = a família não desenha essa casa. */
@@ -78,7 +77,6 @@ export class StreetHouses {
 
   /** Devolve todas ao mapa. */
   restore() {
-    this.worked = Infinity;
     this.dropCenter();
     if (this.sails) this.h.shapeSails?.((this.sails = null));
     if (!this.lent.size) return;
@@ -120,34 +118,38 @@ export class StreetHouses {
       this.forms.delete(id);
     }
   }
-  /** A igreja, o moinho ou o Centro em obra: leva alguns quadros e termina antes de a próxima começar. */
-  private job: { id: string; run: Generator<void, Acabado> } | null = null;
-  private worked = 0;
+  /** A forma em obra: leva alguns quadros e termina antes de a próxima começar. */
+  private job: Generator<void, true> | null = null;
   private work() {
-    const { id, run } = this.job!, now = performance.now(), until = now + Math.max(SLICE, Math.min(100, (now - this.worked) * SHARE));
-    this.worked = now;
-    while (performance.now() < until) {
-      const r = run.next();
-      if (!r.done) continue;
-      this.job = null;
-      this.dirty = true;
-      this.keep(id, r.value.body);
-      if (id.endsWith('center')) this.keep(`${id}+`, r.value.cloth);
-      return;
-    }
+    if (!this.h.slices.run(this.job!)) return;
+    this.job = null;
+    this.dirty = true;
   }
-  private build(theme: Theme, key: string) {
+  /** Monta e guarda a forma de `key`: a casa inteira (parede e telhado), a igreja, o moinho ou o Centro. */
+  private *raise(theme: Theme, key: string): Generator<void, true> {
     const lib = this.h.lib, kind = key === 'center' ? key : kindOf(key), id = this.idOf(key);
     if (kind === 'mark' || kind === 'mill' || kind === 'center') {
       const scale = kind === 'mark' ? markScale(theme) : kind === 'center' ? (theme.centerScale ?? 1) : 1;
-      this.job = { id, run: acabamentoJob(lib.geo(kind === 'center' ? `center:${lib.era}` : key)!, ACABAMENTOS[theme.streetHouses!], scale, GRAIN[kind]) };
-      this.worked = performance.now();
-      return;
+      const { body, cloth } = yield* acabamentoJob(lib.geo(kind === 'center' ? `center:${lib.era}` : key)!, ACABAMENTOS[theme.streetHouses!], scale, GRAIN[kind]);
+      this.keep(id, body);
+      if (kind === 'center') this.keep(`${id}+`, cloth);
+      return true;
     }
-    const i = +key.slice(5), k = housesAtEra(theme, lib.era)[i], made = STREET_HOUSES[theme.streetHouses!](k, theme.window), body = BODY[k.body];
-    if (made) (made.wall = fechaPorBaixo(made.wall, body.w * FOOT_HALF, body.d * FOOT_HALF)).userData.near = wallCode(k);
-    this.keep(this.idOf(`wall:${i}`), made && made.wall);
-    this.keep(this.idOf(`roof:${i}`), made && roofSignal(k, made.roof, made.ridge));
+    // A era pode virar no meio da obra: as chaves são as de quando ela começou.
+    const i = +key.slice(5), wall = this.idOf(`wall:${i}`), roof = this.idOf(`roof:${i}`), k = housesAtEra(theme, lib.era)[i], body = BODY[k.body], job = STREET_HOUSES[theme.streetHouses!](k, theme.window);
+    if (!job) {
+      this.keep(wall, null);
+      this.keep(roof, null);
+      return true;
+    }
+    const made = yield* job, shut = fechaPorBaixo(made.wall, body.w * FOOT_HALF, body.d * FOOT_HALF);
+    shut.userData.near = wallCode(k);
+    yield;
+    const top = roofSignal(k, made.roof, made.ridge);
+    yield;
+    this.keep(wall, shut);
+    this.keep(roof, top);
+    return true;
   }
 
   // ---------------------------------------------------------------- Centro da vila
@@ -246,7 +248,9 @@ export class StreetHouses {
     }
     // Devolver as que ficaram longe não pede outra rodada; montar a forma que falta, sim.
     this.dirty = !!missing || !!this.job;
-    if (missing && !this.job) this.build(theme, missing);
+    if (!missing || this.job) return;
+    this.job = this.raise(theme, missing);
+    this.work();
   }
 
   private lend(kind: Kind, p: Pool, i: number) {
