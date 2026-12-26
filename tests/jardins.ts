@@ -7,6 +7,8 @@ import { rotateEdges, T } from '../src/core/tiles';
 import { JARDIM_KEY, jardimRaio, JARDINS, setJardins } from '../src/render/kits/jardins';
 import { RAIO } from '../src/render/kits/jardins/oficina';
 import { Lib } from '../src/render/lib';
+import { CHIM } from '../src/render/chimneys';
+import { developBuild } from '../src/render/livingBuild';
 import { buildTile } from '../src/render/tileBuilder';
 import { canHostCore } from '../src/render/villageMark';
 import { THEMES } from '../src/themes/themes';
@@ -64,6 +66,10 @@ for (const theme of THEMES) {
     ok(b.pond !== undefined && b.pond < b.water.length && b.water.length % 9 === 0, `${id}, semente ${seed}: o lago é água de verdade`);
     ok(!b.decos.some((d) => d.key.startsWith('landmark')), `${id}, semente ${seed}: o jardim toma o lugar do marco`);
     for (const d of b.decos) if (d.key.startsWith('wall:')) ok(Math.hypot(d.x, d.z) > jardimRaio(j), `${id}, semente ${seed}: casa fora do jardim`);
+    // Na vila que se desenvolve as casas crescem; a fumaça do jardim fica na altura da chaminé dele.
+    const smoke = b.chimneys.slice(-CHIM * (j.fumaca?.length ?? 0) || b.chimneys.length);
+    developBuild(again, edges, [3, 3, 3, 3, 3, 3]);
+    ok(JSON.stringify(again.chimneys.slice(again.chimneys.length - smoke.length)) === JSON.stringify(smoke), `${id}, semente ${seed}: a fumaça do jardim não anda`);
     const n = b.decos.filter((d) => d.key.startsWith('wall:')).length;
     homes += n;
     if (!n) bare++;

@@ -6,14 +6,14 @@ import type { Prims } from '../inverno';
 // podadas) num disco de raio `RAIO`, com a rua em +z. A água de verdade, os peixes e as plantas soltas não são do kit: saem da ficha
 // (`Jardim`) e o `tileBuilder` as põe com a água dos rios e os lotes de planta do tema.
 
-export type Col = THREE.ColorRepresentation;
+type Col = THREE.ColorRepresentation;
 export type V2 = [number, number];
 
 /** Raio do desenho do jardim, no espaço do kit (`jardimEscala` o leva à escala da peça). */
 export const RAIO = 0.42;
 
 /** Planta de um lote do tema: chave, lugar, escala, cor e, se não nasce no chão, a altura. */
-export type Planta = [key: string, x: number, z: number, scale: number, color: string, y?: number];
+type Planta = [key: string, x: number, z: number, scale: number, color: string, y?: number];
 
 export interface Jardim {
   /** Escala na peça (padrão 1,1): menor nos temas de casa larga, senão não sobra casa em volta. */

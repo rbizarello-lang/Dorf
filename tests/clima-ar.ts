@@ -9,6 +9,7 @@ import { buildTile } from '../src/render/tileBuilder';
 import type { HillProfile } from '../src/core/hills';
 import { T } from '../src/core/tiles';
 import { THEMES } from '../src/themes/themes';
+import { setJardins } from '../src/render/kits/jardins';
 import { WEATHER_LABEL, weatherOrder } from '../src/ui/weather';
 import * as THREE from 'three/webgpu';
 
@@ -96,6 +97,8 @@ for (const t of THEMES) {
 
 // Fumaça: a boca fica logo acima do tijolo em toda era, também na casa que está num morro. Até 23/12/2026 a troca de era multiplicava a
 // altura inteira, e a coluna nascia no ar. O oráculo mede a geometria do telhado; a terceira era tem mastro, que não é chaminé.
+// A lei aqui é a da vila comum: as peças com casa de jardim têm outra planta, conferida em `tests/jardins.ts`.
+setJardins(false);
 const lib = new Lib();
 let mouths = 0, uphill = 0;
 const village = [T.Village, T.Village, T.Village, T.Village, T.Grass, T.Village];

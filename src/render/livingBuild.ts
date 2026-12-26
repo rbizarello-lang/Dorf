@@ -105,6 +105,8 @@ export function developBuild(tile: TileBuild, edges: readonly T[], stages: Stage
   if (town) {
     const walls = tile.decos.filter((d) => d.key.startsWith('wall:'));
     for (let i = 0; i + CHIM <= tile.chimneys.length; i += CHIM) {
+      // Fumaça e vapor do jardim não têm casa embaixo: ficam onde estão.
+      if (!tile.chimneys[i + 4]) continue;
       let near: Deco | null = null, nd = Infinity;
       for (const w of walls) {
         const dd = Math.hypot(w.x - tile.chimneys[i], w.z - tile.chimneys[i + 2]);
