@@ -2,6 +2,7 @@ import { baseCrowns } from '../crowns';
 import * as THREE from 'three/webgpu';
 import type { Part } from '../lib';
 import { tuft } from './arvore';
+import type { Theme } from '../../themes/types';
 
 // Árvores-assinatura dos temas (estudo da vegetação, docs/propostas/vegetacao/). Cada tema tinha a mata montada com as
 // mesmas formas genéricas (conífera de três saias, copa redonda, álamo em coluna) e só a cor mudava; aqui ficam as
@@ -568,6 +569,9 @@ function studySumac(far: boolean, accent: Col): Part[] {
     return parts;
   });
 }
+/** Chave da moita que leva as frutas (`Theme.berry`): a do tema, ou uma redonda de folhas onde a dele é aberta (varas secas, roseta). */
+export const fruitBush = (theme: Theme) => (theme.undergrowth?.bush === 'thorn' || theme.undergrowth?.bush === 'rosette' ? 'bush:fruta' : 'bush');
+
 /** Arbusto do tema. `accent` é a cor fixa da flor ou do fruto. Sem `geo` (ou `round`), a moita redonda. */
 export function bushParts(geo: BushGeo | undefined, far: boolean, accent: Col = '#d8527a'): Part[] {
   const parts = bushShape(geo, far, accent);

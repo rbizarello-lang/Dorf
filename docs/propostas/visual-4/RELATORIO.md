@@ -516,3 +516,18 @@ Sobra da leva 27: na encosta forte do Relevo e da Terra, dois terrenos vizinhos 
 Conferido por software (WebGL2), antes e depois: os nove temas no Relevo (Holanda e Alpes à noite no Ultra com a Maquete), a Terra no Brasil e na Provença e as vistas dos três defeitos. É só shader, sem teste em Node. Falta a RTX 3060. Prancha: `relevo-divisas.jpg`.
 
 **Sobras:** a divisa reta entre duas lavouras na encosta (Capadócia); manchas escuras chapadas na encosta de mata, já antigas.
+
+# Leva 29: quatro pontos do Roger com imagens (26/12/2026)
+
+Pedidos dele: "ao dar zoom no mapa, é adicionado um embaçamento exagerado"; "arbusto de má qualidade"; "possível remover as quebras de peças / riscos separando, tornando o fluxo de água perfeitamente contínuo?"; "casas de tamanho muito desproporcional, não?".
+
+- **Embaçamento de perto.** A Maquete desfocava tudo fora de uma faixa estreita, também com a câmera encostada. De perto (distância 15 a 6) a faixa nítida cresce e o raio do desfoque cai à metade (`MACRO_CLOSE`). De longe nada muda. Vale na Alta e no Ultra; o Cinema usa outra profundidade de campo e fica como era. `?foco=base` volta.
+- **Arbusto de frutas.** Era um icosaedro liso com octaedros vermelhos. Agora é uma moita de folhas com cachos de três frutas na casca (`berryClusters`), a mesma do tema na Holanda e no Inverno. No Egito e no Brasil a moita do tema é aberta (varas secas, roseta) e não segura cacho, então ali vale a redonda (`fruitBush`).
+- **Água.** A causa dos riscos: o sentido da correnteza saltava na emenda, e a renda da espuma, que anda com ela, saía cortada em linha reta. Agora ele é o mesmo dos dois lados. O polígono de margem solto no meio da água era o canto onde três peças de rio se encontram; no Clássico e nos outros modos planos ele fica debaixo d'água. O caminho do cavalo da barca, que às vezes passava por esse canto, vai pela outra margem. `?rio=base` volta.
+- **Tamanho.** A construção baixa entre as tulipas é o stolp, a casa de fazenda holandesa de telhado em pirâmide, e era baixa demais ao lado delas. Ficou maior, e o moinho da lavoura passou de 1,1 para 1,5. O chão livre em volta do stolp cresceu junto, para nenhuma tulipa ficar dentro da parede; o mesmo defeito, já antigo, saiu dos celeiros dos Alpes, da Provença e da Capadócia (`tests/celeiro-fruta.ts`).
+
+Teste novo: `tests/agua-continua.ts` (correnteza na divisa, canto de três rios, caminho de sirga). Sem draw call novo, a não ser o da moita redonda no Egito e no Brasil.
+
+Conferido por software (WebGL2), antes e depois, na Alta com a Maquete: Holanda de dia, na hora dourada e à noite; Oriente, Brasil, Egito e Inverno de dia; uma partida de Relevo. Falta a RTX 3060. Prancha: `pontos-do-roger.jpg`.
+
+**Sobras:** no Relevo e na Terra o canto de três rios continua com a ilhota, porque cada peça tem a sua altura e a água pode cair ali. Entre dois platôs do Clássico a queda d'água continua sendo uma linha, de propósito.
