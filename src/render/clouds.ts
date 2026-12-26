@@ -163,7 +163,7 @@ const LUMP = 0.3;
  * vincos e o pé; `body` é a normal sem os calombos, que pesa metade na opacidade (só com a dos calombos, cada um abriria um anel transparente).
  */
 function puffGeometry(balls: [number, number, number, number][]) {
-  const ico = new THREE.IcosahedronGeometry(1, 11);
+  const ico = new THREE.IcosahedronGeometry(1, 8);
   ico.deleteAttribute('normal');
   ico.deleteAttribute('uv');
   const g = mergeVertices(ico);
@@ -215,6 +215,9 @@ function puffGeometry(balls: [number, number, number, number][]) {
 const PLACE = uniformArray(Array.from({ length: CLOUD_SLOTS }, () => new THREE.Vector4()), 'vec4');
 const POWER = uniformArray(new Array<number>(CLOUD_SLOTS).fill(0), 'float');
 
+/** Opacidade do miolo da nuvem inteira: rala no entorno seco (`update`). */
+const BODY = uniform(0.97);
+
 /** Todas as nuvens numa geometria só, já giradas e na proporção: o vértice sabe a sombra (x), o tom (y) e o lugar (z) da nuvem dele. */
 function skyGeometry(spots: readonly CloudSpot[]) {
   const shapes = SHAPES.map(puffGeometry);
@@ -245,7 +248,7 @@ function puffMaterial() {
     const cloud = attribute('cloud', 'vec3') as N;
     // Pinceladas largas: o ruído quebra a passagem do sol para a sombra, como tinta.
     const dab = texture(noiseTex, positionWorld.xz.add(positionWorld.y).mul(0.23)).a.sub(0.5);
-    // A nuvem é translúcida: o sol atravessa e o lado de sombra guarda quase metade da luz. Sem isso, com o sol atrás dela, ela ficava
+    // A nuvem é translúcida: o sol atravessa e o lado de sombra guarda mais de um terço da luz. Sem isso, com o sol atrás dela, ela ficava
     // mais escura que o entorno e lia como uma mancha azul (Alpes, Nova Inglaterra, Capadócia).
     const lit = smoothstep(-0.6, 0.8, dot(n, U.sunDir.normalize()).add(dab.mul(0.35))).mul(0.62).add(0.38);
     const sky = vec3(0.92, 0.97, 1.06).mul(CL.sky as N).mul(n.y.mul(0.3).add(1));
@@ -258,7 +261,7 @@ function puffMaterial() {
     // chapado por cima das montanhas do entorno.
     const thin = float(1).sub(power).mul(0.72);
     const soft = smoothstep(thin.add(0.02), thin.mul(0.6).add(0.55), max(dot(body, view), 0).add(dab.mul(thin).mul(0.8)));
-    return vec4(col as N, soft.mul(smoothstep(0, 0.3, power)).mul(mix(power, float(0.97), 0.8)).mul(float(1).sub(U.night.mul(0.45))));
+    return vec4(col as N, soft.mul(smoothstep(0, 0.3, power)).mul(mix(power, BODY, 0.8)).mul(float(1).sub(U.night.mul(0.45))));
   })();
   return m;
 }
@@ -286,11 +289,13 @@ export class CloudSky {
   }
 
   /**
-   * Um quadro, depois de `CL.fade`. `dry` = entorno de areia ou chapada (poucas e ralas); `isle` = o círculo das peças.
+   * Um quadro, depois de `CL.fade`. `dry` = entorno de areia ou chapada (poucas e ralas); `isle` = o círculo das peças; sem `on` (Baixa,
+   * maquete na mesa) a malha nem é montada.
    * O movimento sai do vento do mundo, então a foto e o vídeo congelam e repetem as nuvens junto com o resto.
    */
-  update(dt: number, camera: THREE.Camera, target: THREE.Vector3, dist: number, isle: { x: number; z: number; r: number } | null, cells: readonly { x: number; z: number }[], dry: boolean) {
+  update(on: boolean, dt: number, camera: THREE.Camera, target: THREE.Vector3, dist: number, isle: { x: number; z: number; r: number } | null, cells: readonly { x: number; z: number }[], dry: boolean) {
     if (!this.volumeMesh && !this.sky) {
+      if (!on) return;
       this.build();
       if (!NIGHT_FRAME.on) CL.night.value.setRGB(0.45, 0.58, 0.85);
     }
@@ -315,6 +320,7 @@ export class CloudSky {
     // Chuva e neve fecham um pouco o céu; o sol aberto limpa (`U.clouds`, o clima do World).
     const cover = U.clouds.value;
     const count = (dry ? 8 : 15) + THREE.MathUtils.clamp((cover - 0.16) / 0.14, 0, 1);
+    BODY.value = dry ? 0.62 : 0.97;
     const strength = Math.sqrt(fade) * Math.min(1, cover / 0.16) * (dry ? 0.6 : 0.95);
     let shown = false;
     // A vaga mais longe fica a uma casa (1,73) da peça mais longe; `c.r` já tem uma unidade de folga.

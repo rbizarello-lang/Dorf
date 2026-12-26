@@ -85,7 +85,7 @@ import { VertexBufferWatch } from './vbuf';
 import { Pool, poolKey } from './pool';
 import { plantsInView, ViewLots } from './viewLots';
 import { StableCSMShadowNode } from './stableCsm';
-import { CHUNK, Chunk, type GroundSlot, type WaterRange } from './chunk';
+import { CHUNK, Chunk, DRAW_ORDER, type GroundSlot, type WaterRange } from './chunk';
 
 export type { Quality };
 export { LUZ, WEATHER_SECONDS };
@@ -781,7 +781,7 @@ export class World {
     this.voidMesh = voidMesh;
     voidMesh.position.y = -TILE_T - 0.1; // um palmo abaixo do fundo das peças: elas pousam no entorno, não flutuam
     // Por último entre os opacos: o que a ilha e as serras já cobriram não paga o ruído e a sombra do entorno (os transparentes vêm depois).
-    voidMesh.renderOrder = 10;
+    voidMesh.renderOrder = DRAW_ORDER.around;
     voidMesh.receiveShadow = true;
     this.scene.add(voidMesh);
     this.scene.add(this.range.group);
@@ -4005,10 +4005,11 @@ export class World {
     // Vistas de cima: com a câmera inclinada até perto delas, as nuvens somem.
     const cloudHigh = THREE.MathUtils.smoothstep(this.camera.position.y, CLOUD_TOP + 1.5, CLOUD_TOP + 4);
     // Com a base de maquete não há nuvens: a ilha está sobre uma mesa.
-    CL.fade.value = this.quality === 'low' || this.mini.base ? 0 : THREE.MathUtils.smoothstep(this.rig.dist, 20, 28) * cloudHigh;
+    const cloudy = this.quality !== 'low' && !this.mini.base;
+    CL.fade.value = !cloudy ? 0 : THREE.MathUtils.smoothstep(this.rig.dist, 20, 28) * cloudHigh;
     CL.focus.value.set(this.rig.target.x, this.rig.target.z, this.rig.dist);
     const surround = this.theme.surround;
-    this.clouds.update(dt, this.camera, this.rig.target, this.rig.dist, this.isle, this.boardCells, surround === 'areia' || surround === 'chapada');
+    this.clouds.update(cloudy, dt, this.camera, this.rig.target, this.rig.dist, this.isle, this.boardCells, surround === 'areia' || surround === 'chapada');
 
     // Foco da profundidade de campo: o ponto que a câmera olha.
     P.focus.value = eye;
