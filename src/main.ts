@@ -282,7 +282,10 @@ INK_SOFT.on = params.get('tinta') !== 'base';
 // `?bichos=base` (ou `#bichos=base`): as cores de antes dos bichos, marcos e soltos (`Theme.coresBefore`). Vem antes de `paleta`.
 if (params.get('bichos') === 'base') restoreColors(THEMES);
 // `?tom=base` (ou `#tom=base`): a cor, a luz e o material de antes do acerto de tom (`Theme.tomBefore`). Vem antes de `neve` e `paleta`.
-if (params.get('tom') === 'base') restoreTones(THEMES);
+if (params.get('tom') === 'base') {
+  restoreTones(THEMES);
+  U.tulipMatte.value = 0;
+}
 // `?neve=base` (ou `#neve=base`): a luz, os telhados e o chão de vila de antes do Inverno (`Theme.neveBefore`). Vem antes de `paleta`,
 // que também troca os telhados dele.
 if (params.get('neve') === 'base') restoreSnow(THEMES);

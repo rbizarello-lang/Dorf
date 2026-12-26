@@ -187,6 +187,8 @@ export const U = {
    * como os bollenvelden vistos de longe); 0 = o desenho de antes (`?tulipas=base`), terra com tufos e a cor só bem de longe.
    */
   tulipCarpet: uniform(1),
+  /** Pétala fosca: quanto do brilho de seda sai das corolas e quanto a cor do chão cede debaixo delas (0 = o de antes, `?tom=base`). */
+  tulipMatte: uniform(1),
   /**
    * Campo em faixas em repouso (`SeasonLook.fieldRest`, o inverno da Holanda): rgb é a cobertura dos canteiros (palha) e `w`, de
    * 0 a 1, quanto. Em repouso o chão mostra os canteiros cobertos, a neve fica nos sulcos e as flores (`crop:<faixa>`) afundam.
@@ -954,6 +956,8 @@ interface DecoOpts {
    * e muda com o ângulo câmera-sol-vento. O valor é a intensidade.
    */
   silk?: number;
+  /** As partes tingidas são pétalas, não fios de folha: quase não levam o brilho de seda (`PETAL_SILK`, `U.tulipMatte`). */
+  petals?: boolean;
   /** Figura com juntas (atributos `joint` e `iPose`): pernas, pescoço, rodas e bielas; o pano da bandeira treme como no `flap`. */
   joints?: boolean;
   /** Rocha (serras): estratos horizontais, pé mais escuro e encostas íngremes mais frias. */
@@ -1074,6 +1078,9 @@ const plantTurn = () => {
   const at = floor(attribute('im3', 'vec4').xz.mul(512).add(65536));
   return hash(at.x.toUint().mul(7919).add(at.y.toUint()));
 };
+
+/** Parte do brilho de seda que fica na pétala da tulipa: um toque de cera, sem acender a faixa. */
+const PETAL_SILK = 0.1;
 
 /** Material dos kits instanciados: cor por vértice × cor da instância (onde tint = 1), janelas acesas à noite. */
 function decoMaterial(o: DecoOpts) {
@@ -1365,7 +1372,9 @@ function decoMaterial(o: DecoOpts) {
     const th = dot(tan, hv);
     const kk = float(1).sub(th.mul(th)).max(0).pow(3);
     const wave = sheenV.mul(0.75).add(0.25);
-    emissive = emissive.add(U.sun.mul(base).mul(kk.mul(wave).mul(o.silk)).mul(smoothstep(0, 0.012, positionGeometry.y)).mul(float(1).sub(U.night)).mul(float(1).sub(U.snow.mul(0.7))));
+    // Contra o sol, a seda somava 4 vezes a cor da pétala: a faixa branca e a amarela estouravam e o brilho do pós fazia halo nelas.
+    const silk = o.petals ? mix(float(1), float(PETAL_SILK), tint.mul(U.tulipMatte)).mul(o.silk) : float(o.silk);
+    emissive = emissive.add(U.sun.mul(base).mul(kk.mul(wave).mul(silk)).mul(smoothstep(0, 0.012, positionGeometry.y)).mul(float(1).sub(U.night)).mul(float(1).sub(U.snow.mul(0.7))));
   }
   if (o.rimSun) {
     const v = toCam.div(camDist);
@@ -1434,8 +1443,8 @@ export function makeDecoMaterials(): Record<MatKey, THREE.Material> {
     crop: decoMaterial({ sway: 'crop', roughness: 0.9, side: THREE.DoubleSide, silk: 4.5 }),
     cropFine: decoMaterial({ sway: 'crop', roughness: 0.9, side: THREE.DoubleSide, fade: true, silk: 4.5 }),
     // As flores do campo em faixas num tema que tem estação de repouso (`SeasonLook.fieldRest`): as mesmas, mais o afundar.
-    cropRest: decoMaterial({ sway: 'crop', roughness: 0.9, side: THREE.DoubleSide, silk: 4.5, rest: true }),
-    cropRestFine: decoMaterial({ sway: 'crop', roughness: 0.9, side: THREE.DoubleSide, fade: true, silk: 4.5, rest: true }),
+    cropRest: decoMaterial({ sway: 'crop', roughness: 0.9, side: THREE.DoubleSide, silk: 4.5, petals: true, rest: true }),
+    cropRestFine: decoMaterial({ sway: 'crop', roughness: 0.9, side: THREE.DoubleSide, fade: true, silk: 4.5, petals: true, rest: true }),
     // Lago congelado (rachaduras, buracos e pesqueiro): quase sem neve por cima, para o gelo e a água escura lerem.
     ice: decoMaterial({ roughness: 0.55, side: THREE.DoubleSide, snow: 0.03 }),
     crystal: decoMaterial({ sway: 'tree', roughness: 0.25, metalness: 0.1, emissive: '#3a2a66', emissiveIntensity: 0.6 }),
@@ -1944,6 +1953,8 @@ export function makeGroundMaterial(land = false) {
       for (let i = 1; i < TULIP_PALETTE_SIZE; i++) bloom = select(band.equal(i), U.tulipColors[i], bloom);
       // À noite a pétala clara (branca, rosa, amarela) devolvia a lua como um letreiro no meio da ilha: quanto mais clara, mais desce.
       bloom = bloom.div(luminance(bloom).mul(U.night).mul(1.6).add(1));
+      // Debaixo das tulipas (`tulipGarden`; a lavanda fica como é) o chão desce em claro e em cor: igual às flores, a faixa lia como tinta acesa.
+      bloom = mix(bloom, mix(vec3(luminance(bloom)), bloom, 0.86).mul(0.72), U.tulipMatte.mul(U.tulipGarden));
       const previewAlong = positionGeometry.xz.dot(vec2(U.tulipPreview.y.negate(), U.tulipPreview.x)).add(U.tulipPreview.w);
       const along = mix(previewAlong, p.dot(vec2(-TULIP_AXIS_Z, TULIP_AXIS_X)), U.seam).div(TULIP_CLUSTER_PITCH);
       const rowCount = within.div(TULIP_ROW_PITCH).add(TULIP_ROWS / 2);

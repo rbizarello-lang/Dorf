@@ -149,6 +149,12 @@ for (const t of THEMES) {
   ok(copies.every((t, i) => THEMES[i].tomBefore || t.houses === THEMES[i].houses), 'tom=base: tema sem `tomBefore` não muda');
 }
 
+// --- pétala fosca: só o material das flores que repousam (`cropRest`) tira a seda da pétala; sem `fieldRest`, a tulipa volta a acender contra o sol
+{
+  const tulips = THEMES.filter((t) => t.tulipFields && t.crops.some((c) => c.style === 'tulip'));
+  ok(tulips.length > 0 && tulips.every((t) => Object.values(t.seasonLook ?? {}).some((l) => l?.fieldRest)), 'tema de tulipas em faixas tem `fieldRest`, que escolhe o material das pétalas');
+}
+
 // --- neve por estação: tema que não trava a paisagem e neva no inverno precisa de sol claro nela (sob o sol dourado a neve lê como areia)
 for (const t of THEMES) {
   if (t.season !== undefined || t.seasonLook?.[3]?.snow === 0) continue;

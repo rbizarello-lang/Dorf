@@ -468,3 +468,13 @@ Decisão do Roger no cartão de 26/12: ligado por padrão, e tocar em Dia ou Noi
 Conferido por software (WebGL2), antes e depois. No build final: Alpes, Inverno, Capadócia e Nova Inglaterra no Relevo; Inverno, Nova Inglaterra e Egito de longe; Provença de perto; Inverno no Ultra. Antes do último acerto (nuvens mais leves, junção da main): os nove temas no Relevo e na Terra, em dois tabuleiros; Holanda e Brasil no fim do zoom; Nova Inglaterra à noite. Falta a RTX 3060. Prancha: `relevo-lavoura-nuvens.jpg` (antes à esquerda).
 
 Sobras: cunhas claras de beira reta entre a lavoura e a vila no Relevo; o paredão liso do platô isolado; pedrinhas marrons no chão da vila do Inverno; discos claros no pé de algumas árvores.
+
+# Leva 25: brilho das tulipas (26/12/2026)
+
+Pedido do Roger, jogando na página: "O brilho das tulipas é excessivo".
+
+- **Causa.** O brilho de seda das plantações (`silk`, a onda de vento no trigo) somava até 4,5 vezes a cor da planta, e valia também para as pétalas. Com a câmera contra o sol, as faixas branca e amarela estouravam e o brilho do pós fazia halo em volta. Com o sol por trás, quase não aparecia, por isso as capturas de sempre não mostraram.
+- **Conserto.** A pétala fica com 10% da seda (`petals`, `PETAL_SILK`); a folha da tulipa e as outras plantações continuam como estavam. A cor do chão debaixo das tulipas desce em claro (72%) e em cor (86%): igual à flor, a faixa lia como tinta acesa. A lavanda da Provença não muda.
+- `?tom=base` volta às pétalas e ao chão de antes (`U.tulipMatte`). Sem triângulo nem leitura de textura a mais.
+
+Conferido por software (WebGL2), no Ultra com a Maquete: de dia em quatro ângulos, na hora dourada, no entardecer, à noite, de longe e na primavera. Contra o sol, com a seda como está, Provença, Egito e Brasil não estouram. Falta a RTX 3060. Prancha: `tulipas-brilho.jpg` (antes à esquerda).
