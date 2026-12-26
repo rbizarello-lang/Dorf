@@ -10,7 +10,7 @@ import { STREET_REAL } from './streetDetail';
  * Só aparência: nada vai no save, nem muda peça ou ponto. A descida funde a câmera de mapa com a do chão (`mix`, 0 a 1), e com ela a
  * lente, a névoa, o traço de tinta e o céu, que a vista de mapa não tem.
  */
-const EYE = 0.13;
+const EYE = 0.105;
 /** Plano próximo na rua e no mapa: o canto da tela larga (21:9) ainda fica dentro da folga do corpo até a parede (`CLEAR`, `walkGrid.ts`). */
 export const NEAR = { street: 0.011, map: 0.1 };
 export const FOV_STREET = 58;

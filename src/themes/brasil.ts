@@ -316,7 +316,7 @@ export const brasil: Theme = {
   streetLight: { kit: 'braco', color: '#2f3a36' },
   synergy: { lumber: 'Serraria', mill: 'Engenho', pasture: 'Pouso de tropa', apiary: 'Apiário de jataí' },
   blessingNames: { cartographers: 'Bandeirantes', pilgrims: 'Romeiros' },
-  folk: { skin: '#a8714a', hat: 'straw', hatColor: '#d8c9a0' },
+  folk: { skin: '#a8714a', hat: 'straw', hatColor: '#d8c9a0', dress: 'sertao' },
   music: { scale: [0, 2, 4, 5, 7, 9, 10], timbre: 'pluck' },
   wonder: { name: 'Santuário do Bom Jesus', core: 'matosinhos', colors: ['#fbf7ee', '#a44a2c', '#d9b44a'] },
   eras: ['Pouso', 'Arraial', 'Vila Rica', 'Cidade'],

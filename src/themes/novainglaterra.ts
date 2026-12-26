@@ -274,7 +274,7 @@ export const novainglaterra: Theme = {
   streetLight: { kit: 'poste', color: '#f0ece2' },
   synergy: { lumber: 'Serraria do riacho', mill: 'Moinho de cidra', pasture: 'Pasto murado', apiary: 'Colmeias do pomar' },
   blessingNames: { cartographers: 'Agrimensores', builders: 'Mestres carpinteiros', pilgrims: 'Viajantes da diligência' },
-  folk: { skin: '#daba9d', hat: 'cap', hatColor: '#4f5558' },
+  folk: { skin: '#daba9d', hat: 'cap', hatColor: '#4f5558', dress: 'colonial' },
   music: { scale: [0, 2, 4, 5, 7, 9, 11], timbre: 'bell' },
   // Maravilha: o Celeiro Redondo de Pedra dos Shakers (Hancock, 1826).
   wonder: { name: 'Celeiro Redondo dos Shakers', core: 'roundbarn', colors: ['#aaa496', '#5a5048', '#ede8dc'] },

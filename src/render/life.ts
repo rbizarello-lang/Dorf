@@ -180,6 +180,15 @@ export class AnimPool {
     else old.dispose();
   }
 
+  /** A forma do lote (`Lib`), sem os atributos de instância. */
+  get form() { return this.geo; }
+
+  /** A hora do passo da instância i, para o joelho do passeio na rua: o cosseno da fase × a força do passo (0 = parada). */
+  pace(i: number) {
+    if (!this.gait || !('stride' in this.gait)) return 0;
+    return Math.cos((((this.walked[i] ?? 0) / this.gait.stride) % 1) * Math.PI * 2) * (this.stride[i] ?? 0);
+  }
+
   /** Troca a forma do lote, com as mesmas instâncias (as pás de perto do passeio na rua). */
   reshape(geo: THREE.BufferGeometry) {
     if (geo === this.geo) return;
@@ -1039,6 +1048,11 @@ export class Life {
       this.pools.set(key, p);
     }
     return p;
+  }
+
+  /** Os lotes de figuras por chave, para o passeio na rua emprestar as mais próximas (`StreetFigures`). */
+  *figures(): Iterable<[string, AnimPool]> {
+    for (const e of this.pools) if (e[1].figure) yield e;
   }
 
   /** As pás dos moinhos com a forma `geo`; sem ela, a do mapa. */
