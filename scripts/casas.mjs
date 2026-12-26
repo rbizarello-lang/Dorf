@@ -13,7 +13,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), C
 const [theme = 'holanda', era = '1', out = '.cache/casas.png', ...rest] = process.argv.slice(2);
 const only = rest.find((a) => /^[\d,]+$/.test(a))?.split(',').map(Number) ?? null;
 fs.mkdirSync(CACHE, { recursive: true });
-const entry = path.join(CACHE, 'casas-entrada.ts'), bundle = path.join(CACHE, 'casas-entrada.mjs'), json = path.join(CACHE, 'casas.json');
+const tmp = path.join(CACHE, `casas-${process.pid}`), entry = `${tmp}.ts`, bundle = `${tmp}.mjs`, json = `${tmp}.json`;
+process.on('exit', () => [entry, bundle, json].forEach((f) => fs.rmSync(f, { force: true })));
 fs.writeFileSync(
   entry,
   `import { STREET_HOUSES } from '../src/render/kits/casasDaRua';

@@ -200,9 +200,12 @@ const BUDGET = {
   // (`ui/levelMoment.ts`, 10 e 3) juntos dão 3003 e 1016. O levantamento do `tamanho.mjs` não mostra nada sem uso a tirar.
   // Ainda em 26/12, de 3030 para 3045 e de 1025 para 1035: as casas da rua da Holanda (`streetHouses.ts`, `kits/fachada.ts`, `kits/casasHolanda.ts`),
   // pedidas pelo Roger, somam 24 e 10. É receita em código (a primeira casa gravada em malha dava 836 KB), e a oficina serve aos outros temas.
+  // E de 3045 para 3115 e de 1035 para 1060: as casas da rua dos outros oito temas (`kits/casas*.ts`, 67 formas) somam 70 e 23, e as peças comuns
+  // (`kits/esquadrias.ts`) já evitam a repetição entre elas.
+  // E para 3130 e 1068: igreja, moinho, pás e Centro da rua (`kits/acabamento.ts`, `kits/pasDaRua.ts`) somam 18 e 11, uma oficina para as 64 formas.
   pacote: {
-    'pacote (KB)': [3028, 3045],
-    'pacote comprimido (KB)': [1026, 1035],
+    'pacote (KB)': [3117, 3130],
+    'pacote comprimido (KB)': [1060, 1068],
   },
 };
 // Zoom da câmera de perto nos orçamentos de 300 peças (o de jogo fica entre 9 e 12; 7 já põe árvores e enfeites no anel de perto).

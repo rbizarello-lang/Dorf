@@ -41,7 +41,7 @@ import { TILT_HALF, isleFocalLength, isleTiltBand, islandCircle } from './island
 import { bayMouth, enclosedCells } from './bay';
 import { ARTE_ON, arteBuild, type ArteOpt, type ThemeArtResolved } from './arte';
 import { riverMap } from './riverMap';
-import { makeAuroraDome } from './aurora';
+import { AURORA_DOME, makeAuroraDome } from './aurora';
 import { groundMap } from './groundMap';
 import { bandCrop, bandMargins } from './tulipFields';
 import { groundClip } from './groundMesh';
@@ -2721,8 +2721,19 @@ export class World {
 
   /** Tabuleiro que cresce (`growth.ts`): a onda que parte do contato da peça; o que ela lê do mundo chega pelo `GrowthHost`. */
   private readonly growth = new Growth(this.growthHost());
-  /** As casas de perto do passeio, emprestadas do lote do mapa (`Theme.streetHouses`). */
-  readonly streetHouses = new StreetHouses(this.closeTreesHost());
+  /** Casas, igrejas, moinhos e o Centro de perto, no passeio, no lugar dos do mapa (`Theme.streetHouses`). */
+  readonly streetHouses = new StreetHouses(this.streetHost());
+  private streetHost() {
+    const w = this;
+    return {
+      get pools() { return w.pools; },
+      get lib() { return w.lib; },
+      get staticRoot() { return w.staticRoot; },
+      /** O Centro da vila, quando está parado na era que a biblioteca mostra. */
+      get center() { return w.centerAnim < 0 && w.centerEra === w.lib.era ? w.center : null; },
+      shapeSails: (geo: THREE.BufferGeometry | null) => w.life.shapeSails(geo),
+    };
+  }
   private growthHost(): GrowthHost {
     const w = this;
     return {
@@ -4128,7 +4139,8 @@ export class World {
       }
     }
     // Aurora boreal: a cúpula acompanha a câmera e só existe à noite, quando o tema a pede.
-    this.auroraDome.visible = this.quality !== 'low' && U.aurora.value > 0.01;
+    AURORA_DOME.value = 1 - STREET.mix.value;
+    this.auroraDome.visible = this.quality !== 'low' && U.aurora.value > 0.01 && AURORA_DOME.value > 0;
     this.auroraDome.position.copy(this.camera.position);
     this.eggLayer.stepSky(dt);
     // As nuvens aparecem quando a câmera sobe bem acima delas (não no nível Baixo).

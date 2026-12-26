@@ -94,6 +94,7 @@ export const chamonix: Theme = {
   treesPerSector: [6, 9],
   // Uma casa de cada região (docs/propostas/arquitetura/ALPES.md, opção A): o chalé do Oberland e da Saboia, a casa engadina
   // de esgrafito e a casa de pedra do Vale de Aosta e do Ticino.
+  streetHouses: 'alpinas',
   houses: HOUSES,
   // Entre as casas, terra clara de saibro e quintal verde de pasto: com o chão, a rua e metade dos telhados no mesmo cinza, a vila virava uma mancha.
   villageGround: { base: '#e4dac0', yard: '#94b650', path: '#f0e6cc', pave: '#d2c8b0', litter: ['#dccc98', '#cbb68a'], cover: 0.05, tuft: 0.16 },

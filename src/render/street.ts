@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { Fn, If, cameraPosition, cross, dot, exp, float, floor, fract, hash, length, max, mix, normalize, positionWorld, pow, sin, smoothstep, step, texture, uniform, vec2, vec3 } from 'three/tsl';
 import { A } from './atmosphere';
+import { auroraSky } from './aurora';
 import { U, noiseTex } from './materials';
 import { STREET_REAL } from './streetDetail';
 
@@ -100,6 +101,10 @@ export class StreetView {
         const shown = smoothstep(0.55, 0.95, U.night);
         base.assign(mix(base, vec3(0.93, 0.95, 1).mul(float(1).sub(seas)).mul(phase.mul(0.94).add(0.06)), disc.mul(shown)));
         base.addAssign(vec3(0.42, 0.5, 0.7).mul(exp(r.mul(-0.34)).mul(0.3).mul(shown).mul(float(1).sub(disc)).mul(step(0, dot(d, U.sunDir)))));
+      });
+      // Aurora boreal (Theme.skyFx): aqui, atrás das casas; a cúpula do mapa se apaga na mesma medida (`AURORA_DOME`).
+      If(U.aurora.greaterThan(1e-3), () => {
+        base.addAssign(auroraSky(d).mul(float(1).sub(cloud.mul(0.6))));
       });
       // De dia a nuvem é clara em cima e azulada na barriga, com o sol baixo ela pega a cor dele; à noite é um véu na cor do céu.
       const lit = mix(vec3(0.72, 0.77, 0.86), vec3(1, 0.99, 0.96), smoothstep(0.5, 0.95, n.oneMinus().mul(1.6))).mul(mix(vec3(1), vec3(1.05, 0.78, 0.6), STREET.low.mul(0.75)));

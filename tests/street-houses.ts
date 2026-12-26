@@ -4,10 +4,17 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three/webgpu';
 import { mulberry32 } from '../src/core/rng';
+import { SECOND_LOOK, acabamento } from '../src/render/kits/acabamento';
+import { ACABAMENTOS } from '../src/render/kits/acabamentosDaRua';
 import { STREET_HOUSES } from '../src/render/kits/casasDaRua';
-import { Lib } from '../src/render/lib';
+import { fechaPorBaixo } from '../src/render/kits/fachada';
+import { BODY, Lib, setInstColor, instGeometry } from '../src/render/lib';
+import { KitMesh } from '../src/render/kitMesh';
+import { AnimPool } from '../src/render/life';
 import { Pool } from '../src/render/pool';
 import { StreetHouses } from '../src/render/streetHouses';
+import { FOOT_HALF } from '../src/render/tileBuilder';
+import { markScale } from '../src/render/villageMark';
 import { housesAtEra } from '../src/themes/progress';
 import { THEMES, themeById } from '../src/themes/themes';
 
@@ -17,7 +24,7 @@ const WALL_TRIS = 10_000, ROOF_TRIS = 5_000;
 // --- as formas
 let forms = 0;
 for (const theme of THEMES) {
-  if (!theme.streetHouses) continue;
+  assert(theme.streetHouses, `${theme.id}: sem casas da rua`);
   lib.applyTheme(theme);
   for (const era of [0, 1, 2, 3]) {
     lib.setEra(era);
@@ -45,6 +52,15 @@ for (const theme of THEMES) {
         assert(a.max.y < b.max.y + 0.06, `${at}: ${part} mais alto que a casa do mapa (${a.max.y.toFixed(3)} contra ${b.max.y.toFixed(3)})`);
         if (part === 'wall') assert(Math.abs(a.min.y) < 1e-4, `${at}: a parede não pisa no chão`);
       }
+      // Na encosta a casa pisa num bloco mais alto que os olhos: onde ela passa da beira dele, não se vê o lado de dentro.
+      const hw = BODY[k.body].w * FOOT_HALF, hd = BODY[k.body].d * FOOT_HALF, shut = fechaPorBaixo(made.wall, hw, hd), box = made.wall.boundingBox!;
+      assert(shut.attributes.position.count / 3 <= WALL_TRIS, `${at}: ${shut.attributes.position.count / 3} triângulos com o fecho de baixo`);
+      const mesh = new THREE.Mesh(shut, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), up = new THREE.Vector3(0, 1, 0);
+      for (let x = box.min.x + 0.002; x < box.max.x; x += 0.007) for (let z = box.min.z + 0.0027; z < box.max.z; z += 0.007) {
+        if (Math.abs(x) <= hw && Math.abs(z) <= hd) continue;
+        const hit = new THREE.Raycaster(new THREE.Vector3(x, -0.01, z), up).intersectObject(mesh)[0];
+        assert(!hit || hit.point.y > 0.05 || hit.face!.normal.y <= 1e-3, `${at}: aberta por baixo em ${x.toFixed(3)}, ${z.toFixed(3)} (altura ${hit?.point.y.toFixed(3)})`);
+      }
       // O jogo acende a janela por par de triângulos, contando do começo do lote.
       const glow = made.wall.attributes.glow.array, pos = made.wall.attributes.position.array, panes = glow.findLastIndex((v) => v > 0) + 1;
       assert(panes >= 24 && panes % 6 === 0 && glow.slice(0, panes).every((v) => v > 0), `${at}: os vidros não estão em pares no começo do lote`);
@@ -55,7 +71,63 @@ for (const theme of THEMES) {
     });
   }
 }
-assert(forms >= 24, 'nenhum tema com casas da rua');
+assert(forms >= 9 * 4 * 4, `só ${forms} casas da rua`);
+
+// --- igreja, moinho e Centro: a forma do mapa, coberta
+let marks = 0;
+{
+  const TRIS = 80_000, ray = new THREE.Raycaster(), skin = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+  for (const theme of THEMES) {
+    lib.applyTheme(theme);
+    const seen = new Set<THREE.BufferGeometry>();
+    for (const era of [0, 1, 2, 3]) {
+      lib.setEra(era);
+      for (const key of ['landmark', 'landmark:0', 'mill', 'mill:water', `center:${era}`]) {
+        const map = lib.geo(key);
+        if (!map || seen.has(map)) continue;
+        seen.add(map);
+        marks++;
+        const at = `${theme.id}, era ${era}, ${key}`, center = key.startsWith('center'), scale = center ? (theme.centerScale ?? 1) : key.startsWith('landmark') ? markScale(theme) : 1;
+        const { body, cloth } = acabamento(map, ACABAMENTOS[theme.streetHouses!], scale, center ? 1.3 : key.startsWith('mill') ? 1.1 : 1.5);
+        const tris = body.attributes.position.count / 3, before = (map.index?.count ?? map.attributes.position.count) / 3;
+        assert(tris > before * 1.2 && tris <= TRIS, `${at}: ${tris} triângulos (no mapa, ${before})`);
+        const sway = (g: THREE.BufferGeometry) => [Math.min(...g.attributes.tint.array), Math.max(...g.attributes.tint.array)];
+        assert.deepEqual(cloth ? sway(cloth) : [0, 0], sway(map), `${at}: a bandeira perdeu o tremular ou a cor`);
+        if (cloth) {
+          const pano: number[] = [];
+          for (let i = 0; i < map.attributes.position.count; i += 3) if ([0, 1, 2].some((k) => map.attributes.tint.getX(i + k))) for (let k = 0; k < 3; k++) pano.push(map.attributes.normal.getX(i + k), map.attributes.normal.getZ(i + k));
+          const n = cloth.attributes.normal, got = Array.from({ length: n.count }, (_, i) => [n.getX(i), n.getZ(i)]).flat();
+          assert.deepEqual(got, pano, `${at}: a dobra da bandeira abre com o vento (a normal mudou)`);
+        }
+        assert(!cloth || center, `${at}: pano com a cor da instância fora do Centro`);
+        assert.deepEqual(Object.keys(body.attributes).sort(), ['color', 'glow', 'normal', 'position', 'tint'], `${at}: atributos diferentes dos do mapa pedem outro programa`);
+        for (const [name, a] of Object.entries(body.attributes)) assert(a.array.every(Number.isFinite), `${at}: ${name} com número inválido`);
+        // A tinta só marca a parede: a cor da instância é branca e não pode sobrar tinta pela metade.
+        assert(body.attributes.tint.array.every((t) => t === 0 || t === 1 || Math.abs(t - SECOND_LOOK) < 1e-6), `${at}: tinta fora das três marcas`);
+        // Nada sai do lugar: a caixa é a do mapa, com a folga da telha e da moldura.
+        map.computeBoundingBox();
+        body.computeBoundingBox();
+        const a = body.boundingBox!, b = map.boundingBox!, slack = 0.012;
+        for (const ax of ['x', 'y', 'z'] as const) assert(a.max[ax] < b.max[ax] + slack && a.min[ax] > b.min[ax] - slack, `${at}: sai do lugar em ${ax}`);
+        // Coberta de telha e de moldura, a obra continua fechada: por onde o raio batia no mapa, bate também na rua, a um palmo dali.
+        const old = new THREE.Mesh(map, skin), now = new THREE.Mesh(body, skin), rng = mulberry32(5), from = new THREE.Vector3(), to = new THREE.Vector3();
+        old.geometry.computeBoundingSphere();
+        body.computeBoundingSphere();
+        for (let n = 0; n < 24; n++) {
+          const t = rng() * Math.PI * 2, y = b.min.y + (b.max.y - b.min.y) * (0.1 + rng() * 0.7);
+          from.set(Math.cos(t) * 2, y + 0.4 * rng(), Math.sin(t) * 2);
+          to.set((rng() - 0.5) * 0.1, y, (rng() - 0.5) * 0.1).sub(from).normalize();
+          ray.set(from, to);
+          const hit = ray.intersectObject(old).find((h) => map.attributes.tint.getX(h.face!.a) === 0);
+          if (!hit) continue;
+          const mine = ray.intersectObject(now)[0];
+          assert(mine && mine.distance < hit.distance + 0.02, `${at}: buraco (no mapa a ${hit.distance.toFixed(3)}, na rua a ${mine?.distance.toFixed(3)})`);
+        }
+      }
+    }
+  }
+  assert(marks > 9 * 6, `só ${marks} igrejas, moinhos e Centros`);
+}
 
 // --- o empréstimo
 {
@@ -107,6 +179,11 @@ assert(forms >= 24, 'nenhum tema com casas da rua');
   settle(0, 0);
   const near = h.stats().houses;
   assert(near > 5 && near <= 40, `${near} casas emprestadas`);
+  // A forma que vai para a cena é a fechada por baixo, não a que sai do desenho.
+  const map = new Set([...pools.values()].map((p) => p.mesh as THREE.Object3D)), drawn = new Set(root.children.filter((o) => !map.has(o)).map((o) => (o as THREE.Mesh).geometry.attributes.position.count));
+  const annex = housesAtEra(theme, 1).findIndex((k) => k.body === 'annex'), k = housesAtEra(theme, 1)[annex], open = STREET_HOUSES[theme.streetHouses!](k, theme.window)!.wall;
+  const shut = fechaPorBaixo(open, BODY.annex.w * FOOT_HALF, BODY.annex.d * FOOT_HALF).attributes.position.count;
+  assert(shut > open.attributes.position.count && drawn.has(shut) && !drawn.has(open.attributes.position.count), 'o anexo foi para a rua aberto por baixo');
   once('parado');
   for (let i = 0; i <= 40; i++) h.step(theme, true, i * 0.2, i * 0.1);
   settle(8, 4);
@@ -132,8 +209,94 @@ assert(forms >= 24, 'nenhum tema com casas da rua');
   const after = shot();
   for (const k of [p, roof].map((q) => [...pools.values()].indexOf(q))) after[k].set(before[k].subarray(i * 16, i * 16 + 16), i * 16);
   assert.deepEqual(after, before, 'de volta ao mapa os lotes mudaram');
-  // Tema sem casas da rua: nada acontece.
+  // Tema sem casas da rua (o arquivo da Guanabara): nada acontece.
   h.step({ ...theme, streetHouses: undefined }, true, 0, 0);
   assert.equal(h.stats().houses, 0);
 }
-console.log(`ok: ${forms} casas da rua`);
+// --- igreja e Centro emprestados
+{
+  const theme = themeById('holanda'), root = new THREE.Group(), pools = new Map<string, Pool>();
+  lib.applyTheme(theme);
+  lib.setEra(3);
+  const p = new Pool(lib.geo('landmark:0')!, lib.material('landmark:0'), root, true), m = new THREE.Matrix4();
+  p.tag = 'landmark:0';
+  pools.set('landmark:0@0,0', p);
+  for (const x of [1, 2, 30]) p.add(m.identity().setPosition(x, 0, 0), new THREE.Color('#ffffff'));
+  const center = new KitMesh(instGeometry(lib.geo('center:3')!, 1), lib.material('center'), 1);
+  center.setMatrixAt(0, m.identity());
+  setInstColor(center, 0, new THREE.Color('#204080'));
+  root.add(center);
+  // As pás giram no lote da vida: a rua troca a forma dele, com as mesmas instâncias, e a do mapa volta.
+  const map = lib.geo('sails')!, sails = new AnimPool(map, lib.material('sails'), root), turning = m.makeRotationZ(0.7).setPosition(1, 0.3, 0).clone();
+  sails.mesh.setMatrixAt(2, turning);
+  sails.mesh.count = 3;
+  const shapeSails = (g: THREE.BufferGeometry | null) => { made = g ?? made; sails.reshape(g ?? map); }, size = () => sails.mesh.geometry.attributes.position.count / 3;
+  let made = map;
+  const host = { pools, lib, staticRoot: root, center: center as THREE.InstancedMesh | null, shapeSails }, h = new StreetHouses(host), before = root.children.length;
+  const settle = (x: number) => { for (let i = 0; i < 4000 && !(h.stats().center && h.stats().marks === 2); i++) h.step(theme, true, x, 0); };
+  settle(0);
+  assert.deepEqual([h.stats().marks, h.stats().center, center.visible], [2, true, false], 'as duas igrejas de perto e o Centro vão para a rua; a de longe fica');
+  assert(size() > 1000 && size() < 6000 && sails.mesh.count === 3, `as pás de perto têm ${size()} triângulos`);
+  assert.deepEqual([...sails.mesh.instanceMatrix.array.slice(32, 48)], [...new Float32Array(turning.elements)], 'a pá trocou de lugar ao trocar de forma');
+  made.computeBoundingBox(), map.computeBoundingBox();
+  for (const end of ['min', 'max'] as const) assert(made.boundingBox![end].distanceTo(map.boundingBox![end]) < 0.004, 'a pá de perto não tem o tamanho da do mapa');
+  const arr = p.mesh.instanceMatrix.array;
+  assert.deepEqual([arr[5], arr[21], arr[37]], [0, 0, 1]);
+  // A encosta refeita muda a cota do Centro: a malha da rua acompanha.
+  center.setMatrixAt(0, m.identity().setPosition(0, 0.25, 0));
+  h.step(theme, true, 0, 0);
+  const mine = root.children.filter((o) => o !== center && o !== p.mesh && (o as THREE.InstancedMesh).count === 1) as THREE.InstancedMesh[];
+  assert(mine.length === 2 && mine.every((o) => o.instanceMatrix.array[13] === 0.25), 'o Centro da rua ficou na cota de antes');
+  // O mundo troca o Centro (era nova): a malha velha sai, e nada volta a esconder a do mapa.
+  host.center = null;
+  h.step(theme, true, 0, 0);
+  assert(!h.stats().center && center.visible, 'o Centro da rua ficou depois de o do mapa mudar');
+  host.center = center;
+  h.step(theme, true, 0.5, 0);
+  settle(0.5);
+  h.step(theme, false, 0, 0);
+  assert.deepEqual([h.stats().marks, h.stats().center, center.visible, arr[5], arr[21]], [0, false, true, 1, 1], 'de volta ao mapa, tudo no lugar');
+  // Quem desce de novo no mesmo ponto acha tudo pronto, sem ter de andar.
+  h.step(theme, true, 0.5, 0);
+  h.step(theme, true, 0.5, 0);
+  assert.deepEqual([h.stats().marks, h.stats().center], [2, true], 'na segunda descida o Centro não veio');
+  // O Centro que volta depois da virada de era entra com quem anda parado.
+  host.center = null;
+  for (let i = 0; i < 3; i++) h.step(theme, true, 0.5, 0);
+  host.center = center;
+  for (let i = 0; i < 3; i++) h.step(theme, true, 0.5, 0);
+  assert(h.stats().center, 'o Centro novo só entrou depois de andar');
+  // Na era seguinte a igreja é a mesma, já montada, e o Centro da era passada sai da memória.
+  const kept = (h as unknown as { forms: Map<string, THREE.BufferGeometry | null> }).forms, church = kept.get('landmark:0');
+  assert(church && kept.has('3:center'));
+  assert.equal(new Set(Object.values(church.attributes).map((a) => a.array)).size, 1, 'a forma da rua guarda os atributos em dobro');
+  h.reset();
+  host.center = null;
+  lib.setEra(2);
+  for (let i = 0; i < 5; i++) h.step(theme, true, 0.5, 0);
+  assert(kept.get('landmark:0') === church && !kept.has('3:center'), 'as formas se acumulam por era');
+  h.step(theme, false, 0, 0);
+  assert(size() * 3 === map.attributes.position.count, 'as pás do mapa não voltaram');
+  h.reset();
+  assert.equal(root.children.length, before, 'sobrou malha da rua na cena');
+}
+// --- quem anda durante uma obra continua recebendo as casas
+{
+  const theme = themeById('holanda'), root = new THREE.Group(), pools = new Map<string, Pool>(), m = new THREE.Matrix4();
+  lib.applyTheme(theme);
+  lib.setEra(3);
+  const put = (key: string, xs: number[]) => {
+    const p = new Pool(lib.geo(key)!, lib.material(key), root, true);
+    p.tag = key;
+    pools.set(`${key}@0,0`, p);
+    for (const x of xs) p.add(m.identity().setPosition(x, 0, 0), new THREE.Color('#ffffff'));
+  };
+  put('wall:0', [0, 6]), put('roof:0', [0, 6]), put('landmark:0', [2]);
+  const h = new StreetHouses({ pools, lib, staticRoot: root }), busy = () => !!(h as unknown as { job: unknown }).job;
+  for (let i = 0; i < 50 && !busy(); i++) h.step(theme, true, 0, 0);
+  assert(busy() && h.stats().houses === 1, 'a igreja não entrou em obra');
+  h.step(theme, true, 4, 0);
+  assert(busy() && h.stats().houses === 1 && pools.get('wall:0@0,0')!.mesh.instanceMatrix.array[21] === 0, 'as casas ficaram paradas durante a obra');
+  h.reset();
+}
+console.log(`ok: ${forms} casas da rua, ${marks} igrejas, moinhos e Centros`);

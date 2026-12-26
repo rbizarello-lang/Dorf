@@ -106,6 +106,7 @@ export const capadocia: Theme = {
   // pátio de fachada em arcos cegos de ferradura (Çanlı Kilise, Selime, Açıksaray); a cela numa chaminé de fada; e a casa de
   // cantaria de terraço, a única construída (de fonte não conferida, [C] no estudo). O casario de pedra lavrada de Ürgüp e
   // Mustafapaşa é dos séculos XVIII e XIX e ficou de fora, como a casa de cúpula, que não tem fonte.
+  streetHouses: 'escavadas',
   houses: [
     { weight: 0.42, body: 'cube', roof: 'rocha', walls: ['#f2dab0', '#ecd0a4', '#f4e0b8', '#ecbc9c'], roofs: ['#f4dcb0', '#f0d8ac', '#f6e2ba'], trim: '#a83a24', door: '#84382a' },
     { weight: 0.22, body: 'long', roof: 'patio', walls: ['#ecd2a8', '#f2dab0', '#ecc0a0'], roofs: ['#f4dcb0', '#f0d8ac'], trim: '#a83a24', door: '#84382a' },

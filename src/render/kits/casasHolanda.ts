@@ -1,4 +1,5 @@
 import type { HouseKind } from '../../themes/types';
+import { IRON, boards, gableBoards } from './esquadrias';
 import { type Face, Obra, type P2, type Skin, arc, steps, vault } from './fachada';
 
 /**
@@ -7,7 +8,7 @@ import { type Face, Obra, type P2, type Skin, arc, steps, vault } from './fachad
  * (`scripts/blender/casas.py`). Medidas em centésimos, iguais às do corpo de cada casa em `BODY` (lib.ts).
  */
 const BRICK: Skin = { color: '#ffffff', tint: 1 }, SOLDIER: Skin = { color: '#d8b8a8', tint: 1 };
-const FRAME: Skin = { color: '#f7f1e4' }, IRON: Skin = { color: '#2b2a2c' }, GOLD: Skin = { color: '#dca846' }, STEP: Skin = { color: '#b9b2a4' }, SOCK: Skin = { color: '#a8a093' };
+const FRAME: Skin = { color: '#f7f1e4' }, GOLD: Skin = { color: '#dca846' }, STEP: Skin = { color: '#b9b2a4' }, SOCK: Skin = { color: '#a8a093' };
 const BEAM: Skin = { color: '#4a3428' }, TILE: Skin = { color: '#ffffff', tint: 1 };
 
 interface Look { stone: Skin; carved: Skin; door: Skin; panel: Skin; glass: Skin }
@@ -270,21 +271,6 @@ function brickHouse(o: Obra, L: Look, w: number, h: number, d: number, floors: n
   return h + rh;
 }
 
-/** Tábuas em pé com o mata-junta, cantoneiras e o soco de tijolo. */
-function boards(f: Face, trim: Skin, half: number, h: number, holes: readonly (readonly [number, number, number, number])[]) {
-  for (let u = -half + 1.15; u < half - 0.6; u += 1.15) {
-    const cut = holes.filter(([a, b]) => u > a - 0.35 && u < b + 0.35);
-    let v = 0.7;
-    for (const [, , a, b] of [...cut].sort((p, q) => p[2] - q[2])) {
-      if (a - 0.35 > v) f.bar(u - 0.09, u + 0.09, v, a - 0.35, 0, 0.1, BRICK);
-      v = b + 0.35;
-    }
-    if (v < h - 0.6) f.bar(u - 0.09, u + 0.09, v, h - 0.6, 0, 0.1, BRICK);
-  }
-  for (const s of [-1, 1]) f.slab(Math.min(s * (half + 0.2), s * (half - 0.7)), Math.max(s * (half + 0.2), s * (half - 0.7)), 0.7, h, 0, 0.2, trim, 0.06);
-  f.slab(-half - 0.15, half + 0.15, 0, 0.7, 0, 0.18, SOCK);
-  f.slab(-half - 0.1, half + 0.1, h - 0.7, h, 0, 0.24, trim, 0.06);
-}
 /** Janela pequena de madeira, de duas folhas de vidro miúdo. */
 function casement(f: Face, L: Look, trim: Skin, u: number, v0: number, v1: number, w: number) {
   const a = u - w / 2, b = u + w / 2;
@@ -316,23 +302,20 @@ function timberHouse(o: Obra, L: Look, trim: Skin, w: number, h: number, d: numb
     const loft: [number, number, number, number] = [-0.95, 0.95, h + 2, h + 4.5];
     const slope = (v: number) => (v <= h ? half : Math.max(0, (half * (h + rh - 0.4 - v)) / (rh - 0.4)));
     f.wall([-half, half, ...steps(-half, half, 5)], [0, 0.7, 3, 6, h - 0.8, h, ...(gable ? steps(h, h + rh - 0.41, 6) : [])], slope, gable ? [...holes, loft] : holes, 0.45, BRICK);
-    boards(f, trim, half, h, holes);
+    boards(f, BRICK, trim, SOCK, half, h, holes);
     for (const [a, b, p, q] of holes) if (p > 1) casement(f, L, trim, (a + b) / 2, p, q, 2.2);
     if (front) plank(f, L, trim, 0, dh, dw);
     if (!gable) return;
     f.band([[-1.25, h + 1.7], [1.25, h + 1.7], [1.25, h + 4.8], [-1.25, h + 4.8]], [[-0.95, h + 2], [0.95, h + 2], [0.95, h + 4.5], [-0.95, h + 4.5]], -0.4, 0.15, trim);
     f.plate([[-0.95, h + 2], [0.95, h + 2], [0.95, h + 4.5], [-0.95, h + 4.5]], -0.4, -0.25, L.door);
     for (const v of [h + 2.4, h + 3.8]) f.slab(-0.9, 0.9, v, v + 0.16, -0.25, -0.16, IRON, 0.02);
-    for (let u = -half + 1.15; u < half - 0.6; u += 1.15) {
-      const v1 = h + ((half - Math.abs(u)) * (rh - 0.4)) / half - 0.5, v0 = Math.abs(u) < 1.35 ? h + 4.9 : h;
-      if (v1 > v0 + 0.3) f.bar(u - 0.09, u + 0.09, v0, v1, 0, 0.1, BRICK);
-    }
+    gableBoards(f, BRICK, half, h, rh - 0.4, (u) => (Math.abs(u) < 1.35 ? h + 4.9 : h));
     for (const s of [-1, 1]) f.plate([[s * (half + 0.9), h - (reed ? 1.8 : 1.35)], [0, h + rh - 0.4], [0, h + rh - 1.2], [s * (half + 0.1), h - (reed ? 1.8 : 1.35)]], 0, reed ? 1.1 : 0.7, trim);
   }, cx, [-1, 1]);
   if (annex) o.body(7.6, 8.8, 11, (f, side, half) => {
     const flank = side === 'lado', hole: [number, number, number, number][] = flank || side === 'frente' ? [[-1, 1, 2.6, 4.6]] : [];
     f.wall([-half, half, ...steps(-half, half, 4)], [0, 0.7, 2.4, 5, 5.8, ...(flank ? steps(5.8, 9.5, 4) : [])], (v) => (v <= 5.8 ? half : Math.max(0, (half * (9.55 - v)) / 3.75)), hole, 0.45, BRICK);
-    boards(f, trim, half, 5.2, hole);
+    boards(f, BRICK, trim, SOCK, half, 5.2, hole);
     if (hole.length) casement(f, L, trim, 0, 2.6, 4.6, 2);
     if (flank) for (const s of [-1, 1]) f.plate([[s * (half + 0.8), 4.7], [0, 9.5], [0, 8.8], [s * (half + 0.1), 4.7]], 0, 0.5, trim);
   }, 6.2, [1]);

@@ -33,8 +33,42 @@ Escolha do Roger em 26/12/2026, depois de andar na prévia: publicar as etapas 1
 - **O mapa não muda:** as casas de perto são emprestadas do lote do mapa e voltam ao subir (`tests/street-houses.ts` compara os lotes byte a byte).
 - **Custo na rua** (Holanda, 60 peças, Alta, por software): 34 casas emprestadas, de 1,06 para 1,43 milhão de triângulos, de 123 para 135 draw calls, nenhum programa novo. Montar uma forma leva de 40 a 120 ms neste contêiner com três páginas abertas, e de 24 a 73 ms com uma só. No pacote, 24 KB crus e 10 comprimidos.
 - **Pranchas:** `pranchas/casas-holanda.jpg` (antes e depois do mesmo ponto) e `pranchas/casas-blender.jpg`.
-- **Antes dos Alpes:** a cordada (`ascentLayer.ts`) lê a matriz da casa direto do lote do mapa, que fica zerada enquanto a casa está emprestada; tratar isso quando os Alpes ganharem as casas deles.
-- **Falta:** os outros oito temas; igreja, moinho e Centro, que agora parecem lisos ao lado das casas; a medida na RTX 3060.
+- **Falta:** a medida na RTX 3060. Igreja, moinho e Centro vieram depois (abaixo).
+
+### Os outros oito temas
+
+Escolha do Roger em 26/12/2026, depois de andar na prévia da Holanda: publicar a Holanda (PR #371) e refazer as casas dos outros oito, com uma prévia antes de publicar.
+
+- **As 67 formas,** por tema, contando as da primeira era:
+  - **Egito (11):** barro caiado sobre soco de pedra, janela alta de grade, pontas de palmeira sob o parapeito, porta com o nome do dono, terraço com escada, celeiro e talhas.
+  - **Oriente (10):** a casa de comércio de treliça e cortina na porta, o armazém de losangos, o telhado de duas águas quebradas e a casa de palha.
+  - **Brasil (7):** cunhais e molduras em cor, muxarabi e guilhotina, balcão, telha de capa e canal; antes, o pau a pique com o barro caído.
+  - **Inverno (10):** troncos encaixados e telhado de turfa com capim; depois, a casa de tábua vermelha ou amarela com molduras brancas.
+  - **Alpes (7):** o chalé de balcão recortado e gerânios, a casa engadina de cal riscada, a de pedra com o milho no balcão e a de tábuas.
+  - **Provença (7):** persianas, a fiada de telhas encaixada no beiral, a parreira do mas, a bastide de cunhais, a polia da casa alta.
+  - **Nova Inglaterra (7):** Cape, saltbox, Federal de porta em leque, Revival Grego de frontão, celeiro vermelho com lanternim; antes, a cabana de troncos.
+  - **Capadócia (8):** o morrote de fachada talhada, o pátio de arcos cegos, a chaminé de fada e a casa de cantaria. A rocha é uma malha só, com a parede, e fica de uma cor (no mapa o alto leva a cor do telhado).
+- **Como:** as peças comuns (corpo com vãos, janela, porta, beiral, telha) saíram para `kits/esquadrias.ts`; a Holanda usa as mesmas e o desenho dela não mudou (a mesma malha, vértice por vértice).
+- **Custo na rua** (60 peças, Alta, por software, a vila mais cheia com 40 casas emprestadas): de 19% a 41% mais triângulos (o maior, Oriente e Nova Inglaterra, 1,7 milhão), de 6 a 12 draw calls a mais e nenhum programa novo. No pacote, 70 KB crus e 23 comprimidos.
+- **Teto por casa:** a maior tem 9.854 triângulos de parede (a bastide) e 4.952 de telhado.
+- **A cordada dos Alpes** (`ascentLayer.ts`) lê o lugar da casa no lote do mapa, zerado enquanto ela está emprestada: agora a casa volta antes de ser lida, e o quadro seguinte a empresta de novo.
+- **Fechadas por baixo** (`fechaPorBaixo`, em `kits/fachada.ts`, nos nove temas): na encosta a casa pisa num bloco de pedra mais alto que os olhos, e pela sobra da rocha ou do anexo via-se o céu por dentro da casa. O teste olha cada casa de baixo.
+- **A aurora do Inverno** passava por cima das fachadas, porque a cúpula do mapa não testa a profundidade: na rua ela se apaga (`AURORA_DOME`) e quem desenha a cortina é o céu da rua, atrás das casas.
+- **Pranchas:** `pranchas/casas-temas-blender.jpg` e `pranchas/casas-temas.jpg`.
+
+### Igreja, moinho e Centro
+
+Escolha do Roger em 26/12/2026, depois de andar na prévia dos oito temas: publicar as casas (PR #374) e refazer igreja, moinho e Centro de cada tema para a rua, com outra prévia antes de publicar.
+
+- **O que muda:** as 17 igrejas e marcos, os moinhos e o Centro das quatro eras, nos nove temas (64 formas), ganham na rua telha por telha, parede de tijolo, pedra, tábua ou reboco com o mesmo desenho das casas, janela com moldura, caixilho e peitoril, porta em tábuas, folhas nas copas da praça e sombra nos cantos. As pás do moinho ganham a verga, a grade de ripas e o pano (`kits/pasDaRua.ts`) e continuam girando: só a forma do lote troca.
+- **Como:** a forma desses kits já tinha sido aprovada no mapa, e o que faltava era o que se vê a um palmo. Em vez de desenhar 64 obras de novo, `kits/acabamento.ts` lê as faces do kit do mapa e as cobre pela cor e pela inclinação; `kits/acabamentosDaRua.ts` diz, por família, do que cada cor é feita. O contorno fica o mesmo, então nada salta na descida. Kit de marco novo ganha o acabamento sozinho.
+- **Montagem em fatias:** uma igreja leva de 150 a 400 ms para montar (o pagode do Oriente é o maior). O jogo trabalha nela 6 ms por quadro, ou 30% do quadro numa máquina lenta, a mais próxima primeiro, e a põe no lugar quando fica pronta; quem anda continua recebendo as casas. Um passo ou outro passa disso (o maior medido, 21 ms).
+- **Memória:** a obra guarda um array só, intercalado; igreja e moinho servem a todas as eras, e casas e Centro da era passada saem. A soma de igrejas, moinho e Centro vai de 7 MB (Egito) a 19 MB (Oriente).
+- **O mapa não muda:** marcos e moinhos são emprestados do lote e voltam ao subir; o Centro do mapa, que é uma malha só, some enquanto o da rua está no lugar. As bandeiras tremulam como antes.
+- **Custo na rua** (60 peças, Alta, por software, a vila mais cheia com 40 casas e 3 ou 4 marcos emprestados, contra a rua sem nada emprestado): Holanda de 1,07 para 1,75 milhão de triângulos e de 122 para 136 draw calls; Inverno de 1,16 para 1,69 e de 121 para 130; Oriente de 1,30 para 1,93 e de 130 para 141. As casas sozinhas respondiam por até 41% a mais; nenhum programa de shader novo. No pacote, 18 KB crus e 11 comprimidos.
+- **O teste** (`tests/street-houses.ts`) confere as 64 formas: dentro do teto de 80 mil triângulos, no lugar da do mapa, sem buraco (raios de todo lado contra a forma do mapa), com a bandeira intacta; e o empréstimo, a volta e a troca de era.
+- **Pranchas:** `pranchas/marcos.jpg` (antes e depois do mesmo ponto, e duas de noite).
+- **Falta:** a roda do moinho d'água e a neve da igreja de madeira do Inverno, que são as do mapa; a medida na RTX 3060.
 
 ## Conferência (26/12/2026)
 
