@@ -154,6 +154,7 @@ export class StreetHouses {
 
   /** As malhas da rua no lugar do Centro do mapa: a obra e os panos das bandeiras, que levam a cor da casa. */
   private center: { of: THREE.InstancedMesh; mine: KitMesh[] } | null = null;
+  private seen: THREE.InstancedMesh | null = null;
   private dropCenter() {
     if (!this.center) return;
     this.center.of.visible = true;
@@ -196,6 +197,8 @@ export class StreetHouses {
     if (this.sails) this.h.shapeSails?.(this.sails);
     const center = this.h.center ?? null;
     if (this.center?.of !== center) this.dropCenter();
+    // O Centro que acabou de assentar na era nova entra mesmo com quem anda parado.
+    if (this.seen !== center) (this.seen = center), (this.dirty = true);
     // A cota do Centro muda quando a peça dele refaz a encosta.
     if (this.center && center) for (const { instanceMatrix: m } of this.center.mine) {
       if (m.array[13] === center.instanceMatrix.array[13]) continue;

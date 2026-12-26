@@ -260,6 +260,12 @@ let marks = 0;
   h.step(theme, true, 0.5, 0);
   h.step(theme, true, 0.5, 0);
   assert.deepEqual([h.stats().marks, h.stats().center], [2, true], 'na segunda descida o Centro não veio');
+  // O Centro que volta depois da virada de era entra com quem anda parado.
+  host.center = null;
+  for (let i = 0; i < 3; i++) h.step(theme, true, 0.5, 0);
+  host.center = center;
+  for (let i = 0; i < 3; i++) h.step(theme, true, 0.5, 0);
+  assert(h.stats().center, 'o Centro novo só entrou depois de andar');
   // Na era seguinte a igreja é a mesma, já montada, e o Centro da era passada sai da memória.
   const kept = (h as unknown as { forms: Map<string, THREE.BufferGeometry | null> }).forms, church = kept.get('landmark:0');
   assert(church && kept.has('3:center'));
@@ -273,5 +279,24 @@ let marks = 0;
   assert(size() * 3 === map.attributes.position.count, 'as pás do mapa não voltaram');
   h.reset();
   assert.equal(root.children.length, before, 'sobrou malha da rua na cena');
+}
+// --- quem anda durante uma obra continua recebendo as casas
+{
+  const theme = themeById('holanda'), root = new THREE.Group(), pools = new Map<string, Pool>(), m = new THREE.Matrix4();
+  lib.applyTheme(theme);
+  lib.setEra(3);
+  const put = (key: string, xs: number[]) => {
+    const p = new Pool(lib.geo(key)!, lib.material(key), root, true);
+    p.tag = key;
+    pools.set(`${key}@0,0`, p);
+    for (const x of xs) p.add(m.identity().setPosition(x, 0, 0), new THREE.Color('#ffffff'));
+  };
+  put('wall:0', [0, 6]), put('roof:0', [0, 6]), put('landmark:0', [2]);
+  const h = new StreetHouses({ pools, lib, staticRoot: root }), busy = () => !!(h as unknown as { job: unknown }).job;
+  for (let i = 0; i < 50 && !busy(); i++) h.step(theme, true, 0, 0);
+  assert(busy() && h.stats().houses === 1, 'a igreja não entrou em obra');
+  h.step(theme, true, 4, 0);
+  assert(busy() && h.stats().houses === 1 && pools.get('wall:0@0,0')!.mesh.instanceMatrix.array[21] === 0, 'as casas ficaram paradas durante a obra');
+  h.reset();
 }
 console.log(`ok: ${forms} casas da rua, ${marks} igrejas, moinhos e Centros`);
