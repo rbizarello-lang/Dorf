@@ -12,8 +12,6 @@ Cinco impressões do Roger jogando a versão publicada; a primeira era elogio, a
 **Quantas ajudas:** em 12 partidas do Clássico jogadas pela IA gulosa, a partida média tem umas 90 peças, 2 missões cumpridas e 3 níveis: cerca de 8 ajudas, uma a cada 11 peças.
 
 **Não muda** ponto, peça, replay nem `SAVE_VERSION`. **Conferido:** `npm run check`; Egito (Clássico), Holanda (Partida rápida) e Provença (Zen) jogados no navegador, com recarga no meio. **De fora:** as três jogadas guiadas da primeira partida seguem com o anel, e a etiqueta de pontos do fantasma não mudou.
-<<<<<<< origin/main
-=======
 
 ## Segunda rodada (26/12/2026)
 
@@ -25,4 +23,3 @@ Cinco impressões do Roger jogando a versão publicada; a primeira era elogio, a
 **Escolhas:** o passeio dura 9 s e qualquer clique ou tecla o pula; as cartas da era abrem depois dele, com a foto. A peça que emenda dois campos já postos de culturas diferentes toma a do lado com mais bordas em comum, e o outro lado não muda: a peça assentada nunca troca de cara. A foto usa a moldura do tema, a mesma que o caderno de campo libera no modo foto.
 
 **Não muda** ponto, peça, replay nem `SAVE_VERSION`; mapas salvos abrem com as lavouras já unidas. **De fora:** GPU real e celular de verdade.
->>>>>>> HEAD

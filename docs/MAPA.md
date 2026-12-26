@@ -151,10 +151,7 @@ src/ui/rewards.ts  as cartas da era e os avisos do que foi liberado (`rewards`, 
 src/ui/hintJobs.ts  as contas que andam 8 ms por quadro (`hintJobs`, com o `HintJobsHost`): o "Onde encaixa" (`toggleHints`, `stepHints`, `clearHints` e `clearStaleHints`, que joga o pedido fora quando a jogada muda) e a partida da IA na mesma semente (`startRival`, `stepRival`, `rivalText`); o desenho das etiquetas e o `revealCells` são do main.ts
 src/ui/hintStock.ts  as ajudas contadas do "Onde encaixa": quantas a partida deu, quantas foram gastas e de onde vem a próxima (puro, testado em tests/clareza.ts)
 src/ui/milestones.ts  os cartões de marco da partida (nível da vila, peças encaixadas, maior grupo, produção) e o texto do nível no diálogo das cartas (puro, testado em tests/clareza.ts)
-<<<<<<< origin/main
-=======
 src/ui/levelMoment.ts  a virada de nível da vila (`LevelMoment`, com o `LevelMomentHost`): o passeio da câmera, o Centro que muda quando ela chega e o cartão-postal (docs/SISTEMAS.md)
->>>>>>> HEAD
 src/ui/cropNames.ts  o nome de cada cultura, para a dica de que toda plantação combina (puro, testado em tests/clareza.ts)
 src/ui/coach.ts    quem ensina jogando (`coach`, com o `CoachHost`): cria as dicas (`tutorial`, `offerTip`, o lugar delas ao lado do cartão, `placeTip`) e conduz a guia da primeira partida (`openGuide`, `bloomGuide`, `guidePlaced`, `guideRotated`, `guideUndone`, `guideTarget`); o `visitBloom` é do main.ts, e o anel e o `pulse` da etiqueta saem do laço dele com `currentGuide()`
 src/ui/scenes.ts    o convite às cenas de cada paisagem: quando chamar o olhar, quando a cena conta como vista, o texto do aviso e a lista guardada (puro, testado em tests/scenes.ts)
@@ -170,11 +167,8 @@ src/debugHooks.ts  ganchos de depuração e de captura (`window.__*`, tabela em 
 tests/logic.ts      simulação de partidas contra oráculos independentes (grupos por BFS, pontuação recalculada, replay; a borda estrita e o giro são do próprio oráculo, conferidos contra o núcleo por tabelas fixas escritas à mão); a Terra contínua tem oráculo próprio (campo, continuidade por amostras, manchas por BFS, umidade pela distância à água, peça de volta) em 60 partidas do modo `terra`
 tests/synthetic.ts  cenários montados à mão (peça travada, descarte, fim de jogo, semente → sequência; Terra contínua: fechar manchas de 1, 3 e 7 peças, a peça de volta e seus limites, a umidade que chega só às peças de antes)
 tests/clareza.ts    as ajudas do "Onde encaixa", os cartões de marco e as culturas diferentes, que o núcleo pontua igual em todos os temas
-<<<<<<< origin/main
-=======
 tests/crop-kin.ts   a peça toma a cultura do campo a que se une: a regra contra um oráculo, a assentada que não muda, o fantasma igual à peça posta e o resto da peça no lugar
 tests/level-moment.ts  a câmera da virada de nível: parte de onde está, passa pelo Centro, acaba na ilha inteira, sem tranco e com o sol de lado
->>>>>>> HEAD
 tests/legibility.ts telhados e paredes contra o chão da vila (ΔE em CIELAB, ponderado pelo peso das casas) e a vila como foco de valor (chão da vila com L* ≥ 72 e 8 acima do prado, unidade do matiz dos telhados ≥ 0,75; `VILLA_PENDING` lista os temas fora da regra, com o motivo)
 tests/relief.ts     níveis de altura: determinismo, vizinhos a ≤1 degrau, origem no 0, distribuição, sem casas soltas
 tests/ranges.ts     cordilheira do entorno: as duas leis por força bruta, com os vértices de verdade do molde de cada maciço (cheio e leve, no giro e no tamanho desenhados), contra todas as casas do tabuleiro e da fronteira (nenhum ponto do pé entra numa casa; de cada canto de casa, nenhum vértice passa do raio na inclinação mais baixa do jogo), determinismo, a ordem das peças não muda a serra e uma peça a mais nunca faz um maciço crescer

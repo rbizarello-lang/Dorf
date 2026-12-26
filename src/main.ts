@@ -1238,11 +1238,7 @@ function place(q: number, r: number) {
   hud.confirm.hidden = true;
   announce(res, fairConnected);
   // Na virada com cartas, o diálogo delas já conta o que mudou.
-<<<<<<< origin/main
-  for (const m of milestones.next(milestoneState())) if (!m.key.startsWith('nivel:') || !game.rules.blessings) tutorial.mark(m.key, () => milestones.card(m.key, milestoneState()));
-=======
   for (const m of milestones.next(milestoneState())) if (!m.key.startsWith('nivel:') || (!tour && !game.rules.blessings)) markCard(m.key);
->>>>>>> HEAD
   if (!special) {
     for (const k of progress.unlockLive(game.board, sessionId)) unlockedToast(k);
     const wonder = game.board.wonder;
@@ -1404,19 +1400,6 @@ function refreshTradeMarks() {
   tradeMarks = routeMarks(game.board);
 }
 
-<<<<<<< origin/main
-/** Duas lavouras se encostam na casa do fantasma: é a hora da dúvida se culturas diferentes combinam (dica `lavoura`). */
-function askCrops(q: number, r: number) {
-  if (tutorial.has('lavoura') || game.rules.riverTrade) return;
-  const edges = rotateEdges(game.current!.edges, game.rot);
-  for (let i = 0; i < 6; i++) {
-    const nb = edges[i] === T.Field ? game.board.get(q + DIRS[i][0], r + DIRS[i][1]) : undefined;
-    if (nb?.edges[opposite(i)] !== T.Field) continue;
-    const crops = [cropName(tileCrop(theme, game.current!.seed)), cropName(tileCrop(theme, nb.def.seed))] as const;
-    // No tema de uma cultura só (as tulipas da Holanda), a dúvida é a das cores.
-    if (crops[0] !== crops[1] || theme.crops.length === 1) return offerTip('lavoura', { crops });
-  }
-=======
 /** Duas lavouras se encostam na casa do fantasma: é a hora de dizer que a peça toma a cultura do campo e que todas valem o mesmo (dica `lavoura`). */
 function askCrops(q: number, r: number) {
   if (tutorial.has('lavoura') || game.rules.riverTrade) return;
@@ -1426,7 +1409,6 @@ function askCrops(q: number, r: number) {
   const crops = [cropName(tileCrop(theme, def.seed)), cropName(world.cropAt(def, { q, r, rot: game.rot }))] as const;
   // No tema de uma cultura só (as tulipas da Holanda), a dúvida é a das cores.
   if (crops[0] !== crops[1] || theme.crops.length === 1) offerTip('lavoura', { crops });
->>>>>>> HEAD
 }
 
 /** Prévia dos pontos na casa do fantasma. Só recalcula quando a casa ou o giro mudam. */

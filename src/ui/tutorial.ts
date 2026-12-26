@@ -137,13 +137,9 @@ export class Tutorial {
   /** Pede um cartão de marco (peças encaixadas, nível da vila): a mesma fila e o mesmo lugar das dicas. O texto sai na hora de mostrar, com os números de então. */
   mark(key: string, live: MarkText) {
     if (!this.enabled || this.queue.some((t) => t.id === `marco:${key}`)) return;
-<<<<<<< origin/main
-    this.queue.push({ id: `marco:${key}`, title: '', html: '', live, sticky: false, prio: 2, anchor: key.startsWith('nivel:') ? 'era' : null, at: this.moves, resume: false });
-=======
     // O nível da vila sai logo (o passeio da virada acabou de mostrá-la) e fica até a próxima jogada: ele traz a foto.
     const level = key.startsWith('nivel:');
     this.queue.push({ id: `marco:${key}`, title: '', html: '', live, sticky: level, prio: level ? 3 : 2, anchor: level ? 'era' : null, at: this.moves, resume: false });
->>>>>>> HEAD
   }
 
   /** A jogada foi desfeita: tira os marcos em que a partida não está mais e devolve as chaves dos que nem chegaram a aparecer. */

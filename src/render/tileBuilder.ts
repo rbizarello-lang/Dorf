@@ -2032,18 +2032,11 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const cropSeed = opts.cropSeed ?? seed;
   const tulips = pieceBand(theme, cropSeed);
   const offBand = !tulips && !!bandCrop(theme);
-<<<<<<< origin/main
-  const fieldCrops = cropsAt(theme, seed);
-  const lavGround = (() => {
-    if (LAVOURA !== 'campo') return null;
-    const c = tileCrop(theme, seed);
-=======
   // Com a cultura herdada a escolha já veio feita: a lista de uma só gasta o mesmo sorteio, e o contorno das células não muda.
   const fieldCrops = cropSeed === seed ? cropsAt(theme, seed) : [tileCrop(theme, cropSeed)];
   const lavGround = (() => {
     if (LAVOURA !== 'campo') return null;
     const c = tileCrop(theme, cropSeed);
->>>>>>> HEAD
     // Arroz maduro em colheita (Theme.terraces.paddy.racks): o chão é lama de restolho, não a areia dourada da cor da cultura.
     if (!ARROZAL_BASE && c.dry && theme.terraces?.paddy?.racks) return shade(tc(c.soil).clone().lerp(tc(c.colors[0]), 0.3).lerp(tc(theme.side), 0.3), 0.84);
     return tc(c.soil).clone().lerp(tc(c.colors[0]), c.style === 'tulip' || c.style === 'bulb' || c.style === 'lavender' ? 0.15 : 0.5);
