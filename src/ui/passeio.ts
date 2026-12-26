@@ -15,6 +15,8 @@ interface PasseioHost {
   sfx: Sfx;
   capture: Capture;
   cycleTime(): void;
+  /** A câmera do mapa que ainda volta da cena da virada de nível chega já: a vista guardada para a saída é a de quem joga. */
+  settle(): void;
   /** Desceu à rua ou saiu dela: a qualidade do Auto trata os dois lugares à parte. */
   onWalk(on: boolean): void;
 }
@@ -65,6 +67,7 @@ export function bindPasseio(h: PasseioHost) {
     if (capture.take) return void hud.toast('Pare a gravação antes (V).');
     if (world.quality === 'low' || world.quality === 'medium') return void hud.toast('O passeio pede a qualidade Alta: troque no menu ⋯, em Qualidade.');
     sfx.unlock();
+    h.settle();
     for (let r = 0; r < 12; r += 0.5) for (let k = 0; k < (r ? 12 : 1); k++) {
       const a = (k * Math.PI) / 6;
       if (!world.enterStreet(x + Math.cos(a) * r, z + Math.sin(a) * r)) continue;
