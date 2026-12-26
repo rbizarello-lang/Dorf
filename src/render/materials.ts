@@ -1498,9 +1498,8 @@ const GUST_FINE = 0.057;
  */
 const LAND_LOD = 2.1;
 const LAND_SOFT = 0.2;
-/** Encosta do campo contínuo: o y da normal onde a cor já deixou a do vértice (até 85%) e onde começa a deixar (~44 e ~26 graus), e o mip da média do mapa. */
+/** Encosta do campo contínuo: o y da normal onde a cor já deixou a do vértice (até 85%) e onde começa a deixar (~44 e ~26 graus). */
 const SLOPE_BLEND = [0.72, 0.9] as const;
-const SLOPE_LOD = 2.3;
 /** Deslocamento do ponto lido (unidades do mundo) e escala do ruído que o move. */
 const LAND_WARP = 1.5;
 const LAND_WARP_SCALE = 6;
@@ -1656,33 +1655,15 @@ export function makeGroundMaterial(land = false) {
     const moved = abs(lField.sub(own)).dot(vec4(0.5)).min(1);
     const tone = clamp(vcol.div(max(landMix(own), vec3(0.01))), vec3(0.88), vec3(1.12));
     landed = mix(vcol, landMix(lField).mul(tone), smoothstep(0, 0.3, moved).mul(smoothstep(0.35, 0.9, sum0)).mul(lK));
-    // Na saia, que perde peso até o pé (`SPLAT_WALL`), e onde o campo não trocou o terreno, a cor segue a do vértice: na encosta, a de uma saia
-    // acabava numa reta contra a da vizinha (mata contra vila). Ali ela puxa para uma cor lida pela posição: a do terreno que venceu
-    // e, onde o peso falta ou há lavoura (cada cultura tem a sua cor), a média do mapa do chão, lida num ponto empurrado pelo ruído do mundo.
-    // Só a média trazia de volta a cor velha onde o campo tinha trocado o terreno, e abria um borrão no meio da encosta.
+    // Onde o campo não trocou o terreno, e no pé da saia, que perde peso (`SPLAT_WALL`), a cor acima segue a do vértice: na encosta, a de uma
+    // saia acabava numa reta contra a da vizinha (mata contra vila). Ali ela puxa para a do terreno do campo, que só depende da posição.
+    // A média do mapa do chão, no lugar dela, trazia a cor da rua e a da água para o talhão e para a margem.
     if (arteBuild.compiled) {
-      // A lavoura entra já na encosta suave: as plantas não descem por ela, e no chão nu as cores de duas culturas se cortavam em reta.
-      const hem = own.z.mul(smoothstep(0.98, 0.92, flatY));
-      // Ficam com a cor deles: a pilha (`U.land` em 0), que não está no mapa; o piso da estrada e a areia (peso perto de zero), senão a via
-      // some na encosta; e a paredinha que se afasta do mapa de alturas (degrau, arrimo).
-      const flank = U.land.mul(lHave).mul(follows).mul(smoothstep(0.03, 0.15, sum0)).mul(max(hem, smoothstep(SLOPE_BLEND[1], SLOPE_BLEND[0], flatY)));
-      const chosen = landMix(lField);
-      const byField = smoothstep(0.35, 0.9, sum0).mul(lK).mul(float(1).sub(smoothstep(0, 0.4, lField.z)));
-      const before = landed;
+      // Ficam como estavam: a pilha (`U.land` em 0), que não está no mapa; a estrada e a areia (peso perto de zero); a paredinha que se afasta
+      // do mapa de alturas (degrau, arrimo); e a lavoura, porque cada cultura tem a sua cor.
+      const flank = U.land.mul(lHave).mul(follows).mul(smoothstep(0.15, 0.5, sum0)).mul(smoothstep(SLOPE_BLEND[1], SLOPE_BLEND[0], flatY)).mul(float(1).sub(smoothstep(0, 0.4, lField.z)));
       sp = mix(sp, lField.mul(min(sum0, 1)), flank);
-      landed = Fn(() => {
-        const rgb = before.toVar();
-        If(flank.greaterThan(0), () => {
-          const at = landUV(p.add(vec2(lCn.r, lCn.b).sub(0.5).mul(0.9)));
-          const mean = texture(groundMap.texture, at).level(float(SLOPE_LOD)).rgb.div(max(texture(groundMap.coverTexture, at).level(float(SLOPE_LOD)).r, 0.05));
-          // No talhão a média só vale longe de vila e mata (o prado, de cor próxima, pesa menos): ela trazia manchas da rua para o milharal.
-          const near = texture(groundMap.landTexture, at).level(float(SLOPE_LOD));
-          const farmed = smoothstep(0.3, 0.05, near.w.add(near.y).add(near.x.mul(0.4)).div(max(near.x.add(near.y).add(near.z).add(near.w), 0.02)));
-          const amount = flank.mul(mix(float(1), farmed, own.z.mul(smoothstep(0.35, 0.9, sum0)))).mul(0.85);
-          rgb.assign(mix(rgb, mix(mean, chosen, byField), amount));
-        });
-        return rgb;
-      })();
+      landed = mix(landed, landMix(lField), flank.mul(0.85));
     }
   }
   if (!land) {
