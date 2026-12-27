@@ -20,8 +20,8 @@ export interface GrowthHost {
   /** Relógio do mundo (`__cresce` o adianta). */
   time: number;
   readonly reducedMotion: boolean;
-  /** Árvores emprestadas ao lote de perto (`CloseTrees.syncTrees`): quem cresce emprestada cresce lá. */
-  readonly lent: ReadonlyMap<Pool, ReadonlyMap<number, { readonly to: Pool; readonly ci: number; readonly m: Float32Array }>>;
+  /** Árvores e casas emprestadas ao lote de perto (`CloseTrees.syncTrees`, `StreetHouses`): quem cresce emprestada cresce lá. */
+  readonly lent: { get(p: Pool): ReadonlyMap<number, { readonly to: Pool; readonly ci: number; readonly m: Float32Array }> | undefined };
   readonly closeTouched: Set<Pool>;
   /** O anel das árvores de perto precisa se refazer. */
   closeDirty: boolean;
@@ -71,7 +71,7 @@ export class Growth {
     const rec = this.h.lent.get(pool)?.get(i);
     if (!rec) return pool.set(i, m, color);
     rec.m.set(m.elements);
-    rec.to.set(rec.ci, m, color);
+    rec.to.setMarked(rec.ci, m, color);
     this.h.closeTouched.add(rec.to);
   }
   /** Põe a instância na forma de partida e agenda a ida à forma `to`. `from` nulo = instância nova: nasce do pé. */

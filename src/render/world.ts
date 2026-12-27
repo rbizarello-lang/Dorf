@@ -35,7 +35,7 @@ import { Life } from './life';
 import { HarborLayer } from './harbors';
 import { MAQUETE_MARGIN, Maquete, type MiniPart } from './maquete';
 import { CLOUD_TOP, PADDY_PITCH, U, setVillageGround, makeVoidMaterial, slotAlpha, slotBlob, slotFocus, slotFoot, slotHex, slotRest, softShadowFilter, RANGE } from './materials';
-import { easyGait, fieldLots, figures, greenLots, warmZoom } from './boardClarity';
+import { boardHouses, easyGait, fieldLots, figures, greenLots, warmZoom } from './boardClarity';
 import { meadowRegion, plantLot, tulipRegion } from './tulipRegion';
 import { A, fogNode } from './atmosphere';
 import { CL, CloudSky } from './clouds';
@@ -146,6 +146,8 @@ const STREET_FX = { scale: 0.26, box: new THREE.Vector2(3, 1.8) } as const;
 
 /** Abaixo desta distância de câmera (`rig.dist`) as árvores de miniatura mostram a versão de perto (nível 0); a partida abre em 9 a 15. */
 const TREE_CLOSE = 9.5;
+/** Até esta distância da câmera as casas do quadro usam a forma do passeio (`StreetHouses.view`). */
+const HOUSES_NEAR = 12;
 /** Até esta distância da câmera as plantas rasteiras fora da tela não são desenhadas (`viewLots.ts`). */
 const PLANTS_NEAR = 11;
 /** Mapa de sombra por nível. No Ultra e no Cinema, cada uma das cascatas tem esse tamanho. */
@@ -2500,6 +2502,7 @@ export class World {
   private readonly plantLots = new Set<Pool>();
   private readonly viewLots = new ViewLots(this.staticRoot);
   private plantsNear = false;
+  private housesNear = false;
   /** Árvores por distância (`closeTrees.ts`): a versão leve de longe e os anéis de empréstimo; o que elas leem chega pelo `CloseTreesHost`. */
   private readonly trees = new CloseTrees(this.closeTreesHost());
   private closeTreesHost(): CloseTreesHost {
@@ -2768,7 +2771,7 @@ export class World {
       get time() { return w.time; },
       set time(v: number) { w.time = v; },
       get reducedMotion() { return w.reducedMotion; },
-      get lent() { return w.trees.lent; },
+      lent: { get: (p) => w.trees.lent.get(p) ?? w.streetHouses.loans(p) },
       get closeTouched() { return w.trees.closeTouched; },
       get closeDirty() { return w.trees.closeDirty; },
       set closeDirty(v: boolean) { w.trees.closeDirty = v; },
@@ -3912,6 +3915,7 @@ export class World {
     if (U.eraWave.value.w > 0 && this.time - U.eraWave.value.z < 8) return 'onda de era';
     if (this.rig.moving(this.focusGoalY)) return 'câmera';
     if (this.ghostLayer.moving()) return 'fantasma';
+    if (this.streetHouses.fading || (this.housesNear && this.streetHouses.busy)) return 'casas';
     const a = this.sky, b = this.skyTarget;
     // A passagem lenta do ciclo do dia (72 s) não segura a taxa cheia: com menos quadros por segundo ela já é lisa.
     if (a && b && this.passageSlow === 1 && (Math.abs(a.night - b.night) > 1e-3 || Math.abs(a.sunI - b.sunI) > 1e-3 || a.sunDir.distanceToSquared(b.sunDir) > 1e-6 || Math.abs(a.haze - b.haze) > 1e-3)) return 'hora';
@@ -4130,7 +4134,7 @@ export class World {
     }
     // Com peça ainda por refazer as casas ficam no lote do mapa: a onda do tabuleiro que cresce lê a forma de lá.
     const strolling = walk > 0 && !this.growth.grows.length && !this.livingQueue.length && !this.hillQueue.length;
-    this.streetHouses.step(this.theme, strolling, this.street?.x ?? 0, this.street?.z ?? 0);
+    if (walk > 0) this.streetHouses.step(this.theme, strolling, this.street!.x, this.street!.z, boardHouses ? realDt : 0);
     if (walk > 0 && !strolling) this.streetThings.restore();
     else this.streetThings.step(this.theme, strolling, this.street?.x ?? 0, this.street?.z ?? 0);
     if (walk) this.street!.light(U.night.value, this.sky.sunDir.y / this.sky.sunDir.length(), this.sky.hemiSky);
@@ -4473,6 +4477,12 @@ export class World {
     // Árvores de miniatura: as que a câmera vê de perto passam para a forma da vista de jogo e, da Alta para cima, as que
     // rodeiam o alvo da câmera, para a forma cheia.
     this.trees.syncTrees(!this.trees.farTrees, this.trees.closeTrees && this.rig.dist < TREE_CLOSE * reach + (this.trees.closeOn ? 0.4 : -0.4), treeEdge * (this.rig.eye / this.rig.dist), Math.round(MID_MAX * reach));
+
+    // As casas do passeio também aqui, nas mais próximas da câmera; depois das filas, para a peça refeita neste quadro não piscar.
+    if (!this.street?.t) {
+      this.housesNear = boardHouses && this.trees.closeTrees && !this.phone && this.rig.dist < HOUSES_NEAR + (this.housesNear ? 0.4 : -0.4);
+      this.streetHouses.view(this.theme, this.housesNear, this.camera, this.rig.target.y, boardHouses ? realDt : 0);
+    }
 
     // Lavoura, capim e flores com a câmera de perto: só as que estão na tela (por último: a visibilidade do lote já foi decidida).
     this.plantsNear = plantsInView && this.rig.dist < PLANTS_NEAR + (this.plantsNear ? 0.4 : -0.4);
