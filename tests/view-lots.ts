@@ -1,4 +1,4 @@
-// Plantas rasteiras com a câmera de perto (`viewLots.ts`): nenhuma planta do quadro pode faltar, nem com a câmera a um passo da
+// Plantas rasteiras (`viewLots.ts`): nenhuma planta do quadro pode faltar, nem com a câmera a um passo da
 // última lista. O oráculo é o recorte do three (`Frustum.containsPoint`), que o código testado não usa.
 import * as THREE from 'three/webgpu';
 import { Pool } from '../src/render/pool';
@@ -134,6 +134,42 @@ views.clear();
 check(walked > 5000, `o passeio quase não tem planta (${walked})`);
 check(seen > 2000, `as vistas quase não têm planta (${seen})`);
 check(most < N * 0.6, `a lista leva ${most} de ${N} plantas: não poupa nada`);
+
+// Da vista de jogo e de longe, até `PLANTS_NEAR` (world.ts): a mesma regra. Quando o quadro leva quase o lote todo, o lote fica e a malha some.
+const big = new Pool(new THREE.BoxGeometry(), new THREE.MeshBasicNodeMaterial(), root, false, 128);
+for (let i = 0; i < 9000; i++) big.add(at((rng() - 0.5) * 90, (rng() - 0.5) * 90), dye.setRGB(rng(), rng(), rng()));
+big.flush();
+let cut = 0;
+const f = new THREE.Frustum(), spot = new THREE.Vector3();
+for (let n = 0; n < 40; n++) {
+  const x = (rng() - 0.5) * 50, z = (rng() - 0.5) * 50, yaw = rng() * 6.28, dist = 11 + rng() * 19, pitch = 0.5 + rng() * 0.6;
+  for (let s = 0; s < 4; s++) {
+    look(x + (s ? (rng() - 0.5) * 0.7 : 0), z + (s ? (rng() - 0.5) * 0.7 : 0), yaw + (s ? (rng() - 0.5) * 0.06 : 0), dist, pitch);
+    big.mesh.visible = true;
+    views.sync([big], true, camera);
+    f.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const v = root.children.find((m) => m !== pool.mesh && m !== big.mesh && m.visible) as THREE.InstancedMesh | undefined;
+    check(!!v !== big.mesh.visible, `longe ${n}: o lote e a malha do quadro aparecem juntos, ou nenhum dos dois`);
+    if (!v) continue;
+    cut++;
+    const have = new Set(Array.from({ length: v.count }, (_, i) => keyOf(v, i))), a = big.mesh.instanceMatrix.array;
+    let lost = 0;
+    for (let i = 0; i < big.count; i++) if (f.containsPoint(spot.set(a[i * 16 + 12], a[i * 16 + 13], a[i * 16 + 14])) && !have.has(keyOf(big.mesh, i))) lost++;
+    check(lost === 0, `longe ${n}, passo ${s}: ${lost} plantas do quadro não são desenhadas`);
+  }
+}
+check(cut > 120, `de longe quase nenhuma vista foi recortada (${cut} de 160)`);
+// O mapa inteiro no quadro: nada a poupar, sem malha nova. De volta para perto, a malha do quadro reaparece.
+look(0, 0, 0.3, 400);
+big.mesh.visible = true;
+views.sync([big], true, camera);
+check(big.mesh.visible && !root.children.some((m) => m !== pool.mesh && m !== big.mesh && m.visible), 'com o lote todo no quadro, ele não voltou a ser desenhado inteiro');
+look(0, 0, 0.3, 12);
+big.mesh.visible = true;
+views.sync([big], true, camera);
+check(!big.mesh.visible && root.children.some((m) => m !== pool.mesh && m !== big.mesh && m.visible), 'de volta para perto, a malha do quadro não reapareceu');
+root.remove(big.mesh);
+views.clear();
 
 // A peça muda com a câmera parada: planta nova, planta que muda de altura, planta que sai e lote que cresce.
 look(0, 0, 0.4, 6);

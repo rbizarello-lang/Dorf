@@ -22,6 +22,8 @@ Mudança que espera a placa entra aqui **no mesmo PR dela**, com a chave de volt
 
 8. **Borda da lavoura na encosta (#385):** Relevo e Terra contínua, 300 peças, Alta e Ultra em 4K, de perto sobre lavoura de encosta (Provença ou Capadócia), `ccc8d643` contra `63436bd1`. São 8 leituras de textura a mais por pixel do chão na borda; triângulos e draw calls iguais, sem chave de volta.
 
+9. **Plantas fora da tela, de média distância e de longe:** câmera parada no centro (`__goto(0, 0, d)` com `d` = 28, 22, 16 e 10,5) na Holanda com 1.000 peças e na Nova Inglaterra com 300, Alta em 4K, com e sem `?plantas=base`, em alternância. A 22 a chave tira uns 2 a 2,6 milhões de triângulos; o esperado é de 2 a 3 ms de GPU a menos e até 1 ms de CPU a mais com a câmera andando. A 10,5 `plantas=base` também desliga o recorte de perto, que já existia.
+
 O resto da lista vem depois, na ordem que sobrar tempo.
 
 ## Antes
