@@ -70,6 +70,7 @@ for (const theme of THEMES) {
     for (const k of Object.keys(g.attributes)) ok((g.attributes[k].array as Float32Array).every(Number.isFinite), `${id}: ${k} sem buraco no nível ${lod}`);
     ok(Object.keys(g.attributes).sort().join() === Object.keys(verdes[0].attributes).sort().join(), `${id}: os três níveis com os mesmos atributos`);
   }
+  ok(lib.lit(JARDIM_KEY) && !lib.lit(VERDE_KEY), `${id}: o lampião no chão é da casa, e não das plantas`);
   // Na memória, um buffer só e sem vértice repetido (`weldKit`, em lib.ts), com a mesma forma: desfeito o índice, cada canto é igual ao do desenho.
   const cru = (g: THREE.BufferGeometry) => (g.index ? g.toNonIndexed() : g);
   for (const [nome, junto, solto] of [
@@ -78,7 +79,7 @@ for (const theme of THEMES) {
   ] as const) {
     const a = cru(junto), b = cru(solto), bufs = new Set(Object.values(junto.attributes).map((x) => (x as THREE.InterleavedBufferAttribute).data));
     ok(bufs.size === 1 && !bufs.has(undefined as never), `${id}: ${nome} num buffer só`);
-const { data: buf } = junto.attributes.position as THREE.InterleavedBufferAttribute, linhas = new Set<string>();
+    const { data: buf } = junto.attributes.position as THREE.InterleavedBufferAttribute, linhas = new Set<string>();
     for (let i = 0; i < buf.count; i++) linhas.add(buf.array.subarray(i * buf.stride, (i + 1) * buf.stride).join());
     ok(!!junto.index && linhas.size === buf.count && buf.count < junto.index.count, `${id}: ${nome} sem vértice repetido (${linhas.size} de ${buf.count})`);
     for (const k of Object.keys(solto.attributes)) {

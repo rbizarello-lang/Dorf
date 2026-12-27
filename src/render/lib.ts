@@ -4438,7 +4438,9 @@ export class Lib {
     let v = this.litKeys.get(key);
     if (v === undefined) {
       const g = this.geos.get(key)?.getAttribute('glow');
-      v = !!g && Array.prototype.some.call(g.array, (x: number) => x > 0.9);
+      // Por `getX`: no kit intercalado (`weldKit`) o `array` é o da forma inteira.
+      v = false;
+      for (let i = 0; g && !v && i < g.count; i++) v = g.getX(i) > 0.9;
       this.litKeys.set(key, v);
     }
     return v;

@@ -86,7 +86,7 @@ Pedido do Roger: "Refinar arbustos e vegetação em geral nas casas com jardins"
 Plantas de um jardim: de 9 a 18 mil triângulos de perto (só os lotes mais próximos da câmera), de 3 a 6,5 mil na vista de jogo e até 3,2 mil
 de longe. A casa caiu de cerca de 7.300 para 3.900 a 6.200. As medidas de 300 peças são de antes do último corte de folhas.
 
-**Memória.** A CI acusou 103 MB de memória JS com 61 peças (teto 102) e 123 MB com 300 na Baixa (teto 121): os três níveis das plantas ficam prontos desde a abertura e cada lote em uso guardava uma segunda cópia da forma. As formas do jardim passaram por `weldKit` (`lib.ts`): um buffer só e os vértices repetidos juntados por um índice, com a mesma forma bit a bit (`tests/jardins.ts`). No contêiner, no mesmo smoke, antes e depois: 97 → 93, 134 → 130 (300 na Alta) e 114 → 111 MB (300 na Baixa). Nenhum teto de memória subiu.
+**Memória.** A CI acusou 103 MB de memória JS com 61 peças (teto 102) e 123 MB com 300 na Baixa (teto 121): os três níveis das plantas ficam prontos desde a abertura e cada lote em uso guardava uma segunda cópia da forma. As formas do jardim passaram por `weldKit` (`lib.ts`): um buffer só e os vértices repetidos juntados por um índice, com a mesma forma, número a número (`tests/jardins.ts`). No contêiner, no mesmo smoke, antes e depois: 97 → 93, 134 → 130 (300 na Alta) e 114 → 111 MB (300 na Baixa). Nenhum teto de memória subiu.
 
 ## O que não foi conferido
 
