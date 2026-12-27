@@ -5,7 +5,7 @@ import type { SiteKind } from '../core/sites';
 import { hillGeometry, peakGeometry, reliefBase } from './relief';
 import { paintCover } from './serra';
 import { atlanticGeometry, graniteGeometry } from './kits/rio';
-import { miniTree, type Lod } from './kits/arvore';
+import { miniTree, streetTree, type Lod } from './kits/arvore';
 import { bushParts, floraParts, flowerParts, fruitBush, grassParts, lilyParts, reedParts } from './kits/flora';
 import { awningRoofParts, crocodileGeometry, ibisGeometry, mesaGeometry, oxGeometry, pylonGateGeometry, shadufGeometry, terraceWallParts, TERRACE } from './kits/egito';
 import { barrowFigure, goodFigure } from './kits/carga';
@@ -4336,6 +4336,24 @@ export class Lib {
   dropBush() {
     this.closeGeos.get('bush')?.dispose();
     this.closeGeos.delete('bush');
+  }
+  /** A árvore do tema com o tronco e a casca de quem anda na rua (`streetTree`), em fatias; falso = a espécie não tem uma. */
+  *treeJob(theme: Theme, key: string): Generator<void, true> {
+    if (this.streetGeos.has(key)) return true;
+    const f = key.slice(5) as TreeGeo, parts = yield* streetTree(f, theme.trunk);
+    yield;
+    const g = parts && kit(parts);
+    yield;
+    const soft = g && (FACETED.has(f) ? g : softCanopy(g, Math.min(SOFT[f] ?? 0.75, MINI_SOFT)));
+    yield;
+    if (soft) this.streetGeos.set(key, crownVol(soft));
+    return true;
+  }
+  /** As árvores de `treeJob` já montadas. */
+  readonly streetGeos = new Map<string, THREE.BufferGeometry>();
+  dropTrees() {
+    for (const g of this.streetGeos.values()) g.dispose();
+    this.streetGeos.clear();
   }
   /** Versão de perto das árvores de miniatura (nível 0): só existe para a espécie que tem uma. */
   closeGeo(key: string) {
