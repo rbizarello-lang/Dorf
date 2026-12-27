@@ -50,6 +50,7 @@ const ALL = [
   ['clima-ar'],
   ['island-focus'],
   ['village-access'],
+  ['village-entrances'],
   ['fluidroute'],
   ['vbuf'],
   ['keep-programs'],
