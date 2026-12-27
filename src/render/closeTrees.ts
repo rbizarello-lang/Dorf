@@ -21,6 +21,10 @@ const CLOSE_R = 4, CLOSE_OUT = 0.6, CLOSE_MAX = 140, CLOSE_STEP = 0.3, CLOSE_EVE
 export const MID_MAX = 2600;
 /** Moitas de folha miúda em volta de quem anda na rua: alcance, folga de quem já está nele e quantas cabem. */
 const BUSH_R = 1.3, BUSH_OUT = 0.25, BUSH_MAX = 24;
+/** O mesmo das árvores com a casca à vista (`Lib.treeJob`). */
+const BARK_R = 1.7, BARK_OUT = 0.25, BARK_MAX = 24;
+/** 0 = perto, 1 = vista de jogo, 2 = a um palmo, só no passeio na rua. */
+type Tier = 0 | 1 | 2;
 const MID_IN = 1.12, MID_KEEP = 1.3, MID_DEEP = 1.06;
 const tmpM = new THREE.Matrix4();
 const tmpVP = new THREE.Matrix4();
@@ -65,9 +69,11 @@ export class CloseTrees {
   /** Lotes de perto (`Lib.closeGeo`) e da vista de jogo (nível 1), um por lote de origem que já emprestou alguma árvore. */
   readonly closePools = new Map<Pool, Pool>();
   readonly midPools = new Map<Pool, Pool>();
-  /** Árvores emprestadas: por lote de origem, a instância de lá, a do lote que a recebeu, a matriz guardada e o anel (0 = perto, 1 = meio). */
-  readonly lent = new Map<Pool, Map<number, { to: Pool; ci: number; m: Float32Array; tier: 0 | 1; seen: number }>>();
-  private lentCount: [number, number] = [0, 0];
+  /** Lotes das árvores a um palmo de quem anda na rua (`Lib.streetGeos`). */
+  readonly barkPools = new Map<Pool, Pool>();
+  /** Árvores emprestadas: por lote de origem, a instância de lá, a do lote que a recebeu, a matriz guardada e o anel (`Tier`). */
+  readonly lent = new Map<Pool, Map<number, { to: Pool; ci: number; m: Float32Array; tier: Tier; seen: number }>>();
+  private lentCount: [number, number, number] = [0, 0, 0];
   private ringOn = false;
   closeOn = false;
   private midOn = false;
@@ -87,13 +93,28 @@ export class CloseTrees {
     this.closeDirty = true;
     if (on) return;
     // De volta ao mapa, a moita de perto não ocupa memória: devolve as emprestadas e solta o lote (a forma é de quem a montou).
-    for (const [p, to] of this.closePools) {
-      if (p.tag !== 'bush') continue;
-      for (const [i, rec] of [...(this.lent.get(p) ?? [])]) if (rec.tier === 0) this.unlend(p, i);
-      this.closePools.delete(p);
-      this.closeTouched.delete(to);
-      to.dispose();
-    }
+    for (const p of [...this.closePools.keys()]) if (p.tag === 'bush') this.close(this.closePools, p, 0);
+    this.flushClose();
+  }
+  /** Devolve as árvores que um lote emprestado tem e o solta. */
+  private close(pools: Map<Pool, Pool>, p: Pool, tier: Tier) {
+    for (const [i, rec] of [...(this.lent.get(p) ?? [])]) if (rec.tier === tier) this.unlend(p, i);
+    const to = pools.get(p)!;
+    pools.delete(p);
+    this.closeTouched.delete(to);
+    to.dispose();
+  }
+  private barkOn = false;
+  /** A espécie mais próxima de quem anda que ainda não tem a forma de rua, e a distância até ela. */
+  wants: { key: string; d: number } | null = null;
+  /** No passeio na rua: as árvores que rodeiam o olho passam para a forma com casca, à medida que `StreetThings` as monta. */
+  set bark(on: boolean) {
+    if (on === this.barkOn) return;
+    this.barkOn = this.closeDirty = on;
+    if (on) return;
+    this.wants = null;
+    this.closeDirty = true;
+    for (const p of [...this.barkPools.keys()]) this.close(this.barkPools, p, 2);
     this.flushClose();
   }
   private treesGrew = () => {
@@ -110,13 +131,13 @@ export class CloseTrees {
     this.lentCount[rec.tier]--;
     this.closeDirty = true;
   };
-  detailPool(p: Pool, tier: 0 | 1) {
-    const pools = tier === 0 ? this.closePools : this.midPools;
+  detailPool(p: Pool, tier: Tier) {
+    const pools = tier === 0 ? this.closePools : tier === 2 ? this.barkPools : this.midPools;
     let to = pools.get(p);
     if (!to) {
-      const geo = tier === 0 ? this.h.lib.closeGeo(p.tag)! : this.h.lib.lodGeo(p.tag, 1)!;
-      const initial = tier === 0 ? 32 : 128;
-      const cap = warmZoom ? Math.max(initial, Math.min(p.count, tier === 0 ? CLOSE_MAX : MID_MAX)) : initial;
+      const geo = tier === 0 ? this.h.lib.closeGeo(p.tag)! : tier === 2 ? this.h.lib.streetGeos.get(p.tag)! : this.h.lib.lodGeo(p.tag, 1)!;
+      const initial = tier === 1 ? 128 : tier ? BARK_MAX : 32;
+      const cap = warmZoom && tier < 2 ? Math.max(initial, Math.min(p.count, tier === 0 ? CLOSE_MAX : MID_MAX)) : initial;
       to = new Pool(geo, this.h.lib.material(p.tag), this.h.staticRoot, this.h.lib.castsShadow(p.tag), cap);
       to.mesh.visible = false;
       to.tag = p.tag;
@@ -124,7 +145,7 @@ export class CloseTrees {
     }
     return to;
   }
-  private lend(p: Pool, i: number, tier: 0 | 1, seen: number) {
+  private lend(p: Pool, i: number, tier: Tier, seen: number) {
     const to = this.detailPool(p, tier);
     const m = p.matrixAt(i, new Float32Array(16));
     const ci = to.add(tmpM.fromArray(m), p.colorAt(i, tmpColor));
@@ -138,7 +159,7 @@ export class CloseTrees {
   /** Árvores de miniatura agora (`window.__arvores`): quantas no nível de perto (`lent`) e no da vista de jogo (`mid`), e em quantos lotes. */
   closeStats() {
     const live = (m: Map<Pool, Pool>) => [...m.values()].filter((p) => p.live > 0).length;
-    return { on: this.closeOn, lent: this.lentCount[0], pools: live(this.closePools), max: CLOSE_MAX, mid: this.lentCount[1], midPools: live(this.midPools), far: this.farTrees };
+    return { on: this.closeOn, lent: this.lentCount[0], pools: live(this.closePools), max: CLOSE_MAX, bark: this.lentCount[2], mid: this.lentCount[1], midPools: live(this.midPools), far: this.farTrees };
   }
   /** Lotes em que o empréstimo mexeu desde o último envio à GPU. */
   readonly closeTouched = new Set<Pool>();
@@ -148,6 +169,7 @@ export class CloseTrees {
     // Lote emprestado vazio não desenha (as instâncias soltas ficam com escala zero, mas a chamada continuaria lá).
     for (const p of this.closePools.values()) p.mesh.visible = p.live > 0;
     for (const p of this.midPools.values()) p.mesh.visible = p.live > 0;
+    for (const p of this.barkPools.values()) p.mesh.visible = p.live > 0;
   }
   unlendAll() {
     for (const [p, of] of this.lent) for (const i of [...of.keys()]) this.unlend(p, i);
@@ -190,7 +212,8 @@ export class CloseTrees {
     cam.updateMatrixWorld();
     const e = tmpVP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).elements;
     const sync = ++this.ringSync;
-    const near: { p: Pool; i: number; d: number }[] = [];
+    const near: { p: Pool; i: number; d: number }[] = [], trunks: { p: Pool; i: number; d: number }[] = [];
+    this.wants = null;
     const ex = cam.position.x - tx, ez = cam.position.z - tz, ee = Math.max(1e-6, ex * ex + ez * ez);
     // A moita só tem dois níveis. Não disputa as vagas das árvores e conserva as folhas
     // até sair do quadro, inclusive no fundo de uma tomada com a câmera baixa.
@@ -206,6 +229,17 @@ export class CloseTrees {
         if (!rec && a[o] === 0 && a[o + 2] === 0 && a[o + 5] === 0) continue;
         const x = rec ? rec.m[12] : a[o + 12], y = (rec ? rec.m[13] : a[o + 13]) + (bush ? 0.04 : 0.25), z = rec ? rec.m[14] : a[o + 14];
         if (close && !bush) {
+          // Casca é das árvores: as plantas dos jardins (`verde:`) seguem no anel de perto.
+          if (this.barkOn && p.tag.startsWith('tree:')) {
+            const d = Math.hypot(x - cam.position.x, z - cam.position.z) - (rec?.tier === 2 ? BARK_OUT : 0);
+            if (d < BARK_R) {
+              if (this.h.lib.streetGeos.has(p.tag)) {
+                trunks.push({ p, i, d });
+                continue;
+              }
+              if (this.h.lib.closeGeo(p.tag) && !(this.wants && this.wants.d <= d)) this.wants = { key: p.tag, d };
+            }
+          }
           // A que já está no anel vale um pouco mais perto do que é: o teto não fica trocando duas árvores vizinhas.
           // Conta do chão entre o alvo e o olho (a árvore em primeiro plano é a maior da tela, por mais longe que o alvo esteja), e a
           // árvore grande (o plátano da praça, a anciã) vale mais perto: ela ocupa a tela como uma comum a menos distância.
@@ -240,6 +274,9 @@ export class CloseTrees {
         D.push(keep ? w * 0.97 : w);
       }
     }
+    // O que passa do teto da rua entra no anel de perto, à frente das outras.
+    trunks.sort((a, b) => a.d - b.d);
+    near.push(...trunks.splice(BARK_MAX).map((n) => ({ ...n, d: 0 })));
     near.sort((a, b) => a.d - b.d);
     // O que passa do teto de perto fica no anel do meio, à frente das outras.
     if (mid) for (let n = CLOSE_MAX; n < near.length; n++) (P.push(near[n].p), I.push(near[n].i), D.push(0));
@@ -250,12 +287,13 @@ export class CloseTrees {
       order.length = cap;
     }
     // Quem já está no anel certo fica; o resto volta ao lote de origem antes de as novas entrarem (as vagas são reusadas).
-    const todo: [Pool, number, 0 | 1][] = [];
-    const want = (p: Pool, i: number, tier: 0 | 1) => {
+    const todo: [Pool, number, Tier][] = [];
+    const want = (p: Pool, i: number, tier: Tier) => {
       const rec = this.lent.get(p)?.get(i);
       if (rec && rec.tier === tier) rec.seen = sync;
       else todo.push([p, i, tier]);
     };
+    for (const n of trunks) want(n.p, n.i, 2);
     for (const n of near) want(n.p, n.i, 0);
     hedge.sort((a, b) => a.d - b.d).forEach(({ p, i }, n) => want(p, i, n < BUSH_MAX ? 0 : 1));
     for (const [p, i] of shrubs) want(p, i, 1);
@@ -279,12 +317,14 @@ export class CloseTrees {
   clear() {
     for (const p of this.closePools.values()) p.dispose();
     for (const p of this.midPools.values()) p.dispose();
+    for (const p of this.barkPools.values()) p.dispose();
+    this.barkPools.clear();
     this.closePools.clear();
     this.midPools.clear();
     this.miniPools.clear();
     this.lent.clear();
     this.closeTouched.clear();
-    this.lentCount = [0, 0];
+    this.lentCount = [0, 0, 0];
     this.closeOn = this.midOn = this.ringOn = false;
   }
 }

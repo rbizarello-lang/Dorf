@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { Part } from '../lib';
 import type { TreeGeo } from '../../themes/types';
 import { sweep } from './escultura';
-import { bole, bough, crown, curve, frond, parts, rnd, tuft, type Col, type Lod, type V3 } from './arvore';
+import { bole, bough, crown, curve, frond, parts, rind, rnd, tuft, type Col, type Lod, type V3 } from './arvore';
 
 // Palmeiras e formas especiais (bambu, cacto, árvores de poste) em estilo de miniatura (ferramentas e contrato em
 // arvore.ts). Um `case` por espécie; espécie sem `case` devolve null e fica com o desenho de antes.
@@ -73,9 +73,12 @@ function fan(o: V3, ang: number, el: number, len: number, span: number, n: numbe
 /** Galho de poucas faces (o `bole` gasta o triplo): caminho suavizado só no nível 0. */
 function limb(path: V3[], r0: number, r1: number, color: Col, lod: Lod, shade = [0.8, 1.05]): Part {
   const pts = lod === 0 ? curve(path, 4) : lod === 1 ? path : [path[0], path[path.length - 1]];
+  const y0 = path[0][1], y1 = path[path.length - 1][1], light = (y: number) => shade[0] + (shade[1] - shade[0]) * THREE.MathUtils.clamp((y - y0) / (y1 - y0 || 1), 0, 1);
+  const street = rind(pts, r0, r1, color, light);
+  if (street) return street;
   const g = sweep(pts, (t) => { const r = r0 + (r1 - r0) * t; return [r, r]; }, lod === 0 ? 6 : lod === 1 ? 4 : 3, 2, [false, false]);
-  const pos = g.attributes.position as THREE.BufferAttribute, y0 = path[0][1], y1 = path[path.length - 1][1], sh = new Float32Array(pos.count);
-  for (let i = 0; i < pos.count; i++) sh[i] = shade[0] + (shade[1] - shade[0]) * THREE.MathUtils.clamp((pos.getY(i) - y0) / (y1 - y0 || 1), 0, 1);
+  const pos = g.attributes.position as THREE.BufferAttribute, sh = new Float32Array(pos.count);
+  for (let i = 0; i < pos.count; i++) sh[i] = light(pos.getY(i));
   g.setAttribute('shade', new THREE.BufferAttribute(sh, 1));
   return { geo: g, color, round: lod < 2 };
 }

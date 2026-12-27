@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Discard, Fn, If, abs, atan, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, hash, length, luminance, max, min, mix, positionGeometry, select, smoothstep, step, texture, uniform, vec2, vec3, frameId, interleavedGradientNoise, screenCoordinate } from 'three/tsl';
+import { Discard, Fn, If, abs, atan, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, hash, length, luminance, max, min, mix, normalGeometry, positionGeometry, select, smoothstep, step, texture, uniform, vec2, vec3, frameId, interleavedGradientNoise, screenCoordinate } from 'three/tsl';
 import type { HouseKind, TrimStyle } from '../themes/types';
 import { boardHouses, streetShaders } from './boardClarity';
 
@@ -294,6 +294,56 @@ export function figureNear(color: N, stuff: N, noise: THREE.Texture): N {
         // Palha trançada.
         const q = vec2(atan(p.x, p.z).mul(26), p.y.add(length(p.xz)).mul(900));
         c.mulAssign(q.x.sin().mul(q.y.sin()).mul(0.2).mul(small).add(at(vec2(p.x, p.z).mul(30)).g.sub(0.5).mul(0.25)).add(1));
+      });
+    });
+    return c;
+  })();
+}
+
+// ---------------------------------------------------------------- casca
+
+/**
+ * A casca do tronco de perto (`kits/casca.ts`), por cima da cor dele. `code` é o `glow` do vértice, de -21 para baixo só na árvore da rua. A volta
+ * do tronco sai da normal, que serve a tronco torto e a galho; a textura lê com a derivada da normal, sem risco onde o ângulo dá a volta.
+ */
+export function barkNear(color: N, code: N, noise: THREE.Texture): N {
+  if (!streetShaders) return color;
+  return Fn(() => {
+    const c = vec3(color).toVar(), of = code.negate().sub(20.5).floor().toVar(), n: N = normalGeometry, p: N = positionGeometry;
+    const q = n.x.mul(n.x).add(n.z.mul(n.z)).max(1e-3), turn = (d: N) => n.z.mul(d.x).sub(n.x.mul(d.z)).div(q).div(6.28318);
+    const gx = vec2(turn(dFdx(n)), dFdx(p.y)).toVar(), gy = vec2(turn(dFdy(n)), dFdy(p.y)).toVar();
+    If(of.greaterThanEqual(0), () => {
+      const uv = vec2(atan(n.x, n.z).div(6.28318), p.y).toVar();
+      const at = (u: number, v: number, off: N = vec2(0)) => (texture(noise, uv.mul(vec2(u, v)).add(off)) as N).grad(gx.mul(vec2(u, v)), gy.mul(vec2(u, v)));
+      const is = (i: number) => abs(of.sub(i)).lessThan(0.5);
+      const stain = at(1, 2.3).b.sub(0.5).mul(0.34).toVar();
+      If(is(0), () => {
+        // Sulco: cristas compridas que se juntam e se abrem, com a fenda escura entre elas.
+        const h = at(4, 5).g.mul(0.62).add(at(9, 13).g.mul(0.38)).toVar();
+        c.mulAssign(mix(float(0.42), float(1.16), smoothstep(0.36, 0.58, h)).add(at(14, 60).b.sub(0.5).mul(0.3)).add(stain));
+      }).ElseIf(is(1), () => {
+        // Placas: ilhas lisas em volta de um risco fundo.
+        const h = abs(at(3, 11).g.sub(0.5)).add(abs(at(6, 19, vec2(0.37)).b.sub(0.5)).mul(0.5)).toVar();
+        c.mulAssign(mix(float(0.46), float(1.08), smoothstep(0.015, 0.075, h)).add(at(9, 70).g.sub(0.5).mul(0.34)).add(stain));
+      }).ElseIf(is(3), () => {
+        c.mulAssign(at(16, 9).g.sub(0.5).mul(0.6).add(stain).add(1));
+      }).ElseIf(is(4), () => {
+        // Fibra: tiras compridas que se soltam.
+        c.mulAssign(mix(float(0.55), float(1.12), smoothstep(0.36, 0.6, at(10, 2.6).g)).add(at(24, 8).b.sub(0.5).mul(0.4)).add(stain));
+      }).ElseIf(is(5), () => {
+        // Bétula: lenticelas deitadas e as manchas pretas onde caiu um galho.
+        const line = smoothstep(0.66, 0.72, at(1, 34).g), scar = smoothstep(0.7, 0.76, at(1, 5, vec2(0.61, 0.2)).b);
+        c.mulAssign(stain.mul(0.5).add(1));
+        c.assign(mix(c, vec3(0.035, 0.03, 0.026), max(line.mul(0.72), scar.mul(0.9))));
+      }).ElseIf(is(6), () => {
+        // Plátano: a casca cai em placas e deixa manchas creme, verdes e pardas.
+        const a = at(1, 2).b, b = at(1, 2.7, vec2(0.4, 0.7)).b;
+        c.assign(mix(c, c.mul(vec3(0.62, 0.66, 0.46)), smoothstep(0.5, 0.56, a)));
+        c.assign(mix(c, c.mul(vec3(0.6, 0.5, 0.42)), smoothstep(0.55, 0.61, b)));
+        c.mulAssign(at(7, 30).g.sub(0.5).mul(0.2).add(1));
+      }).Else(() => {
+        // Lisa: pele fina, com risquinhos deitados.
+        c.mulAssign(at(3, 48).g.sub(0.5).mul(0.42).add(stain).add(1));
       });
     });
     return c;
