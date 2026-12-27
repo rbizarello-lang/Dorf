@@ -6,9 +6,9 @@ import { gardenTile } from '../src/core/gardens';
 import { softHill } from '../src/core/hills';
 import { SYN_KINDS } from '../src/core/synergy';
 import { rotateEdges, T, type TileDef } from '../src/core/tiles';
-import { JARDIM_KEY, jardimRaio, JARDINS, setJardins, VERDE_KEY } from '../src/render/kits/jardins';
+import { jardimGeometry, JARDIM_KEY, jardimRaio, jardimVerde, JARDINS, setJardins, VERDE_KEY } from '../src/render/kits/jardins';
 import { RAIO } from '../src/render/kits/jardins/oficina';
-import { Lib } from '../src/render/lib';
+import { Lib, PRIMS } from '../src/render/lib';
 import { CHIM } from '../src/render/chimneys';
 import { developBuild } from '../src/render/livingBuild';
 import { buildTile } from '../src/render/tileBuilder';
@@ -69,6 +69,24 @@ for (const theme of THEMES) {
     if (lod) ok(Math.abs(box.max.y - altura) < 0.02, `${id}: a mesma altura nos três níveis (${altura.toFixed(3)}, ${box.max.y.toFixed(3)})`); else altura = box.max.y;
     for (const k of Object.keys(g.attributes)) ok((g.attributes[k].array as Float32Array).every(Number.isFinite), `${id}: ${k} sem buraco no nível ${lod}`);
     ok(Object.keys(g.attributes).sort().join() === Object.keys(verdes[0].attributes).sort().join(), `${id}: os três níveis com os mesmos atributos`);
+  }
+  // Na memória, um buffer só e sem vértice repetido (`weldKit`, em lib.ts), com a mesma forma: desfeito o índice, cada canto é igual ao do desenho.
+  const cru = (g: THREE.BufferGeometry) => (g.index ? g.toNonIndexed() : g);
+  for (const [nome, junto, solto] of [
+    ['casa', near, jardimGeometry(PRIMS, theme.jardim)], ['casa de longe', far, jardimGeometry(PRIMS, theme.jardim, true)],
+    ...verdes.map((g, lod) => [`plantas ${lod}`, g, jardimVerde(PRIMS, theme.jardim!, lod as 0 | 1 | 2)] as const),
+  ] as const) {
+    const a = cru(junto), b = cru(solto), bufs = new Set(Object.values(junto.attributes).map((x) => (x as THREE.InterleavedBufferAttribute).data));
+    ok(bufs.size === 1 && !bufs.has(undefined as never), `${id}: ${nome} num buffer só`);
+const { data: buf } = junto.attributes.position as THREE.InterleavedBufferAttribute, linhas = new Set<string>();
+    for (let i = 0; i < buf.count; i++) linhas.add(buf.array.subarray(i * buf.stride, (i + 1) * buf.stride).join());
+    ok(!!junto.index && linhas.size === buf.count && buf.count < junto.index.count, `${id}: ${nome} sem vértice repetido (${linhas.size} de ${buf.count})`);
+    for (const k of Object.keys(solto.attributes)) {
+      const x = a.getAttribute(k), y = b.getAttribute(k);
+      let igual = !!x && x.count === y.count;
+      for (let i = 0; igual && i < y.count; i++) for (let c = 0; c < y.itemSize; c++) if (x.getComponent(i, c) !== y.getComponent(i, c)) igual = false;
+      ok(igual, `${id}: ${nome}, ${k} igual ao do desenho`);
+    }
   }
   ok(j.agua.length > 0, `${id}: tem água`);
   for (const a of j.agua) for (const [x, z] of a.poly) ok(Math.hypot(x, z) < RAIO, `${id}: o lago cabe no jardim`);
