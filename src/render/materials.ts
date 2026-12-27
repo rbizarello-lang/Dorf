@@ -83,7 +83,7 @@ import { RIVER_DMAX, riverMap } from './riverMap';
 import { SEA_DMAX, seaMap, wellMap } from './seaMap';
 import { ARTE, arteBuild } from './arte';
 import { SHANK } from './kits/figura';
-import { melt, packMelt, KNEE, STREET_CUT, STREET_LENT, STREET_REAL, STRIDE_NEAR, figureNear, groundNear, plantScale, wallNear } from './streetDetail';
+import { melt, packMelt, KNEE, STREET_CUT, STREET_LENT, STREET_REAL, STRIDE_NEAR, barkNear, figureNear, groundNear, plantScale, wallNear } from './streetDetail';
 import { CAUSTIC_FRAMES, CAUSTIC_SIZE, makeBrushTexture, makeCausticTexture, makeNoiseTexture, makeWaterTexture } from './noise';
 import { TULIP_AXIS_X, TULIP_AXIS_Z, TULIP_CLUSTER_PITCH, TULIP_PALETTE_SIZE, TULIP_PITCH, TULIP_ROW_PITCH, TULIP_ROWS } from './tulipFields';
 
@@ -1098,7 +1098,7 @@ function decoMaterial(o: DecoOpts) {
   const tint: N = o.flap || o.joints ? clamp(tint0, 0, 1) : tint0;
   const held: N = i4 ? i4.w : attribute('glow', 'float');
   // Nas figuras, negativo = de que a parte é feita (`STUFF`), só no nível da rua.
-  const hold: N = o.joints ? max(held, 0) : held;
+  const hold: N = o.joints || o.paint === 'canopy' ? max(held, 0) : held;
   const glow: N = o.cover ? float(0) : hold;
   const iColor: N3 = i4 ? i4.xyz.mul(o.packed!) : attribute('iColor', 'vec3');
   // O índice muda ao emprestar uma copa a outro lote. A cor sorteada acompanha
@@ -1322,6 +1322,7 @@ function decoMaterial(o: DecoOpts) {
     base = mix(base, base.mul(contactAo).mul(stain).mul(rise), sideK);
   }
   if (o.joints) base = figureNear(base, held, noiseTex);
+  if (o.paint === 'canopy') base = barkNear(base, held, noiseTex);
   if (near) base = wallNear(base, { tint, own: iColor, seed: who, scale: kitScale, noise: noiseTex });
   if (fading) base = melt(base, fading);
   // Telhados e paredes: neve contida, para o branco do inverno não apagar a casa.

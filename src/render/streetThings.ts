@@ -26,7 +26,7 @@ interface Lot { mesh: KitMesh; full: boolean[] }
 interface Loan { lot: Lot; s: number; m?: Float32Array; back(): void }
 
 export class StreetThings {
-  constructor(private readonly h: { readonly slices: Pick<Slices, 'run'>; readonly pools: ReadonlyMap<string, Pool>; readonly lib: Lib; readonly staticRoot: THREE.Group; layers(): Iterable<PropLayer>; leafy(on: boolean): void }) {}
+  constructor(private readonly h: { readonly slices: Pick<Slices, 'run'>; readonly pools: ReadonlyMap<string, Pool>; readonly lib: Lib; readonly staticRoot: THREE.Group; layers(): Iterable<PropLayer>; leafy(on: boolean): void; readonly trees: { bark: boolean; closeDirty: boolean; readonly wants: { key: string; d: number } | null } }) {}
 
   private theme: Theme | null = null;
   private readonly forms = new Map<string, THREE.BufferGeometry>();
@@ -97,6 +97,8 @@ export class StreetThings {
     if (forget) this.loans.clear(), this.touched.clear();
     else this.restore();
     this.h.leafy(false);
+    this.h.trees.bark = false;
+    this.h.lib.dropTrees();
     if (this.bush) this.h.lib.dropBush();
     for (const { mesh } of this.lots.values()) {
       this.h.staticRoot.remove(mesh);
@@ -113,13 +115,14 @@ export class StreetThings {
 
   private make(theme: Theme, id: string): Generator<void, THREE.BufferGeometry | true> {
     if (id === 'bush') return this.h.lib.bushJob(theme);
+    if (id.startsWith('tree:')) return this.h.lib.treeJob(theme, id);
     const [key, v] = id.split('@'), { walls, roofs } = theme.houses[0];
     return feiraJob(key, { wood: theme.trunk, stone: theme.rock, wall: walls[0], roof: roofs[0], wares: theme.details?.wares }, +v);
   }
   private work() {
     const made = this.h.slices.run(this.job!.run);
     if (!made) return;
-    if (made === true) this.bush = true;
+    if (made === true) this.job!.id === 'bush' ? (this.bush = true) : (this.h.trees.closeDirty = true);
     else this.forms.set(this.job!.id, packKit(made));
     this.job = null;
     this.dirty = true;
@@ -135,9 +138,11 @@ export class StreetThings {
     if (theme !== this.theme) this.reset(), (this.theme = theme);
     if (this.job) this.work();
     this.h.leafy(this.bush);
+    this.h.trees.bark = true;
     let edits = 0;
     for (const l of this.h.layers()) edits += l.edits;
-    if (edits === this.edits && !this.dirty && Math.hypot(x - this.at.x, z - this.at.y) < STEP) return;
+    const wanted = this.h.trees.wants, tree = wanted && !this.job && !this.h.lib.streetGeos.has(wanted.key) ? wanted : null;
+    if (edits === this.edits && !this.dirty && !tree && Math.hypot(x - this.at.x, z - this.at.y) < STEP) return;
     this.edits = edits;
     this.at.set(x, z);
     const near: { of: StreetProp | string; id: string; d: number; m: ArrayLike<number>; o: number; lend(): Omit<Loan, 'lot' | 's'> & { color: THREE.Color } }[] = [];
@@ -191,6 +196,7 @@ export class StreetThings {
       this.loans.set(of, { lot, s, m: was, back });
     }
     this.flush();
+    if (tree && tree.d < miss) missing = tree.key;
     if (!missing && bushes && !this.bush) missing = 'bush';
     this.dirty = !!missing;
     if (missing && !this.job) this.job = { id: missing, run: this.make(theme, missing) };

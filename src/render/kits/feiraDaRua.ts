@@ -19,16 +19,16 @@ const TAU = Math.PI * 2, GOLD = 2.39996;
 const tint: Paint = () => ['#ffffff', 1];
 const tones = new Map<string, string>();
 /** A cor mais clara ou mais escura (`k` em centésimos inteiros). */
-function shade(c: string, k: number) {
+export function shade(c: string, k: number) {
   const id = c + (k = Math.round(k * 50) / 50);
   return tones.get(id) ?? tones.set(id, `#${new THREE.Color(c).multiplyScalar(k).getHexString()}`).get(id)!;
 }
 /** Sorteio fixo de 0 a 1. */
-const rnd = (i: number, k = 0) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); };
-const flat = (v: number[]) => new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3));
+export const rnd = (i: number, k = 0) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); };
+export const flat = (v: number[]) => new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3));
 
 /** Sólido de revolução em (x, z), com o perfil `[raio, altura]`; `bump` = quanto o raio muda em volta (dobra de saco, barro torto). */
-function turned(prof: [number, number][], n: number, x = 0, y = 0, z = 0, bump?: (a: number, y: number) => number) {
+export function turned(prof: [number, number][], n: number, x = 0, y = 0, z = 0, bump?: (a: number, y: number) => number) {
   const g = new THREE.LatheGeometry(prof.map(([r, h]) => new THREE.Vector2(r, h)), n), p = g.attributes.position as THREE.BufferAttribute;
   if (bump) for (let i = 0; i < p.count; i++) {
     const a = p.getX(i), b = p.getZ(i), h = p.getY(i), k = 1 + bump(Math.atan2(b, a), h);
@@ -37,9 +37,9 @@ function turned(prof: [number, number][], n: number, x = 0, y = 0, z = 0, bump?:
   return g.translate(x, y, z);
 }
 /** Bola de fruta: 8 por 6. */
-const orb = (r: number, x: number, y: number, z: number, sy = 1, n = 8) => new THREE.SphereGeometry(r, n, Math.max(4, n - 2)).scale(1, sy, 1).translate(x, y, z);
+export const orb = (r: number, x: number, y: number, z: number, sy = 1, n = 8) => new THREE.SphereGeometry(r, n, Math.max(4, n - 2)).scale(1, sy, 1).translate(x, y, z);
 /** Aro de corda ou de vime. */
-const hoop = (r: number, t: number, x: number, y: number, z: number, n = 20) => new THREE.TorusGeometry(r, t, 5, n).rotateX(Math.PI / 2).translate(x, y, z);
+export const hoop = (r: number, t: number, x: number, y: number, z: number, n = 20) => new THREE.TorusGeometry(r, t, 5, n).rotateX(Math.PI / 2).translate(x, y, z);
 
 /** Pano ou folha: a superfície `P(u, v)` com as duas faces, o avesso um fio atrás. */
 function sheet(f: Figure, nu: number, nv: number, P: (u: number, v: number) => V3, paint: Paint, back: V3 = [0, -0.25, 0]) {
@@ -68,7 +68,7 @@ function blade(out: number[], at: V3, a: number, len: number, w: number, rise: n
 /**
  * Folhagem miúda em volta de um miolo escuro: folhas dobradas na nervura, em espiral, cada uma com o seu giro. `tinted` = na cor da instância.
  */
-function foliage(f: Figure, at: V3, r: V3, n: number, len: number, seed: number, color: string, tinted = 0) {
+export function foliage(f: Figure, at: V3, r: V3, n: number, len: number, seed: number, color: string, tinted = 0) {
   f.add(new THREE.IcosahedronGeometry(1, 1).scale(r[0] * 0.8, r[1] * 0.8, r[2] * 0.8).translate(...at), shade(color, 0.42), { tint: tinted, soft: 80, of: 'folha' });
   for (let g = 0; g < 4; g++) f.later(() => {
     const v: number[] = [], N = new THREE.Vector3(), T = new THREE.Vector3(), B = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
@@ -92,7 +92,7 @@ function foliage(f: Figure, at: V3, r: V3, n: number, len: number, seed: number,
 // ---------------------------------------------------------------- madeira
 
 /** Tábuas lado a lado, do centro da base: `along` = o eixo do comprimento. */
-function planks(f: Figure, n: number, w: number, h: number, d: number, x: number, y: number, z: number, color: string, along: 'x' | 'z' = 'x') {
+export function planks(f: Figure, n: number, w: number, h: number, d: number, x: number, y: number, z: number, color: string, along: 'x' | 'z' = 'x') {
   const step = (along === 'x' ? d : w) / n;
   for (let i = 0; i < n; i++) {
     const o = (i - (n - 1) / 2) * step, cut = rnd(i, x + z + 3) * 0.8, c = shade(color, 0.86 + rnd(i, y + 9) * 0.3);
@@ -102,7 +102,7 @@ function planks(f: Figure, n: number, w: number, h: number, d: number, x: number
 }
 
 /** Tora de `a` a `b`: casca com nós e sulcos, a ponta serrada com os anéis. O eixo é x ou z. */
-function log(f: Figure, a: V3, b: V3, r: number, bark: string, seed: number, split = false) {
+export function log(f: Figure, a: V3, b: V3, r: number, bark: string, seed: number, split = false) {
   const alongX = Math.abs(b[0] - a[0]) > Math.abs(b[2] - a[2]), L = Math.hypot(b[0] - a[0], b[2] - a[2]), mid: V3 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
   const n = r > 5 ? 18 : 12, m = r > 5 ? 7 : 2, turn = (g: THREE.BufferGeometry) => (alongX ? g.rotateY(Math.PI / 2) : g).translate(...mid), of = alongX ? 'madeira' : 'tora';
   const rim = (t: number, h: number) => r * (1 + (rnd(Math.round((t / TAU) * n) % n, seed + h) - 0.5) * 0.14 + Math.sin(t * 2 + seed) * 0.04) * (split && Math.sin(t - seed) > 0.2 ? 0.2 / Math.max(0.2, Math.sin(t - seed)) : 1);
@@ -130,7 +130,7 @@ function log(f: Figure, a: V3, b: V3, r: number, bark: string, seed: number, spl
 }
 
 /** Barril de aduelas com a barriga, os arcos de ferro e o tampo rebaixado; `lying` = deitado no eixo z. */
-function barrel(f: Figure, x: number, y: number, z: number, r: number, h: number, lying = false, color = BARREL) {
+export function barrel(f: Figure, x: number, y: number, z: number, r: number, h: number, lying = false, color = BARREL) {
   const n = 22, bulge = (t: number) => r * (0.86 + 0.16 * Math.sin(Math.PI * t)), put = (g: THREE.BufferGeometry) => (lying ? g.translate(0, -h / 2, 0).rotateX(Math.PI / 2) : g).translate(x, y, z);
   const stave: Paint = (a, b, c) => shade(color, 0.84 + rnd(Math.floor(((Math.atan2(lying ? b - y : c - z, a - x) + Math.PI) / TAU) * (n / 2)), 7) * 0.32);
   const of = lying ? 'tora' : 'poste', prof = Array.from({ length: 9 }, (_, i): [number, number] => [bulge(i / 8), (h * i) / 8]);
@@ -164,7 +164,7 @@ function basket(f: Figure, x: number, y: number, z: number, r: number, h: number
 }
 
 /** Vaso, talha ou jarro de barro torneado, com a boca aberta. `lying` = deitado. */
-function pot(f: Figure, x: number, y: number, z: number, s: number, prof: [number, number][], paint: Paint, lie = 0, ears = 0) {
+export function pot(f: Figure, x: number, y: number, z: number, s: number, prof: [number, number][], paint: Paint, lie = 0, ears = 0) {
   const put = (g: THREE.BufferGeometry) => (lie ? g.rotateZ(-1.45).rotateY(lie).translate(0, Math.max(...prof.map(([r]) => r)) * s, 0) : g).translate(x, y, z), last = prof[prof.length - 1];
   const all = [[0, prof[0][1]], ...prof, [last[0] * 0.78, last[1]], [last[0] * 0.7, last[1] * 0.82], [0, last[1] * 0.8]].map(([r, h]) => [r * s, h * s] as [number, number]);
   f.add(put(turned(all, 22)), paint, { soft: 46, of: 'barro', grad: [0.76, 1.1, y, y + last[1] * s] });
