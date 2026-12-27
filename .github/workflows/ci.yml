@@ -99,6 +99,10 @@ jobs:
         run: |
           node scripts/river-seams.mjs
           node scripts/river-seams.mjs --tulipas
+      # O primeiro estandarte de missão não compila programa nenhum no navegador: isso parava a imagem no zoom até a vila (~30 s).
+      - name: Estandartes
+        if: matrix.group == 'webgpu'
+        run: node scripts/estandartes.mjs
 
   # O nome que o ruleset da main exige (D1) e que o revisor confere (D2): só fica verde com os testes e os quatro grupos do smoke.
   # `always()` porque um job pulado conta como sucesso para a regra; aqui ele vira falha.

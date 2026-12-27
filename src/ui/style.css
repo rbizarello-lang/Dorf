@@ -1166,6 +1166,12 @@ body.capture .over-chip {
   transform-origin: 1px 64px;
 }
 
+/* Na tela de abertura: a sombra, o recorte e o desenho do estandarte pedem uns dez programas ao navegador, que os compila quando o primeiro
+   aparece e para a imagem enquanto isso (133 a 150 ms na RTX 3060, no zoom até a vila). Com opacidade 0 ele não seria desenhado. */
+.marker.warm {
+  opacity: 0.004;
+}
+
 .marker::before {
   content: '';
   position: absolute;
