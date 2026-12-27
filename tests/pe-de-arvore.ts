@@ -38,7 +38,7 @@ for (const theme of THEMES)
     for (let seed = 1; seed <= 8; seed++) {
       const b = buildTile(edges, seed, theme, { detail: 1, houses: [] });
       for (let i = b.groundEnd / 3; i < b.pos.length / 3; i += 3) {
-        // O leque de 8 lados: os três vértices na cota do decalque e o do meio com o peso cheio de mata, mais escuro que a beira.
+        // O leque de 6 lados: os três vértices na cota do decalque e o do meio com o peso cheio de mata, mais escuro que a beira.
         if (![0, 1, 2].every((k) => Math.abs(b.pos[(i + k) * 3 + 1] - 0.0025) < 1e-6) || b.splat[i * 4 + 1] !== 1) continue;
         for (const k of [1, 2]) {
           const at = i + k, seen = meshAt(b, b.pos[at * 3], b.pos[at * 3 + 2]);

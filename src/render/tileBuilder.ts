@@ -742,7 +742,7 @@ const EVEN_LIFT = 0.0025, EVEN_TOL = 0.004;
 const DISC_TOL = 0.004;
 const DISC_PROBE: readonly (readonly [number, number])[] = [[1 / 3, 1 / 3], [0.5, 0], [0, 0.5], [0.5, 0.5], [0.25, 0.25], [0.75, 0], [0, 0.75], [0.5, 0.25], [0.25, 0.5], [0.375, 0.375]];
 /** Lados do chão escuro sob cada árvore, e o terreno do meio dele (mata). */
-const FLOOR_SEG = 8;
+const FLOOR_SEG = 6;
 const FLOOR_SPLAT: Splat = [0, 1, 0, 0];
 const DRAPE_DEPTH = 1;
 /** Desnível (entre os vértices) a partir do qual um decalque sobre o arrimo de uma casa é descartado, e o anel em volta da fundação onde vale. */
