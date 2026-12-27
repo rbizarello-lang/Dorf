@@ -1,9 +1,9 @@
 // O primeiro estandarte de missão não pode compilar nada: a sombra, o recorte e o desenho dele (CSS) usam programas do próprio navegador,
-// que os monta no processo da placa quando a primeira bandeirinha aparece e segura a imagem do jogo enquanto isso (133 a 150 ms na
-// RTX 3060, em 27/12/2026). O estandarte quase transparente da tela de abertura (`.marker.warm`) paga essa conta antes.
+// que os monta no processo da placa quando a primeira bandeirinha aparece e segura a imagem do jogo enquanto isso. Os estandartes quase
+// transparentes da tela de abertura (`.marker.warm`) pagam essa conta antes.
 //   npm run build && node scripts/estandartes.mjs
-// Abre o dist duas vezes, com o navegador compondo a página pela placa (o Vulkan do SwiftShader): sem o estandarte da abertura, que tem
-// de acusar programas novos (é a prova de que a medida enxerga), e como ele é, que não pode acusar nenhum.
+// Abre o dist duas vezes, com o navegador compondo a página pela placa (o Vulkan do SwiftShader), e aproxima a câmera até os estandartes
+// surgirem. Sem os da abertura tem de haver programas novos (é a prova de que a medida enxerga); com eles, nenhum.
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -11,9 +11,9 @@ import path from 'node:path';
 import { chromium } from 'playwright-core';
 
 const html = fs.readFileSync('dist/index.html', 'utf8');
-const WARM = /<div class="marker pic warm"[\s\S]*?<\/div>/;
-if (!WARM.test(html)) {
-  console.log('FALHOU: a tela de abertura não tem o estandarte .marker.warm');
+const WARM = /<div class="marker (?:pic )?warm"[\s\S]*?<\/div>/g;
+if (html.match(WARM)?.length !== 2) {
+  console.log('FALHOU: a tela de abertura não tem os dois estandartes .marker.warm');
   process.exit(1);
 }
 const server = http.createServer((req, res) => {
@@ -41,16 +41,13 @@ async function programs(cold) {
     await page.waitForFunction(() => window.__stats?.calls > 0 && !document.getElementById('boot') && document.querySelector('.marker.far'), null, { timeout: 60000 });
     await page.waitForTimeout(1500);
     await browser.startTracing(page, { path: file, categories: ['skia.shaders', 'disabled-by-default-skia.shaders', 'skia.gpu', 'blink.user_timing'] });
-    // Só o estandarte muda: a câmera fica onde está, para nada do mapa entrar na conta.
+    // Pelo caminho do jogo: a câmera passa de `QUEST_FLAG_DIST` e o HUD mostra os estandartes. O mapa é WebGL e não usa o Skia.
     await page.evaluate(() => {
-      const el = document.querySelector('.marker.far').cloneNode(true);
-      el.classList.remove('far');
-      el.style.display = '';
-      el.style.transform = 'translate(300px, 180px)';
       performance.mark('estandarte');
-      document.getElementById('markers').append(el);
+      window.__goto(0, 0, 13);
     });
-    await page.waitForTimeout(1500);
+    await page.waitForFunction(() => [...document.querySelectorAll('.marker:not(.far, .site)')].some((el) => el.style.display !== 'none'), null, { timeout: 30000 });
+    await page.waitForTimeout(3000);
     await browser.stopTracing();
     const events = JSON.parse(fs.readFileSync(file, 'utf8')).traceEvents;
     const mark = events.find((e) => e.name === 'estandarte');

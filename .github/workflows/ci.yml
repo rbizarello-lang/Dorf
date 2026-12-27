@@ -99,7 +99,7 @@ jobs:
         run: |
           node scripts/river-seams.mjs
           node scripts/river-seams.mjs --tulipas
-      # O primeiro estandarte de missão não compila programa nenhum no navegador: isso parava a imagem no zoom até a vila (~30 s).
+      # O primeiro estandarte de missão não pode fazer o navegador compilar programa no meio do jogo (~30 s; docs/DESEMPENHO.md).
       - name: Estandartes
         if: matrix.group == 'webgpu'
         run: node scripts/estandartes.mjs

@@ -1166,10 +1166,12 @@ body.capture .over-chip {
   transform-origin: 1px 64px;
 }
 
-/* Na tela de abertura: a sombra, o recorte e o desenho do estandarte pedem uns dez programas ao navegador, que os compila quando o primeiro
-   aparece e para a imagem enquanto isso (133 a 150 ms na RTX 3060, no zoom até a vila). Com opacidade 0 ele não seria desenhado. */
+/* Na tela de abertura: a sombra, o recorte e o desenho dos estandartes pedem programas ao navegador, que os compila quando o primeiro
+   aparece e segura a imagem enquanto isso. Há um com desenho e um com a bolinha, na escala e na fração de pixel do jogo (`updateMarkers`),
+   porque as duas mudam os programas. Com opacidade 0 eles não seriam desenhados. */
 .marker.warm {
   opacity: 0.004;
+  transform: translate(20.3px, 90.7px) scale(0.62);
 }
 
 .marker::before {

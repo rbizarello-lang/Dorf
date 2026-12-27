@@ -13,7 +13,7 @@ Feitas pelo Gemini no computador do Roger, na `main` `90d58b2c` (casas da rua no
 | Holanda, 1.000 peças | 14,9 ms (16,1) | 15,7 ms (18,2) | 7,1 ms | 59,1 (30,0) |
 | Nova Inglaterra, 300 peças | 11,0 ms (11,5) | 12,8 ms (13,9) | 6,2 ms | 60,0 (59,4) |
 
-Contra `3e5fbba`, de longe não mudou; de perto a GPU subiu 0,7 a 0,8 ms na mediana e 1,0 a 1,5 ms no p95.
+Contra a rodada do mesmo protocolo em `3e5fbba` (Holanda 15,0 ms e, de perto, 14,9; Nova Inglaterra 11,4 e 12,1), de longe não piorou; de perto a GPU subiu 0,7 a 0,8 ms na mediana e 1,0 a 1,5 ms no p95.
 
 Com a câmera parada no centro do mapa (`__goto(0, 0, distância)`):
 
@@ -26,7 +26,7 @@ Com a câmera parada no centro do mapa (`__goto(0, 0, distância)`):
 | | 10,5 | 14,2 ms | 60 | 3,23 milhões |
 | | 5,5 | 14,2 ms | 60 | 2,95 milhões |
 
-**Zoom contínuo de 22 a 4,5 em 5 s.** A troca para as casas da rua não passou de 33 ms. Houve uma pausa só em cada mapa, de 133 ms (Holanda) e 150 ms (Nova Inglaterra). O relatório a pôs em 13,2 de distância, que é onde ela acaba: o último quadro no tempo saiu em 13,7, logo depois de os estandartes de missão surgirem, em 14. A causa provável é o navegador compilando os programas deles, reproduzida por software ("Primeiro estandarte de missão", em `docs/DESEMPENHO.md`); o preparo entrou depois desta medida e falta repetir na placa.
+**Zoom contínuo de 22 a 4,5 em 5 s.** A troca para as casas da rua não passou de 33 ms. Houve uma pausa só em cada mapa, de 133 ms (Holanda) e 150 ms (Nova Inglaterra). O relatório a pôs em 13,2 de distância, que é onde ela acaba: o último quadro no tempo saiu em 13,7 (Holanda) e 13,8 (Nova Inglaterra), logo depois de os estandartes de missão surgirem, em 14. A causa provável é o navegador compilando os programas deles, reproduzida por software ("Primeiro estandarte de missão", em `docs/DESEMPENHO.md`); o preparo entrou depois desta medida e falta repetir na placa.
 
 ## Medidas de 26 de dezembro de 2026, 4K
 
