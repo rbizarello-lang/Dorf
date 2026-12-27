@@ -68,7 +68,7 @@ const cold = await programs(true), warm = await programs(false);
 server.close();
 console.log(`primeiro estandarte: ${cold} programas sem o preparo, ${warm} com ele`);
 // Com o preparo a conta é 0, com 1 de vez em quando num navegador lento: outro pedaço da página (uma dica, um cartão) também pode estrear
-// na janela da medida. Sem a escala do jogo sobravam de 3 a 4, e sem o preparo são 10.
+// na janela da medida. Sem a escala do jogo sobram de 3 a 5, sem as sombras 3, e sem o preparo são 10: não suba o teto.
 const SPARE = 2, SEEN = 5;
 if (cold < SEEN) console.log('FALHOU: sem o preparo quase nenhum programa apareceu; o navegador não está compondo a página pela placa e a medida não vale');
 if (warm > SPARE) console.log('FALHOU: os estandartes da abertura não cobrem o desenho dos de missão (.marker em style.css)');
