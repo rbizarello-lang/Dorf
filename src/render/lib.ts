@@ -46,7 +46,7 @@ import { ianqueChimney, ianqueGables, ianqueRoof, ianqueTrim, isIanqueRoof, tron
 import { loft, sculpt, type V3 } from './kits/escultura';
 import { dairyHerd, epochPieces, figures, gardenStudy, ironRoads } from './boardClarity';
 import { EPOCH_ALT, EPOCH_KEY, epochGeometry } from './kits/epoca';
-import { jardimGeometry, JARDIM_KEY } from './kits/jardins';
+import { jardimGeometry, jardimVerde, JARDIM_KEY, VERDE_KEY } from './kits/jardins';
 import { platformGeometry } from './kits/epoca/plataforma';
 import { dairyCow } from './kits/dairyCow';
 import { beastFigure, hasFigure } from './kits/bichos';
@@ -4256,6 +4256,9 @@ export class Lib {
       set(JARDIM_KEY, jardimGeometry(PRIMS, theme.jardim));
       this.farGeos.set(JARDIM_KEY, jardimGeometry(PRIMS, theme.jardim, true));
       this.softKeys.add(JARDIM_KEY);
+      set(VERDE_KEY, jardimVerde(PRIMS, theme.jardim, 1));
+      this.farGeos.set(VERDE_KEY, jardimVerde(PRIMS, theme.jardim, 2));
+      this.closeGeos.set(VERDE_KEY, jardimVerde(PRIMS, theme.jardim, 0));
     }
     for (const [k, g] of Object.entries(workedGeometries(theme))) set(k, g);
     for (const [k, g] of Object.entries(fishingGeometries(theme))) set(k, g);
@@ -4357,6 +4360,7 @@ export class Lib {
     const leaf = key.endsWith('-ancia') ? anc.ANCIA_LEAF[key.slice(4) as keyof typeof anc.ANCIA_LEAF] : undefined;
     if (leaf) return this.mats[leaf];
     if (key === 'bush' || key === 'bush:fruta') return this.mats.foliage;
+    if (key === VERDE_KEY) return this.mats.evergreen;
     if (key === 'crop:icefield' || key === 'icehole') return this.mats.ice;
     if (this.restCrop && key.startsWith(this.restCrop)) return this.mats.cropRest;
     if (key.startsWith('crop:') || key === 'grass' || key === 'reed' || key === 'flower') return this.mats.crop;

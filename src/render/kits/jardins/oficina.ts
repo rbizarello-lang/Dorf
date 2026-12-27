@@ -1,6 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { lathe, loft, sculpt, tube, type SPart, type V3 } from '../escultura';
 import type { Prims } from '../inverno';
+import type { Lod } from '../arvore';
+import { folhagem } from './folhagem';
 
 // Ferramentas dos jardins das casas especiais (`Theme.jardim`). Cada jardim é um kit só (casa, muros, pedras, canteiros e plantas
 // podadas) num disco de raio `RAIO`, com a rua em +z. A água de verdade, os peixes e as plantas soltas não são do kit: saem da ficha
@@ -48,13 +50,16 @@ const tone = (c: Col, k: number) => new THREE.Color(c).multiplyScalar(k);
 
 export type Oficina = ReturnType<typeof oficina>;
 
-function oficina(P: Prims, far: boolean) {
+function oficina(P: Prims, far: boolean, lod: Lod) {
   const parts: SPart[] = [];
+  // As plantas vão para o lote delas (`montarVerde`); no da casa saem na forma mais leve e são postas fora.
+  const verde = folhagem(P, lod), { moita } = verde;
   const add = (geo: THREE.BufferGeometry, color: Col, extra: Partial<SPart> = {}) => void parts.push({ geo, color, ...extra });
   /** Monta em torno da origem e põe no lugar: gira `ry` em y (o +z local vira a frente) e leva a (x, y, z). */
   const em = (x: number, z: number, ry: number, fn: () => void, y = 0) => {
-    const from = parts.length;
+    const from = parts.length, folhas = verde.verde.length;
     fn();
+    for (const p of verde.verde.slice(folhas)) p.geo.rotateY(ry).translate(x, y, z);
     for (const p of parts.slice(from)) {
       p.geo.rotateY(ry).translate(x, y, z);
       if (p.grad) p.grad = [p.grad[0], p.grad[1], p.grad[2] + y, p.grad[3] + y];
@@ -84,8 +89,6 @@ function oficina(P: Prims, far: boolean) {
   const seco = (w: number, y0: number, y1: number, ch = 0): V2[] => ch && !far
     ? [[-w / 2, y0], [w / 2, y0], [w / 2, y1 - ch], [w / 2 - ch, y1], [-w / 2 + ch, y1], [-w / 2, y1 - ch]]
     : [[-w / 2, y0], [w / 2, y0], [w / 2, y1], [-w / 2, y1]];
-  /** Sebe podada (buxo): o topo fica mais claro que o pé. */
-  const sebe = (path: V2[], w: number, h: number, color: Col, fechado = false) => correr(path, seco(w, 0, h, w * 0.24), color, { grad: [0.62, 1.14, 0, h], ...(far ? {} : { soft: 50 }) }, fechado);
   const muro = (path: V2[], w: number, h: number, color: Col, capa?: Col, fechado = false) => {
     correr(path, seco(w, 0, h), color, { grad: [0.82, 1.05, 0, h] }, fechado);
     if (capa) correr(path, seco(w * 1.5, h, h + w * 0.42, w * 0.2), capa, {}, fechado);
@@ -99,21 +102,6 @@ function oficina(P: Prims, far: boolean) {
   /** Pedras soltas em fila ao longo de um contorno fechado; `pula(x, z)` abre a vista. */
   const beira = (poly: V2[], r: number, color: Col, pula?: (x: number, z: number) => boolean) => poly.forEach(([x, z], k) => {
     if (!pula?.(x, z) && (!far || k % 2 === 0)) pedra(x + (jit(k) - 0.5) * r * 0.5, z + (jit(k + 40) - 0.5) * r * 0.5, r * (0.75 + jit(k + 80) * 0.7), r * (0.9 + jit(k + 20) * 0.8), color, k + 1);
-  });
-  /** Moita podada em cúpula, com flores salpicadas quando há `flor`. */
-  const moita = (x: number, z: number, r: number, color: Col, flor?: Col, h = r * 0.95, y = 0, s = 1) => {
-    add(P.jitter(P.ico(1, far || r < 0.02 ? 0 : 1), 0.12, Math.round(s * 7) + 3).scale(r, h, r).translate(x, y + h * 0.42, z), color, { grad: [0.56, 1.16, y, y + h * 1.4], ...(far ? {} : { soft: 60 }) });
-    if (flor) for (let k = 0; k < (far ? 3 : 8); k++) {
-      const a = k * 2.39996 + s, u = 0.22 + 0.72 * Math.sqrt((k + 0.5) / (far ? 3 : 8)), c = Math.sqrt(1 - u * u * 0.92);
-      add(P.oct(r * (far ? 0.28 : 0.19)).translate(x + Math.cos(a) * r * u, y + h * (0.42 + c * 0.98), z + Math.sin(a) * r * u), flor);
-    }
-  };
-  /** Flores de haste num canteiro: a haste e a cabeça. */
-  const flores = (pts: V2[], h: number, r: number, cores: Col[], folha: Col = '#4f7a3c', y = 0) => pts.forEach(([x, z], k) => {
-    if (far && k % 2) return;
-    const H = h * (0.82 + jit(k + 3) * 0.36), px = x + (jit(k) - 0.5) * r, pz = z + (jit(k + 60) - 0.5) * r;
-    add(P.cone(r * 0.62, H, 3, px, y, pz), folha, { grad: [0.6, 1, y, y + H] });
-    add(P.oct(r * (far ? 0.9 : 0.66)).scale(1, 0.85, 1).translate(px, y + H, pz), cores[k % cores.length]);
   });
   /** Pontos em grade dentro de um retângulo. */
   const grade = (x: number, z: number, w: number, d: number, nx: number, nz: number): V2[] =>
@@ -201,7 +189,7 @@ function oficina(P: Prims, far: boolean) {
   const vaso = (x: number, z: number, r: number, barro: Col, folha: Col, fruto?: Col, haste = 0, y = 0) => {
     add(lathe([[r * 0.62, y], [r, y + r * 1.25], [r * 1.12, y + r * 1.3], [r * 1.12, y + r * 1.55], [0, y + r * 1.5]], far ? 5 : 8, x, z), barro);
     if (haste) add(P.cyl(r * 0.16, r * 0.2, haste, 4, x, y + r * 1.4, z), '#6b5138');
-    moita(x, z, r * (haste ? 1.35 : 1.15), folha, fruto, r * 1.2, y + r * 1.3 + haste, Math.abs(x * 31 + z * 17) * 10);
+    moita(x, z, r * (haste ? 1.35 : 1.15), folha, fruto, r * 1.2, y + r * 1.3 + haste, Math.round(Math.abs(x * 31 + z * 17) * 10));
   };
   /** Cerca de estacas ou varas ao longo de um caminho. */
   const cerca = (path: V2[], h: number, passo: number, color: Col, o: { t?: number; travessas?: number[]; ponta?: boolean } = {}) => {
@@ -215,12 +203,19 @@ function oficina(P: Prims, far: boolean) {
       }
     }
   };
-  return { P, far, parts, add, em, box, laje, correr, seco, sebe, muro, pedra, beira, moita, flores, grade, passos, parede, placa, arco, janela, porta, duasAguas, quatroAguas, coluna, ripa, degraus, fio, vaso, cerca, tone, jit };
+  return { ...verde, P, far, parts, add, em, box, laje, correr, seco, muro, pedra, beira, grade, passos, parede, placa, arco, janela, porta, duasAguas, quatroAguas, coluna, ripa, degraus, fio, vaso, cerca, tone, jit };
 }
 
-/** Monta o kit de um jardim. */
+/** Monta o kit da casa, dos muros, da água e das pedras de um jardim. */
 export function montar(P: Prims, j: Jardim, far = false): THREE.BufferGeometry {
-  const o = oficina(P, far);
+  const o = oficina(P, far, 2);
   j.kit(o);
   return sculpt(P, o.parts);
+}
+
+/** Monta o lote das plantas do mesmo jardim, no nível pedido (0 de perto, 1 na vista de jogo, 2 de longe). */
+export function montarVerde(P: Prims, j: Jardim, lod: Lod): THREE.BufferGeometry {
+  const o = oficina(P, lod === 2, lod);
+  j.kit(o);
+  return o.monta();
 }

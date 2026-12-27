@@ -150,14 +150,14 @@ export const inverno: Jardim = {
 
     // --- O horto de angélica, cercado.
     const angelica = (x: number, z: number, h: number, k: number) => {
-      o.ripa([x, 0, z], [x, h, z], 0.0034, '#6f8a46');
-      for (let i = 0; i < (far ? 1 : 3); i++) {
-        const a = k * 2.4 + i * 2.1, u = i ? 0.014 : 0, y = i ? h * (0.62 + i * 0.08) : h;
-        if (i) o.ripa([x, y - 0.016, z], [x + Math.cos(a) * u, y, z + Math.sin(a) * u], 0.0022, '#6f8a46');
-        // A umbela: cone de ponta para baixo, para os lados guardarem a cor sob a neve do topo.
-        o.add(P.cone(i ? 0.0095 : 0.014, i ? 0.009 : 0.012, 6).rotateX(Math.PI).translate(x + Math.cos(a) * u, y + (i ? 0.007 : 0.01), z + Math.sin(a) * u), k % 3 ? '#b7c77a' : '#a89466');
+      o.galho([[x, 0, z], [x, h, z]], 0.0018, 0.0014, '#6f8a46');
+      for (let i = 0; i < (far ? 1 : 4); i++) {
+        const a = k * 2.4 + i * 2.1, u = i ? 0.014 : 0, y = i ? h * (0.58 + i * 0.09) : h, topo: V3 = [x + Math.cos(a) * u, y + 0.006, z + Math.sin(a) * u];
+        if (i) o.galho([[x, y - 0.014, z], topo], 0.0011, 0.0008, '#6f8a46');
+        // A umbela: um guarda-chuva de florzinhas esverdeadas.
+        o.bola(topo[0], topo[1], topo[2], i ? 0.0075 : 0.0115, k % 3 ? '#c3d08a' : '#b4a070', k + i);
       }
-      if (!far) for (const s of [1, -1]) o.add(P.cone(0.008, 0.02, 3, x + s * 0.008, 0, z + (k % 2 ? 0.006 : -0.006)), '#4f7040');
+      for (let i = 0; i < 3; i++) o.folhao([x, h * 0.12 * i, z], k + i * 2.2, 0.02, 0.006, i % 2 ? '#4f7040' : '#5f8048', 0.7);
     };
     o.laje([[-0.21, -0.13], [-0.215, 0.07], [-0.355, 0.07], [-0.35, -0.11]], -0.002, 0.006, '#4e3d30');
     for (const [k, [x, z]] of o.grade(-0.282, -0.028, 0.11, 0.16, 3, 4).entries()) angelica(x + (o.jit(k) - 0.5) * 0.012, z, 0.048 + o.jit(k + 9) * 0.034, k);
@@ -203,8 +203,12 @@ export const inverno: Jardim = {
     });
     // Zimbros baixos e escuros.
     for (const [x, z, r, s] of [[-0.19, -0.2, 0.03, 1], [0.175, -0.205, 0.032, 2], [0.215, -0.155, 0.022, 3], [-0.33, 0.12, 0.03, 4], [0.35, -0.005, 0.026, 5], [0.09, 0.3, 0.022, 6], [-0.1, 0.29, 0.024, 7], [-0.28, 0.185, 0.02, 8]] as const) {
-      o.moita(x, z, r, ZIMBRO, undefined, r * 1.25, 0, s);
-      if (!far) o.moita(x + r * 0.6, z + r * 0.4, r * 0.6, '#3b5c46', s % 2 ? '#3d5aa0' : undefined, r * 0.7, 0, s + 9);
+      o.arbusto(x, 0, z, r, s % 2 ? ZIMBRO : '#345546', { s, h: 1.05, n: 5 });
+      for (let k = 0; k < (far ? 0 : 5); k++) { const a = k * 2.4 + s; o.fruta([x + Math.cos(a) * r * 0.85, r * (0.5 + (k % 3) * 0.25), z + Math.sin(a) * r * 0.85], 0.0024, '#3d5aa0'); }
     }
+    // Onde a poça derrete a neve: fetos, juncos, musgo florido e as urzes roxas.
+    for (const [x, z, r, s] of [[-0.14, 0.16, 0.03, 1], [0.135, 0.165, 0.028, 2], [-0.165, -0.02, 0.026, 3], [0.1, -0.085, 0.024, 4]] as const) o.feto(x, z, r, s % 2 ? '#5a8a4a' : '#4a7a46', { s });
+    for (const [x, z, h, s] of [[0.155, 0.09, 0.034, 1], [-0.155, 0.075, 0.032, 2], [0.06, 0.205, 0.03, 3], [-0.075, 0.195, 0.03, 4]] as const) o.touceira(x, z, h, 13, s % 2 ? '#8a9a58' : '#a39a5e', { w: 0.002, alto: 0.84, raio: 0.009, s });
+    for (const [k, [x, z]] of ([[-0.125, 0.205], [-0.105, 0.222], [0.165, 0.13], [0.12, 0.2], [-0.17, 0.11], [0.02, 0.232]] as V2[]).entries()) o.almofada(x, z, 0.013, '#5d6e4a', k % 2 ? '#a85a94' : '#c07ab0', { h: 0.02, n: 10, s: k + 1 });
   },
 };
