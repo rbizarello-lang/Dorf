@@ -7,6 +7,7 @@ import { T } from '../src/core/tiles';
 import { buildTile, LEVEL_STEP, TILE_T, WATER_Y } from '../src/render/tileBuilder';
 import { MAGRA, setMagra } from '../src/render/magra';
 import { THEMES } from '../src/themes/themes';
+import { setJardins } from '../src/render/kits/jardins';
 import { bankDrop, dryRelief, edgeProfile, isFlat, makeTerrain, nearestOnEdge, SKIRT_MAX, skirtDrop, skirtEnd, skirtWidth, swellAt, type TerrainSpec } from '../src/render/terrain';
 
 let failed = 0;
@@ -151,6 +152,8 @@ check(!MAGRA.regional && TILE_T === 0.28 && LEVEL_STEP === 0.3, 'o perfil do Rel
     check(same(sample('rasa', id, bare, 77, false).pos, sample('regional', id, bare, 77, false).pos), 'a escarpa resistiu ao fechamento');
   }
   const village = [V, V, V, G, G, G];
+  // A semente dá uma casa de jardim, que pede chão plano (`tests/jardins.ts`); aqui se mede a rua em degraus da vila comum.
+  setJardins(false);
   for (const id of ['chamonix', 'provenca']) {
     const a = sample('rasa', id, village, 34719), b = sample('regional', id, village, 34719);
     check(!same(a.pos, b.pos) && same(b.pos, sample('regional', id, village, 34719).pos), 'vila regional sem variação determinística');
@@ -176,6 +179,7 @@ check(!MAGRA.regional && TILE_T === 0.28 && LEVEL_STEP === 0.3, 'o perfil do Rel
       check(same(base.pos, next.pos) && same(base.water, next.water), 'mudou a geometria da via ou da água');
     }
   }
+  setJardins(true);
   // A lavoura contínua conserva o chão, as faixas e as fileiras da rasa. Nos campos mistos,
   // as bordas 0 e 3 ligam as peças de uma mesma linha do tabuleiro, sem a escarpa das bordas abertas.
   const fields = [P, P, P, P, P, P], mixed = [P, P, G, P, G, G];

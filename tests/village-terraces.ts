@@ -9,6 +9,10 @@ import { GroundMap, GROUND_EXTENT, GROUND_SIZE } from '../src/render/groundMap';
 import { buildTile, railPaths } from '../src/render/tileBuilder';
 import { terraceFaces } from '../src/render/villageTerraces';
 import { THEMES } from '../src/themes/themes';
+import { setJardins } from '../src/render/kits/jardins';
+
+// A lei aqui é a da vila comum: as peças com casa de jardim têm outra planta, conferida em `tests/jardins.ts`.
+setJardins(false);
 
 const close = (a: number, b: number, where: string) => assert.ok(Math.abs(a - b) < 2e-6, `${where}: ${a} × ${b}`);
 const V = T.Village, G = T.Grass, F = T.Forest, W = T.Water, R = T.Rail;
@@ -128,3 +132,4 @@ for (let i = 0; i < warped.groundEnd; i += 9) {
 }
 close(warpArea, perimeterArea, 'projeção do chão com encaixe fluido');
 console.log(`patamares de vila ok: ${points} cotas da malha, ${steepFaces} faces íngremes e ${texels} texels conferidos; emendas, leitos e vias preservados`);
+setJardins(true); // o `hills.ts` importa este arquivo e segue com as peças do jogo

@@ -125,6 +125,7 @@ export const inverno: Theme = {
   // O Sítio: casas longas de troncos sob a turfa, um pouco menores, a madeira ainda crua.
   early: { roof: 'turf', trimStyle: 'laft', trim: '#4a3626', tone: '#e6dccb', scale: 0.88 },
   archBefore: { houses: HOUSES_BEFORE, early: undefined, center: 'hall', centerScale: undefined, wonder: { name: 'Grande Stavkirke', core: 'stave', colors: ['#4a3226', '#3d4652', '#c9a24a'] } },
+  jardim: 'inverno',
   landmark: 'stave',
   landmarkChance: 0.1,
   landmarkColors: ['#4a2e22', '#2e2420', '#c9a24a'],

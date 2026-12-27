@@ -112,6 +112,7 @@ export const holanda: Theme = {
   // Marcos em escala (H5): o moinho de galeria da cidade (base de tijolo, corpo e boné de junco escuro) e a torre de igreja
   // de tijolo com a coroa, à maneira de De Keyser; os dois passam das cumeeiras. O moinho baixo do pôlder (`mill`) segue as
   // mesmas cores.
+  jardim: 'holanda',
   landmark: 'stellingmolen',
   landmarks: [{ kind: 'kerk', weight: 0.42, colors: ['#9a4a32', '#4d5560', '#e2d6ba'] }],
   landmarkScale: 1.5,
