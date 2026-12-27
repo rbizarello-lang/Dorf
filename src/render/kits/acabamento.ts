@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { normalsJob } from './escultura';
 import { finish } from '../slices';
 import { type Telha, dado } from './esquadrias';
 
@@ -137,7 +138,7 @@ export function* acabamentoJob(src: THREE.BufferGeometry, a: Acabamento, scale: 
 
   // 1. As faces: triângulos no mesmo plano e da mesma cor, na régua do plano (`u` deitado, `s` para cima).
   for (let i = 0; i < total; i += 3) {
-    if (i % 900 === 0) yield;
+    if (i % 240 === 0) yield;
     const v = [0, 1, 2].map((k) => (ix ? ix.getX(i + k) : i + k));
     A.fromBufferAttribute(at.position, v[0]);
     B.fromBufferAttribute(at.position, v[1]);
@@ -328,7 +329,7 @@ export function* acabamentoJob(src: THREE.BufferGeometry, a: Acabamento, scale: 
   }
   yield;
 
-  const out = (...hs: (typeof body)[]) => {
+  const out = function* (...hs: (typeof body)[]): Generator<void, THREE.BufferGeometry> {
     const g = new THREE.BufferGeometry();
     const all = (k: keyof typeof body, size: number) => {
       const to = new Float32Array(hs.reduce((n, h) => n + h[k].length, 0));
@@ -336,14 +337,14 @@ export function* acabamentoJob(src: THREE.BufferGeometry, a: Acabamento, scale: 
       for (const h of hs) to.set(h[k], o), (o += h[k].length);
       g.setAttribute(k === 'pos' ? 'position' : k === 'col' ? 'color' : k, new THREE.BufferAttribute(to, size));
     };
-    all('pos', 3), all('col', 3), all('tint', 1), all('glow', 1);
-    g.computeVertexNormals();
+    for (const [k, size] of [['pos', 3], ['col', 3], ['tint', 1], ['glow', 1]] as const) all(k, size), yield;
+    g.setAttribute('normal', new THREE.BufferAttribute(yield* normalsJob(g.attributes.position.array as Float32Array), 3));
     return g;
   };
-  const made = out(glass, body);
+  const made = yield* out(glass, body);
   made.userData.near = a.near;
   if (!folds.length) return { body: made, cloth: null };
-  const flag = out(cloth);
+  const flag = yield* out(cloth);
   flag.setAttribute('normal', new THREE.Float32BufferAttribute(folds, 3));
   return { body: made, cloth: flag };
 }

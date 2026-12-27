@@ -172,9 +172,13 @@ let marks = 0;
     assert.equal(inMap(), 300 - lent, `${label}: casa desenhada duas vezes, ou nenhuma`);
     for (const k of near) assert(places.has(k), `${label}: casa de perto fora do lugar ou da cor`);
   };
-  const before = shot(), h = new StreetHouses({ slices: { run: finish }, pools, lib, staticRoot: root }), settle = (x: number, z: number) => { for (let i = 0; i < 12; i++) h.step(theme, true, x, z); };
+  const slices: { run<T>(job: Generator<void, T>): T | undefined } = { run: finish };
+  const before = shot(), h = new StreetHouses({ slices, pools, lib, staticRoot: root }), settle = (x: number, z: number) => { for (let i = 0; i < 12; i++) h.step(theme, true, x, z); };
   h.step(theme, false, 0, 0);
   assert.deepEqual(shot(), before, 'no mapa nada sai do lote');
+  // As pás do moinho são a primeira obra, e não contam entre as formas das casas.
+  h.step(theme, true, 0, 0);
+  assert.equal(h.stats().forms, 0, 'as pás do moinho entram na fila das obras');
   h.step(theme, true, 0, 0);
   h.step(theme, true, 0, 0);
   assert.equal(h.stats().forms, 2, 'uma forma por quadro');
@@ -205,6 +209,19 @@ let marks = 0;
   settle(0, 0);
   assert(h.stats().houses > 5, 'depois da era nenhuma casa voltou');
   once('era nova');
+  // Em fatias, com quem anda e a era virando no meio de uma obra: a parede nunca entra sem o telhado, e a obra cortada não deixa forma pela metade.
+  slices.run = (job) => { for (let n = 0; n < 4; n++) { const r = job.next(); if (r.done) return r.value; } return undefined; };
+  for (const [era, frames] of [[2, 500], [1, 500], [3, 2500]]) {
+    h.reset();
+    lib.setEra(era);
+    for (let n = 0, was = -1; n < frames; n++) {
+      h.step(theme, true, n % 2 ? 0.3 : 0, 0);
+      if (h.stats().houses !== was) once(`era ${era} em fatias, quadro ${n}`);
+      was = h.stats().houses;
+    }
+  }
+  assert(h.stats().houses > 5, 'em fatias nenhuma casa entrou');
+  slices.run = finish;
   h.step(theme, false, 0, 0);
   assert.equal(h.stats().houses, 0);
   once('de volta ao mapa');

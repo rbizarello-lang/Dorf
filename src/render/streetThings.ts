@@ -4,7 +4,7 @@ import { epochPieces } from './boardClarity';
 import { feiraJob, hasStreetForm, versionAt } from './kits/feiraDaRua';
 import { hasObra, isObra, obraJob } from './kits/obrasDaRua';
 import { KitMesh } from './kitMesh';
-import { type Lib, instGeometry, packKit, setInstColor } from './lib';
+import { type Lib, instGeometry, packed, setInstColor } from './lib';
 import { type Pool, poolKey } from './pool';
 import type { PropLayer, StreetProp } from './propLayer';
 import { retire } from './retire';
@@ -126,7 +126,7 @@ export class StreetThings {
     const made = this.h.slices.run(this.job!.run);
     if (!made) return;
     if (made === true) this.job!.id === 'bush' ? (this.bush = true) : (this.h.trees.closeDirty = true);
-    else this.forms.set(this.job!.id, packKit(made));
+    else this.forms.set(this.job!.id, made);
     this.job = null;
     this.dirty = true;
   }
@@ -202,7 +202,7 @@ export class StreetThings {
     if (tree && tree.d < miss) missing = tree.key;
     if (!missing && bushes && !this.bush) missing = 'bush';
     this.dirty = !!missing;
-    if (missing && !this.job) this.job = { id: missing, run: this.make(theme, missing) };
+    if (missing && !this.job) this.job = { id: missing, run: packed(this.make(theme, missing)) };
   }
 
   private open(id: string): Lot {

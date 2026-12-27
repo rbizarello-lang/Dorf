@@ -7,7 +7,7 @@ import { STREET_HOUSES } from './kits/casasDaRua';
 import { fechaPorBaixo } from './kits/fachada';
 import { pasDaRua } from './kits/pasDaRua';
 import { KitMesh } from './kitMesh';
-import { BODY, type Lib, instGeometry, packKit, roofSignal, setInstColor } from './lib';
+import { BODY, type Lib, instGeometry, packKit, packed, roofSignal, setInstColor } from './lib';
 import { Pool, poolKey } from './pool';
 import { retire } from './retire';
 import type { Slices } from './slices';
@@ -180,8 +180,8 @@ export class StreetHouses {
   private form(key: string) {
     return this.forms.get(this.idOf(key));
   }
-  private keep(id: string, g: THREE.BufferGeometry | null) {
-    const form = g && packKit(g);
+  /** `form` já vem intercalada (`packKit`): parede e telhado entram no mesmo quadro. */
+  private keep(id: string, form: THREE.BufferGeometry | null) {
     if (form?.userData.near) form.userData.near += NEAR_LOT;
     this.forms.set(id, form);
   }
@@ -201,10 +201,16 @@ export class StreetHouses {
   }
   /** Monta e guarda a forma de `key`: a casa inteira (parede e telhado), a igreja, o moinho ou o Centro. */
   private *raise(theme: Theme, key: string): Generator<void, true> {
+    if (key === 'sails') {
+      this.keep(key, yield* packed(pasDaRua(this.h.lib.geo(key)!)));
+      return true;
+    }
     const lib = this.h.lib, kind = key === 'center' ? key : kindOf(key), id = this.idOf(key);
     if (kind === 'mark' || kind === 'mill' || kind === 'center') {
       const scale = kind === 'mark' ? markScale(theme) : kind === 'center' ? (theme.centerScale ?? 1) : 1;
       const { body, cloth } = yield* acabamentoJob(lib.geo(kind === 'center' ? `center:${lib.era}` : key)!, ACABAMENTOS[theme.streetHouses!], scale, GRAIN[kind]);
+      yield* packKit(body);
+      if (cloth) yield* packKit(cloth);
       this.keep(id, body);
       if (kind === 'center') this.keep(`${id}+`, cloth);
       return true;
@@ -221,6 +227,8 @@ export class StreetHouses {
     yield;
     const top = roofSignal(k, made.roof, made.ridge);
     yield;
+    yield* packKit(shut);
+    yield* packKit(top);
     this.keep(wall, shut);
     this.keep(roof, top);
     return true;
@@ -339,8 +347,7 @@ export class StreetHouses {
     if (this.era !== this.h.lib.era) this.forget(false), (this.era = this.h.lib.era);
     // As pás mudam de forma em todos os moinhos do mapa: no tabuleiro, só quando há um moinho de perto.
     if (street || this.sails || [...this.lent].some(([p, of]) => of.size && kindOf(p.tag) === 'mill')) {
-      const plain = this.h.lib.geo('sails');
-      if (plain && !this.forms.has('sails')) this.keep('sails', pasDaRua(plain));
+      if (!this.job && !this.forms.has('sails') && this.h.lib.geo('sails')) this.job = this.raise(theme, 'sails');
       this.sails = this.forms.get('sails') ?? null;
       if (this.sails) this.h.shapeSails?.(this.sails);
     }
