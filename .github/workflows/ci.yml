@@ -92,6 +92,13 @@ jobs:
           (cd dist && python3 -m http.server 4173 >/dev/null 2>&1 &)
           sleep 1
           node scripts/weather.mjs http://127.0.0.1:4173/
+      # As emendas de rio e as das faixas de tulipa e de lavanda, no mundo de verdade (~1 min). Só rodavam no fluxo Ensaios, que quase nenhum
+      # PR dispara, e um caso ficou vermelho sem ninguém ver.
+      - name: Emendas
+        if: matrix.group == 'longos'
+        run: |
+          node scripts/river-seams.mjs
+          node scripts/river-seams.mjs --tulipas
 
   # O nome que o ruleset da main exige (D1) e que o revisor confere (D2): só fica verde com os testes e os quatro grupos do smoke.
   # `always()` porque um job pulado conta como sucesso para a regra; aqui ele vira falha.

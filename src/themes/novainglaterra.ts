@@ -151,6 +151,7 @@ export const novainglaterra: Theme = {
   archBefore: { houses: HOUSES_BEFORE, early: EARLY_BEFORE, eraHouses: false, pennants: undefined },
 
   // Marco: a casa de reunião congregacional de tábuas brancas, com a torre de campanário, lanterna e agulha, em escala e esculpida.
+  jardim: 'novainglaterra',
   landmark: 'meetinghouse',
   // Em parte das vilas, a escola vermelha de uma sala, com o campanário.
   landmarks: [{ kind: 'schoolhouse', weight: 0.35, colors: ['#8e2f22', '#857f78', '#ede8dc'] }],

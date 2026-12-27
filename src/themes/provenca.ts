@@ -160,6 +160,7 @@ export const provenca: Theme = {
   // As casas de antes do estudo da arquitetura: `?arquitetura=base` as devolve, com os enfeites de rua de antes.
   archBefore: { houses: HOUSES_BEFORE, rows: undefined, details: DETAILS_BEFORE },
   // Marco: a igreja românica de pedra com o campanário de parede de dois sinos (Saint-Gabriel, Gordes), em escala e esculpida.
+  jardim: 'provenca',
   landmark: 'romanica',
   // Em parte das vilas, o pombal de torre do campo, com a faixa de azulejo verde contra os ratos.
   landmarks: [{ kind: 'pigeonnier', weight: 0.35, colors: ['#dccfb2', '#b5643c', '#4f7d66'] }],

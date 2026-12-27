@@ -2527,7 +2527,11 @@ export function makeWaterMaterial() {
   // Correnteza em coordenadas de mundo (o bloco estático já vem girado; a peça viva não).
   const fl = attribute('wflow', 'vec2');
   const f = modelWorldMatrix.mul(vec4(fl.x, 0, fl.y, 0)).xz;
-  const bed = attribute('wbed', 'vec4');
+  const soil = attribute('wbed', 'vec4');
+  // Tanque de jardim: o leito vem com 2 a mais no vermelho (`PaddyBuf.fan`). Fica colado às janelas e às lanternas, e ali o reflexo das
+  // luzes, feito para o rio que passa ao longe, branqueava a água inteira.
+  const pond = step(1.5, soil.r);
+  const bed = vec4(soil.r.sub(pond.mul(2)), soil.gba);
   const depth = bed.w.max(0);
   const speed = length(f);
   const CYCLE = 2.6;
@@ -2654,7 +2658,7 @@ export function makeWaterMaterial() {
   const lights = lampAt(0.1, 1).mul(0.4).add(lampAt(0.3, 1.6).mul(0.34)).add(lampAt(0.65, 2.4).mul(0.26));
   // A onda quebra o risco em traços (a face da onda virada para a luz reflete, a outra não).
   const dash = smoothstep(-0.25, 0.35, dot(slope, away).negate()).mul(0.75).add(0.25);
-  m.emissiveNode = (U.glow as N).mul(lights.mul(dash).mul(U.lampGlint)).mul(float(1).sub(foam)).mul(float(1).sub(dry));
+  m.emissiveNode = (U.glow as N).mul(lights.mul(dash).mul(U.lampGlint).mul(float(1).sub(pond.mul(0.8)))).mul(float(1).sub(foam)).mul(float(1).sub(dry));
   m.receivedShadowNode = shadowWithClouds;
   return m;
 }

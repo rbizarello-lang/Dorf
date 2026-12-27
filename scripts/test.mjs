@@ -22,6 +22,7 @@ const ALL = [
   ['place-notes'],
   ['soft-hills', '10'],
   ['foundations'],
+  ['jardins'],
   ['clouds'],
   ['balloon'],
   ['terrain'],

@@ -4,6 +4,8 @@
 // regras. A grade é montada quando alguém precisa dela pela primeira vez e refeita com a peça.
 import { edgeMid, INR } from '../core/hex';
 import { T } from '../core/tiles';
+import { JARDIM_KEY } from './kits/jardins';
+import { RAIO } from './kits/jardins/oficina';
 import { moundOf, type ReliefSpot } from './mound';
 import { type Deco, railPaths, type TileBuild } from './tileBuilder';
 
@@ -199,6 +201,12 @@ export class WalkGrid {
   private *boxes(drawn = false): Generator<Box> {
     const { g } = this;
     for (const d of g.extra ? [...g.things, ...g.extra()] : g.things) {
+      // O jardim é redondo: seis retângulos cruzados fazem o disco. A caixa dele passaria dos cantos e fecharia a rua em volta.
+      if (d.key === JARDIM_KEY) {
+        const r = RAIO * d.sx, [bx, bz] = (drawn && d.drawn) || [d.x, d.z], w = Math.PI / 12;
+        for (let k = 0; k < 6; k++) yield { key: d.key, bx, bz, hx: r * Math.cos(w), hz: r * Math.sin(w), c: Math.cos(2 * k * w), s: Math.sin(2 * k * w) };
+        continue;
+      }
       // O portal da estrada barra só nos pilares, um de cada lado (x) do meio: o vão entre eles é o caminho.
       for (const f of d.key.startsWith('gate:') ? [g.foot(d.key, -1), g.foot(d.key, 1)] : [g.foot(d.key, 0, d.sy)]) {
         if (!f) continue;
