@@ -211,14 +211,19 @@ let marks = 0;
   once('era nova');
   // Em fatias, com quem anda e a era virando no meio de uma obra: a parede nunca entra sem o telhado, e a obra cortada não deixa forma pela metade.
   slices.run = (job) => { for (let n = 0; n < 4; n++) { const r = job.next(); if (r.done) return r.value; } return undefined; };
-  for (const [era, frames] of [[2, 500], [1, 500], [3, 2500]]) {
+  const busy = () => !!(h as unknown as { job: unknown }).job;
+  for (const era of [2, 1, 3]) {
     h.reset();
+    assert(!busy(), 'a obra da era velha continua depois do reset');
     lib.setEra(era);
-    for (let n = 0, was = -1; n < frames; n++) {
+    // As duas primeiras eras acabam com uma casa pela metade; a última vai até o fim.
+    for (let n = 0, was = -1; era === 3 ? n < 2500 : n < 40 || !busy(); n++) {
+      assert(n < 2500, `era ${era}: nenhuma obra em curso`);
       h.step(theme, true, n % 2 ? 0.3 : 0, 0);
       if (h.stats().houses !== was) once(`era ${era} em fatias, quadro ${n}`);
       was = h.stats().houses;
     }
+    assert.equal(busy(), era !== 3);
   }
   assert(h.stats().houses > 5, 'em fatias nenhuma casa entrou');
   slices.run = finish;
