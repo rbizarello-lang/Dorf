@@ -18,6 +18,10 @@ Mudança que espera a placa entra aqui **no mesmo PR dela**, com a chave de volt
 5. **WebGL2 com e sem os cortes de 26/12**, em alternância, três rodadas de cada: Holanda com 1.000 peças na Alta em 4K e o perfil de celular (`?celular=1&webgl`, 300 peças, Alta, de perto), anotando a memória dedicada. Uma rodada só deu mais memória e um caso mais lento.
 6. **A versão final da sombra do Ultra e da CPU da vida** (a que está no jogo), 1.000 peças na Holanda, Alta e Ultra, contra o commit `3e9ba349` (a `main` logo antes dela; não há chave de volta, porque a imagem é a mesma): o esperado é ~7,7 e ~8,7 ms de CPU.
 
+7. **O zoom até a vila depois do preparo dos estandartes:** o mesmo zoom contínuo de 27/12 (22 a 4,5 em 5 s; Holanda com 1.000 peças e Nova Inglaterra com 300), num perfil novo do Chrome, porque o navegador guarda os programas já compilados de uma rodada para a outra. O esperado é nenhum quadro acima de 50 ms. Se a pausa continuar, repita com `document.getElementById('markers').hidden = true` antes do zoom: se sumir, ainda são os estandartes.
+
+8. **Borda da lavoura na encosta (#385):** Relevo e Terra contínua, 300 peças, Alta e Ultra em 4K, de perto sobre lavoura de encosta (Provença ou Capadócia), `ccc8d643` contra `63436bd1`. São 8 leituras de textura a mais por pixel do chão na borda; triângulos e draw calls iguais, sem chave de volta.
+
 O resto da lista vem depois, na ordem que sobrar tempo.
 
 ## Antes
