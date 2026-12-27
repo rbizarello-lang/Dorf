@@ -408,7 +408,7 @@ export function limb(a: V3, to: V3 | V3[], r0: number, r1: number, color: Col, l
 
 /** O galho das espécies que têm o seu próprio (palmeira), com a casca da rua: afina um pouco nas duas pontas, para a borda não aparecer no cotovelo. Nulo fora do passeio. */
 export const rind = (path: V3[], r0: number, r1: number, color: Col, light: (y: number) => number): Part | null =>
-  (casca ? { geo: stem(path, (t) => (r0 + (r1 - r0) * t) * Math.min(1, 0.8 + t * 1.6, 0.6 + (1 - t) * 8), 12, path.length * 3, casca, light, path[path.length - 1][0] * 900), color, round: true, glow: barkCode(casca) } : null);
+  (casca ? { geo: stem(path, (t) => (r0 + (r1 - r0) * t) * Math.min(1, 0.8 + t * 1.6, 0.6 + (1 - t) * 8), 12, Math.min(36, Math.ceil(path.reduce((l, p, i) => (i ? l + Math.hypot(p[0] - path[i - 1][0], p[1] - path[i - 1][1], p[2] - path[i - 1][2]) : 0), 0) / 0.0066)), casca, light, path[path.length - 1][0] * 900), color, round: true, glow: barkCode(casca) } : null);
 
 /** Galho comum: o `limb` de perto; no nível 2 só ficam os braços estruturais, em haste reta, se houver espaço no orçamento. */
 export function bough(a: V3, b: V3 | V3[], r0: number, r1: number, color: Col, lod: Lod, sag = 0.012): Part | null {

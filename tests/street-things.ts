@@ -72,6 +72,8 @@ for (const theme of THEMES) {
     assert(off < 0.14, `${theme.id}, ${key}: muda ${(off * 100).toFixed(0)}% do tamanho`);
     const glow = g.getAttribute('glow').array;
     if (glow.some((x) => x < -20)) barks++;
+    // A dum bifurca acima de 0,16: os braços também levam casca, não só o fuste.
+    if (key === 'tree:doum') assert(glow.some((x, i) => x < -20 && g.getAttribute('position').getY(i) > 0.27), `${theme.id}: braço da palmeira-dum sem casca`);
   }
   lib.dropTrees();
   assert.equal(lib.streetGeos.size, 0, `${theme.id}: árvore de perto guardada depois da volta`);
