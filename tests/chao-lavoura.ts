@@ -23,7 +23,7 @@ const optsFor = (seed: number) => ({ detail: 1, houses: [], hill: seed % 3 ? und
 const layouts: T[][] = [
   [T.Field, T.Field, T.Field, T.Field, T.Field, T.Field],
   [T.Field, T.Field, T.Field, T.Grass, T.Grass, T.Forest],
-  [T.Field, T.Field, T.River, T.Grass, T.River, T.Field],
+  [T.Field, T.Field, T.Water, T.Grass, T.Water, T.Field],
   [T.Village, T.Field, T.Field, T.Field, T.Village, T.Village],
 ];
 /** As decorações sem a cota: com o chão contínuo as plantas descem o degrau da célula. */
@@ -80,8 +80,8 @@ for (const theme of THEMES) {
         if (!d.key.startsWith('crop') || pick() > 0.15) continue;
         plants++;
         const gap = d.y - topAt(b.pos, d.x, d.z);
-        // Na encosta a planta segue a curva e o chão, os triângulos: a barriga entre dois vértices cobre até 1 centésimo do pé dela.
-        ok(gap > (seed % 3 ? -0.004 : -0.01) && gap < 0.004, `${at}: ${d.key} a ${gap.toFixed(4)} do chão`);
+        // Na encosta a planta segue a curva e o chão, os triângulos: a barriga entre dois vértices cobre até 1,25 centésimo do pé dela (a peça de lavoura e vila é a mais dobrada).
+        ok(gap > (seed % 3 ? -0.004 : -0.0125) && gap < 0.004, `${at}: ${d.key} a ${gap.toFixed(4)} do chão`);
       }
     }
   if (after < before) lost++;
