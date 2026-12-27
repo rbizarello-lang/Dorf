@@ -4,8 +4,8 @@
 //   2. CANTO: onde três peças de rio se encontram, com água nas três divisas, não sobra terra acima d'água nas três (era uma ilhota
 //      triangular de margem no meio do rio), e as três têm lâmina d'água ali;
 //   3. SIRGA: o caminho do cavalo da barca não passa pela margem que ficou debaixo d'água.
-//   4. MODOS: o canto fecha em todo modo, com ou sem a Paisagem viva, assim que chega a terceira peça; no Relevo, só com as Encostas, que
-//      desenham a água toda na mesma cota.
+//   4. MODOS: o canto fecha em todo modo, com ou sem a Paisagem viva, assim que chega a terceira peça; no Relevo, só com as Encostas e
+//      entre peças da mesma altura: onde há corredeira, a margem do canto segura as lajes dela.
 // Cada parte confere também o desenho antigo (`?rio=base`), para o teste não passar por medir a coisa errada.
 import type { Board, Placed } from '../src/core/board';
 import { DIRS, hexToWorld, hkey, INR, opposite } from '../src/core/hex';
@@ -115,9 +115,10 @@ check(worstBase > 0.2 && landBase > 0.005, `o desenho antigo devia saltar e ter 
   const G = T.Grass, W = T.Water;
   const put = (q: number, r: number, index: number, edges: T[], h: number) =>
     ({ key: hkey(q, r), q, r, rot: 0, index, edges, def: { edges, seed: 40 + index }, heights: Array(6).fill(h) }) as unknown as Placed;
-  const all = [put(0, 0, 0, [W, W, G, G, G, G], 0), put(DIRS[0][0], DIRS[0][1], 1, [G, G, W, W, G, G], 1), put(DIRS[1][0], DIRS[1][1], 2, [G, G, G, G, W, W], 1)];
+  const three = (heights: number[]) => [put(0, 0, 0, [W, W, G, G, G, G], heights[0]), put(DIRS[0][0], DIRS[0][1], 1, [G, G, W, W, G, G], heights[1]), put(DIRS[1][0], DIRS[1][1], 2, [G, G, G, G, W, W], heights[2])];
   const boardOf = (list: Placed[]) => ({ list, get: (q: number, r: number) => list.find((p) => p.q === q && p.r === r) }) as unknown as Board;
-  const wells = (vivaOn: boolean, pieceRelief: boolean, hillsOn: boolean) => {
+  const wells = (vivaOn: boolean, pieceRelief: boolean, hillsOn: boolean, heights = [1, 1, 1]) => {
+    const all = three(heights);
     const widths = new Map<number, number[]>(), host = { theme, board: boardOf(all.slice(0, 2)), widths, vivaOn, pieceRelief, hillsOn, reliefMax: pieceRelief ? 2 : 0 };
     const ctx = new TileContext(host as unknown as TileContextHost), first = ctx.widthsNow(all[0]);
     widths.set(all[0].key, first);
@@ -133,6 +134,7 @@ check(worstBase > 0.2 && landBase > 0.005, `o desenho antigo devia saltar e ter 
     const name = viva ? 'com' : 'sem';
     check(wells(viva, false, true) === '0,1', `Clássico ${name} Paisagem viva: o canto de três rios não alagou`);
     check(wells(viva, true, true) === '0,1', `Relevo ${name} Paisagem viva: o canto de três rios não alagou`);
+    for (const heights of [[0, 1, 1], [1, 0, 1], [1, 1, 0]]) check(wells(viva, true, true, heights) === '0,0', `Relevo ${name} Paisagem viva, alturas ${heights}: o canto alagou no meio da corredeira`);
     check(wells(viva, true, false) === '0,0', `Relevo sem Encostas, ${name} Paisagem viva: a água cai de uma peça para a outra e o canto não alaga`);
   }
 }

@@ -534,13 +534,13 @@ Conferido por software (WebGL2), antes e depois, na Alta com a Maquete: Holanda 
 
 # Leva 30: encontro de três rios em todos os modos e borda da lavoura na encosta (27/12/2026)
 
-- **Encontro de três rios.** A Leva 29 dizia que a ilhota de margem tinha sumido no Clássico. Não era verdade para quem joga com a Paisagem viva desligada, que é o padrão fora do Zen e da Terra: o canto alagado viajava junto com as bocas que ela alarga. Agora vale em todo modo. No Relevo e na Terra, só com as Encostas ligadas (o padrão), porque é com elas que a água inteira fica na mesma cota (`flatDraw`). Sem a Paisagem viva as bocas de uma peça assentada continuam como na hora em que ela pousou; só o canto acompanha a terceira peça (`TileContext.widthsNow`). As ilhotas do meio dos lagos são de propósito e ficam. `?rio=base` volta.
+- **Encontro de três rios.** A Leva 29 dizia que a ilhota de margem tinha sumido no Clássico. Não era verdade para quem joga com a Paisagem viva desligada, que é o padrão fora do Zen e da Terra: o canto alagado viajava junto com as bocas que ela alarga. Agora vale em todo modo. No Relevo e na Terra, só com as Encostas ligadas (o padrão) e entre peças da mesma altura. Onde a água desce de uma para a outra, o canto fica: as lajes da corredeira se apoiam nele, e sem ele acabavam soltas na água. Sem a Paisagem viva as bocas de uma peça assentada continuam como na hora em que ela pousou; só o canto acompanha a terceira peça (`TileContext.widthsNow`). As ilhotas do meio dos lagos são de propósito e ficam. `?rio=base` volta.
 - **Borda da lavoura na encosta (Relevo e Terra).** A regra que impede a lavoura de entrar na peça vizinha cortava a cor numa reta, contra o prado, a mata ou outra cultura. A cor agora passa de uma para a outra, pela média do mapa do chão, igual nos dois lados, e as fileiras somem no fim da passagem. Vale só na borda: no meio do talhão a média apagaria as faixas da lavanda e das tulipas. Entre dois talhões ela só abre onde a cultura muda. Estrada, vila e pé molhado ficam de fora. A leitura sobe um pouco a ladeira (`CROP_UPHILL`), para não trazer a cor da água. As manchas alaranjadas no pé dessas encostas saíram junto. `?arte=base` volta.
 
-Testes: `tests/agua-continua.ts` cobra o canto com e sem a Paisagem viva, no Clássico e no Relevo; caso novo `canto-alagado-sem-viva` no teste de cena.
+Testes: `tests/agua-continua.ts` cobra o canto com e sem a Paisagem viva, no Clássico e no Relevo, com alturas iguais e diferentes; casos novos `canto-alagado-sem-viva` e `canto-alagado-sem-viva-rapido` no teste de cena.
 
 Custo: nenhum triângulo ou draw call novo; no material do Relevo e da Terra, oito leituras de textura a mais por pixel do chão. Falta medir na RTX 3060.
 
 Conferido por software (WebGL2), antes e depois: os nove temas no Relevo de dia, Holanda e Provença à noite com a Maquete, Alpes e Brasil na Terra. Prancha: `rios-e-lavoura.jpg`.
 
-**Sobras:** na Capadócia ainda se vê uma linha fraca no pé da encosta, junto da margem; as plantas continuam parando na borda da peça, só o chão passa.
+**Sobras:** no Relevo e na Terra a ilhota continua onde há corredeira; levar as lajes até o canto pede mexer na corredeira (`tileBuilder.ts`). Na Capadócia ainda se vê uma linha fraca no pé da encosta, junto da margem; as plantas continuam parando na borda da peça, só o chão passa.

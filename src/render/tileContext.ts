@@ -613,9 +613,9 @@ export class TileContext {
     // Os seis últimos valores são os cantos alagados (ver `BuildOpts.widths`).
     const out: number[] = Array(12).fill(0);
     if (!own.some(Boolean)) return out;
-    const candidate = { q, r, def, rot, edges: rotateEdges(def.edges, rot) };
+    const candidate = { q, r, def, rot, edges: rotateEdges(def.edges, rot), heights: board?.get(q, r)?.heights ?? (this.h.pieceRelief ? board?.heightsOf(def, rot) : undefined) };
     const at = (aq: number, ar: number) => aq === q && ar === r ? candidate : board?.get(aq, ar);
-    const stage = (p: typeof candidate) => DIRS.reduce((n, [dq, dr], side) =>
+    const stage = (p: { q: number; r: number; edges: readonly T[] }) => DIRS.reduce((n, [dq, dr], side) =>
       n + Number(p.edges[side] === T.Water && at(p.q + dq, p.r + dr)?.edges[opposite(side)] === T.Water), 0);
     const ownStage = viva ? stage(candidate) : 0;
     for (let i = 0; i < 6; i++) {
@@ -654,15 +654,16 @@ export class TileContext {
 
   /**
    * Canto alagado (entre as bordas `s` e `s + 1` do mundo): três peças de rio em volta dele, com água nas três divisas e no mesmo nível. As
-   * três chegam à mesma conclusão. No Relevo e na Terra o rio de cada peça tem o seu nível na regra, mas com as Encostas (`flatDraw`) a água
-   * é desenhada toda na mesma cota; sem elas ela cai de uma peça para a outra ali, e o canto fica como era.
+   * três chegam à mesma conclusão. No Relevo e na Terra a altura é a da peça. Entre alturas diferentes a água desce: com as Encostas
+   * (`flatDraw`) há uma corredeira na divisa (`rapids`, a mesma conta de nível), e é na margem do canto que as lajes dela se apoiam.
    */
-  private drowned(q: number, r: number, s: number, at: (q: number, r: number) => { edges: readonly T[] } | undefined) {
-    const flat = this.flatDraw;
-    if (!RIO.continuo || (this.h.pieceRelief && !flat)) return false;
+  private drowned(q: number, r: number, s: number, at: (q: number, r: number) => { edges: readonly T[]; heights?: readonly number[] } | undefined) {
+    const relief = this.h.pieceRelief;
+    if (!RIO.continuo || (relief && !this.flatDraw)) return false;
     const wet = (p: { edges: readonly T[] } | undefined, side: number) => p?.edges[side % 6] === T.Water && p.edges[(side + 1) % 6] === T.Water;
-    const [aq, ar] = [q + DIRS[s][0], r + DIRS[s][1]], [bq, br] = [q + DIRS[(s + 1) % 6][0], r + DIRS[(s + 1) % 6][1]], level = this.levelOf(q, r);
-    return wet(at(q, r), s) && wet(at(aq, ar), s + 2) && wet(at(bq, br), s + 4) && (flat || (this.levelOf(aq, ar) === level && this.levelOf(bq, br) === level));
+    const [aq, ar] = [q + DIRS[s][0], r + DIRS[s][1]], [bq, br] = [q + DIRS[(s + 1) % 6][0], r + DIRS[(s + 1) % 6][1]];
+    const level = (lq: number, lr: number) => (relief ? Math.min(...(at(lq, lr)?.heights ?? [0])) : this.levelOf(lq, lr));
+    return wet(at(q, r), s) && wet(at(aq, ar), s + 2) && wet(at(bq, br), s + 4) && level(aq, ar) === level(q, r) && level(bq, br) === level(q, r);
   }
 
   /** Peças de rio que a jogada muda. Com a Paisagem viva, uma emenda nova também pode alargar as outras bocas da vizinha. */

@@ -57,6 +57,7 @@ const all = [
   { name: 'canto-alagado-rapido', q: 'theme=holanda&seed=95&mode=classico&viva=1', moves: [[-1, 0, 0], [0, -1, 2], [-1, -1, 4], [1, -1, 5], [0, -2, 0]], fast: true, undo: true },
   // Sem a Paisagem viva as bocas das peças assentadas não mudam, só o canto (`widthsNow`).
   { name: 'canto-alagado-sem-viva', q: 'theme=holanda&seed=95&mode=classico&viva=0', moves: [[-1, 0, 0], [0, -1, 2], [-1, -1, 4], [1, -1, 5], [0, -2, 0]], undo: true },
+  { name: 'canto-alagado-sem-viva-rapido', q: 'theme=holanda&seed=95&mode=classico&viva=0', moves: [[-1, 0, 0], [0, -1, 2], [-1, -1, 4], [1, -1, 5], [0, -2, 0]], fast: true, undo: true },
   // Sequências sorteadas: quantidade que muda, tipos e ordem que mudam, com a Viva ligada e desligada, no Clássico e no Terra.
   { name: 'sorteio-classico-viva', cost: 55, q: 'theme=holanda&seed=11&mode=classico&viva=1', fuzz: 22, rng: 11 },
   { name: 'sorteio-classico-sem-viva', cost: 75, q: 'theme=oriental&seed=12&mode=classico&viva=0', fuzz: 22, rng: 12 },
