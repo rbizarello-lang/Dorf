@@ -1,6 +1,8 @@
 import * as THREE from 'three/webgpu';
 import type { Theme } from '../themes/types';
+import { epochPieces } from './boardClarity';
 import { feiraJob, hasStreetForm, versionAt } from './kits/feiraDaRua';
+import { hasObra, isObra, obraJob } from './kits/obrasDaRua';
 import { KitMesh } from './kitMesh';
 import { type Lib, instGeometry, packKit, setInstColor } from './lib';
 import { type Pool, poolKey } from './pool';
@@ -9,17 +11,17 @@ import { retire } from './retire';
 import type { Slices } from './slices';
 
 // O que está parado na rua do passeio (`kits/feiraDaRua.ts`): bancas da feira, barris, cestos, lenha, horta, vasos, e as toras, pedras e frutas
-// da mata. Os mais próximos de quem anda saem da malha de enfeites (`PropLayer.lend`) ou do lote do mapa (`Pool.hide`) para um lote com a forma
+// da mata; e as obras de água (`kits/obrasDaRua.ts`): poços, fontes e pontes. Os mais próximos de quem anda saem da malha de enfeites (`PropLayer.lend`) ou do lote do mapa (`Pool.hide`) para um lote com a forma
 // de um palmo, no material das figuras, e voltam quando ficam para trás. As moitas do tema são das árvores por distância (`CloseTrees.bushes`):
 // daqui sai só a obra da forma delas.
 
-/** Alcance em volta de quem anda: enfeite de rua, coisa da mata, serraria. */
-const REACH = { prop: 1.7, wild: 1.3, yard: 2.2 };
+/** Alcance em volta de quem anda: enfeite de rua, coisa da mata, serraria, poço, ponte (que se vê de uma margem à outra). */
+const REACH = { prop: 1.7, wild: 1.3, yard: 2.2, well: 1.9, bridge: 2.6 };
 /** Folga de quem já está emprestado, passo que pede outra rodada, quantos cabem ao todo e em cada lote. */
 const KEEP = 0.3, STEP = 0.1, MOST = 40, LOT = 24;
 const tmpM = new THREE.Matrix4(), tmpColor = new THREE.Color();
 
-const reachOf = (key: string) => (key.startsWith('prop:') ? REACH.prop : key === 'logs' ? REACH.yard : REACH.wild);
+const reachOf = (key: string) => (key.startsWith('prop:') ? REACH.prop : key === 'logs' ? REACH.yard : key === 'bridge' ? REACH.bridge : isObra(key) ? REACH.well : REACH.wild);
 
 interface Lot { mesh: KitMesh; full: boolean[] }
 /** `m`: a matriz que o lote do mapa esconde enquanto a instância está fora. */
@@ -117,7 +119,8 @@ export class StreetThings {
     if (id === 'bush') return this.h.lib.bushJob(theme);
     if (id.startsWith('tree:')) return this.h.lib.treeJob(theme, id);
     const [key, v] = id.split('@'), { walls, roofs } = theme.houses[0];
-    return feiraJob(key, { wood: theme.trunk, stone: theme.rock, wall: walls[0], roof: roofs[0], wares: theme.details?.wares }, +v);
+    const colors = { wood: theme.trunk, stone: theme.rock, wall: walls[0], roof: roofs[0], wares: theme.details?.wares, bridge: theme.bridge, epoch: epochPieces ? theme.epoch : undefined };
+    return isObra(key) ? obraJob(key, colors) : feiraJob(key, colors, +v);
   }
   private work() {
     const made = this.h.slices.run(this.job!.run);
@@ -163,7 +166,7 @@ export class StreetThings {
     for (const [id, p] of this.h.pools) {
       const key = poolKey(id);
       bushes ||= key === 'bush';
-      if (!hasStreetForm(key)) continue;
+      if (isObra(key) ? !hasObra(key, { wood: '', stone: '', roof: '', bridge: theme.bridge, epoch: epochPieces ? theme.epoch : undefined }) : !hasStreetForm(key)) continue;
       const a = p.mesh.instanceMatrix.array;
       for (let i = 0; i < p.count; i++) {
         const of = this.name(p, i), m = this.loans.get(of)?.m;

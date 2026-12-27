@@ -12,7 +12,7 @@ import { Figure, type Paint, type Stuff } from './figura';
 export interface ObraColors { wood: string; stone: string; roof: string; bridge?: Theme['bridge']; epoch?: Theme['epoch'] }
 type C = ObraColors;
 const IRON = '#3a3532', ROPE = '#b89a62', PALE = '#d8bf92', FOAM = '#d5eef2', DARK = '#231d19';
-const TAU = Math.PI * 2, Q = Math.PI / 2;
+const TAU = Math.PI * 2, Q = Math.PI / 2, dark = new THREE.Color(), sky = new THREE.Color();
 
 // ---------------------------------------------------------------- ferramentas
 
@@ -107,12 +107,10 @@ function pipe(f: Figure, pts: V3[], r0: number, r1: number, color: string, of?: 
 }
 /** Rolo de corda no chão. */
 const coil = (f: Figure, x: number, y: number, z: number, r: number, t: number, turns: number) => { for (let i = 0; i < turns; i++) f.add(hoop(r * (1 - (i % 2) * 0.12), t, x + rnd(i) * t * 0.6, y + t + i * t * 1.5, z + rnd(i, 2) * t * 0.6, 22), shade(ROPE, 0.86 + rnd(i, 4) * 0.3), { soft: 80, of: 'palha' }); };
-/** Espelho d'água: escuro no fundo, com as manchas claras do céu e os anéis de onde cai o fio. */
+/** Espelho d'água: escuro no fundo, com o céu clareando aos poucos e os anéis de onde cai o fio. */
 function water(f: Figure, y: number, r: number, x: number, z: number, deep: string, light: string, drops: [number, number][] = [], box?: [number, number]) {
-  f.later(() => f.add(box ? new THREE.PlaneGeometry(box[0], box[1], 14, 10).rotateX(-Q).translate(x, y, z) : new THREE.CircleGeometry(r, 28).rotateX(-Q).translate(x, y, z), (a, _, c) => {
-    const k = Math.sin(a * 0.31 + c * 0.17 + 1) * Math.sin(c * 0.43 - a * 0.11);
-    return k > 0.35 ? light : deep;
-  }));
+  f.later(() => f.add(box ? new THREE.PlaneGeometry(box[0], box[1], 24, 16).rotateX(-Q).translate(x, y, z) : new THREE.RingGeometry(0, r, 36, 10).rotateX(-Q).translate(x, y, z), (a, _, c) =>
+    `#${dark.set(deep).lerp(sky.set(light), 0.3 + 0.25 * Math.sin(a * 0.11 + c * 0.07 + 1) * Math.sin(c * 0.13 - a * 0.04)).getHexString()}`));
   for (const [a, c] of drops) for (const k of [1.6, 3.2]) f.add(hoop(k, 0.14, a, y + 0.1, c, 16), FOAM);
 }
 /** Balde de aduelas com a alça e a água. */
@@ -341,7 +339,7 @@ const WELLS: Record<string, (f: Figure, c: C) => void> = {
       pipe(f, [[CX + 25, 47, 0], [CX + 26.4, 39, 0], [CX + 27, 30, 0]], 1, 1.4, FOAM);
       pot(f, CX, 76.6, 0, 1, [[6.6, 0], [10.8, 11.6], [12.4, 11.8], [12.4, 15], [11, 15.2]], '#b5603a');
       foliage(f, [CX, 96, 0], [13, 8.5, 13], 90, 6.4, 5, '#4f8a3e');
-      for (let i = 0; i < 26; i++) { const a = i * 2.4, q = 5 + rnd(i) * 9.5, h = 97 + Math.sqrt(Math.max(0, 1 - (q / 15) ** 2)) * 8; for (let k = 0; k < 4; k++) f.add(orb(1.3, CX + Math.cos(a) * q + Math.cos(k * 1.6) * 1.3, h + rnd(i, k) * 1.2, Math.sin(a) * q + Math.sin(k * 1.6) * 1.3, 0.8, 6), shade('#d8342c', 0.8 + rnd(i, k + 3) * 0.4), { soft: 80, of: 'pano' }); }
+      for (let i = 0; i < 26; i++) { const a = i * 2.4, q = 1 + Math.sqrt(rnd(i)) * 13, h = 97 + Math.sqrt(Math.max(0, 1 - (q / 15) ** 2)) * 8; for (let k = 0; k < 4; k++) f.add(orb(1.3, CX + Math.cos(a) * q + Math.cos(k * 1.6) * 1.3, h + rnd(i, k) * 1.2, Math.sin(a) * q + Math.sin(k * 1.6) * 1.3, 0.8, 6), shade('#d8342c', 0.8 + rnd(i, k + 3) * 0.4), { soft: 80, of: 'pano' }); }
     });
   },
   /** Fonte provençal: o tanque oitavado, o pilar com a urna, as quatro bicas e o musgo. */
@@ -492,7 +490,7 @@ const BRIDGES: Partial<Record<BridgeStyle, (f: Figure, main: string, det: string
   /** Levadiça de contrapeso: encontros de tijolo, o tabuado das duas folhas, os pórticos brancos, as vigas de balanço e as correntes. */
   draw(f, main, det) {
     const Y = 70, BRICK = '#a0553a', WOOD = '#8a6a46', E = L - 50;
-    for (let i = 0; i < 52; i++) { const x = -E + (2 * E * (i + 0.5)) / 52; f.box((2 * E) / 52 - (i === 25 ? 1.6 : 0.7), 5.4, 78 - rnd(i, 2) * 1.4, x, Y - 5.6 + rnd(i) * 0.5, 0, shade(WOOD, 0.82 + rnd(i, 6) * 0.36), { of: 'tora' }); }
+    for (let i = 0; i < 42; i++) { const x = (i - 20.5) * 10; f.box(i === 20 ? 8.4 : 9.3, 5.4, 78 - rnd(i, 2) * 1.4, x, Y - 5.6 + rnd(i) * 0.5, 0, shade(WOOD, 0.82 + rnd(i, 6) * 0.36), { of: 'tora' }); }
     for (const z of [-26, 0, 26]) beam(f, [-E, Y - 9.6, z], [E, Y - 9.6, z], 6, 8, shade(WOOD, 0.6));
     for (const s of [1, -1]) {
       beam(f, [-E, Y - 7, s * 39], [E, Y - 7, s * 39], 5, 10, main);
@@ -504,7 +502,7 @@ const BRIDGES: Partial<Record<BridgeStyle, (f: Figure, main: string, det: string
       const X = s * E;
       // Encontro: tijolo com as quinas de pedra clara e a rampa que desce ao chão.
       block(f, X, -30, 0, 100, Y + 24, 110, { row: 6.7, len: 17, color: BRICK, seed: 11 + s, out: 0.6, joint: 1, tone: 0.42, back: 1, grad: [0.72, 1.05, -30, Y] }, false);
-      for (const z of [1, -1]) for (const e of [1, -1]) for (let k = 0; k < 7; k++) f.box(k % 2 ? 15 : 10, 12, k % 2 ? 10 : 15, X + e * (50.6 - (k % 2 ? 7.5 : 5)), -30 + k * 13.4, z * (55.6 - (k % 2 ? 5 : 7.5)), shade('#d8cdb6', 0.9 + rnd(k, e + z) * 0.16), { of: 'pedra' });
+      for (const z of [1, -1]) for (const e of [1, -1]) for (let k = 0; k < 7; k++) f.box(k % 2 ? 15 : 10, 12, k % 2 ? 10 : 15, X + e * (51.4 - (k % 2 ? 7.5 : 5)), -30 + k * 13.4, z * (56.4 - (k % 2 ? 5 : 7.5)), shade('#d8cdb6', 0.9 + rnd(k, e + z) * 0.16), { of: 'pedra' });
       wall(f, floor(X, Y - 1.4, 0), { u: [-53, 53], v: [-58, 58], row: 19, len: 26, color: '#d8cdb6', seed: 15 + s, out: 1.6, joint: 0.8, tone: 0.2, back: 1 });
       block(f, X, Y - 6, 0, 106, 5, 116, { row: 5, len: 26, color: '#d8cdb6', seed: 17 + s, out: 0.6, tone: 0.16, back: 1 }, false);
       const slopeY = (u: number) => Y + 4 - ((u - L) / 75) * (Y + 34);
@@ -557,10 +555,10 @@ const BRIDGES: Partial<Record<BridgeStyle, (f: Figure, main: string, det: string
       // Portal: a boca em arco abatido na empena de tábuas brancas.
       const x = s * (B + 3);
       for (let i = 0; i < 18; i++) f.later(() => {
-        const w = 108 / 18, z = -54 + w * (i + 0.5), lo = Math.abs(z) > 35 ? Y : Y + 63 + 9 * Math.sqrt(1 - (z / 36) ** 2), hi = Y + H + 36 * (1 - Math.abs(z) / 57);
+        const w = 108 / 18, z = -54 + w * (i + 0.5), lo = Math.abs(z) > 35 ? Y : Y + 63 + 9 * Math.sqrt(1 - (z / 36) ** 2), hi = Y + H - 2 + 36 * (1 - Math.abs(z) / 57);
         f.box(5, hi - lo, w - 0.5, x, lo, z, shade(WHITE, 0.88 + rnd(i, s + 9) * 0.16), { of: 'poste' });
       });
-      for (const q of [1, -1]) { beam(f, [x + s * 3, Y, q * 36], [x + s * 3, Y + 64, q * 36], 4, 5, shade(WHITE, 1.02)); beam(f, [x + s * 3.4, Y + H - 4, q * 60], [x + s * 3.4, Y + H + 41, 0], 6, 6, shade(WHITE, 1.03), 'tora'); }
+      for (const q of [1, -1]) { beam(f, [x + s * 3, Y, q * 36], [x + s * 3, Y + 64, q * 36], 4, 5, shade(WHITE, 1.02)); beam(f, [x + s * 3.4, Y + H - 6.4, q * 60], [x + s * 3.4, Y + H + 36.5, 0], 6, 6, shade(WHITE, 1.03), 'tora'); }
       f.later(() => f.add(sweep(Array.from({ length: 11 }, (_, i): V3 => { const z = -36 + i * 7.2; return [x + s * 3, Y + 63 + 9 * Math.sqrt(Math.max(0, 1 - (z / 36) ** 2)), z]; }), () => [2.4, 2.4], 6, 6), shade(WHITE, 1.02), { soft: 40, of: 'tora' }));
     }
     slope(f, [-B - 16, Y + H - 2, 66], [-B - 16, Y + H + 45, 0], [1, 0, 0], 2 * B + 32, det, 3, 9.4, 13);
