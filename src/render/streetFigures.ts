@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { packPose } from './materials';
 import { KitMesh } from './kitMesh';
 import type { AnimPool } from './life';
-import { type Lib, instGeometry, packKit } from './lib';
+import { type Lib, instGeometry, packed } from './lib';
 import { retire } from './retire';
 import type { Slices } from './slices';
 import { STREET_CUT } from './streetDetail';
@@ -122,10 +122,10 @@ export class StreetFigures {
     }
     this.dirty = !!missing;
     // Uma forma leva mais que um quadro: em fatias, uma por vez.
-    if (missing) this.job ??= { id: missing.id, run: missing.make(missing.v) };
+    if (missing) this.job ??= { id: missing.id, run: packed(missing.make(missing.v)) };
     const made = this.job && this.h.slices.run(this.job.run);
     if (!made) return;
-    this.forms.set(this.job!.id, packKit(made));
+    this.forms.set(this.job!.id, made);
     this.job = null;
     for (const [id, g] of this.forms) {
       if (this.forms.size <= KEEP) break;

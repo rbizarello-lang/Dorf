@@ -36,7 +36,7 @@ export interface Pose {
 
 /** Uma pessoa com o pé (ou o assento) em (ox, oy, oz), ampliada por `s`. */
 export function person(f: Figure, folk: Folk, { hands, skirt, apron, legs, walk, sit, lean = 0 }: Pose = {}, ox = 0, oy = 0, oz = 0, s = 1, shirt?: string) {
-  if (f.street) return personNear(f, folk, { hands, skirt, apron, legs, walk, sit, lean }, ox, oy, oz, s, shirt);
+  if (f.street) return void f.whole(() => personNear(f, folk, { hands, skirt, apron, legs, walk, sit, lean }, ox, oy, oz, s, shirt));
   const X = (x: number, y: number) => ox + (x + lean * Math.max(0, (y - 16) / 18)) * s, Y = (y: number) => oy + y * s, Z = (z: number) => oz + z * s;
   const base = sit ? -13 : 0; // sentado, o quadril fica no assento
   const y = (v: number) => Y(v + base);
@@ -88,7 +88,7 @@ export function person(f: Figure, folk: Folk, { hands, skirt, apron, legs, walk,
 
 /** Cabeça com chapéu, centro em (x, y, z). */
 function headOf(f: Figure, folk: Folk, x: number, y: number, z: number, s: number, woman: boolean) {
-  if (f.street) return headNear(f, folk, x, y - 0.6 * s, z, s, woman);
+  if (f.street) return void f.whole(() => headNear(f, folk, x, y - 0.6 * s, z, s, woman));
   const { skin, hat, hatColor } = folk;
   const n = f.pick(5, 7, 10);
   f.ball(x, y, z, 5.7 * s, 6.2 * s, 5.4 * s, skin, { soft: 80, grad: [0.9, 1.05, y - 6, y + 3] });

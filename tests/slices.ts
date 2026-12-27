@@ -16,21 +16,27 @@ function* work(n: number, ms: number): Generator<void, number> {
 }
 const s = new Slices();
 assert.equal(finish(work(7, 1)), 7);
+/** `n` quadros de `ms`. */
+const frames = (n: number, ms: number) => { while (n--) (clock += ms), s.frame(); };
 s.frame();
-clock += 200;
-s.frame();
-// O quadro lento dá mais tempo, com teto; o normal, só o piso.
+frames(8, 200);
+// A máquina lenta ganha mais tempo, com teto; a normal, só o piso.
 let at = clock;
 const long = work(1000, 1);
 assert.equal(s.run(long), undefined);
 assert(clock - at >= 40 && clock - at <= 101, `num quadro de 200 ms a obra levou ${clock - at} ms`);
-clock = at + 200;
-s.frame();
-clock += 16;
-s.frame();
+frames(8, 16);
 at = clock;
 assert.equal(s.run(long), undefined);
 assert(clock - at >= 4 && clock - at <= 7, `num quadro de 16 ms a obra levou ${clock - at} ms`);
+// Um soluço no meio dos quadros normais não dá mais tempo ao quadro seguinte: na RTX 3060 um engasgo puxava outro.
+frames(3, 16);
+frames(1, 300);
+at = clock;
+assert.equal(s.run(long), undefined);
+assert(clock - at >= 4 && clock - at <= 7, `depois de um soluço de 300 ms a obra levou ${clock - at} ms`);
+frames(8, 16);
+s.run(long);
 // A segunda obra do mesmo quadro não ganha outro tanto.
 const late = work(3, 1);
 at = clock;

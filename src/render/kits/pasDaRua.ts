@@ -2,9 +2,9 @@ import * as THREE from 'three/webgpu';
 
 /**
  * As pás do moinho de perto, no passeio: a verga que afina, a grade de ripas, o pano esticado na frente dela e a tábua que corta o vento. A
- * silhueta e o eixo são os de `sailsGeometry` (o mapa); as cores saem dele, a primeira a da madeira e a mais clara a do pano.
+ * silhueta e o eixo são os de `sailsGeometry` (o mapa); as cores saem dele, a primeira a da madeira e a mais clara a do pano. Em fatias: uma pá por vez.
  */
-export function pasDaRua(map: THREE.BufferGeometry): THREE.BufferGeometry {
+export function* pasDaRua(map: THREE.BufferGeometry): Generator<void, THREE.BufferGeometry> {
   const at = map.attributes.color, C = (i: number) => new THREE.Color().fromBufferAttribute(at, i), wood = C(0);
   let sail = wood;
   for (let i = 0; i < at.count; i++) if (at.getX(i) > sail.r) sail = C(i);
@@ -24,6 +24,7 @@ export function pasDaRua(map: THREE.BufferGeometry): THREE.BufferGeometry {
   put(new THREE.CylinderGeometry(0.0112, 0.0112, 0.004, 12).rotateX(Math.PI / 2).translate(0, 0, 0.0075), 0, paint(wood, 0.55));
   const FOOT = 0.05, TIP = 0.16, X0 = 0.005, X1 = 0.039, ROWS = 11;
   for (let n = 0; n < 4; n++) {
+    yield;
     const a = (n * Math.PI) / 2, arm = bar(-0.004, 0.004, 0.004, 0.162, -0.0035, 0.003), v = arm.attributes.position;
     for (let i = 0; i < v.count; i++) if (v.getY(i) > 0.1) v.setX(i, v.getX(i) * 0.55), v.setZ(i, v.getZ(i) * 0.6);
     put(arm, a, (_x, y) => tint.copy(wood).multiplyScalar(0.8 + y * 2));
@@ -48,6 +49,7 @@ export function pasDaRua(map: THREE.BufferGeometry): THREE.BufferGeometry {
     // A corda da beira.
     for (const [x0, x1, y0, y1] of [[X0, X1, FOOT, FOOT + 0.0011], [X0, X1, TIP - 0.0011, TIP], [X0, X0 + 0.0011, FOOT, TIP], [X1 - 0.0011, X1, FOOT, TIP]]) put(bar(x0, x1, y0, y1, 0.0008, 0.0026), a, paint(sail, 0.6));
   }
+  yield;
   const g = new THREE.BufferGeometry(), count = pos.length / 3;
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));

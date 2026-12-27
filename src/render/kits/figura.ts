@@ -4,7 +4,7 @@ import type { FlagStyle } from '../../themes/types';
 import { clothParts } from './bandeiras';
 import { finish } from '../slices';
 import type { Malha } from './pele';
-import { loft, secX, secY, softenJob, sweep, type V3 } from './escultura';
+import { loft, normalsJob, RUN, secX, secY, softenJob, sweep, type V3 } from './escultura';
 
 // Oficina das figuras: gente, bichos, barcos e veículos (o que anda pelo mapa). Cada figura é desenhada em MILÉSIMOS da unidade do
 // jogo (o aldeão tem 50, a vaca 60 de comprimento), olhando para +x, com o pé em y = 0, e sai em três níveis de detalhe da MESMA
@@ -68,6 +68,15 @@ interface Opts {
   of?: Stuff;
 }
 
+/** Desenha as partes anotadas, uma por fatia. */
+function* drawn(parts: (() => Obra)[]): Generator<void> {
+  for (const draw of parts) {
+    yield;
+    const more = draw();
+    if (more) yield* more;
+  }
+}
+
 export class Figure {
   private pos: number[] = [];
   private col: number[] = [];
@@ -107,6 +116,17 @@ export class Figure {
       if (more) finish(more);
     }
     return this;
+  }
+
+  /** Uma parte com muita conta antes do desenho (a pessoa, a cabeça): na rua `fn` só roda na vez dela, e o que ela pedir entra ali, pedaço por pedaço. */
+  whole(fn: () => void) {
+    const variant = Figure.variant, self = this;
+    return this.later(function* () {
+      Figure.variant = variant;
+      const parts: (() => Obra)[] = (self.todo = []);
+      try { fn(); } finally { self.todo = null; }
+      yield* drawn(parts);
+    });
   }
 
   get near() { return this.d >= 2; }
@@ -232,7 +252,8 @@ export class Figure {
           this.col.push(tmp.r * f, tmp.g * f, tmp.b * f);
           this.tin.push(tint);
           this.glo.push(o.glow ?? stuff);
-          this.joi.push(...this.joint(p[k], p[k + 1]));
+          const j = this.joint(p[k], p[k + 1]);
+          this.joi.push(j[0], j[1], j[2], j[3]);
         }
       }
       if (o.soft) this.softs.push([from, this.tin.length - from, o.soft]);
@@ -264,7 +285,8 @@ export class Figure {
           self.pos.push(v.x, v.y, v.z);
           self.col.push(r * f, g * f, b * f);
           self.tin.push(t);
-          self.joi.push(...joint(v.x, v.y, v.g));
+          const j = joint(v.x, v.y, v.g);
+          self.joi.push(j[0], j[1], j[2], j[3]);
           // A matéria é uma por triângulo: interpolada, daria a de outra coisa na divisa.
           self.glo.push(stuff);
         }
@@ -423,24 +445,24 @@ export class Figure {
   *steps(scale = 1): Generator<void, THREE.BufferGeometry> {
     const { todo } = this;
     this.todo = null;
-    for (const draw of todo ?? []) {
-      const more = draw();
-      if (more) yield* more;
-      yield;
-    }
+    yield* drawn(todo ?? []);
+    yield;
     const g = new THREE.BufferGeometry(), k = scale / 1000;
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-    g.computeVertexNormals();
+    const pos = new Float32Array(this.pos), nor = yield* normalsJob(pos);
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    yield;
     for (const [from, n, deg] of this.softs) {
       yield* softenJob(g, from, n, deg);
       yield;
     }
     // Lavagem do modelista: o que olha para baixo escurece um pouco e fica no vão; assenta a figura sem pedir sombra de contato.
-    const nor = g.attributes.normal.array;
     for (let i = 0; i < this.tin.length; i++) {
+      if (i % RUN === RUN - 1) yield;
       const f = 1 - 0.3 * Math.max(0, -nor[i * 3 + 1]);
       for (let c = 0; c < 3; c++) this.col[i * 3 + c] *= f;
     }
+    yield;
     const joint = new Float32Array(this.joi);
     let knee = false;
     for (let i = 0; i < joint.length; i += 4) {
@@ -449,8 +471,16 @@ export class Figure {
       const w = joint[i + 3];
       if (Math.abs(w) >= SHANK) knee = true, joint[i + 3] = Math.sign(w) * (SHANK + (Math.abs(w) - SHANK) * k * 10);
     }
-    g.scale(k, k, k);
+    const part = (a: Float32Array, i: number) => new THREE.BufferAttribute(a.subarray(i, i + RUN * 3), 3);
+    const size = new THREE.Matrix4().makeScale(k, k, k), turn = new THREE.Matrix3().getNormalMatrix(size);
+    for (let i = 0; i < pos.length; i += RUN * 3) {
+      yield;
+      part(pos, i).applyMatrix4(size);
+      part(nor, i).applyNormalMatrix(turn);
+    }
+    yield;
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    yield;
     g.setAttribute('tint', new THREE.Float32BufferAttribute(this.tin, 1));
     g.setAttribute('glow', new THREE.Float32BufferAttribute(this.glo, 1));
     g.setAttribute('joint', new THREE.BufferAttribute(joint, 4));
@@ -476,6 +506,7 @@ export function withLods(make: (d: Detail) => Figure, scale = 1): THREE.BufferGe
     Figure.variant = variant;
     const form = yield* make(3).steps(scale);
     form.userData.lods = [{ start: 0, count: form.attributes.position.count }];
+    yield;
     form.computeBoundingSphere();
     return form;
   };

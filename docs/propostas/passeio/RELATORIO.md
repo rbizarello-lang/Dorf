@@ -132,6 +132,17 @@ Escolha do Roger em 26/12/2026 (22:27Z), confirmada em 27/12: o que ainda andava
 - **Prancha:** `pranchas/obras.jpg` (antes e depois do mesmo ponto).
 - **Falta:** a RTX 3060.
 
+## Os últimos engasgos da descida
+
+O Gemini mediu a descida na RTX 3060 em 4K em 27/12/2026: um quadro acima de 50 ms na Alta em WebGPU (117 ms), três em WebGL2 (o pior, 100 ms) e um no Ultra (133 ms). A caminhada já estava limpa. As três causas que ele apontou se confirmaram no código:
+
+- **Um soluço puxava outro:** o orçamento da obra era 30% do quadro anterior, até 100 ms, e um quadro lento dava tempo de sobra ao seguinte. Agora ele sai do quadro mais curto dos últimos oito: a máquina lenta continua ganhando mais tempo, o soluço sozinho não.
+- **Fatias grandes demais:** a obra só parava entre partes. Agora param também a pele (por gomo), as normais, o fechamento, a cópia para a placa (`packKit`), a pessoa e a cabeça de quem vai no barco (`Figure.whole`), e as igrejas e o Centro (`acabamentoJob`).
+- **As pás do moinho** eram montadas inteiras no primeiro quadro; viraram uma obra da fila.
+- **A conta ficou menor:** o alisamento, a pele e o cabelo fazem o mesmo com menos trabalho.
+- **Medida em Node** (o melhor de três, Holanda, Capadócia e Inverno): a pior fatia caiu de 29 ms (o barco viking) para menos de 8, e a de gente, de 7 para menos de 5. As 984 formas dos nove temas saem iguais, número por número, às de antes: nenhuma imagem muda.
+- **Falta:** a descida de novo na RTX 3060.
+
 ## Conferência (26/12/2026)
 
 - **Mapa:** sete vistas contra a `main`. Quatro saem idênticas pixel por pixel; holanda, noite e vila-perto mudam só no enquadramento automático, que desvia da barra (um botão a mais, 46 px), e com `?passeio=0` saem idênticas também.

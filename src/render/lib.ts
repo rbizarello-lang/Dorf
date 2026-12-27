@@ -72,6 +72,7 @@ import { dogGeometry, henGeometry, propGeometry, scarecrowGeometry } from './kit
 import { streetLightGeometry } from './kits/luzes';
 import { measureCoreMark, type CoreMark } from './villageMark';
 import { isMarco, marcoGeometry } from './kits/marcos';
+import { finish } from './slices';
 import { gatesOf, type FlagStyle, type AnimalKind, type BoatKind, type BodyStyle, type BridgeStyle, type CenterCrown, type CropStyle, type EpochChoice, type EpochPiece, type GateStyle, type HatStyle, type HouseKind, type Landmark, type PropKit, type RoofStyle, type Theme, type TreeGeo, type VehicleKind } from '../themes/types';
 
 // Biblioteca de "kits": geometrias low-poly com cor por vértice, montadas por tema.
@@ -3725,7 +3726,9 @@ const packedOf = new WeakMap<THREE.BufferGeometry, { stride: number; data: Float
  * (`Buffer used in submit while destroyed`, issue #115). Os `BufferAttribute` soltos do `base` seguem compartilhados: o three só apaga a
  * entrada deles e recria no próximo quadro.
  */
-function interleaved(base: THREE.BufferGeometry) {
+/** Vértices por fatia da cópia intercalada (`packKit`). */
+const PACK = 9000;
+function* weave(base: THREE.BufferGeometry): Generator<void, Record<string, THREE.BufferAttribute | THREE.InterleavedBufferAttribute>> {
   let packed = packedOf.get(base);
   if (packed === undefined) {
     const plain = Object.entries(base.attributes).filter(([, a]) => (a as THREE.BufferAttribute).isBufferAttribute && a.array instanceof Float32Array && !(a as THREE.BufferAttribute).normalized);
@@ -3737,7 +3740,12 @@ function interleaved(base: THREE.BufferGeometry) {
       const layout: [string, number, number][] = [];
       let off = 0;
       for (const [k, a] of plain) {
-        for (let i = 0; i < count; i++) for (let c = 0; c < a.itemSize; c++) data[i * stride + off + c] = a.array[i * a.itemSize + c];
+        const from = a.array, size = a.itemSize;
+        for (let i = 0, at = off, o = 0; i < count; i++, at += stride) {
+          for (let c = 0; c < size; c++) data[at + c] = from[o++];
+          if (i % PACK === PACK - 1) yield;
+        }
+        yield;
         layout.push([k, a.itemSize, off]);
         off += a.itemSize;
       }
@@ -3753,10 +3761,18 @@ function interleaved(base: THREE.BufferGeometry) {
   return out;
 }
 
-/** Deixa no kit só o array intercalado: os soltos dobrariam a memória das formas grandes que ninguém mais lê (as da rua). */
-export function packKit(g: THREE.BufferGeometry) {
-  for (const [k, a] of Object.entries(interleaved(g))) g.setAttribute(k, a);
+const interleaved = (base: THREE.BufferGeometry) => finish(weave(base));
+
+/** Deixa no kit só o array intercalado: os soltos dobrariam a memória das formas grandes que ninguém mais lê (as da rua). Em fatias, como a obra delas. */
+export function* packKit(g: THREE.BufferGeometry): Generator<void, THREE.BufferGeometry> {
+  for (const [k, a] of Object.entries(yield* weave(g))) g.setAttribute(k, a);
   return g;
+}
+/** A obra de uma forma da rua e, no fim, a cópia intercalada dela; `true` é a obra que não devolve forma. */
+export function* packed<T extends THREE.BufferGeometry | true>(job: Generator<void, T>): Generator<void, T> {
+  const made = yield* job;
+  if (made !== true) yield* packKit(made);
+  return made;
 }
 
 /**
@@ -3766,7 +3782,7 @@ export function packKit(g: THREE.BufferGeometry) {
 function weldKit(g: THREE.BufferGeometry) {
   interleaved(g);
   const packed = packedOf.get(g);
-  if (!packed || g.index) return packKit(g);
+  if (!packed || g.index) return finish(packKit(g));
   const { stride, data } = packed, n = data.length / stride, bits = new Int32Array(data.buffer, data.byteOffset, data.length);
   // A comparação é pelos bits, e o −0 das normais tem de casar com o 0.
   for (let i = 0; i < data.length; i++) data[i] += 0;
@@ -3797,7 +3813,7 @@ function weldKit(g: THREE.BufferGeometry) {
   for (let u = 0; u < unique; u++) slim.set(data.subarray(first[u] * stride, (first[u] + 1) * stride), u * stride);
   packed.data = slim;
   g.setIndex(new THREE.BufferAttribute(unique > 65535 ? index : Uint16Array.from(index), 1));
-  return packKit(g);
+  return finish(packKit(g));
 }
 
 /**

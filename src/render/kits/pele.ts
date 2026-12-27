@@ -8,6 +8,9 @@ interface Gomo { a: number[]; b: number[] }
 /** A pele pronta: triângulos soltos e o gomo mais perto de cada vértice. */
 export interface Malha { geo: THREE.BufferGeometry; group: Uint8Array }
 
+/** Células da grade por fatia. */
+const PIECE = 9000;
+
 export class Pele {
   /** Cada corpo é uma fila de gomos: entre eles vale o mais perto, e só o corpo inteiro se funde nos outros (fundidos um a um, faziam anéis). */
   private bodies: { gomos: Gomo[]; group: number; melt: number }[] = [];
@@ -33,25 +36,33 @@ export class Pele {
     const n = lo.map((v, k) => Math.ceil((hi[k] - v) / cell) + 1), [nx, ny, nz] = n, N = nx * ny * nz;
     const field = new Float32Array(N).fill(1e3), near = new Float32Array(N).fill(1e3), who = new Uint8Array(N), own = new Float32Array(N).fill(1e3);
     for (const { gomos, group, melt } of this.bodies) {
-     yield;
      const seen: number[] = [];
      for (const { a, b } of gomos) {
+      yield;
       const r = Math.max(a[3], a[4], b[3], b[4]) + melt + cell * 1.8;
       const from = [0, 1, 2].map((k) => Math.max(0, Math.floor((Math.min(a[k], b[k]) - r - lo[k]) / cell)));
       const to = [0, 1, 2].map((k) => Math.min(n[k] - 1, Math.ceil((Math.max(a[k], b[k]) + r - lo[k]) / cell)));
       const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], L = Math.hypot(dx, dy, dz) || 1e-3, ux = dx / L, uy = dy / L, uz = dz / L;
-      for (let k = from[2]; k <= to[2]; k++) for (let j = from[1]; j <= to[1]; j++) for (let i = from[0]; i <= to[0]; i++) {
-        const px = lo[0] + i * cell - a[0], py = lo[1] + j * cell - a[1], pz = lo[2] + k * cell - a[2];
-        const along = px * ux + py * uy + pz * uz, t = Math.min(1, Math.max(0, along / L)), over = along - t * L;
-        const w = a[3] + (b[3] - a[3]) * t, h = a[4] + (b[4] - a[4]) * t;
-        const ox = px - along * ux, oy = py - along * uy, oz = pz - along * uz, up = ox * ox + oy * oy, m = Math.min(w, h);
-        const q = Math.sqrt((oz * oz) / (w * w) + up / (h * h) + (over * over) / (m * m));
-        // Perto da superfície a conta vale como distância; a raiz corrige o achatado.
-        const d = (q - 1) * (q > 1e-4 ? Math.sqrt(oz * oz + up + over * over) / q : m), at = i + nx * (j + ny * k);
-        if (own[at] > 900) seen.push(at);
-        if (d < own[at]) own[at] = d;
+      const x0 = lo[0], ax = a[0], w0 = a[3], w1 = b[3] - a[3], h0 = a[4], h1 = b[4] - a[4], i0 = from[0], i1 = to[0];
+      for (let k = from[2], cells = 0; k <= to[2]; k++) {
+        const pz = lo[2] + k * cell - a[2], zu = pz * uz;
+        for (let j = from[1]; j <= to[1]; j++) {
+          const py = lo[1] + j * cell - a[1], yu = py * uy, row = nx * (j + ny * k);
+          for (let i = i0; i <= i1; i++) {
+            const px = x0 + i * cell - ax, along = px * ux + yu + zu, s = along / L, t = s > 1 ? 1 : s > 0 ? s : 0, over = along - t * L;
+            const w = w0 + w1 * t, h = h0 + h1 * t, m = w < h ? w : h;
+            const ox = px - along * ux, oy = py - along * uy, oz = pz - along * uz, up = ox * ox + oy * oy, zz = oz * oz, oo = over * over;
+            const q = Math.sqrt(zz / (w * w) + up / (h * h) + oo / (m * m));
+            // Perto da superfície a conta vale como distância; a raiz corrige o achatado.
+            const d = (q - 1) * (q > 1e-4 ? Math.sqrt(zz + up + oo) / q : m), at = i + row, was = own[at];
+            if (was > 900) seen.push(at);
+            if (d < was) own[at] = d;
+          }
+        }
+        if ((cells += (to[1] - from[1] + 1) * (i1 - i0 + 1)) > PIECE) (cells = 0), yield;
       }
      }
+     yield;
      for (const at of seen) {
         const d = own[at], was = field[at];
         own[at] = 1e3;
@@ -60,16 +71,18 @@ export class Pele {
         field[at] = Math.min(d, was) - mix * mix * melt * 0.25;
      }
     }
-    if (rough) for (let k = 0, at = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++, at++) if (Math.abs(field[at]) < cell * 3) field[at] -= rough(lo[0] + i * cell, lo[1] + j * cell, lo[2] + k * cell, who[at]);
+    yield;
+    if (rough) for (let k = 0, at = 0; k < nz; k++, yield) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++, at++) if (Math.abs(field[at]) < cell * 3) field[at] -= rough(lo[0] + i * cell, lo[1] + j * cell, lo[2] + k * cell, who[at]);
 
     // Um vértice por célula que a superfície corta, na média dos cortes das arestas dela; um quadrado por aresta cortada.
     const slot = new Int32Array(N).fill(-1), V: number[] = [], G: number[] = [];
-    const step = [1, nx, nx * ny];
+    const step = [1, nx, nx * ny], sheet = nx * ny, neg = new Uint8Array(N);
+    for (let at = 0; at < N; at++) neg[at] = field[at] < 0 ? 1 : 0;
     for (let k = 0; k + 1 < nz; k++, yield) for (let j = 0; j + 1 < ny; j++) for (let i = 0; i + 1 < nx; i++) {
       const o = i + nx * (j + ny * k);
-      let cuts = 0, x = 0, y = 0, z = 0, inside = 0;
-      for (let c = 0; c < 8; c++) if (field[o + (c & 1) + ((c >> 1) & 1) * nx + (c >> 2) * step[2]] < 0) inside++;
+      const inside = neg[o] + neg[o + 1] + neg[o + nx] + neg[o + nx + 1] + neg[o + sheet] + neg[o + sheet + 1] + neg[o + sheet + nx] + neg[o + sheet + nx + 1];
       if (!inside || inside === 8) continue;
+      let cuts = 0, x = 0, y = 0, z = 0;
       for (let c = 0; c < 8; c++) for (let e = 0; e < 3; e++) {
         if (c & (1 << e)) continue;
         const p = o + (c & 1) + ((c >> 1) & 1) * nx + (c >> 2) * step[2], f0 = field[p], f1 = field[p + step[e]];
@@ -86,12 +99,12 @@ export class Pele {
     }
     const tri: number[] = [];
     for (let k = 1; k + 1 < nz; k++, yield) for (let j = 1; j + 1 < ny; j++) for (let i = 1; i + 1 < nx; i++) {
-      const o = i + nx * (j + ny * k), f0 = field[o];
+      const o = i + nx * (j + ny * k), f0 = neg[o];
+      if (f0 === neg[o + 1] && f0 === neg[o + nx] && f0 === neg[o + sheet]) continue;
       for (let e = 0; e < 3; e++) {
-        const f1 = field[o + step[e]];
-        if (f0 < 0 === f1 < 0) continue;
+        if (f0 === neg[o + step[e]]) continue;
         const u = step[(e + 1) % 3], v = step[(e + 2) % 3], a = slot[o - u - v], b = slot[o - v], c = slot[o], d = slot[o - u];
-        if (f0 < 0) tri.push(a, b, c, a, c, d);
+        if (f0) tri.push(a, b, c, a, c, d);
         else tri.push(a, c, b, a, d, c);
       }
     }
