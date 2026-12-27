@@ -883,9 +883,11 @@ const crownSway = (p: N3, vol: N, t: N, inst: N, now: boolean) => {
   const hk = vol.x, rr = vol.y;
   const ph = p.x.mul(0.55).add(p.z.mul(0.45)).add(inst.mul(6.2832));
   const gust = mix(sin(dot(p.xz, U.wind).mul(0.8).sub(t.mul(0.9))).mul(0.4).add(0.6), smoothstep(0.3, 0.7, gustAt(p, now)).mul(0.8).add(0.2), U.oneWind);
+  // Planta de jardim (`FIRME`, kits/jardins/folhagem.ts): baixa e podada, anda um oitavo do que anda uma copa.
+  const firm = select(rr.greaterThan(1.5), float(0.12), float(1));
   const slow = vec3(sin(t.mul(1.6).add(ph)).mul(0.9), float(0), cos(t.mul(1.3).add(ph.mul(1.2))).mul(0.7)).mul(hk.pow(1.4).mul(0.03));
   const tips = vec3(sin(t.mul(5.1).add(ph.mul(2.3)).add(p.y.mul(40))), sin(t.mul(4.3).add(ph.mul(1.7))).mul(0.4), cos(t.mul(4.7).add(ph.mul(1.9)).add(p.y.mul(33)))).mul(hk.pow(2).mul(rr).mul(0.011));
-  return slow.add(tips).mul(gust.mul(0.6).add(0.55)).mul(U.gust);
+  return slow.add(tips).mul(gust.mul(0.6).add(0.55)).mul(U.gust).mul(firm);
 };
 
 /**

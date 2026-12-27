@@ -2,7 +2,7 @@ import { flagField } from './kits/bandeiras';
 import { CHIM } from './chimneys';
 import { dairyHerd, epochPieces, figures, gardenStudy, lakeStudy } from './boardClarity';
 import { EPOCH_ALT, EPOCH_KEY, NO_WHEEL } from './kits/epoca';
-import { JARDIM_KEY, jardimEscala, jardimRaio, JARDINS, jardinsLigados } from './kits/jardins';
+import { JARDIM_KEY, VERDE_KEY, jardimEscala, jardimRaio, JARDINS, jardinsLigados } from './kits/jardins';
 import { RAIL_GAUGE } from './kits/veiculos';
 import { spaceHerd, penHerd } from './kits/dairyCow';
 import * as THREE from 'three/webgpu';
@@ -3333,15 +3333,18 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   /** O moinho d'água da interação já pôs a roda desta peça: a construção interna não ergue outra. */
   let millWheel = false;
   let millAt: readonly [number, number, number, number] = [0, 0, 0, 0]; // casa (x, z) e roda (x, z) do moinho d'água
+  // Com o jardim no meio, a construção da interação (e quem trabalha nela) chega mais para a beira: a 0,64 ela pisava nas plantas.
+  // O moinho de vento tem o rabicho para trás: recua menos, e o do pôlder sai um pouco menor, para não passar da borda da peça.
+  const synK = (k: SynKind) => !garden ? 0.64 : k === 'mill' && (theme.mill === 'windmill' || theme.mill === 'tower') ? 0.715 : 0.755, synIn = garden ? 0.045 : 0;
   for (const s of opts.synergies ?? []) {
     const [mx, mz] = edgeMid(s.sector);
-    const x = mx * 0.64, z = mz * 0.64;
+    const x = mx * synK(s.kind), z = mz * synK(s.kind);
     // O pé de pedra do moinho de vento é largo: a reserva cresce, e o moleiro anda ao longo dele, não para o meio da peça (rio, estrada).
     const wide = s.kind === 'mill' && theme.mill === 'windmill';
     reserved.push([x, z, wide ? 0.2 : 0.15]);
     const ry = yawTo(mx, mz) + Math.PI / 2;
     // Aldeão do ofício, dentro da área reservada, entre a construção e o meio da peça (sem sorteio).
-    const out = wide ? 0.21 : 0.13, side = wide ? 0.069 : 0.06, wx = x - mx * out - mz * side, wz = z - mz * out + mx * side;
+    const out = (wide ? 0.21 : 0.13) - synIn, side = (wide ? 0.069 : 0.06) + synIn * 1.6, wx = x - mx * out - mz * side, wz = z - mz * out + mx * side;
     if (s.kind === 'mill') D('folk:sack', wx, 0, wz, wide ? yawTo(mz, -mx) : yawTo(-mx, -mz), 1, shirt(s.sector), 'carry');
     else D(s.kind === 'lumber' ? 'folk:axe' : 'folk:hoe', wx, 0, wz, yawTo(x - wx, z - wz), 1, shirt(s.sector), s.kind === 'lumber' ? 'chop' : 'tend');
     if (s.kind === 'lumber') {
@@ -3359,7 +3362,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     } else if (s.kind === 'mill') {
       const sails = theme.mill === 'windmill' || theme.mill === 'tower';
       // O moinho do pôlder passa da cumeeira da casa ao lado (26/12/2026: a 1,1 ele ficava da altura dela).
-      const sc = (theme.mill === 'windmill' ? 1.5 : sails ? 1.1 : theme.mill === 'windpump' ? 1 : theme.mill === 'engenho' ? 1.55 : 1.2) * LANDMARK_SCALE;
+      const sc = (theme.mill === 'windmill' ? (garden ? 1.27 : 1.5) : sails ? 1.1 : theme.mill === 'windpump' ? 1 : theme.mill === 'engenho' ? 1.55 : 1.2) * LANDMARK_SCALE;
       const face = Math.atan2(-mx, -mz); // +z local (porta e pás) voltado para o centro da peça
       // Moinho d'água (`Theme.millByWater`): com rio de caminho na peça (não lago), a casa fica na margem mais perto do setor e a
       // roda gira na corrente, com o eixo para a água. Sem sorteio: só as bordas e o rio decidem. Uma roda só por peça: a peça
@@ -3752,6 +3755,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       }
     }
     put(JARDIM_KEY, 0, 0, ry, gardenS, WHITE);
+    put(VERDE_KEY, 0, 0, ry, gardenS, WHITE);
     for (const [i, [key, x, z, s, color, y]] of garden.plantas.entries()) {
       const k = key.startsWith('tree:') ? s * TREE_SCALE : s;
       put(key, x, z, i * 2.4 + ry, k * gardenS, tc(color), y ?? 0);
@@ -4418,7 +4422,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const sy = s * randRange(r, 0.9, 1.15);
     const color = vary(r, tc(pick(r, kind.colors)), 0.1);
     taken.push([x, z]);
-    if (kind.geo !== 'crystal' && clearings.some(([mx, mz]) => Math.hypot(x - mx * 0.64, z - mz * 0.64) < 0.34)) {
+    if (kind.geo !== 'crystal' && clearings.some(([mx, mz]) => Math.hypot(x - mx * synK('lumber'), z - mz * synK('lumber')) < 0.34)) {
       D('stump', x, 0, z, ry, 1.2, tc(theme.trunk));
       return;
     }

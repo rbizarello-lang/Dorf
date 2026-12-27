@@ -90,13 +90,9 @@ export const provenca: Jardim = {
     // Cada pé é uma almofada baixa de onde as espigas saem abertas, em leque; os pés se encostam na fileira.
     const fileira = (path: V2[], s: number) => {
       o.correr(path, [[-0.019, 0], [-0.013, 0.006], [0.013, 0.006], [0.019, 0]], '#8c9c78');
-      curve(path.map(([x, z]) => [x, 0, z] as V3), far ? 4 : 5).forEach(([x, , z], k) => {
+      curve(path.map(([x, z]) => [x, 0, z] as V3), far ? 4 : 6).forEach(([x, , z], k) => {
         const j = o.jit(k * 3 + s), cor = ROXO[(k + s + 20) % 3];
-        o.add(P.jitter(P.ico(1, 0), 0.25, k + s).scale(0.0155, far ? 0.017 : 0.0105, 0.0155).translate(x, far ? 0.014 : 0.01, z), cor, { grad: [0.68, 1.16, 0.004, 0.027], soft: 70 });
-        if (!far) for (let i = 0; i < 5; i++) {
-          const a = i * 1.57 + j * 6, t = i ? 0.32 + o.jit(i + k) * 0.3 : 0;
-          o.add(P.cone(0.0048, 0.024 + o.jit(i * 5 + k) * 0.006, 3).rotateZ(-t).rotateY(a).translate(x + Math.cos(a) * t * 0.006, 0.012, z - Math.sin(a) * t * 0.006), i % 2 ? '#ab92d6' : cor);
-        }
+        o.almofada(x, z, 0.0175, '#8c9c78', cor, { h: 0.034 + j * 0.006, n: 11, s: k + s });
       });
     };
     for (const s of [1, -1]) {
@@ -112,8 +108,8 @@ export const provenca: Jardim = {
       o.add(lathe(perfil.map(([r, y]) => [r * k, y * k]), far || k < 1 ? 6 : 8, x, z), '#4d8260', { grad: [1.25, 0.82, 0.008, 0.034 * k], ...(far ? {} : { soft: 40 }) });
       if (!far) for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.8; o.add(P.oct(0.004 * k).translate(x + Math.cos(a) * 0.0158 * k, (i % 2 ? 0.026 : 0.023) * k, z + Math.sin(a) * 0.0158 * k), '#d6a645'); }
       if (!oliva) return o.moita(x, z, 0.015 * k, BUXO, undefined, 0.017 * k, 0.034 * k, 9);
-      o.add(tube([[x, 0.035 * k, z], [x + 0.004, 0.048 * k, z + 0.002], [x - 0.002, 0.062 * k, z]], 0.0034 * k, 0.0022 * k, 4), '#7a6650');
-      for (const [dx, dy, dz, r] of [[0, 0.07, 0, 0.018], [0.014, 0.062, 0.004, 0.012], [-0.013, 0.064, -0.003, 0.012]]) o.moita(x + dx * k, z + dz * k, r * k, '#93a487', undefined, r * k * 0.85, (dy - 0.008) * k, dx * 90);
+      o.galho([[x, 0.034 * k, z], [x + 0.004, 0.048 * k, z + 0.002], [x - 0.002, 0.064 * k, z]], 0.003 * k, 0.0018 * k, '#7a6650');
+      o.arbusto(x, 0.056 * k, z, 0.0175 * k, '#93a487', { s: 4, h: 0.85, n: 5 });
     };
     anduze(-0.175, 0.032, 1, true); anduze(0.175, 0.032, 1, true);
     anduze(-0.045, 0.375, 0.7, false); anduze(0.045, 0.375, 0.7, false);
@@ -128,11 +124,13 @@ export const provenca: Jardim = {
       for (let k = 0; k < 5; k++) o.ripa([-w - 0.012, h + 0.004, (k - 2) * 0.031], [w + 0.012, h + 0.004, (k - 2) * 0.031], 0.0036, '#6b5136');
       o.add(tube([[w, 0, -d], [w + 0.006, 0.03, -d + 0.004], [w - 0.002, 0.055, -d - 0.004], [w, h + 0.004, -d]], 0.005, 0.003, 4), '#7a604a');
       // Folhagem rala em cima (vê-se a mesa) e os cachos roxos da glicínia pendurados na beira.
+      o.trepadeira([[w + 0.002, 0.03, -d], [w + 0.002, h + 0.006, -d], [w + 0.002, h + 0.01, 0], [w - 0.004, h + 0.008, d]], 0.0125, 0.02, '#6f9048', '#b39ae0', 2, 3);
+      o.trepadeira([[w, h + 0.01, -d], [0, h + 0.012, -d + 0.008], [-w, h + 0.01, -d], [-w - 0.002, h + 0.009, 0.01]], 0.0125, 0.021, '#83a358', '#a48ad6', 5, 3);
       for (let k = 0; k < (far ? 7 : 15); k++) {
-        const borda = (k + 2) % 3, x = borda === 2 ? (o.jit(k + 9) - 0.5) * 2 * w : (borda ? 1 : -1) * (w + 0.002), z = borda === 2 ? -d + o.jit(k) * 0.02 : (o.jit(k * 2) - 0.55) * 2 * d;
-        o.add(P.jitter(P.ico(1, 0), 0.4, k + 4).scale(0.019, 0.008, 0.019).translate(x, h + 0.008 + o.jit(k + 5) * 0.004, z), k % 2 ? '#6f9048' : '#83a358');
-        const len = 0.018 + o.jit(k + 3) * 0.016;
-        o.add(P.cone(0.006, len, 4).rotateX(Math.PI).translate(x + (borda === 2 ? 0 : (borda ? 0.008 : -0.008)), h + 0.004, z + (borda === 2 ? (k % 2 ? -0.008 : 2 * d) : 0)), '#a48ad6');
+        const borda = (k + 2) % 3, x = borda === 2 ? (o.jit(k + 9) - 0.5) * 2 * w : (borda ? 1 : -1) * (w + 0.0155), z = borda === 2 ? (k % 2 ? -d - 0.015 : d + 0.008) : (o.jit(k * 2) - 0.55) * 2 * d;
+        // O cacho pende: a espiga de cabeça para baixo.
+        const len = 0.028 + o.jit(k + 3) * 0.016;
+        o.cacho([x, h + 0.004, z], len, 0.0078, k % 3 ? '#a48ad6' : '#bba4e6');
       }
       o.add(P.cyl(0.018, 0.018, 0.004, far ? 6 : 9, 0, 0.03, 0.012), '#ece6d8');
       o.add(P.cyl(0.0025, 0.004, 0.03, 4, 0, 0, 0.012), FERRO);
@@ -155,7 +153,11 @@ export const provenca: Jardim = {
     };
     seco(2.45, 3.05, 1); seco(3.7, 4.2, 30); seco(5.35, 6.15, 60); seco(0.3, 1.05, 90);
     // Tufos de alecrim, papoulas e íris na beira do muro.
-    for (const [x, z, k] of [[-0.35, 0.12, 1], [-0.31, 0.2, 2], [0.33, 0.16, 3], [0.27, 0.25, 4], [-0.36, -0.2, 5], [0.34, -0.2, 6], [-0.27, 0.15, 7], [-0.275, 0.215, 8]]) o.moita(x, z, 0.019, '#7c8c5c', undefined, 0.016, 0, k);
-    o.flores([[0.29, 0.19], [0.305, 0.205], [0.32, 0.215], [0.24, 0.28], [0.255, 0.292], [-0.25, 0.29], [-0.265, 0.275], [-0.232, 0.3], [-0.33, 0.165]], 0.022, 0.0075, ['#d8402c', '#e8c84a']);
+    for (const [x, z, k] of [[-0.35, 0.12, 1], [-0.31, 0.2, 2], [0.33, 0.16, 3], [0.27, 0.25, 4], [-0.335, -0.19, 5], [0.325, -0.18, 6], [-0.27, 0.15, 7], [-0.275, 0.215, 8]]) o.almofada(x, z, 0.019, '#7c8c5c', k % 3 ? '#8f9f6a' : '#9aa8d8', { h: 0.03, n: 10, s: k });
+    // Agaves, capim dourado e as roseiras que sobem na fachada.
+    for (const [x, z, r, s] of [[0.36, 0.06, 0.026, 1], [-0.365, 0.03, 0.024, 2], [-0.23, 0.31, 0.022, 3]] as const) o.touceira(x, z, r * 1.25, 13, '#8fa68c', { w: 0.0042, alto: 0.62, raio: 0.004, s });
+    for (const [x, z, h, s] of [[0.28, 0.265, 0.036, 1], [-0.31, 0.24, 0.034, 2], [0.375, -0.02, 0.034, 3], [-0.3, -0.03, 0.032, 4], [0.235, 0.32, 0.03, 5]] as const) o.touceira(x, z, h, 16, s % 2 ? '#c6b264' : '#b2a85a', { w: 0.0019, alto: 0.78, raio: 0.011, s });
+    for (const s of [1, -1]) o.trepadeira([[s * 0.036, 0.004, F + 0.007], [s * 0.034, 0.045, F + 0.006], [s * 0.026, 0.07, F + 0.006], [s * 0.052, 0.082, F + 0.006]], 0.0085, 0.013, '#5f8240', s > 0 ? '#f0a0b0' : '#f6e6d8', 3 + s, 4);
+    o.flores([[0.29, 0.19], [0.305, 0.205], [0.32, 0.215], [0.24, 0.28], [0.255, 0.292], [-0.25, 0.29], [-0.265, 0.275], [-0.232, 0.3], [-0.33, 0.165]], 0.026, 0.0098, ['#d8402c', '#e8c84a']);
   },
 };

@@ -151,7 +151,8 @@ const BUDGET = {
     // crescer com o número de lotes, algum voltou a ser `THREE.InstancedMesh` ou o three mudou a chave do cache.
     'montagens de material': [62, 70],
     'draw calls': [183, 198],
-    'triângulos desenhados': [406276, 418000],
+    // De 418 para 432 mil: as plantas dos jardins com folha de verdade (`verde:jardim`), +3,4% nesta cena, com as sombras; a casa ficou mais leve.
+    'triângulos desenhados': [420170, 432000],
     'instâncias': [15920, 18300],
     'triângulos de chão por peça': [1106, 1270],
     'bytes de chão por peça': [61513, 70700],
@@ -214,9 +215,10 @@ const BUDGET = {
   // serraria e a moita de folha miúda. Peças comuns (torneado, folhagem, cesto, tábua) servem a todas as formas.
   // E para 3305 e 1138: as nove casas de jardim (`kits/jardins/`) somam 88 e 33: cada tema tem a casa, o lago, os canteiros e as plantas podadas do
   // lugar dele. As ferramentas são de todos (`oficina.ts`), e o que o jogo já tinha (peixe, água, árvores do tema) não se repete ali.
+  // E para 3325 (o comprimido fica): as plantas desses jardins, folha por folha (`kits/jardins/folhagem.ts`), somam 18 e 5 com o replantio dos nove temas.
   pacote: {
-    'pacote (KB)': [3291, 3305],
-    'pacote comprimido (KB)': [1126, 1138],
+    'pacote (KB)': [3312, 3325],
+    'pacote comprimido (KB)': [1131, 1138],
   },
 };
 // Zoom da câmera de perto nos orçamentos de 300 peças (o de jogo fica entre 9 e 12; 7 já põe árvores e enfeites no anel de perto).

@@ -2480,7 +2480,7 @@ export class World {
       const fine = key.endsWith('~');
       const base = fine ? key.slice(0, -1) : key;
       // Árvore de miniatura: o lote fica na forma de longe e quem está perto da câmera é emprestado (`CloseTrees.syncTrees`).
-      const mini = !fine && ((base.startsWith('tree:') && !!this.lib.closeGeo(base)) || base === 'bush');
+      const mini = !fine && ((/^(tree|verde):/.test(base) && !!this.lib.closeGeo(base)) || base === 'bush');
       const geo = this.lib.lodGeo(base, fine ? 1 : mini || this.trees.farTrees ? 2 : 1)!;
       if (!geo) return null;
       p = new Pool(geo, fine ? this.lib.fineMaterial(base) : this.lib.material(base), this.staticRoot, this.lib.castsShadow(base), 128, lot !== null);

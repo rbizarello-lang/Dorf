@@ -4,7 +4,7 @@
 // e o marco da vila (`villageCore.ts`) escolhe outra peça sem depender da ordem das jogadas.
 import { T } from './tiles';
 
-/** Parte das peças que comportam um jardim que de fato o têm: umas 4 em 60 peças, para a casa seguir especial. */
+/** Parte das peças que comportam um jardim que de fato o têm: umas 3 em 60 peças, para a casa seguir especial. */
 const SHARE = 0.3;
 /** Bordas de vila mínimas: com uma só, a casa do jardim ficaria sem rua que chegasse a ela. */
 const MIN_VILLAGE = 2;

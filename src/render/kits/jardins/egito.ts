@@ -138,13 +138,8 @@ export const egito: Jardim = {
       if (Math.hypot(x, z) > 0.33) continue;
       o.box(0.046, 0.0045, 0.046, x, 0, z, '#6a4a2c');
       if (!far) for (const [w, d, dx, dz] of [[0.05, 0.005, 0, 0.024], [0.05, 0.005, 0, -0.024], [0.005, 0.043, 0.024, 0], [0.005, 0.043, -0.024, 0]]) o.box(w, 0.008, d, x + dx, 0, z + dz, TERRA);
-      o.grade(x, z, 0.038, 0.038, 2, 2).forEach(([px, pz], k) => {
-        if (q === 0) o.add(P.ico(1, 0).scale(0.0085, 0.0065, 0.0085).rotateY(k).translate(px, 0.008, pz), k % 2 ? '#86b848' : '#9cc85a');
-        else {
-          o.add(P.cone(0.0038, 0.014, 3, px, 0.004, pz), FOLHA);
-          o.add(P.oct(0.0065).translate(px, 0.019, pz), q === 1 ? '#d8432e' : '#4a6ad0');
-        }
-      });
+      o.grade(x, z, 0.038, 0.038, 2, 2).forEach(([px, pz], k) => { if (q === 0) o.roseta(px, pz, 0.0105, k % 2 ? '#86b848' : '#9cc85a', { y: 0.004, s: k, fecha: 0.9, cor2: '#b8d878' }); });
+      if (q) o.flores(o.grade(x, z, 0.04, 0.04, 3, 3), 0.019, 0.0088, [q === 1 ? '#e0402a' : '#4a6ad0'], FOLHA, 0.004, 'aberta', q === 1 ? '#2a1c18' : '#c8d4f8');
     }
 
     // Parreira sobre colunetas de madeira pintada, com os cachos pendurados.
@@ -154,7 +149,8 @@ export const egito: Jardim = {
     }
     for (const x of [-0.288, -0.228]) o.box(0.0055, 0.0055, 0.148, x, 0.076, -0.012, MADEIRA);
     for (let k = 0; k < 6; k++) o.box(0.082, 0.004, 0.0045, -0.258, 0.081, -0.078 + k * 0.026, MADEIRA);
-    for (let k = 0; k < 8; k++) o.moita(-0.258 + ((k % 3) - 1) * 0.026, -0.062 + Math.floor(k / 3) * 0.048 + (k % 2) * 0.008, 0.0198, k % 2 ? FOLHA : '#76a446', undefined, 0.012, 0.079, k + 1);
+    for (const [k, x] of [-0.284, -0.258, -0.232].entries()) o.trepadeira([[x, 0.088, -0.074], [x + 0.004, 0.09, -0.012], [x, 0.088, 0.05]], 0.0155, 0.02, k % 2 ? '#76a446' : FOLHA, null, k + 2);
+    for (const z of [-0.075, 0.051]) o.trepadeira([[-0.29, 0.004, z], [-0.293, 0.045, z + 0.002], [-0.284, 0.08, z]], 0.0085, 0.017, FOLHA, null, 7);
     if (!far) for (let k = 0; k < 6; k++) {
       const x = -0.29 + (k % 4) * 0.022, z = -0.066 + k * 0.0125;
       o.add(lathe([[0, 0.058], [0.0036, 0.066], [0.0056, 0.073], [0, 0.076]], 5, x, z), k % 3 ? '#5a2f6e' : '#7a3a78');
@@ -189,12 +185,17 @@ export const egito: Jardim = {
     o.passos([[0.004, 0.205], [-0.005, 0.245], [0.003, 0.287], [-0.002, 0.33]], 0.021, '#e2d3ac');
 
     // Touceiras de papiro (o caule nu e o penacho aberto) nos cantos do tanque e fileiras de flores ao longo das margens.
-    for (const [x, z] of [[-0.214, 0.084], [0.214, 0.084], [-0.112, 0.132], [0.112, 0.132]]) for (let k = 0; k < (far ? 2 : 3); k++) {
-      const a = k * 2.4 + x * 9, h = 0.055 - k * 0.008, px = x + Math.cos(a) * 0.014, pz = z + Math.sin(a) * 0.012;
-      o.add(tube([[x, 0, z], [px, h, pz]], 0.0022, 0.0014, 3), '#5e8a3a');
-      o.add(lathe([[0.002, h - 0.002], [0.012, h + 0.009], [0, h + 0.006]], far ? 4 : 6, px, pz), k % 2 ? '#8fb44c' : '#b4c862');
+    for (const [x, z] of [[-0.214, 0.084], [0.214, 0.084], [-0.112, 0.132], [0.112, 0.132]]) for (let k = 0; k < (far ? 2 : 5); k++) {
+      const a = k * 2.4 + x * 9, h = 0.06 - k * 0.006, px = x + Math.cos(a) * 0.014, pz = z + Math.sin(a) * 0.012;
+      o.galho([[x, 0, z], [px, h, pz]], 0.0013, 0.0009, '#5e8a3a');
+      // O penacho: raios finos que abrem em bola e pendem nas pontas.
+      o.touceira(px, pz, 0.0175, 15, k % 2 ? '#8fb44c' : '#b4c862', { y: h - 0.002, w: 0.0011, alto: 0.62, raio: 0.001, s: k + 1, dobras: 2 });
     }
-    for (const s of [1, -1]) o.flores(Array.from({ length: 7 }, (_, k) => [s * (0.228 + (k % 2) * 0.012), -0.052 + k * 0.026] as V2), 0.018, 0.0085, ['#d8432e', '#f4f0e2', '#4a6ad0']);
+    for (const s of [1, -1]) o.flores(Array.from({ length: 7 }, (_, k) => [s * (0.228 + (k % 2) * 0.012), -0.052 + k * 0.026] as V2), 0.022, 0.0098, ['#d8432e', '#f4f0e2', '#4a6ad0']);
+    // Mandrágoras, malvas e capim ao pé dos muros; a hena em moita florida.
+    for (const [x, z, r, s] of [[-0.325, 0.02, 0.022, 1], [0.35, 0.06, 0.022, 2], [-0.34, -0.12, 0.02, 3], [0.345, -0.16, 0.021, 4]] as const) { o.roseta(x, z, r, '#4f8a42', { s, n: 10, fecha: 0.5, cor2: '#6aa04c' }); for (let k = 0; k < 3; k++) o.fruta([x + Math.cos(k * 2.1 + s) * 0.006, 0.011, z + Math.sin(k * 2.1 + s) * 0.006], 0.0036, '#f2b03a'); }
+    for (const s of [1, -1]) o.arbusto(s * 0.345, 0, -0.045, 0.026, '#6f9a48', { corFlor: s > 0 ? '#f6ecd0' : '#e88a9a', s: 4 + s, flores: 20, tam: 0.2 });
+    o.beirada([[-0.1, 0.35], [0.1, 0.35], [-0.29, 0.25], [0.29, 0.25], [-0.36, 0.08], [0.365, 0.12], [-0.2, 0.17], [0.2, 0.17]], 0.02, '#8fa84a', ['#f4f0e2', '#d8432e']);
     for (const [x, z] of [[0.058, 0.196], [-0.058, 0.196]]) o.add(lathe([[0.007, 0], [0.012, 0.012], [0.011, 0.022], [0.005, 0.027], [0.007, 0.031], [0, 0.03]], far ? 6 : 10, x, z), '#b8683c', far ? {} : { soft: 60 });
   },
 };
