@@ -212,15 +212,16 @@ export function makeFoamMaterial() {
   const lace = smoothstep(0.34, 0.6, n);
   const side = float(1).sub(smoothstep(0.72, 1, across));
   const fall = clamp(hit.mul(0.55).add(hit.mul(lace).mul(0.45)).add(wake.mul(lace)), 0, 1).mul(side).mul(0.92);
-  // Corredeira (semente de 2 em diante): línguas compridas entre as pedras. O começo e o fim de cada uma ondulam ao longo da borda, então
+  // Corredeira (semente de 2 em diante; a da comporta do arrozal chega a 1,65): línguas compridas entre as pedras. O começo e o fim de cada uma ondulam ao longo da borda, então
   // não sobra linha reta atravessando o rio; `b` negativo é rio acima.
   const wob = texture(noiseTex, vec2(s.mul(0.9).add(d.w.mul(7)), 0.31)).g.sub(0.5);
   const run = b.add(wob.mul(0.22));
   const streak = texture(noiseTex, vec2(s.mul(1.5).add(d.w.mul(5)), b.mul(0.7).sub(t.mul(0.12)))).b;
   const fleck = texture(noiseTex, vec2(s.mul(3.3).add(d.w.mul(11)), b.mul(2.1).sub(t.mul(0.2)))).b;
   const tongue = smoothstep(0.4, 0.66, streak.mul(0.6).add(fleck.mul(0.4)));
-  const rapid = smoothstep(-0.07, 0.02, run).mul(float(1).sub(smoothstep(0.04, 0.34, run))).mul(tongue).mul(float(1).sub(smoothstep(0.8, 1, across)));
-  m.opacityNode = mix(fall, rapid.mul(0.85), step(1.5, d.w));
+  // A malha começa em b = -0,1 (`RAPID_UP`): a espuma apaga antes dela, sem beira reta.
+  const rapid = smoothstep(-0.1, -0.05, b).mul(smoothstep(-0.07, 0.02, run)).mul(float(1).sub(smoothstep(0.04, 0.34, run))).mul(tongue).mul(float(1).sub(smoothstep(0.8, 1, across)));
+  m.opacityNode = mix(fall, rapid.mul(0.85), step(1.9, d.w));
   m.colorNode = (FALL.foam as N).mul(FX.ambient);
   return m;
 }

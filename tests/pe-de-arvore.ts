@@ -76,6 +76,20 @@ for (const theme of THEMES)
     foam++;
   }
 
+// A marca da corredeira é só dela: a semente da comporta do arrozal soma 0,13 por borda e chega a 1,65, abaixo do corte do material (1,9).
+let sluices = 0;
+for (const theme of THEMES.filter((t) => t.sluice))
+  for (const seed of [1, 500, 990, 996])
+    for (let i = 0; i < 6; i++)
+      for (const drop of [-1, 1]) {
+        const dat = buildTile(Array<T>(6).fill(T.Field), seed, theme, { detail: 1, houses: [], sluice: Array.from({ length: 6 }, (_, k) => (k === i ? drop : 0)) }).foam.dat;
+        for (let k = 3; k < dat.length; k += 4) {
+          sluices++;
+          ok(dat[k] < 1.9, `${theme.id} (${seed}): espuma da comporta com a marca de corredeira (${dat[k].toFixed(3)})`);
+        }
+      }
+ok(sluices > 100, `poucas espumas de comporta: ${sluices}`);
+
 if (fails) {
   console.error(`pé de árvore e corredeira: ${fails} falha(s)`);
   process.exit(1);

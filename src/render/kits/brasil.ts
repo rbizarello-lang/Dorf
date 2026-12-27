@@ -14,8 +14,6 @@ export interface KitPart {
   glow?: number;
   grad?: [number, number, number, number];
   bands?: { ys: number[]; f: number[] };
-  /** Normais suaves (ver `Part.round` em `lib.ts`). */
-  round?: boolean;
 }
 
 export interface KitTools {
