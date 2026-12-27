@@ -242,7 +242,7 @@ export class TileContext {
     if (this.h.vivaOn) out = this.widthsAt(p.q, p.r, p.def, p.rot, board);
     else {
       const own = waterShape(p.def.edges, p.def.seed).widths;
-      out = [0, 0, 0, 0, 0, 0];
+      out = [0, 0, 0, 0, 0, 0, ...this.corners(p, board)];
       for (let i = 0; i < 6; i++) {
         const s = (i + p.rot) % 6;
         out[s] = own[i];
@@ -401,7 +401,7 @@ export class TileContext {
     if (!board || !townTrade || !this.h.theme?.towboat || !this.h.hillsOn) return null;
     if (this.towCache?.board !== board || this.towCache.n !== board.list.length) {
       const chains = towpaths(board.list, (p) => !p.def.special, (a, b) => this.levelOf(a.q, a.r, board) === this.levelOf(b.q, b.r, board),
-        (p, corner) => this.h.vivaOn && this.drowned(p.q, p.r, corner, (q, r) => board.get(q, r)));
+        (p, corner) => this.drowned(p.q, p.r, corner, (q, r) => board.get(q, r)));
       this.towCache = { board, n: board.list.length, chains, at: new Map(chains.flatMap((chain) => chain.reaches.map((r, i) => [r.p.key, { chain, i }] as const))) };
     }
     return this.towCache;
@@ -610,12 +610,12 @@ export class TileContext {
    */
   widthsAt(q: number, r: number, def: TileDef, rot: number, board = this.h.board, viva = this.h.vivaOn) {
     const own = waterShape(def.edges, def.seed).widths;
-    // Com a Paisagem viva, seis valores a mais: os cantos alagados (ver `BuildOpts.widths`).
-    const out: number[] = Array(viva ? 12 : 6).fill(0);
+    // Os seis últimos valores são os cantos alagados (ver `BuildOpts.widths`).
+    const out: number[] = Array(12).fill(0);
     if (!own.some(Boolean)) return out;
-    const candidate = { q, r, def, rot, edges: rotateEdges(def.edges, rot) };
+    const candidate = { q, r, def, rot, edges: rotateEdges(def.edges, rot), heights: board?.get(q, r)?.heights ?? (this.h.pieceRelief ? board?.heightsOf(def, rot) : undefined) };
     const at = (aq: number, ar: number) => aq === q && ar === r ? candidate : board?.get(aq, ar);
-    const stage = (p: typeof candidate) => DIRS.reduce((n, [dq, dr], side) =>
+    const stage = (p: { q: number; r: number; edges: readonly T[] }) => DIRS.reduce((n, [dq, dr], side) =>
       n + Number(p.edges[side] === T.Water && at(p.q + dq, p.r + dr)?.edges[opposite(side)] === T.Water), 0);
     const ownStage = viva ? stage(candidate) : 0;
     for (let i = 0; i < 6; i++) {
@@ -635,25 +635,41 @@ export class TileContext {
         if (nw?.[other]) out[s] = nw[other];
       }
     }
-    if (viva) for (let s = 0; s < 6; s++) out[6 + s] = Number(this.drowned(q, r, s, at));
+    for (let s = 0; s < 6; s++) out[6 + s] = Number(this.drowned(q, r, s, at));
     return out;
+  }
+
+  private corners(p: { q: number; r: number }, board: Board | null) {
+    return DIRS.map((_, s) => Number(this.drowned(p.q, p.r, s, (q, r) => board?.get(q, r))));
+  }
+
+  /**
+   * As larguras que uma peça assentada tem de ter agora. Sem a Paisagem viva as bocas ficam como na hora em que ela pousou (a vizinha
+   * nova é que se ajusta), mas o canto entre três rios só fecha com a terceira peça: ele é sempre o do tabuleiro de agora.
+   */
+  widthsNow(p: Placed): number[] {
+    const old = this.h.vivaOn ? undefined : this.h.widths.get(p.key);
+    return old ? [...old.slice(0, 6), ...this.corners(p, this.h.board)] : this.widthsAt(p.q, p.r, p.def, p.rot);
   }
 
   /**
    * Canto alagado (entre as bordas `s` e `s + 1` do mundo): três peças de rio em volta dele, com água nas três divisas e no mesmo nível. As
-   * três chegam à mesma conclusão. No Relevo e na Terra cada peça tem a sua altura e a água pode cair ali: o canto fica como era.
+   * três chegam à mesma conclusão. No Relevo e na Terra a altura é a da peça. Entre alturas diferentes a água desce: com as Encostas
+   * (`flatDraw`) há uma corredeira na divisa (`rapids`, a mesma conta de nível), e é na margem do canto que as lajes dela se apoiam.
    */
-  private drowned(q: number, r: number, s: number, at: (q: number, r: number) => { edges: readonly T[] } | undefined) {
-    if (!RIO.continuo || this.h.pieceRelief) return false;
+  private drowned(q: number, r: number, s: number, at: (q: number, r: number) => { edges: readonly T[]; heights?: readonly number[] } | undefined) {
+    const relief = this.h.pieceRelief;
+    if (!RIO.continuo || (relief && !this.flatDraw)) return false;
     const wet = (p: { edges: readonly T[] } | undefined, side: number) => p?.edges[side % 6] === T.Water && p.edges[(side + 1) % 6] === T.Water;
-    const [aq, ar] = [q + DIRS[s][0], r + DIRS[s][1]], [bq, br] = [q + DIRS[(s + 1) % 6][0], r + DIRS[(s + 1) % 6][1]], level = this.levelOf(q, r);
-    return wet(at(q, r), s) && wet(at(aq, ar), s + 2) && wet(at(bq, br), s + 4) && this.levelOf(aq, ar) === level && this.levelOf(bq, br) === level;
+    const [aq, ar] = [q + DIRS[s][0], r + DIRS[s][1]], [bq, br] = [q + DIRS[(s + 1) % 6][0], r + DIRS[(s + 1) % 6][1]];
+    const level = (lq: number, lr: number) => (relief ? Math.min(...(at(lq, lr)?.heights ?? [0])) : this.levelOf(lq, lr));
+    return wet(at(q, r), s) && wet(at(aq, ar), s + 2) && wet(at(bq, br), s + 4) && level(aq, ar) === level(q, r) && level(bq, br) === level(q, r);
   }
 
-  /** Uma emenda nova também pode alargar as outras bocas da vizinha. */
+  /** Peças de rio que a jogada muda. Com a Paisagem viva, uma emenda nova também pode alargar as outras bocas da vizinha. */
   channelNeighbors(p: Placed, board: Board) {
     const out = new Set<Placed>();
-    if (!this.h.vivaOn || !p.edges.includes(T.Water)) return out;
+    if (!p.edges.includes(T.Water)) return out;
     const collect = (from: Placed) => {
       for (const [side, [dq, dr]] of DIRS.entries()) {
         if (from.edges[side] !== T.Water) continue;
@@ -662,7 +678,7 @@ export class TileContext {
       }
     };
     collect(p);
-    for (const nb of [...out]) collect(nb);
+    if (this.h.vivaOn) for (const nb of [...out]) collect(nb);
     out.delete(p);
     return out;
   }
