@@ -22,7 +22,7 @@ const ok = (c: boolean, msg: string) => { if (!c) { fails++; console.error('FALH
 /** Triângulos no máximo: de perto (dois ou três por ilha) e de longe. */
 const TETO = 7000, TETO_LONGE = 3000;
 /** As plantas do jardim, nos três níveis das copas: de perto (só os lotes emprestados), na vista de jogo e de longe. */
-const TETO_VERDE = [18000, 6500, 2900];
+const TETO_VERDE = [18000, 6700, 3200];
 
 // A regra.
 const V = T.Village, G = T.Grass, F = T.Forest;
@@ -131,8 +131,11 @@ for (const theme of THEMES) {
     const b = buildTile([V, V, V, V, G, G], seed, theme, { houses: lib.houseMeta, coreMark: lib.coreMark ?? undefined, synergies: [{ sector, kind }] });
     for (const d of b.decos) if (!d.garden && /^(mill|wheel|logs|apiary|fence|folk:(sack|axe|hoe))/.test(d.key)) {
       const v = lib.geo(d.key)!.attributes.position, c = Math.cos(d.ry), n = Math.sin(d.ry);
-      let perto = 9;
+      let perto = 9, fora = 0;
       for (let i = 0; i < v.count; i++) if (v.getY(i) * d.sy < 0.12) perto = Math.min(perto, Math.hypot(d.x + v.getX(i) * d.sx * c + v.getZ(i) * d.sz * n, d.z - v.getX(i) * d.sx * n + v.getZ(i) * d.sz * c));
+      // Nem passa da borda da peça, onde a vizinha tem as casas dela (o apótema é 0,866).
+      for (let i = 0; i < v.count; i++) for (let k = 0; k < 6; k++) fora = Math.max(fora, (d.x + v.getX(i) * d.sx * c + v.getZ(i) * d.sz * n) * Math.cos((k * Math.PI) / 3) + (d.z - v.getX(i) * d.sx * n + v.getZ(i) * d.sz * c) * Math.sin((k * Math.PI) / 3));
+      ok(fora < 0.87, `${id}, semente ${seed}: ${d.key} de ${kind} passa da borda (${(fora - 0.866).toFixed(3)})`);
       ok(perto > jardimRaio(j) - 0.012, `${id}, semente ${seed}: ${d.key} de ${kind} pisa no jardim (${(jardimRaio(j) - perto).toFixed(3)})`);
     }
   }

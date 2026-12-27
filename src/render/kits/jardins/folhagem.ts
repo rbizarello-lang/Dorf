@@ -291,9 +291,10 @@ export function folhagem(P: Prims, lod: Lod) {
   /** Flores de haste num canteiro: folhas em fita no pé, a haste e a cabeça do tipo pedido. */
   const flores = (pts: readonly V2[], h: number, r: number, cores: readonly Col[], folha: Col = '#4f7a3c', y = 0, tipo: Tipo = 'aberta', miolo: Col | null = '#f2c83a') => pts.forEach(([x, z], k) => {
     const H = h * (0.82 + rnd(k + 3, 5) * 0.36), px = x + (rnd(k, 5) - 0.5) * r, pz = z + (rnd(k + 60, 5) - 0.5) * r, cor = new THREE.Color(cores[k % cores.length]).multiplyScalar(0.93 + rnd(k + 30, 5) * 0.14), a = k * 2.4;
-    if (!lod || k % 2 === 0) touceira(px, pz, H * (tipo === 'iris' ? 0.95 : 0.66), tipo === 'iris' ? 5 : lod ? 3 : 2, folha, { dobras: lod ? 1 : 2, y, w: tipo === 'tulipa' ? r * 0.42 : r * 0.3, alto: tipo === 'iris' ? 0.95 : 0.8, raio: r * 0.35, s: k + 1 });
+    const pe = !lod || k % 2 === 0;
+    if (pe) touceira(px, pz, H * (tipo === 'iris' ? 0.95 : 0.66), tipo === 'iris' ? 5 : lod ? 3 : 2, folha, { dobras: lod ? 1 : 2, y, w: tipo === 'tulipa' ? r * 0.42 : r * 0.3, alto: tipo === 'iris' ? 0.95 : 0.8, raio: r * 0.35, s: k + 1 });
     const topo: V3 = [px + Math.cos(a) * r * 0.3, y + H, pz + Math.sin(a) * r * 0.3], g = lod === 2 ? 1.5 : lod === 1 ? 1.2 : 1;
-    if (!lod || (lod === 1 && tipo !== 'tulipa')) { const v: number[] = [], n: number[] = [], s: number[] = []; haste([px, y, pz], topo, r * 0.11, v, n, s); add(solta(v, n, s), folha); }
+    if (!lod || !pe || (lod === 1 && tipo !== 'tulipa')) { const v: number[] = [], n: number[] = [], s: number[] = []; haste([px, y, pz], topo, r * 0.11, v, n, s); add(solta(v, n, s), folha); }
     if (tipo === 'tulipa') taca(topo, r * 0.62 * g, r * 1.35 * g, cor);
     else if (tipo === 'espiga') espiga([topo[0], topo[1] - H * 0.38, topo[2]], H * 0.5, r * 0.52 * g, cor);
     else if (tipo === 'bola') bola(topo[0], topo[1], topo[2], r * 0.8, cor, k + 1);
@@ -325,7 +326,7 @@ export function folhagem(P: Prims, lod: Lod) {
     for (let i = 0; i < m; i++) {
       const e: V3 = [at[0], at[1] - h * 0.1, at[2]], a = p(i, r, h * 0.42), b = p(i + 1, r, h * 0.42), t = p(i + 0.5, r * 0.62, h), i2 = p(i + 0.5, r * 0.25, h * 0.4);
       tri(e, a, b, 0.8, 1.04, 1.04); tri(b, a, t, 1.04, 1.04, 1.24);
-      if (!lod) tri(a, b, i2, 1, 1, 0.72), tri(a, i2, t, 1, 0.72, 1.2);
+      if (!lod) tri(b, a, i2, 1, 1, 0.72), tri(a, i2, t, 1, 0.72, 1.2);
     }
     // De longe, uma tampa funda no lugar do avesso das pétalas.
     if (lod) tri(p(0, r * 0.9, h * 0.5), p(2, r * 0.9, h * 0.5), p(1, r * 0.9, h * 0.5), 0.9, 0.9, 0.9);

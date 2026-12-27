@@ -71,7 +71,9 @@ Pedido do Roger: "Refinar arbustos e vegetação em geral nas casas com jardins"
 - **Quase sem balanço.** `vol.y` = 5/3 marca a planta de jardim: o vento move 12% do que move uma árvore (`crownSway`).
 - **Replantio dos nove temas**, com forração, fetos, capins e flores do lugar entre as plantas que já havia.
 - **Construções da interação.** Moinho, engenho, toras, apiário, cercado e quem trabalha neles pisavam na beira do jardim (até 10 cm no
-  engenho do Brasil). Na peça com jardim ficam a 0,755 do caminho até a borda, e não a 0,64 (`tests/jardins.ts` cobra isso).
+  engenho do Brasil). Na peça com jardim ficam a 0,755 do caminho até a borda, e não a 0,64; os
+  moinhos de vento, que têm o rabicho para trás, a 0,715, e o da Holanda sai em 1,27 (e não 1,5) para não passar da borda
+  (`tests/jardins.ts` cobra os dois lados).
 
 | Medida (WebGL2 por software, Holanda) | Com o #381 | Com o refino |
 |---|---|---|
@@ -81,7 +83,7 @@ Pedido do Roger: "Refinar arbustos e vegetação em geral nas casas com jardins"
 | 300 peças, Alta, draw calls | 191 | 193 |
 | Pacote | 3.291 KB | 3.312 KB |
 
-Plantas de um jardim: de 9 a 18 mil triângulos de perto (só os lotes mais próximos da câmera), de 3 a 6 mil na vista de jogo e até 2,9 mil
+Plantas de um jardim: de 9 a 18 mil triângulos de perto (só os lotes mais próximos da câmera), de 3 a 6,5 mil na vista de jogo e até 3,2 mil
 de longe. A casa caiu de cerca de 7.300 para 3.900 a 6.200. As medidas de 300 peças são de antes do último corte de folhas.
 
 ## O que não foi conferido

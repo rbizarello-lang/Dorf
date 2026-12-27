@@ -3334,10 +3334,11 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   let millWheel = false;
   let millAt: readonly [number, number, number, number] = [0, 0, 0, 0]; // casa (x, z) e roda (x, z) do moinho d'água
   // Com o jardim no meio, a construção da interação (e quem trabalha nela) chega mais para a beira: a 0,64 ela pisava nas plantas.
-  const synK = garden ? 0.755 : 0.64, synIn = garden ? 0.045 : 0;
+  // O moinho de vento tem o rabicho para trás: recua menos, e o do pôlder sai um pouco menor, para não passar da borda da peça.
+  const synK = (k: SynKind) => !garden ? 0.64 : k === 'mill' && (theme.mill === 'windmill' || theme.mill === 'tower') ? 0.715 : 0.755, synIn = garden ? 0.045 : 0;
   for (const s of opts.synergies ?? []) {
     const [mx, mz] = edgeMid(s.sector);
-    const x = mx * synK, z = mz * synK;
+    const x = mx * synK(s.kind), z = mz * synK(s.kind);
     // O pé de pedra do moinho de vento é largo: a reserva cresce, e o moleiro anda ao longo dele, não para o meio da peça (rio, estrada).
     const wide = s.kind === 'mill' && theme.mill === 'windmill';
     reserved.push([x, z, wide ? 0.2 : 0.15]);
@@ -3361,7 +3362,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     } else if (s.kind === 'mill') {
       const sails = theme.mill === 'windmill' || theme.mill === 'tower';
       // O moinho do pôlder passa da cumeeira da casa ao lado (26/12/2026: a 1,1 ele ficava da altura dela).
-      const sc = (theme.mill === 'windmill' ? 1.5 : sails ? 1.1 : theme.mill === 'windpump' ? 1 : theme.mill === 'engenho' ? 1.55 : 1.2) * LANDMARK_SCALE;
+      const sc = (theme.mill === 'windmill' ? (garden ? 1.27 : 1.5) : sails ? 1.1 : theme.mill === 'windpump' ? 1 : theme.mill === 'engenho' ? 1.55 : 1.2) * LANDMARK_SCALE;
       const face = Math.atan2(-mx, -mz); // +z local (porta e pás) voltado para o centro da peça
       // Moinho d'água (`Theme.millByWater`): com rio de caminho na peça (não lago), a casa fica na margem mais perto do setor e a
       // roda gira na corrente, com o eixo para a água. Sem sorteio: só as bordas e o rio decidem. Uma roda só por peça: a peça
@@ -4421,7 +4422,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const sy = s * randRange(r, 0.9, 1.15);
     const color = vary(r, tc(pick(r, kind.colors)), 0.1);
     taken.push([x, z]);
-    if (kind.geo !== 'crystal' && clearings.some(([mx, mz]) => Math.hypot(x - mx * synK, z - mz * synK) < 0.34)) {
+    if (kind.geo !== 'crystal' && clearings.some(([mx, mz]) => Math.hypot(x - mx * synK('lumber'), z - mz * synK('lumber')) < 0.34)) {
       D('stump', x, 0, z, ry, 1.2, tc(theme.trunk));
       return;
     }
