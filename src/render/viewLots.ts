@@ -5,7 +5,7 @@ import type { Pool } from './pool';
 import { retire } from './retire';
 import { widen } from './updateRange';
 
-// Plantas rasteiras (lavoura, capim, flores) com a câmera de perto: só as que estão na tela vão à placa.
+// Plantas rasteiras (lavoura, capim, flores): só as que estão na tela vão à placa.
 //
 // O lote de um tipo de planta cobre o mapa inteiro e não tem como ser recortado: com 300 peças na Holanda, a câmera na vila mandava
 // 1,35 milhão de triângulos de tulipa, flor e capim, um terço da cena, quase todos fora do quadro. Aqui cada lote grande ganha uma

@@ -148,7 +148,7 @@ const STREET_FX = { scale: 0.26, box: new THREE.Vector2(3, 1.8) } as const;
 const TREE_CLOSE = 9.5;
 /** Até esta distância da câmera as casas do quadro usam a forma do passeio (`StreetHouses.view`). */
 const HOUSES_NEAR = 12;
-/** Até esta distância da câmera as plantas rasteiras fora da tela não são desenhadas (`viewLots.ts`); além dela o mapa cabe quase todo. */
+/** Até esta distância da câmera as plantas rasteiras fora da tela não são desenhadas (`viewLots.ts`); além dela o recorte poupa pouco. */
 const PLANTS_NEAR = 30;
 /** Mapa de sombra por nível. No Ultra e no Cinema, cada uma das cascatas tem esse tamanho. */
 // Conta os draw calls dos passes de sombra (um por cascata redesenhada): é o que mostra, em
