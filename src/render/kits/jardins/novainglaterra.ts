@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { curve, lathe, loft, secY, tube, type V3 } from '../escultura';
-import { margem, type Jardim, type Oficina, type V2 } from './oficina';
+import { margem, type Jardim, type V2 } from './oficina';
 
 // Nova Inglaterra no outono (séculos XVIII e XIX): a casa georgiana de tábuas brancas (clapboard), cinco vãos de guilhotina com
 // venezianas verdes, porta de sobreporta em leque sob um pequeno frontão, o alpendre lateral de esteios quadrados, o telhado de
@@ -11,11 +11,6 @@ const BRANCO = '#f4f1e8', SOMBRA = '#d3cec0', VERDE = '#2f4a3a', RIPA = '#8b847a
 const LAGO = margem([[0.04, -0.062], [0.14, -0.048], [0.2, 0.012], [0.19, 0.085], [0.125, 0.145], [0.035, 0.158], [-0.04, 0.17], [-0.13, 0.142], [-0.185, 0.075], [-0.165, 0.002], [-0.095, -0.046], [-0.03, -0.048]], 34);
 /** Caminho de tijolo: do portão, na frente à esquerda, pela margem até a porta. */
 const TRILHA: V2[] = [[-0.268, 0.3], [-0.25, 0.245], [-0.235, 0.15], [-0.228, 0.04], [-0.2, -0.06], [-0.11, -0.105], [0, -0.122], [0, -0.16]];
-
-/** Bolo irregular de folha ou de flor, de poucas faces. */
-function tufo(o: Oficina, x: number, y: number, z: number, r: number, cor: string, s: number, h = 0.8) {
-  o.add(o.P.jitter(o.P.ico(1, 0), 0.24, Math.round(s * 7) + 2).scale(r, r * h, r).rotateY(s * 1.7).translate(x, y, z), cor, { grad: [0.66, 1.18, y - r * h, y + r * h] });
-}
 
 export const novainglaterra: Jardim = {
   chao: [
@@ -155,20 +150,18 @@ export const novainglaterra: Jardim = {
       const arco = (z: number) => Array.from({ length: far ? 5 : 9 }, (_, k, a = (k / (far ? 4 : 8)) * Math.PI) => [-Math.cos(a) * 0.044, 0.078 + Math.sin(a) * 0.038, z] as V3);
       for (const z of [-0.012, 0.012]) o.add(tube(arco(z), 0.0028, 0.0028, far ? 3 : 4), BRANCO);
       for (const [k, [x, y]] of arco(0).entries()) {
-        if (k % 2 && !far) { o.box(0.004, 0.003, 0.028, x, y, 0, BRANCO); continue; }
-        tufo(o, x, y + 0.004, (k % 4 ? 0.006 : -0.006), 0.0135, k % 4 ? '#4f7a38' : '#d9567a', k + 1);
-        if (!far) o.add(P.oct(0.0062).translate(x * 1.12, y + 0.014, k % 4 ? -0.006 : 0.01), k % 4 ? '#e86a8c' : '#c8385e');
+        if (k % 2 && !far) o.box(0.004, 0.003, 0.028, x, y, 0, BRANCO);
       }
-      for (const [x, y] of [[-0.046, 0.022], [0.046, 0.045]]) tufo(o, x, y, 0.004, 0.012, '#4f7a38', y * 100);
+      o.trepadeira([[-0.047, 0.004, 0.003], [-0.045, 0.05, 0.003], ...arco(0).map(([x, y, z]) => [x * 1.04, y + 0.005, z] as V3), [0.045, 0.045, 0.003], [0.047, 0.012, 0.003]], 0.0115, 0.0145, '#4f7a38', '#e86a8c', 3, 5);
       o.em(0.04, 0, 1.3, () => o.cerca([[0, 0], [-0.055, 0]], 0.032, 0.018, BRANCO, { t: 0.0032, ponta: true }));
     });
 
     // Hortênsias azuis e brancas: a moita verde coberta de cachos redondos.
     const hortensia = (x: number, z: number, r: number, cor: string, s: number) => {
-      tufo(o, x, r * 0.55, z, r, FOLHA, s);
-      for (let k = 0; k < (far ? 2 : 4); k++) {
-        const a = k * 2.1 + s, u = k ? 0.66 : 0;
-        tufo(o, x + Math.cos(a) * r * u, r * (k ? 1.02 : 1.38), z + Math.sin(a) * r * u, r * 0.46, k % 3 === 2 ? '#a9b6ee' : cor, s + k);
+      o.arbusto(x, 0, z, r * 0.92, FOLHA, { s, h: 0.8, n: 4 });
+      for (let k = 0; k < (far ? 4 : 9); k++) {
+        const a = k * 2.39996 + s, c = 0.98 - (k / (far ? 4 : 9)) * 0.72, u = Math.sqrt(1 - c * c);
+        o.bola(x + Math.cos(a) * r * u * 1.02, r * (0.52 + c * 0.98), z + Math.sin(a) * r * u * 1.02, r * 0.34, k % 4 === 2 ? '#a9b6ee' : cor, s + k);
       }
     };
     hortensia(-0.138, -0.163, 0.027, '#6f83d8', 1);
@@ -181,13 +174,12 @@ export const novainglaterra: Jardim = {
 
     // Malvas-rosa: hastes altas, de flores que diminuem para o alto, encostadas na casa.
     for (const [x, z, h, c] of [[-0.19, -0.19, 0.084, '#c8385e'], [-0.206, -0.214, 0.105, '#e88aa6'], [-0.188, -0.243, 0.09, '#8e2a4e'], [-0.202, -0.27, 0.075, '#f4d6dc'], [0.178, -0.16, 0.07, '#e88aa6'], [0.2, -0.178, 0.086, '#c8385e']] as const) {
-      o.ripa([x, 0, z], [x, h, z], 0.0026, '#5d8a3e');
-      for (let k = 0; k < (far ? 2 : 4); k++) {
-        const y = h * (far ? 0.55 + k * 0.33 : 0.42 + k * 0.17), r = (far ? 0.0095 : 0.0092) - k * 0.0009;
-        o.add(P.oct(r).scale(1, 0.8, 1).rotateY(k * 1.3).translate(x + Math.cos(k * 2.4) * 0.004, y, z + 0.004), c);
+      o.galho([[x, 0, z], [x + 0.001, h, z]], 0.0015, 0.001, '#5d8a3e');
+      for (let k = 0; k < (far ? 3 : 7); k++) {
+        const t = k / (far ? 3 : 7), a = k * 2.2 + x * 40;
+        o.flor([x + Math.cos(a) * 0.0045, h * (0.36 + t * 0.6), z + Math.sin(a) * 0.0035 + 0.003], 0.0086 * (1 - t * 0.5), c, '#f4e6b0', [Math.cos(a) * 0.8, 0.35, Math.sin(a) * 0.5 + 0.7], 0.3, 5);
       }
-      o.add(P.oct(0.0038).translate(x, h + 0.003, z), '#6f9a46');
-      if (!far) tufo(o, x, 0.012, z, 0.014, FOLHA, x * 70);
+      o.roseta(x, z, 0.016, '#5a8a40', { s: x * 70, n: 8, fecha: 0.5 });
     }
 
     // Abóboras da colheita: gomos fundos e o cabinho, com o fardo de palha ao lado.
@@ -201,8 +193,14 @@ export const novainglaterra: Jardim = {
 
     // Canteiros de ásteres roxos junto da cerca.
     const asteres = [[0.09, 0.305], [0.115, 0.318], [0.14, 0.3], [0.165, 0.296], [0.122, 0.288], [-0.07, 0.318], [-0.098, 0.33], [-0.045, 0.335], [-0.075, 0.345], [-0.125, 0.315], [0.35, 0.05], [0.34, 0.022]] as V2[];
-    for (const [x, z] of asteres.filter((_, k) => !far && k % 2 === 0)) tufo(o, x, 0.011, z, 0.02, x > 0.3 ? '#8c6ab8' : '#7b5aa6', x * 50, 0.7);
-    o.flores(asteres.flatMap(([x, z]) => [[x - 0.008, z], [x + 0.008, z + 0.006]] as V2[]), 0.028, 0.0075, ['#9a74c4', '#d8b21f', '#b79ad8']);
+    for (const [k, [x, z]] of asteres.entries()) {
+      o.arbusto(x, 0, z, 0.0165, '#5f7f42', { corFlor: ['#7b5aa6', '#9a74c4', '#d8b21f', '#b79ad8'][k % 4], miolo: '#f2c230', s: k + 1, n: 3, h: 0.75, flores: 14, tam: 0.29 });
+    }
+    // Fetos e capim-das-dunas em volta do lago, e bagas vermelhas de azevinho junto da varanda.
+    for (const [x, z, r, s] of [[-0.215, 0.12, 0.028, 1], [0.225, 0.075, 0.027, 2], [-0.08, 0.2, 0.026, 3], [0.1, 0.19, 0.028, 4], [-0.27, -0.03, 0.03, 5], [0.32, -0.1, 0.03, 6]] as const) o.feto(x, z, r, s % 3 ? '#8a9a40' : '#b98a3a', { s });
+    for (const [x, z, h, s] of [[0.2, 0.11, 0.038, 1], [-0.19, 0.045, 0.034, 2], [0.0, 0.19, 0.034, 3], [-0.14, 0.17, 0.036, 4], [0.14, 0.175, 0.032, 5], [-0.33, 0.03, 0.034, 6]] as const) o.touceira(x, z, h, 16, s % 2 ? '#c2a558' : '#a8a552', { w: 0.002, alto: 0.72, raio: 0.011, s });
+    for (const [x, z, s] of [[-0.23, -0.15, 1], [0.235, -0.225, 2]] as const) { o.arbusto(x, 0, z, 0.026, '#2f5a38', { s, h: 0.95 }); for (let k = 0; k < (far ? 3 : 9); k++) { const a = k * 2.4 + s; o.fruta([x + Math.cos(a) * 0.023, 0.014 + (k % 4) * 0.007, z + Math.sin(a) * 0.023], 0.003, '#c8281e'); } }
+    o.beirada([[0.02, 0.335], [0.2, 0.28], [0.26, 0.255], [-0.16, 0.335], [0.33, 0.17], [-0.33, 0.19], [0.05, 0.225]], 0.02, '#9aa048', ['#ffffff', '#d8b21f']);
 
     // Folhas de bordo caídas na relva.
     for (let k = 0; k < (far ? 0 : 36); k++) {

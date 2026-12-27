@@ -4,10 +4,11 @@
 import * as THREE from 'three/webgpu';
 import { gardenTile } from '../src/core/gardens';
 import { softHill } from '../src/core/hills';
+import { SYN_KINDS } from '../src/core/synergy';
 import { rotateEdges, T, type TileDef } from '../src/core/tiles';
-import { JARDIM_KEY, jardimRaio, JARDINS, setJardins } from '../src/render/kits/jardins';
+import { jardimGeometry, JARDIM_KEY, jardimRaio, jardimVerde, JARDINS, setJardins, VERDE_KEY } from '../src/render/kits/jardins';
 import { RAIO } from '../src/render/kits/jardins/oficina';
-import { Lib } from '../src/render/lib';
+import { Lib, PRIMS } from '../src/render/lib';
 import { CHIM } from '../src/render/chimneys';
 import { developBuild } from '../src/render/livingBuild';
 import { buildTile } from '../src/render/tileBuilder';
@@ -19,7 +20,9 @@ let fails = 0;
 const ok = (c: boolean, msg: string) => { if (!c) { fails++; console.error('FALHOU:', msg); } };
 
 /** Triângulos no máximo: de perto (dois ou três por ilha) e de longe. */
-const TETO = 7500, TETO_LONGE = 3500;
+const TETO = 7000, TETO_LONGE = 3000;
+/** As plantas do jardim, nos três níveis das copas: de perto (só os lotes emprestados), na vista de jogo e de longe. */
+const TETO_VERDE = [18000, 6500, 3200];
 
 // A regra.
 const V = T.Village, G = T.Grass, F = T.Forest;
@@ -52,6 +55,40 @@ for (const theme of THEMES) {
   ok(box.min.y > -0.03 && box.min.y <= 0.002, `${id}: o pé fica no chão (${box.min.y.toFixed(3)})`);
   box.setFromBufferAttribute(far.attributes.position as THREE.BufferAttribute);
   ok(Math.abs(box.max.y - h) < 0.012, `${id}: de longe a mesma altura (${h.toFixed(3)}, ${box.max.y.toFixed(3)})`);
+  // O lote das plantas: três níveis cada vez mais leves, dentro do disco, com o pé no chão e a marca que segura o balanço.
+  const verdes = [lib.closeGeo(VERDE_KEY)!, lib.geo(VERDE_KEY)!, lib.farGeo(VERDE_KEY)!];
+  let altura = 0;
+  for (const [lod, g] of verdes.entries()) {
+    ok(tris(g) <= TETO_VERDE[lod] && tris(g) > 300 && (!lod || tris(g) < tris(verdes[lod - 1]) * 0.75), `${id}: ${tris(g)} triângulos de planta no nível ${lod}`);
+    const v = g.attributes.position;
+    let longe = 0;
+    for (let i = 0; i < v.count; i++) longe = Math.max(longe, Math.hypot(v.getX(i), v.getZ(i)));
+    box.setFromBufferAttribute(v as THREE.BufferAttribute);
+    ok(longe <= RAIO + 0.02, `${id}: as plantas cabem no disco (nível ${lod}, ${longe.toFixed(3)})`);
+    ok(box.min.y > -0.03 && box.min.y < 0.012, `${id}: as plantas nascem no chão (as do lago, no leito) (nível ${lod}, ${box.min.y.toFixed(3)})`);
+    if (lod) ok(Math.abs(box.max.y - altura) < 0.02, `${id}: a mesma altura nos três níveis (${altura.toFixed(3)}, ${box.max.y.toFixed(3)})`); else altura = box.max.y;
+    for (const k of Object.keys(g.attributes)) ok((g.attributes[k].array as Float32Array).every(Number.isFinite), `${id}: ${k} sem buraco no nível ${lod}`);
+    ok(Object.keys(g.attributes).sort().join() === Object.keys(verdes[0].attributes).sort().join(), `${id}: os três níveis com os mesmos atributos`);
+  }
+  ok(lib.lit(JARDIM_KEY) && !lib.lit(VERDE_KEY), `${id}: o lampião no chão é da casa, e não das plantas`);
+  // Na memória, um buffer só e sem vértice repetido (`weldKit`, em lib.ts), com a mesma forma: desfeito o índice, cada canto é igual ao do desenho.
+  const cru = (g: THREE.BufferGeometry) => (g.index ? g.toNonIndexed() : g);
+  for (const [nome, junto, solto] of [
+    ['casa', near, jardimGeometry(PRIMS, theme.jardim)], ['casa de longe', far, jardimGeometry(PRIMS, theme.jardim, true)],
+    ...verdes.map((g, lod) => [`plantas ${lod}`, g, jardimVerde(PRIMS, theme.jardim!, lod as 0 | 1 | 2)] as const),
+  ] as const) {
+    const a = cru(junto), b = cru(solto), bufs = new Set(Object.values(junto.attributes).map((x) => (x as THREE.InterleavedBufferAttribute).data));
+    ok(bufs.size === 1 && !bufs.has(undefined as never), `${id}: ${nome} num buffer só`);
+    const { data: buf } = junto.attributes.position as THREE.InterleavedBufferAttribute, linhas = new Set<string>();
+    for (let i = 0; i < buf.count; i++) linhas.add(buf.array.subarray(i * buf.stride, (i + 1) * buf.stride).join());
+    ok(!!junto.index && linhas.size === buf.count && buf.count < junto.index.count, `${id}: ${nome} sem vértice repetido (${linhas.size} de ${buf.count})`);
+    for (const k of Object.keys(solto.attributes)) {
+      const x = a.getAttribute(k), y = b.getAttribute(k);
+      let igual = !!x && x.count === y.count;
+      for (let i = 0; igual && i < y.count; i++) for (let c = 0; c < y.itemSize; c++) if (x.getComponent(i, c) !== y.getComponent(i, c)) igual = false;
+      ok(igual, `${id}: ${nome}, ${k} igual ao do desenho`);
+    }
+  }
   ok(j.agua.length > 0, `${id}: tem água`);
   for (const a of j.agua) for (const [x, z] of a.poly) ok(Math.hypot(x, z) < RAIO, `${id}: o lago cabe no jardim`);
   for (const [key, x, z] of j.plantas) {
@@ -65,6 +102,8 @@ for (const theme of THEMES) {
     const b = buildTile(edges, seed, theme, opts), again = buildTile(edges, seed, theme, opts);
     ok(JSON.stringify(b.decos) === JSON.stringify(again.decos), `${id}, semente ${seed}: a peça sai sempre igual`);
     ok(b.decos.filter((d) => d.key === JARDIM_KEY).length === 1, `${id}, semente ${seed}: um jardim`);
+    const casa = b.decos.find((d) => d.key === JARDIM_KEY)!, plantas = b.decos.filter((d) => d.key === VERDE_KEY);
+    ok(plantas.length === 1 && (['x', 'y', 'z', 'ry', 's'] as const).every((k) => JSON.stringify(plantas[0][k]) === JSON.stringify(casa[k])), `${id}, semente ${seed}: as plantas no lugar da casa`);
     ok(b.pond !== undefined && b.pond < b.water.length && b.water.length % 9 === 0, `${id}, semente ${seed}: o lago é água de verdade`);
     ok(!b.decos.some((d) => d.key.startsWith('landmark')), `${id}, semente ${seed}: o jardim toma o lugar do marco`);
     for (const d of b.decos) if (d.key.startsWith('wall:')) ok(Math.hypot(d.x, d.z) > jardimRaio(j), `${id}, semente ${seed}: casa fora do jardim`);
@@ -101,14 +140,27 @@ for (const theme of THEMES) {
     setJardins(false);
     const was = buildTile(edges, seed, theme, opts);
     setJardins(true);
-    ok(was.pond === undefined && !was.decos.some((d) => d.key === JARDIM_KEY || d.garden), `${id}, semente ${seed}: \`?jardim=base\` volta à vila`);
+    ok(was.pond === undefined && !was.decos.some((d) => d.key === JARDIM_KEY || d.key === VERDE_KEY || d.garden), `${id}, semente ${seed}: \`?jardim=base\` volta à vila`);
     before += was.decos.filter((d) => d.key.startsWith('wall:')).length;
     // As outras construções da peça (marco de era, sítio, Centro) ficam com o meio.
     ok(!buildTile(edges, seed, theme, { ...opts, eraMark: 1 }).decos.some((d) => d.key === JARDIM_KEY), `${id}: o marco de era fica no lugar dele`);
   }
+  // A construção da interação (moinho, engenho, apiário, toras, cercado) e quem trabalha nela ficam fora das plantas do jardim.
+  for (const seed of seeds.slice(0, 8)) for (const kind of SYN_KINDS) for (let sector = 0; sector < 6; sector++) {
+    const b = buildTile([V, V, V, V, G, G], seed, theme, { houses: lib.houseMeta, coreMark: lib.coreMark ?? undefined, synergies: [{ sector, kind }] });
+    for (const d of b.decos) if (!d.garden && /^(mill|wheel|logs|apiary|fence|folk:(sack|axe|hoe))/.test(d.key)) {
+      const v = lib.geo(d.key)!.attributes.position, c = Math.cos(d.ry), n = Math.sin(d.ry);
+      let perto = 9, fora = 0;
+      for (let i = 0; i < v.count; i++) if (v.getY(i) * d.sy < 0.12) perto = Math.min(perto, Math.hypot(d.x + v.getX(i) * d.sx * c + v.getZ(i) * d.sz * n, d.z - v.getX(i) * d.sx * n + v.getZ(i) * d.sz * c));
+      // Nem passa da borda da peça, onde a vizinha tem as casas dela (o apótema é 0,866).
+      for (let i = 0; i < v.count; i++) for (let k = 0; k < 6; k++) fora = Math.max(fora, (d.x + v.getX(i) * d.sx * c + v.getZ(i) * d.sz * n) * Math.cos((k * Math.PI) / 3 + Math.PI / 6) + (d.z - v.getX(i) * d.sx * n + v.getZ(i) * d.sz * c) * Math.sin((k * Math.PI) / 3 + Math.PI / 6));
+      ok(fora < 0.87, `${id}, semente ${seed}: ${d.key} de ${kind} passa da borda (${(fora - 0.866).toFixed(3)})`);
+      ok(perto > jardimRaio(j) - 0.012, `${id}, semente ${seed}: ${d.key} de ${kind} pisa no jardim (${(jardimRaio(j) - perto).toFixed(3)})`);
+    }
+  }
   ok(top > 0.03, `${id}: a encosta do teste levanta o jardim (${top.toFixed(3)})`);
   const N = seeds.length * 4;
-  console.log(`${id}: ${tris(near)} / ${tris(far)} triângulos, altura ${h.toFixed(3)}; casas por peça ${(homes / N).toFixed(2)} (antes ${(before / N).toFixed(2)}), sem casa ${((bare / N) * 100).toFixed(0)}%`);
+  console.log(`${id}: ${tris(near)} / ${tris(far)} triângulos, plantas ${verdes.map(tris).join(' / ')}, altura ${h.toFixed(3)}; casas por peça ${(homes / N).toFixed(2)} (antes ${(before / N).toFixed(2)}), sem casa ${((bare / N) * 100).toFixed(0)}%`);
 }
 console.log(fails ? `jardins: ${fails} falhas` : 'jardins: tudo certo');
 if (fails) process.exit(1);

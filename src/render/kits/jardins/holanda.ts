@@ -111,13 +111,12 @@ export const holanda: Jardim = {
     const tulipas = ['#e3283a', '#ffcc22', '#f4729f', '#ff7a1f', '#9a55e0', '#fbf6e8'];
     for (const s of [1, -1]) {
       const x = s * 0.21;
-      o.laje([[x - 0.056, -0.108], [x + 0.056, -0.108], [x + 0.056, 0.168], [x - 0.056, 0.168]], 0, 0.004, '#6b5238');
+      o.laje([[x - 0.056, -0.108], [x + 0.056, -0.108], [x + 0.056, 0.168], [x - 0.056, 0.168]], 0, 0.004, '#4b5f30');
       o.sebe([[x - 0.059, -0.111], [x + 0.059, -0.111], [x + 0.059, 0.171], [x - 0.059, 0.171]], 0.013, 0.02, BUXO, true);
       for (let q = 0; q < 3; q++) {
         const z = -0.066 + q * 0.096, cor = tulipas[(s > 0 ? 0 : 3) + q];
-        // Tapete de folhas e as tulipas em cima, só as taças: de cima o canteiro lê como um bloco de cor.
-        o.box(0.094, 0.012, 0.066, x, 0.002, z, '#4f7a3c');
-        o.grade(x, z, 0.092, 0.066, far ? 3 : 5, far ? 3 : 4).forEach(([px, pz], i) => o.add((far ? P.oct(0.0145).scale(1, 0.6, 1) : P.cone(0.0075, 0.017, 4).rotateX(Math.PI).translate(0, 0.0085, 0)).translate(px + (o.jit(i * 3 + q) - 0.5) * 0.006, (far ? 0.022 : 0.013) + o.jit(i + q) * 0.007, pz + (o.jit(i * 5 + q) - 0.5) * 0.006), o.tone(cor, 0.85 + o.jit(i * 7 + q) * 0.3)));
+        // Tulipas em fileiras cerradas, cada uma com as folhas largas do pé: de cima o canteiro lê como um bloco de cor.
+        o.flores(o.grade(x, z, 0.094, 0.066, 5, 4), 0.022, 0.0128, [cor], '#5d8f48', 0.003, 'tulipa');
         if (q < 2) {
           const zm = z + 0.048;
           for (const t of [s]) o.sebe(curve([[x + t * 0.052, 0, zm], [x + t * 0.026, 0, zm - 0.007], [x + t * 0.008, 0, zm + 0.002], [x + t * 0.015, 0, zm + 0.011], [x + t * 0.022, 0, zm + 0.004]], far ? 4 : 7).map(([a, , b]) => [a, b] as V2), 0.01, 0.018, BUXO);
@@ -126,7 +125,16 @@ export const holanda: Jardim = {
         }
       }
     }
+    // Aos pés das sebes, moitas de lavanda, hostas e a relva que ninguém apara.
+    for (const s of [1, -1]) {
+      for (let k = 0; k < 4; k++) o.almofada(s * 0.31, -0.03 + k * 0.045, 0.013, '#8a9a72', k % 2 ? '#8a6cc0' : '#a088d0', { h: 0.024, n: 8, s: k + 2 });
+      o.beirada([[s * 0.36, 0.05], [s * 0.35, 0.13], [s * 0.3, 0.24], [s * 0.2, 0.35], [s * 0.12, 0.385], [s * 0.24, -0.29]], 0.018, '#6f9a46', ['#fdfbf0', '#f2c230']);
+    }
     // Laranjeiras em caixas brancas (as "Versailles"), em fila dos dois lados da água.
+    const laranjeira = (x: number, z: number, s: number) => {
+      o.moita(x, z, 0.018, '#3d7038', undefined, 0.024, 0.031, s);
+      for (let k = 0; k < (far ? 3 : 9); k++) { const a = k * 2.4 + s, c = 0.9 - k * 0.15, q = Math.sqrt(1 - c * c); o.fruta([x + Math.cos(a) * q * 0.0185, 0.041 + c * 0.023, z + Math.sin(a) * q * 0.0185], 0.0033, '#f28a1c'); }
+    };
     for (const s of [1, -1]) for (const [k, z] of [-0.062, 0.035, 0.132].entries()) {
       const x = s * 0.134;
       o.box(0.022, 0.021, 0.022, x, 0.002, z, '#f4f0e4', { grad: [0.84, 1.05, 0, 0.024] });
@@ -135,18 +143,17 @@ export const holanda: Jardim = {
         o.add(P.oct(0.0038).translate(x + dx, 0.0295, z + dz), VERDE);
       }
       o.add(P.cyl(0.0022, 0.0028, 0.015, 4, x, 0.022, z), '#6b5138');
-      o.moita(x, z, 0.0175, '#3d7038', far ? undefined : '#f59a23', 0.024, 0.031, k * 3 + s + 5);
+      laranjeira(x, z, k * 3 + s + 5);
     }
     // Teixos aparados em cone e em obelisco.
     const teixo = (x: number, z: number, r: number, h: number) => {
-      o.add(P.cone(r, h, far ? 5 : 8, x, 0.004, z), TEIXO, { grad: [0.7, 1.22, 0, h], ...(far ? {} : { soft: 60 }) });
-      o.add(P.cyl(r * 1.05, r * 0.9, 0.006, far ? 5 : 8, x, 0, z), BUXO);
-      if (!far) o.add(P.ico(r * 0.24, 0).translate(x, h + 0.006, z), BUXO);
+      o.torneado(x, z, [[r * 0.86, 0], [r, h * 0.08], [r * 0.5, h * 0.54], [0, h * 1.02]], TEIXO, { semente: Math.round(Math.abs(x * 50 + z * 90)) });
+      o.moita(x, z, r * 0.26, BUXO, undefined, r * 0.28, h - r * 0.12, 3);
     };
     for (const s of [1, -1]) { teixo(s * 0.178, -0.16, 0.022, 0.085); teixo(s * 0.285, 0.2, 0.019, 0.055); teixo(s * 0.3, -0.115, 0.022, 0.078); }
     // Sebe alta podada ao fundo, com nichos de bolas, e a cerca baixa da frente com os pilares do portão.
     const fundo: V2[] = curve([[-0.3, 0, -0.22], [-0.22, 0, -0.32], [-0.1, 0, -0.355], [0.1, 0, -0.355], [0.2, 0, -0.335]], far ? 8 : 16).map(([x, , z]) => [x, z]);
-    o.sebe(fundo, 0.028, 0.078, TEIXO);
+    o.sebe(fundo, 0.03, 0.076, TEIXO);
     fundo.forEach(([x, z], k) => { if (k % (far ? 2 : 5) === 0) o.moita(x, z, 0.017, TEIXO, undefined, 0.018, 0.068, k); });
     for (const s of [1, -1]) {
       o.sebe([[s * 0.072, 0.362], [s * 0.15, 0.338], [s * 0.225, 0.295]], 0.016, 0.022, BUXO);
@@ -154,7 +161,7 @@ export const holanda: Jardim = {
       o.box(0.024, 0.006, 0.024, s * 0.056, 0.044, 0.365, CLARO);
       o.add(P.ico(0.0085, 0).translate(s * 0.056, 0.058, 0.365), CLARO);
       for (let k = 0; k < 3; k++) o.moita(s * (0.09 + k * 0.052), 0.32 - k * 0.03, 0.016, BUXO, undefined, 0.019, 0, k + 2);
-      o.flores(Array.from({ length: 9 }, (_, i) => [s * (0.082 + i * 0.015), 0.283 - i * 0.0075 + (i % 2) * 0.01] as V2), 0.022, 0.0075, [s > 0 ? '#d92b3a' : '#f2c230'], '#4f7a3c');
+      o.flores(Array.from({ length: 9 }, (_, i) => [s * (0.082 + i * 0.015), 0.283 - i * 0.0075 + (i % 2) * 0.01] as V2), 0.026, 0.0095, s > 0 ? ['#d92b3a', '#f06a4a'] : ['#f2c230', '#fbf0b0'], '#4f7a3c', 0, 'iris');
     }
     // A theekoepel: pavilhão de chá sextavado no canto, com janelas altas e telhado em sino.
     o.em(0.285, -0.235, -0.5, () => {
