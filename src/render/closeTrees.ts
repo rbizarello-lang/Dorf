@@ -229,7 +229,8 @@ export class CloseTrees {
         if (!rec && a[o] === 0 && a[o + 2] === 0 && a[o + 5] === 0) continue;
         const x = rec ? rec.m[12] : a[o + 12], y = (rec ? rec.m[13] : a[o + 13]) + (bush ? 0.04 : 0.25), z = rec ? rec.m[14] : a[o + 14];
         if (close && !bush) {
-          if (this.barkOn) {
+          // Casca é das árvores: as plantas dos jardins (`verde:`) seguem no anel de perto.
+          if (this.barkOn && p.tag.startsWith('tree:')) {
             const d = Math.hypot(x - cam.position.x, z - cam.position.z) - (rec?.tier === 2 ? BARK_OUT : 0);
             if (d < BARK_R) {
               if (this.h.lib.streetGeos.has(p.tag)) {

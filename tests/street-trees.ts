@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three/webgpu';
 import { CloseTrees, type CloseTreesHost } from '../src/render/closeTrees';
+import { VERDE_KEY } from '../src/render/kits/jardins';
 import { Lib } from '../src/render/lib';
 import { Pool } from '../src/render/pool';
 import { finish } from '../src/render/slices';
@@ -14,7 +15,7 @@ const theme = themeById('holanda'), lib = new Lib(), root = new THREE.Group(), r
 lib.applyTheme(theme);
 const camera = new THREE.PerspectiveCamera(70, 1.6, 0.01, 60), target = new THREE.Vector3(), pools = new Map<string, Pool>();
 const trees = new CloseTrees({ pools, lib, staticRoot: root, camera, rig: { target } as unknown as CloseTreesHost['rig'], quality: 'high' });
-const KEYS = ['tree:oak', 'tree:birch', 'tree:pollard', 'bush'], color = new THREE.Color('#4f8a3e');
+const KEYS = ['tree:oak', 'tree:birch', 'tree:pollard', 'bush', VERDE_KEY], color = new THREE.Color('#4f8a3e');
 for (const key of KEYS) {
   const p = new Pool(lib.farGeo(key) ?? lib.geo(key)!, lib.material(key), root, true, 64);
   p.tag = key;
@@ -56,6 +57,7 @@ once('sem forma pronta');
 const asked: string[] = [];
 for (let n = 0; n < 9 && trees.wants; n++) {
   const { key, d } = trees.wants;
+  assert(key.startsWith('tree:'), `as plantas do jardim não têm casca, e a oficina da rua não conhece ${key}`);
   asked.push(key);
   const p = pools.get(`${key}@0,0`)!, m = new Float32Array(16);
   let near = Infinity;
@@ -67,7 +69,7 @@ for (let n = 0; n < 9 && trees.wants; n++) {
   go(0, 0);
   once(`${key} pronta`);
 }
-assert.deepEqual([...asked].sort(), KEYS.filter((k) => k !== 'bush').sort(), 'cada espécie é pedida uma vez');
+assert.deepEqual([...asked].sort(), KEYS.filter((k) => k.startsWith('tree:')).sort(), 'cada espécie é pedida uma vez');
 const inside = everyone.filter((s) => s.startsWith('tree:') && Math.hypot(...(s.split(' ').slice(1).map(Number) as [number, number])) < 1.7).length;
 assert.equal(trees.closeStats().bark, Math.min(24, inside), 'as da rua são as que rodeiam o olho, até o teto');
 assert(inside > 24, 'o teste não chega ao teto');
