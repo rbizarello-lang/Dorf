@@ -523,11 +523,24 @@ Pedidos dele: "ao dar zoom no mapa, é adicionado um embaçamento exagerado"; "a
 
 - **Embaçamento de perto.** A Maquete desfocava tudo fora de uma faixa estreita, também com a câmera encostada. De perto (distância 15 a 6) a faixa nítida cresce e o raio do desfoque cai à metade (`MACRO_CLOSE`). De longe nada muda. Vale na Alta e no Ultra; o Cinema usa outra profundidade de campo e fica como era. `?foco=base` volta.
 - **Arbusto de frutas.** Era um icosaedro liso com octaedros vermelhos. Agora é uma moita de folhas com cachos de três frutas na casca (`berryClusters`), a mesma do tema na Holanda e no Inverno. No Egito e no Brasil a moita do tema é aberta (varas secas, roseta) e não segura cacho, então ali vale a redonda (`fruitBush`).
-- **Água.** A causa dos riscos: o sentido da correnteza saltava na emenda, e a renda da espuma, que anda com ela, saía cortada em linha reta. Agora ele é o mesmo dos dois lados. O polígono de margem solto no meio da água era o canto onde três peças de rio se encontram; no Clássico e nos outros modos planos ele fica debaixo d'água. O caminho do cavalo da barca, que às vezes passava por esse canto, vai pela outra margem. `?rio=base` volta.
+- **Água.** A causa dos riscos: o sentido da correnteza saltava na emenda, e a renda da espuma, que anda com ela, saía cortada em linha reta. Agora ele é o mesmo dos dois lados. O polígono de margem solto no meio da água era o canto onde três peças de rio se encontram; ele fica debaixo d'água (nesta leva, só com a Paisagem viva ligada; ver a Leva 30). O caminho do cavalo da barca, que às vezes passava por esse canto, vai pela outra margem. `?rio=base` volta.
 - **Tamanho.** A construção baixa entre as tulipas é o stolp, a casa de fazenda holandesa de telhado em pirâmide, e era baixa demais ao lado delas. Ficou maior, e o moinho da lavoura passou de 1,1 para 1,5. O chão livre em volta do stolp cresceu junto, para nenhuma tulipa ficar dentro da parede; o mesmo defeito, já antigo, saiu dos celeiros dos Alpes, da Provença e da Capadócia (`tests/celeiro-fruta.ts`).
 
 Teste novo: `tests/agua-continua.ts` (correnteza na divisa, canto de três rios, caminho de sirga). Sem draw call novo, a não ser o da moita redonda no Egito e no Brasil.
 
 Conferido por software (WebGL2), antes e depois, na Alta com a Maquete: Holanda de dia, na hora dourada e à noite; Oriente, Brasil, Egito e Inverno de dia; uma partida de Relevo. Falta a RTX 3060. Prancha: `pontos-do-roger.jpg`.
 
-**Sobras:** no Relevo e na Terra o canto de três rios continua com a ilhota, porque cada peça tem a sua altura e a água pode cair ali. No passeio, a moita de frutas do Egito e do Brasil fica com a folha do mapa, maior que a das outras moitas. Entre dois platôs do Clássico a queda d'água continua sendo uma linha, de propósito.
+**Sobras:** o canto de três rios continua com a ilhota no Relevo, na Terra e em todo modo com a Paisagem viva desligada (feito na Leva 30). No passeio, a moita de frutas do Egito e do Brasil fica com a folha do mapa, maior que a das outras moitas. Entre dois platôs do Clássico a queda d'água continua sendo uma linha, de propósito.
+
+# Leva 30: encontro de três rios em todos os modos e borda da lavoura na encosta (27/12/2026)
+
+- **Encontro de três rios.** A Leva 29 dizia que a ilhota de margem tinha sumido no Clássico. Não era verdade para quem joga com a Paisagem viva desligada, que é o padrão fora do Zen e da Terra: o canto alagado viajava junto com as bocas que ela alarga. Agora vale em todo modo. No Relevo e na Terra, só com as Encostas ligadas (o padrão), porque é com elas que a água inteira fica na mesma cota (`flatDraw`). Sem a Paisagem viva as bocas de uma peça assentada continuam como na hora em que ela pousou; só o canto acompanha a terceira peça (`TileContext.widthsNow`). As ilhotas do meio dos lagos são de propósito e ficam. `?rio=base` volta.
+- **Borda da lavoura na encosta (Relevo e Terra).** A regra que impede a lavoura de entrar na peça vizinha cortava a cor numa reta, contra o prado, a mata ou outra cultura. A cor agora passa de uma para a outra, pela média do mapa do chão, igual nos dois lados, e as fileiras somem no fim da passagem. Vale só na borda: no meio do talhão a média apagaria as faixas da lavanda e das tulipas. Entre dois talhões ela só abre onde a cultura muda. Estrada, vila e pé molhado ficam de fora. A leitura sobe um pouco a ladeira (`CROP_UPHILL`), para não trazer a cor da água. As manchas alaranjadas no pé dessas encostas saíram junto. `?arte=base` volta.
+
+Testes: `tests/agua-continua.ts` cobra o canto com e sem a Paisagem viva, no Clássico e no Relevo; caso novo `canto-alagado-sem-viva` no teste de cena.
+
+Custo: nenhum triângulo ou draw call novo; no material do Relevo e da Terra, oito leituras de textura a mais por pixel do chão. Falta medir na RTX 3060.
+
+Conferido por software (WebGL2), antes e depois: os nove temas no Relevo de dia, Holanda e Provença à noite com a Maquete, Alpes e Brasil na Terra. Prancha: `rios-e-lavoura.jpg`.
+
+**Sobras:** na Capadócia ainda se vê uma linha fraca no pé da encosta, junto da margem; as plantas continuam parando na borda da peça, só o chão passa.
