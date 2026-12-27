@@ -57,7 +57,7 @@ export class StreetHouses {
   private stale = false;
   /** Há forma em obra ou casa trocando. */
   get busy() {
-    return !!this.job || this.dirty || this.melting.size > 0;
+    return !!this.job || this.dirty || this.melting.size > 0 || this.centerFades;
   }
 
   /** Depuração (`__casas`): quantas casas estão emprestadas e quantas formas já foram montadas. */
@@ -119,6 +119,7 @@ export class StreetHouses {
   }
   /** Leva adiante as trocas de forma; `dt` em segundos de verdade, como a câmera. */
   private stepMelt(dt: number) {
+    if (this.centerFades) this.fadeCenter(dt);
     if (!this.melting.size) return;
     for (const [loan, { p, i }] of [...this.melting]) {
       loan.k = Math.min(1, Math.max(0, loan.k + (loan.up ? dt : -dt) / VIEW.fade));
@@ -128,7 +129,11 @@ export class StreetHouses {
       }
       const whole = loan.k === 1;
       if (whole) this.melting.delete(loan), p.hide(i);
-      else p.melt(i, loan.k);
+      else {
+        // Quem volta estava escondido no lote do mapa: reaparece por baixo da que sai.
+        if (!loan.up) p.show(i, loan.m);
+        p.melt(i, loan.k);
+      }
       loan.to.melt(loan.ci, whole ? 0 : -loan.k);
       this.touched.add(p).add(loan.to);
     }
@@ -219,11 +224,31 @@ export class StreetHouses {
   // ---------------------------------------------------------------- Centro da vila
 
   /** As malhas da rua no lugar do Centro do mapa: a obra e os panos das bandeiras, que levam a cor da casa. */
-  private center: { of: THREE.InstancedMesh; mine: KitMesh[] } | null = null;
+  private center: { of: THREE.InstancedMesh; mine: KitMesh[]; k: number; up: boolean } | null = null;
+  private get centerFades() {
+    return !!this.center && this.center.k !== (this.center.up ? 1 : 0);
+  }
+  /** O Centro troca de forma como as casas, com a mesma marca na matriz de cada malha. */
+  private fadeCenter(dt: number) {
+    const c = this.center!;
+    c.k = Math.min(1, Math.max(0, c.k + (c.up ? dt : -dt) / VIEW.fade));
+    if (c.k === 0 && !c.up) return this.dropCenter();
+    this.markCenter();
+  }
+  private markCenter() {
+    const { of, mine, k } = this.center!, whole = k === 1;
+    of.visible = !whole;
+    for (const m of [of, ...mine]) {
+      m.instanceMatrix.array[3] = whole ? 0 : m === of ? k : -Math.max(k, 0.01);
+      m.instanceMatrix.needsUpdate = true;
+    }
+  }
   private seen: THREE.InstancedMesh | null = null;
   private dropCenter() {
     if (!this.center) return;
     this.center.of.visible = true;
+    this.center.of.instanceMatrix.array[3] = 0;
+    this.center.of.instanceMatrix.needsUpdate = true;
     for (const m of this.center.mine) {
       this.h.staticRoot.remove(m);
       m.geometry.dispose();
@@ -232,7 +257,7 @@ export class StreetHouses {
     this.center = null;
     this.dirty = true;
   }
-  private raiseCenter(of: THREE.InstancedMesh) {
+  private raiseCenter(of: THREE.InstancedMesh, cut: boolean) {
     const body = this.form('center')!, cloth = this.form('center+')!, ink = of.geometry.getAttribute('iColor').array;
     const mine = [body, cloth].filter(Boolean).map((g) => {
       const m = new KitMesh(instGeometry(g, 1), this.h.lib.material('center'), 1);
@@ -244,8 +269,8 @@ export class StreetHouses {
       this.h.staticRoot.add(m);
       return m;
     });
-    of.visible = false;
-    this.center = { of, mine };
+    this.center = { of, mine, k: cut ? 1 : 0, up: true };
+    this.markCenter();
   }
 
   private readonly eye = { at: new THREE.Vector3(1e9, 1e9, 1e9), to: new THREE.Vector3(), aspect: 0, rev: -1, clock: 0 };
@@ -262,8 +287,9 @@ export class StreetHouses {
       // A câmera se afastou: as casas voltam à forma do mapa aos poucos.
       if (!this.lent.size && !this.center && !this.sails) return;
       for (const [p, of] of this.lent) for (const [i, loan] of of) if (loan.up) (loan.up = false), this.melting.set(loan, { p, i });
+      if (this.center) this.center.up = false;
       this.stepMelt(dt);
-      if (!this.melting.size) this.restore();
+      if (!this.melting.size && !this.centerFades) this.restore();
       e.at.setScalar(1e9);
       return;
     }
@@ -313,6 +339,7 @@ export class StreetHouses {
     }
     const center = this.h.center ?? null;
     if (this.center?.of !== center) this.dropCenter();
+    if (this.center) this.center.up = true;
     // O Centro que acabou de assentar na era nova entra mesmo com quem anda parado.
     if (this.seen !== center) (this.seen = center), (this.dirty = true);
     // A cota do Centro muda quando a peça dele refaz a encosta.
@@ -365,7 +392,7 @@ export class StreetHouses {
     this.flush();
     // O Centro é uma forma como as outras, a última da fila.
     if (!missing && center && !this.center && far(0, 0, false) < (reach || KINDS.mark[0])) {
-      if (this.form('center')) this.raiseCenter(center);
+      if (this.form('center')) this.raiseCenter(center, cut);
       else missing = 'center';
     }
     // Devolver as que ficaram longe não pede outra rodada; montar a forma que falta, sim.
@@ -384,7 +411,9 @@ export class StreetHouses {
       to.tag = p.tag;
       this.lots.set(p.tag, to);
     }
-    const m = p.matrixAt(i, new Float32Array(16)), ci = to.add(tmpM.fromArray(m), p.colorAt(i, tmpColor));
+    const m = p.matrixAt(i, new Float32Array(16));
+    tmpM.fromArray(m).elements[7] = (i + 1) / 65536;
+    const ci = to.add(tmpM, p.colorAt(i, tmpColor));
     p.guard = this.guard;
     const loan: Loan = { to, ci, m, k: cut ? 1 : 0, up: true };
     if (cut) p.hide(i);

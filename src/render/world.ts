@@ -4134,7 +4134,7 @@ export class World {
     }
     // Com peça ainda por refazer as casas ficam no lote do mapa: a onda do tabuleiro que cresce lê a forma de lá.
     const strolling = walk > 0 && !this.growth.grows.length && !this.livingQueue.length && !this.hillQueue.length;
-    if (walk > 0) this.streetHouses.step(this.theme, strolling, this.street!.x, this.street!.z, realDt);
+    if (walk > 0) this.streetHouses.step(this.theme, strolling, this.street!.x, this.street!.z, boardHouses ? realDt : 0);
     if (walk > 0 && !strolling) this.streetThings.restore();
     else this.streetThings.step(this.theme, strolling, this.street?.x ?? 0, this.street?.z ?? 0);
     if (walk) this.street!.light(U.night.value, this.sky.sunDir.y / this.sky.sunDir.length(), this.sky.hemiSky);

@@ -137,6 +137,7 @@ export class Pool {
   /**
    * Quanto da instância está dissolvido na troca de forma (`streetHouses.ts`): positivo = saindo, negativo = o que já entrou da que
    * chega, 0 = inteira. Mora no `w` da primeira coluna da matriz, que a conta da posição não lê (`kitMesh.ts`), e quem o desenha é `melt`.
+   * O `w` da segunda, no lote de perto, é o índice que a casa tem no do mapa.
    */
   melt(i: number, k: number) {
     (this.mesh.instanceMatrix.array as Float32Array)[i * 16 + 3] = k;
@@ -155,6 +156,14 @@ export class Pool {
     setInstColor(this.mesh, i, c);
     this.touch(i);
     this.boundsDirty = true;
+  }
+
+  /** `set` numa instância emprestada que cresce: ficam a troca em curso (`melt`) e o índice do lote do mapa (`StreetHouses.lend`). */
+  setMarked(i: number, m: THREE.Matrix4, c: THREE.Color) {
+    const e = this.mesh.instanceMatrix.array as Float32Array, k = e[i * 16 + 3], own = e[i * 16 + 7];
+    this.set(i, m, c);
+    e[i * 16 + 3] = k;
+    e[i * 16 + 7] = own;
   }
 
   /** Esconde a instância (escala zero) e a deixa livre para a próxima. */

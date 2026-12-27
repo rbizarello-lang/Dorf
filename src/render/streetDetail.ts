@@ -138,7 +138,7 @@ const BOARD = { h: 0.0128, len: 0.12 };
  * aparência da parede clara e a da escura sai da cor da casa. `scale` = a escala do lote, na horizontal e na vertical.
  */
 export function wallNear(color: N, o: { tint: N; own: N; seed: N; scale: N; noise: THREE.Texture }): N {
-  if (!streetShaders && !boardHouses) return color;
+  if (!streetShaders) return color;
   const mark = ofKit(0), lot = step(NEAR_LOT - 0.5, mark), code = mark.sub(lot.mul(NEAR_LOT)), real = max(STREET_REAL as N, lot) as N;
   return Fn(() => {
     const c = vec3(color).toVar();

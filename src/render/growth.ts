@@ -71,7 +71,7 @@ export class Growth {
     const rec = this.h.lent.get(pool)?.get(i);
     if (!rec) return pool.set(i, m, color);
     rec.m.set(m.elements);
-    rec.to.set(rec.ci, m, color);
+    rec.to.setMarked(rec.ci, m, color);
     this.h.closeTouched.add(rec.to);
   }
   /** Põe a instância na forma de partida e agenda a ida à forma `to`. `from` nulo = instância nova: nasce do pé. */

@@ -919,6 +919,8 @@ interface DecoOpts {
   /** Casas, marcos e enfeites: preenchimento da face em sombra virada para a câmera e vidro escuro de dia. */
   facade?: boolean;
   graze?: boolean;
+  /** Casa, telhado e marco: a troca entre a forma do mapa e a da rua se dissolve (`melt`). */
+  melts?: boolean;
   sway?: 'tree' | 'crop';
   /** Pano das bandeiras: o `tint` acima de 1 é o peso de tremular (`flap.ts`) e, com `U.brisa`, o pano ondula (`flagFlap`). */
   flap?: boolean;
@@ -1102,7 +1104,10 @@ function decoMaterial(o: DecoOpts) {
   // O índice muda ao emprestar uma copa a outro lote. A cor sorteada acompanha
   // a planta, mantendo a pincelada, a estação e a fase do vento na troca.
   const stable = o.paint === 'canopy';
-  const seed = stable ? iColor.r.mul(65536).floor().toUint() : instanceIndex;
+  // A casa emprestada ao lote de perto leva o índice que tinha no do mapa (`StreetHouses.lend`): pincelada, telha e janela acesa são as mesmas.
+  const lentAs = o.melts ? attribute('im1', 'vec4').w : null;
+  const who: N = lentAs ? (varying(select(lentAs.greaterThan(0), lentAs.mul(65536).sub(1), instanceIndex.toFloat()), 'vWho') as N).add(0.5).toUint() : instanceIndex;
+  const seed = stable ? iColor.r.mul(65536).floor().toUint() : who;
   let seasonSeed: N = instanceIndex;
   const dyed: N3 = (c4 ? c4.xyz.mul(o.packed!) : vertexColor().rgb).mul(mix(vec3(1), iColor, tint));
   // Serra: a cor pronta é que se interpola. Interpolar a cor e o peso da tinta em separado clareia o meio do caminho entre a rocha e o mato.
@@ -1206,6 +1211,8 @@ function decoMaterial(o: DecoOpts) {
   }
   const near = o.paint === 'wall' && o.grounded && !o.graze;
   let kitScale: N = null;
+  // Quanto falta da troca de forma da instância (`Pool.melt`): só onde há casa, telhado ou marco que troca.
+  let fading: N = o.melts && !o.paint ? (varying(packMelt(vec2(0), attribute('im0', 'vec4').w), 'vBrush') as N).x : null;
   if (o.paint) {
     // Coordenadas do próprio kit (a pincelada gira com a instância), deslocadas por instância
     // para duas árvores iguais não terem os mesmos toques.
@@ -1215,8 +1222,9 @@ function decoMaterial(o: DecoOpts) {
     const stroke = stable ? varying(vec3(brush, float(seed)), 'vBrush') : null;
     // Nas casas, a escala do lote vai na mesma saída: a fiada de tijolo tem o tamanho dela na casa pequena e na grande (`wallNear`).
     const sized = near ? varying(vec4(packMelt(brush, attribute('im0', 'vec4').w), length(attribute('im0', 'vec4').xyz), length(attribute('im1', 'vec4').xyz)), 'vBrush') : null;
-    if (sized) kitScale = sized;
-    const off = stroke ? stroke.xy : sized ? sized.xy : varying(brush, 'vBrush');
+    if (sized) kitScale = sized.zw;
+    const off: N = stroke ? stroke.xy : sized ? sized.xy : varying(o.melts ? packMelt(brush, attribute('im0', 'vec4').w) : brush, 'vBrush');
+    if (o.melts) fading = off.x;
     if (stroke) seasonSeed = stroke.z.add(0.5).toUint();
     if (o.paint === 'canopy') {
       const b = texture(brushTex, vec2(pg.x.add(pg.z.mul(0.6)), pg.y.add(pg.z.mul(0.3))).mul(3).add(off));
@@ -1293,7 +1301,7 @@ function decoMaterial(o: DecoOpts) {
       // Cada telha tem o seu tom (valor ±9%, algumas bem mais escuras) e um desvio quente ou frio; fileiras alternadas.
       const row = floor(positionWorld.y.mul(72));
       const col = floor(positionGeometry.x.add(positionGeometry.z).mul(46).add(row.mul(0.5)));
-      const hs = hash(col.add(row.mul(37)).add(instanceIndex.mul(3)));
+      const hs = hash(col.add(row.mul(37)).add(who.mul(3)));
       const old = step(0.92, hs);
       const tile = hs.sub(0.5).mul(0.32).sub(old.mul(0.14));
       base = base.mul(mix(vec3(1), vec3(tile.add(1), tile.mul(0.8).add(1), tile.mul(0.55).add(1)), near));
@@ -1303,7 +1311,7 @@ function decoMaterial(o: DecoOpts) {
     // Parede assentada: só nas faces de lado dos kits tingidos (o telhado visto de cima e as peças chatas ficam de fora).
     const y = positionGeometry.y;
     const sideK = tint.mul(smoothstep(0.6, 0.25, abs(normalWorld.y)));
-    const n = texture(noiseTex, vec2(positionGeometry.x.add(positionGeometry.z).mul(5.5), y.mul(2.5)).add(hash(instanceIndex).mul(3))).g;
+    const n = texture(noiseTex, vec2(positionGeometry.x.add(positionGeometry.z).mul(5.5), y.mul(2.5)).add(hash(who).mul(3))).g;
     // Oclusão de contato: os primeiros ~3 cm escurecem, sem recortar a janela (que é mais alta).
     const contactAo = mix(float(0.38), float(1), smoothstep(0, 0.05, y));
     // Umidade e desgaste: o pé escurece e esverdeia, com borda irregular (ruído), subindo mais onde o ruído é alto.
@@ -1314,7 +1322,8 @@ function decoMaterial(o: DecoOpts) {
     base = mix(base, base.mul(contactAo).mul(stain).mul(rise), sideK);
   }
   if (o.joints) base = figureNear(base, held, noiseTex);
-  if (near) base = melt(wallNear(base, { tint, own: iColor, seed: instanceIndex, scale: kitScale.zw, noise: noiseTex }), kitScale.x);
+  if (near) base = wallNear(base, { tint, own: iColor, seed: who, scale: kitScale, noise: noiseTex });
+  if (fading) base = melt(base, fading);
   // Telhados e paredes: neve contida, para o branco do inverno não apagar a casa.
   // As plantas rasteiras (capim, lavoura, junco) acompanham o chão na estação própria do tema: douram com ele na seca.
   if (o.sway === 'crop') base = mix(base, U.seasonGround.xyz, U.seasonGround.w.mul(0.45));
@@ -1334,28 +1343,28 @@ function decoMaterial(o: DecoOpts) {
     // Sol a 27° (hora dourada) devolve parte do amarelo, janela sim, janela não; a 32° ou mais (dia) é vidro.
     const noon = smoothstep(0.46, 0.52, U.sunDir.y);
     const pg = positionGeometry;
-    const own = hash(floor(pg.x.add(pg.z.mul(3.7)).mul(23).add(pg.y.mul(17))).add(instanceIndex.mul(19)).add(512));
+    const own = hash(floor(pg.x.add(pg.z.mul(3.7)).mul(23).add(pg.y.mul(17))).add(who.mul(19)).add(512));
     const k = pane.mul(U.dayGlass).mul(float(1).sub(smoothstep(0, 0.3, U.night))).mul(max(noon, step(own, 0.55)))
       .mul(float(1).sub(U.silhouette));
     // Faixa diagonal do céu refletido no vidro escuro, com o tom de cada vidraça.
-    const sheen: N = smoothstep(-0.2, 0.9, sin(dot(pg, vec3(95, 150, 95)).add(hash(instanceIndex.add(3)).mul(6.2832))));
+    const sheen: N = smoothstep(-0.2, 0.9, sin(dot(pg, vec3(95, 150, 95)).add(hash(who.add(3)).mul(6.2832))));
     const glass = mix(vec3(0.028, 0.05, 0.085), (U.fillSky as N).mul(vec3(0.3, 0.38, 0.48)), sheen.mul(0.75)).mul(own.mul(0.5).add(0.75));
     m.colorNode = mix(m.colorNode, glass, k);
   }
   // Cada janela acende num momento diferente do anoitecer.
-  const lit = smoothstep(0, 0.25, U.night.mul(1.25).sub(hash(instanceIndex).mul(0.5)));
+  const lit = smoothstep(0, 0.25, U.night.mul(1.25).sub(hash(who).mul(0.5)));
   // Superfícies grandes com brilho parcial (cúpulas e ornamentos) conservam cor; os focos pequenos continuam fortes.
   let emissive: N3 = U.glow.mul(glow).mul(varying(lit, 'vLit')).mul(mix(float(1.35), float(2.6), step(0.9, glow)));
   if (o.grounded) {
     // Os vidros são pares de triângulos no kit não indexado. Um índice por plano evita cortar o vidro em células.
     const seed = floor(vertexIndex.toFloat().div(6));
     const window = step(0.9, glow).mul(step(0.025, positionGeometry.y)).mul(step(positionGeometry.y, 0.22));
-    const room = hash(seed.add(instanceIndex.mul(17)));
+    const room = hash(seed.add(who.mul(17)));
     const occupied = step(0.28, room);
     // Sortear no vértice: o arredondamento da interpolação do índice não pode virar cintilação por pixel.
     const light = varying(smoothstep(0.02, 0.28, U.night.sub(room.mul(0.42))).mul(occupied), 'vRoomLight');
-    const warmth: N3 = varying(mix(vec3(1, 0.48, 0.19), vec3(1, 0.87, 0.63), hash(seed.add(instanceIndex).add(43))), 'vRoomWarmth');
-    const strength = varying(mix(float(0.38), float(0.86), hash(seed.add(instanceIndex.mul(7)).add(11))), 'vRoomStrength');
+    const warmth: N3 = varying(mix(vec3(1, 0.48, 0.19), vec3(1, 0.87, 0.63), hash(seed.add(who).add(43))), 'vRoomWarmth');
+    const strength = varying(mix(float(0.38), float(0.86), hash(seed.add(who.mul(7)).add(11))), 'vRoomStrength');
     emissive = mix(emissive, U.glow.mul(warmth).mul(glow).mul(light).mul(strength), window);
     // O vidro apagado recebe o céu escuro, em vez de continuar amarelo como a janela acesa.
     m.colorNode = mix(m.colorNode, vec3(0.022, 0.035, 0.052), window.mul(U.night).mul(float(1).sub(light.mul(0.65))).mul(float(1).sub(U.silhouette)));
@@ -1439,6 +1448,7 @@ function decoMaterial(o: DecoOpts) {
   m.emissiveNode = emissive.mul(float(1).sub(U.silhouette));
   m.receivedShadowNode = shadowWithClouds;
   if (o.cover) m.userData.cover = true;
+  if (o.melts) m.userData.melts = true;
   return m;
 }
 
@@ -1454,7 +1464,7 @@ export type MatKey = 'deco' | 'figure' | 'dairy' | 'prop' | 'relief' | 'crag' | 
 
 export function makeDecoMaterials(): Record<MatKey, THREE.Material> {
   return {
-    deco: decoMaterial({ facade: true, shingles: true, grounded: true, paint: 'wall', rimSun: 0.3, flap: true }),
+    deco: decoMaterial({ melts: true, facade: true, shingles: true, grounded: true, paint: 'wall', rimSun: 0.3, flap: true }),
     // Gente, bichos, barcos e veículos esculpidos (`kits/figura.ts`): normais do vértice, juntas e pouca neve (só o que fica parado a junta).
     figure: decoMaterial({ joints: true, smooth: true, rimSun: 0.3, snow: 0.3 }),
     dairy: decoMaterial({ facade: true, graze: true, grounded: true, paint: 'wall', rimSun: 0.3 }),
@@ -1467,7 +1477,7 @@ export function makeDecoMaterials(): Record<MatKey, THREE.Material> {
     crag: decoMaterial({ facade: true, smooth: true, blend: true, paint: 'wall', rimSun: 0.3, rock: true, cover: true }),
     // Morro, dique e kits esculpidos: no inverno, a mesma neve do chão (0,85; com a metade, o dique da Holanda ficava verde-pálido
     // sobre o prado nevado e lia como uma película translúcida).
-    reliefSoft: decoMaterial({ facade: true, smooth: true, paint: 'wall', rimSun: 0.3, snow: 1 / 0.55, snowSlope: 0.45, flap: true }),
+    reliefSoft: decoMaterial({ melts: true, facade: true, smooth: true, paint: 'wall', rimSun: 0.3, snow: 1 / 0.55, snowSlope: 0.45, flap: true }),
     foliage: decoMaterial({ sway: 'tree', roughness: 0.9, rim: true, smooth: true, paint: 'canopy', translucent: 3.4, volume: true }),
     evergreen: decoMaterial({ sway: 'tree', roughness: 0.9, rim: true, smooth: true, paint: 'canopy', evergreen: true, translucent: 2, volume: true }),
     crop: decoMaterial({ sway: 'crop', roughness: 0.9, side: THREE.DoubleSide, silk: 4.5 }),
@@ -1478,7 +1488,7 @@ export function makeDecoMaterials(): Record<MatKey, THREE.Material> {
     // Lago congelado (rachaduras, buracos e pesqueiro): quase sem neve por cima, para o gelo e a água escura lerem.
     ice: decoMaterial({ roughness: 0.55, side: THREE.DoubleSide, snow: 0.03 }),
     crystal: decoMaterial({ sway: 'tree', roughness: 0.25, metalness: 0.1, emissive: '#3a2a66', emissiveIntensity: 0.6 }),
-    glass: decoMaterial({ roughness: 0.2, metalness: 0.2 }),
+    glass: decoMaterial({ melts: true, roughness: 0.2, metalness: 0.2 }),
     fire: fireMaterial(),
   };
 }

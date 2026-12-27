@@ -161,7 +161,7 @@ let marks = 0;
     for (const o of root.children) {
       if (map.has(o) || !o.visible) continue;
       const q = o as THREE.InstancedMesh, e = q.instanceMatrix.array, ink = q.geometry.getAttribute('iColor').array;
-      for (let i = 0; i < q.count; i++) if (e[i * 16 + 5]) out.push([...e.slice(i * 16, i * 16 + 16), ...ink.slice(i * 3, i * 3 + 3)].join());
+      for (let i = 0; i < q.count; i++) if (e[i * 16 + 5]) out.push([...e.slice(i * 16, i * 16 + 7), 0, ...e.slice(i * 16 + 8, i * 16 + 16), ...ink.slice(i * 3, i * 3 + 3)].join());
     }
     return out;
   };
@@ -305,6 +305,18 @@ let marks = 0;
   assert(busy() && h.stats().houses === 1 && pools.get('wall:0@0,0')!.mesh.instanceMatrix.array[21] === 0, 'as casas ficaram paradas durante a obra');
   h.reset();
 }
+// --- todo material de casa, telhado, marco, moinho e Centro sabe dissolver a troca
+{
+  const mats = Object.entries(lib.mats), melts = (mat: THREE.Material) => mat.userData.melts === true;
+  for (const theme of THEMES) {
+    lib.applyTheme(theme);
+    for (const era of [0, 1, 2, 3]) {
+      lib.setEra(era);
+      const keys = [...housesAtEra(theme, era).flatMap((_, i) => [`wall:${i}`, `roof:${i}`]), 'landmark', 'landmark:0', 'mill', 'mill:water', 'center', `center:${era}`];
+      for (const key of keys) if (key === 'center' || lib.geo(key)) assert(melts(lib.material(key)), `${theme.id}, era ${era}: ${key} usa o material ${mats.find(([, x]) => x === lib.material(key))?.[0]}, que não dissolve a troca`);
+    }
+  }
+}
 // --- no tabuleiro: só as do quadro, perto da câmera, e a troca aos poucos
 {
   const theme = themeById('holanda'), root = new THREE.Group(), pools = new Map<string, Pool>(), m = new THREE.Matrix4(), white = new THREE.Color('#ffffff');
@@ -320,7 +332,9 @@ let marks = 0;
     }
   };
   fill();
-  const h = new StreetHouses({ slices: { run: finish }, pools, lib, staticRoot: root }), camera = new THREE.PerspectiveCamera(30, 1.5, 0.1, 100);
+  const center = new KitMesh(instGeometry(lib.geo('center:1')!, 1), lib.material('center'), 1);
+  center.setMatrixAt(0, m.identity());
+  const h = new StreetHouses({ slices: { run: finish }, pools, lib, staticRoot: root, center }), camera = new THREE.PerspectiveCamera(30, 1.5, 0.1, 100);
   const look = (x: number, z: number, far: number) => (camera.position.set(x, far * 0.75, z + far * 0.65), camera.lookAt(x, 0, z), camera.updateMatrixWorld(), camera.updateProjectionMatrix());
   const go = (frames: number, on = true) => { for (let i = 0; i < frames; i++) h.view(theme, on, camera, 0, 1 / 60); };
   const wall = () => pools.get('wall:0@0,0')!, lent = () => [...h.loans(wall()) ?? []];
@@ -336,6 +350,9 @@ let marks = 0;
     assert(Math.abs(gone(i) - l.k) < 1e-6 && Math.abs(near + l.k) < 1e-6, `as duas formas não se completam (${gone(i)} e ${near})`);
   }
   assert(h.busy, 'com casas no meio da troca o quadro não assentou');
+  // O Centro, que é uma malha só, troca do mesmo jeito.
+  const mid = center.instanceMatrix.array;
+  assert(h.stats().center && center.visible && mid[3] > 0 && mid[3] < 1, 'o Centro trocou de uma vez');
   go(60);
   assert(!h.busy && lent().every(([i, l]) => hidden(i) && l.k === 1 && (l.to.mesh.instanceMatrix.array as Float32Array)[l.ci * 16 + 3] === 0), 'a troca não terminou');
   const v = new THREE.Vector3();
@@ -361,11 +378,14 @@ let marks = 0;
   assert(lent().every(([, l]) => l.up && l.k === 1), 'sobrou casa a caminho');
   // As que ficaram ocupam o começo do lote: vaga vazia custa os vértices todos.
   for (const to of new Set(lent().map(([, l]) => l.to))) assert.equal(to.mesh.count, to.live, 'o lote de perto desenha vagas vazias');
-  for (const [, l] of lent()) assert.deepEqual([...(l.to.mesh.instanceMatrix.array as Float32Array).subarray(l.ci * 16, l.ci * 16 + 16)], [...l.m], 'a casa mudou de lugar ao trocar de vaga');
-  // Longe demais: tudo volta ao lote do mapa, como estava.
+  for (const [i, l] of lent()) assert.deepEqual([...(l.to.mesh.instanceMatrix.array as Float32Array).subarray(l.ci * 16, l.ci * 16 + 16)], [...l.m.map((x, k) => (k === 7 ? (i + 1) / 65536 : x))], 'a casa mudou de lugar ou de sorteio ao trocar de vaga');
+  // Longe demais: tudo volta ao lote do mapa, como estava, e a do mapa já está à vista enquanto a de perto some.
   go(6, false);
   assert(lent().length > 0 && lent().every(([, l]) => l.k < 1), 'ao afastar, a volta não foi aos poucos');
+  for (const [i, l] of lent()) assert(!hidden(i) && Math.abs(gone(i) - l.k) < 1e-6, `na volta, buraco no lugar da casa ${i}`);
+  assert(center.visible && mid[3] > 0 && mid[3] < 1, 'o Centro voltou de uma vez');
   go(60, false);
+  assert(!h.stats().center && center.visible && mid[3] === 0, 'o Centro do mapa não voltou inteiro');
   assert.equal(h.stats().houses, 0);
   assert.deepEqual(Float32Array.from(wall().mesh.instanceMatrix.array as Float32Array), before, 'de volta ao mapa os lotes mudaram');
 }
