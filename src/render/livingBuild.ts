@@ -8,6 +8,8 @@ import { edgeMid } from '../core/hex';
 import { T } from '../core/tiles';
 import type { Stages } from '../core/living';
 import { CHIM } from './chimneys';
+import { JARDIM_KEY } from './kits/jardins';
+import { RAIO } from './kits/jardins/oficina';
 import type { Deco, TileBuild } from './tileBuilder';
 import { trackDist } from './towTrack';
 
@@ -76,6 +78,8 @@ export function developBuild(tile: TileBuild, edges: readonly T[], stages: Stage
   const coreGrow = 1 + (GROW.house + GROW.houseTall) * town;
   const coreBase = town ? tile.decos.find((d) => d.core) : undefined;
   for (const d of tile.decos) {
+    // As plantas do jardim são podadas: não crescem nem se multiplicam com a mata.
+    if (d.garden) continue;
     const k = d.key;
     if (coreBase && d.core) {
       d.sy *= coreGrow;
@@ -108,6 +112,8 @@ export function developBuild(tile: TileBuild, edges: readonly T[], stages: Stage
   if (town) {
     const walls = tile.decos.filter((d) => d.key.startsWith('wall:'));
     for (let i = 0; i + CHIM <= tile.chimneys.length; i += CHIM) {
+      // Fumaça e vapor do jardim não têm casa embaixo: ficam onde estão.
+      if (!tile.chimneys[i + 4]) continue;
       let near: Deco | null = null, nd = Infinity;
       for (const w of walls) {
         const dd = Math.hypot(w.x - tile.chimneys[i], w.z - tile.chimneys[i + 2]);
@@ -145,7 +151,8 @@ export function developBuild(tile: TileBuild, edges: readonly T[], stages: Stage
       break;
     }
   }
-  // A planta a mais não nasce em cima do caminho de sirga, que o `buildTile` já abriu.
-  const track = tile.towpath?.pts;
+  // A planta a mais não nasce dentro do jardim nem em cima do caminho de sirga, que o `buildTile` já abriu.
+  const track = tile.towpath?.pts, plot = tile.decos.find((d) => d.key === JARDIM_KEY);
+  if (plot) for (let j = add.length - 1; j >= 0; j--) if (Math.hypot(add[j].x, add[j].z) < RAIO * plot.sx) add.splice(j, 1);
   tile.decos.push(...(track ? add.filter((d) => trackDist(track, d.x, d.z) > (d.key.startsWith('tree:') ? 0.1 : 0.04)) : add));
 }

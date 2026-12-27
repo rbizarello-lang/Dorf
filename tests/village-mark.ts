@@ -17,7 +17,11 @@ import { Lib } from '../src/render/lib';
 import { developBuild } from '../src/render/livingBuild';
 import { buildTile, type Deco } from '../src/render/tileBuilder';
 import { canHostCore, MARK_MIN, MARK_SPAN, setCoreBase, type CoreHost } from '../src/render/villageMark';
+import { setJardins } from '../src/render/kits/jardins';
 import { THEMES } from '../src/themes/themes';
+
+// A lei aqui é a da vila comum: as peças com casa de jardim têm outra planta, conferida em `tests/jardins.ts`.
+setJardins(false);
 
 const N = Number(process.argv[2] ?? 40);
 const lib = new Lib();
@@ -167,6 +171,7 @@ for (const theme of THEMES) {
 }
 
 // 4. Fantasma = peça pousada, com o predicado do render e o que a jogada ergue (marco da era, sítio, maravilha).
+setJardins(true); // daqui em diante a partida é a do jogo, e o miolo não pode cair numa peça de jardim
 const MODES: ModeId[] = ['classico', 'zen', 'relevo'];
 let moves = 0, withCore = 0;
 for (let seed = 1; seed <= 8; seed++) {

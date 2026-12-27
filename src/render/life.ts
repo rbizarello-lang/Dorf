@@ -479,7 +479,7 @@ interface Bobber {
 }
 
 /** Teto de peixes (os cardumes de lagos e remansos). */
-const FISH_MAX = 60;
+const FISH_MAX = 100;
 /** Duração de um salto de peixe, em segundos. */
 const JUMP_T = 0.7;
 
@@ -886,7 +886,7 @@ export class Life {
   /** Centros (x, z) das pontes baixas do mapa: o barco baixa o mastro ao passar sob elas (`boat:rig`). */
   private bridges: { x: number; y: number; z: number; owner?: number }[] = [];
   /** Respingo quando um peixe sai ou volta para a água (o World desenha as gotas). */
-  onSplash: (x: number, z: number) => void = () => {};
+  onSplash: (x: number, y: number, z: number) => void = () => {};
   /** Fumaça da locomotiva do easter egg (o World solta o rolo de fumaça). */
   onSmoke: (x: number, y: number, z: number, k?: number) => void = () => {};
   /** Poeira da roda, no tamanho `k`. */
@@ -1957,14 +1957,14 @@ export class Life {
         f.next -= dt;
         if (f.next <= 0) {
           f.jump = 0;
-          this.onSplash(x, z);
+          this.onSplash(x, f.y, z);
         }
       } else {
         f.jump += dt / JUMP_T;
         if (f.jump >= 1) {
           f.jump = -1;
           f.next = 18 + Math.random() * 18;
-          this.onSplash(x, z);
+          this.onSplash(x, f.y, z);
         } else {
           y += Math.sin(Math.PI * f.jump) * 0.06;
           pitch = (0.5 - f.jump) * 1.8;
@@ -2423,7 +2423,8 @@ export class Life {
       const b = this.bobbers[i];
       return b ? { x: b.base.elements[12], z: b.base.elements[14] } : null;
     }
-    const f = this.fish[i * 3];
+    // Um por peça: o cardume do rio tem três peixes, o lago do jardim tem de três a cinco.
+    const f = this.fish.filter((f, k, all) => all.findIndex((o) => o.owner === f.owner) === k)[i];
     return f ? { x: f.cx, z: f.cz } : null;
   }
 
