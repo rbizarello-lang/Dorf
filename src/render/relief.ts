@@ -15,6 +15,8 @@ export const HILL = { r: 0.45, h: 0.24 };
 
 /** Cachoeira (R3): quanto a lâmina avança além da borda da peça alta até tocar a água da baixa (o anel de espuma gira em volta desse ponto). */
 export const FALL_D = 0.076;
+/** Corredeira na espuma (`fdat.w`): dela, a semente soma 2; as outras ficam abaixo deste corte (a da comporta do arrozal chega a 1,65). */
+export const RAPID_MARK = 1.9;
 
 /** Cumes da serra, sempre os mesmos: [ângulo do centro, distância (em PEAK.r), raio e altura (fração do principal)]. */
 export const PEAK_CONES: readonly [number, number, number, number][] = [

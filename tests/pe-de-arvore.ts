@@ -3,6 +3,7 @@
 //     jogo: interpola a malha do topo da peça, triângulo por triângulo, no ponto da beira.
 // (2) Corredeira: nada de laje reta atravessando o rio, só espuma marcada (semente a partir de 2) e pedras soltas dentro da água.
 import { T } from '../src/core/tiles';
+import { RAPID_MARK } from '../src/render/relief';
 import { buildTile, WATER_Y, type TileBuild } from '../src/render/tileBuilder';
 import { THEMES } from '../src/themes/themes';
 
@@ -72,11 +73,11 @@ for (const theme of THEMES)
     stones += extra;
     const dat = b.foam.dat;
     ok(dat.length === 24 && !plain.foam.dat.length, `${name}: espuma com ${dat.length / 4} vértices`);
-    for (let i = 3; i < dat.length; i += 4) ok(dat[i] >= 2, `${name}: espuma sem a marca de corredeira`);
+    for (let i = 3; i < dat.length; i += 4) ok(dat[i] > RAPID_MARK, `${name}: espuma sem a marca de corredeira`);
     foam++;
   }
 
-// A marca da corredeira é só dela: a semente da comporta do arrozal soma 0,13 por borda e chega a 1,65, abaixo do corte do material (1,9).
+// A marca da corredeira é só dela: a semente da comporta do arrozal soma 0,13 por borda e chega a 1,65, abaixo do corte do material (`RAPID_MARK`).
 let sluices = 0;
 for (const theme of THEMES.filter((t) => t.sluice))
   for (const seed of [1, 500, 990, 996])
@@ -85,7 +86,7 @@ for (const theme of THEMES.filter((t) => t.sluice))
         const dat = buildTile(Array<T>(6).fill(T.Field), seed, theme, { detail: 1, houses: [], sluice: Array.from({ length: 6 }, (_, k) => (k === i ? drop : 0)) }).foam.dat;
         for (let k = 3; k < dat.length; k += 4) {
           sluices++;
-          ok(dat[k] < 1.9, `${theme.id} (${seed}): espuma da comporta com a marca de corredeira (${dat[k].toFixed(3)})`);
+          ok(dat[k] < RAPID_MARK, `${theme.id} (${seed}): espuma da comporta com a marca de corredeira (${dat[k].toFixed(3)})`);
         }
       }
 ok(sluices > 100, `poucas espumas de comporta: ${sluices}`);

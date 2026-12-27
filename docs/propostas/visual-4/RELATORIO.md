@@ -556,7 +556,7 @@ Os nove temas foram olhados de novo de perto (Alta com Maquete, semente 31, 55 p
 
 Conferido e deixado como está: as "riscas" nos penhascos dos Alpes na Terra são sombras de troncos na encosta; o pé da encosta da Capadócia não apareceu com defeito nas sementes 5 e 9 do Relevo.
 
-**Custo** (`buffers-de-vertice`, 61 peças): 424 mil triângulos, 98% do teto (405 mil na leva 30, antes do #386, que também somou); o a mais desta leva vem das folhas do café, do papiro e do pé das árvores; draw calls, programas e montagens de material iguais. Pacote: +3 KB crus e +1 comprimido (tetos em 3370 e 1156).
+**Custo** (`buffers-de-vertice`, 61 peças): 424 mil triângulos, 98% do teto (perto de 420 mil depois dos jardins do #384); o a mais desta leva vem das folhas do café, do papiro e do pé das árvores; draw calls, programas e montagens de material iguais. Pacote: +3 KB crus e +1 comprimido (tetos em 3370 e 1156).
 
 **Testes:** `tests/pe-de-arvore.ts` (a beira do pé de árvore contra a malha do topo interpolada; a corredeira sem laje, com pedras e espuma marcada). `tests/chao-lavoura.ts` usava `T.River`, que não existe: a peça com rio não era testada. Com o rio de verdade o sorteio muda, e a folga na encosta passou de 1 para 1,25 centésimo (a `main` falha nos mesmos 3 pontos quando o rio entra no teste). O mesmo nome inexistente saiu de `tests/epoca.ts`. `tests/foundations.ts` mede o decalque sem o morro, que sobe depois e o cobre: um pé de árvore debaixo do sopé contava como decalque em pé.
 
