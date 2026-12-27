@@ -36,7 +36,7 @@ Uma casa de jardim por paisagem, no meio de algumas peças de vila, no lugar do 
 
 - **Só aparência.** A peça com jardim sai das bordas e da semente (`src/core/gardens.ts`): nada muda no replay, na pontuação nem no save, e a
   peça da pilha já mostra o jardim. O marco de era, os sítios e o miolo da vila ficam com o lugar deles.
-- **Poucas.** Cerca de 4 em 60 peças: só peça com duas bordas de vila ou mais e sem rio, via nem lavoura.
+- **Poucas.** Cerca de 3 em 60 peças (média de 2,8 em 60 ilhas de 61 peças): só peça com duas bordas de vila ou mais e sem rio, via nem lavoura.
 - **As casas da mesma peça ficam menos e mais baixas**, para a de jardim ser a maior e o lago aparecer.
 - **A água é a do jogo**, com carpas que nadam, reflexo e cáusticas. No tanque o reflexo das luzes vale 20% do dos rios: ele fica colado às
   janelas e à noite a água saía branca (`PaddyBuf.fan`, `pond`).
@@ -91,3 +91,21 @@ de longe. A casa caiu de cerca de 7.300 para 3.900 a 6.200. As medidas de 300 pe
 - A RTX 3060 e o celular.
 - De dentro do passeio na rua, o jardim é o do tabuleiro: ainda não tem o acabamento das casas da rua.
 - A névoa baixa do amanhecer no Oriente, ideia tirada da série, ficou de fora.
+
+## Densidade das vilas com jardim (27/12/2026)
+
+Medida pedida na avaliação do Astra: 60 ilhas de 61 peças por tema (Zen, jogada automática, as mesmas sementes), montadas com e sem os jardins.
+
+| Tema | Casas por ilha | Diferença | Altura média das casas | Marcos por ilha |
+|---|---:|---:|---:|---:|
+| Holanda | 121,4 → 115,2 | −5,1% | −1,8% | 8,7 → 7,5 |
+| Egito | 142,3 → 136,7 | −3,9% | −2,6% | 6,8 → 5,9 |
+| Oriente | 145,6 → 137,2 | −5,8% | −2,4% | 7,0 → 6,1 |
+| Brasil | 145,6 → 136,6 | −6,2% | −2,3% | 6,3 → 5,7 |
+| Inverno | 150,8 → 141,8 | −5,9% | −2,2% | 6,4 → 5,7 |
+| Alpes | 137,4 → 130,2 | −5,3% | −2,5% | 6,8 → 5,9 |
+| Provença | 121,7 → 114,0 | −6,3% | −1,5% | 6,8 → 5,9 |
+| Nova Inglaterra | 147,1 → 138,8 | −5,6% | −2,3% | 8,1 → 7,0 |
+| Capadócia | 150,3 → 140,8 | −6,3% | −2,0% | 6,4 → 5,7 |
+
+As casas de jardim (2,8 por ilha) não entram na coluna das casas. O marco do miolo das vilas grandes fica quase igual (2,22 → 2,17 por ilha), porque a regra dele escolhe outra peça da vila; o que sai é o marco comum, cerca de um por ilha. A perda se concentra nas peças com jardim.
