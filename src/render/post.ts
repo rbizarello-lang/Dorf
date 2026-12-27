@@ -72,6 +72,8 @@ export const BLOOM = 0.35;
 /** Quanto da distância ao foco fica nítido no foco da Maquete (`P.macroDead`). */
 export const MACRO_DEAD = 0.15;
 export const BLOOM_THRESHOLD = 0.92;
+/** De perto (`P.macroClose` = 1): quanto a zona nítida da Maquete ganha (fração da distância) e quanto o raio do borrão perde. */
+const MACRO_CLOSE = { dead: 0.17, radius: 0.5 };
 
 /** A vinheta de sempre (a `tinta` da miniatura a fecha mais, e ao desligar volta a este valor). */
 export const VIGNETTE = 0.22;
@@ -121,6 +123,12 @@ export const P = {
   macroSpan: uniform(0.4),
   // Metade do de antes (0,02 até 05/12/2026): o Roger achou o esmaecimento da Maquete forte demais e pediu 50% menos.
   macroRadius: uniform(0.01),
+  /**
+   * De perto (1) a zona nítida se abre e o borrão encolhe (26/12/2026: no zoom o Roger achou o embaçamento exagerado). O que fica na
+   * tela é uma faixa da distância ao foco: a três casas da câmera ela vai de metade a uma vez e meia, e com a zona nítida de sempre
+   * só uma tira no meio da tela saía limpa. O World a leva a 0 no zoom de jogo; `?foco=base` a deixa em 0.
+   */
+  macroClose: uniform(0),
   /**
    * Onde o desfoque de miniatura passa a usar a cópia em meia resolução: a imagem cheia fica até o raio do borrão passar de
    * `blurPx` pixels e some de vez em 3×. 0 = a regra de antes, que trocava pela meia resolução logo que a máscara saía do zero
@@ -327,10 +335,10 @@ const tiltShift = (full: any, viewZ: any, taps = 16) => {
       const z = viewZ.negate().max(1e-3);
       // Para a frente do foco a zona nítida é mais larga (`macroNear` × a de trás): é ali, perto de quem joga, que as peças entram.
       const off = z.sub(slanted()).div(z);
-      const mm = off.abs().sub(P.macroDead.mul(select(off.lessThan(0), P.macroNear, float(1)))).div(P.macroSpan).clamp(0, 1).pow(1.3);
+      const mm = off.abs().sub(P.macroDead.add(P.macroClose.mul(MACRO_CLOSE.dead)).mul(select(off.lessThan(0), P.macroNear, float(1)))).div(P.macroSpan).clamp(0, 1).pow(1.3);
       const on = P.macro.greaterThan(0.5);
       m = select(on, mm, m);
-      radius = select(on, mm.mul(P.macroRadius), radius);
+      radius = select(on, mm.mul(P.macroRadius).mul(float(1).sub(P.macroClose.mul(MACRO_CLOSE.radius))), radius);
     }
     const sharp = full.sample(screenUV);
     // Raio em fração da altura da tela, com o x corrigido pela proporção.

@@ -21,7 +21,7 @@ import { MAGRA } from './magra';
 import { flowBase } from './pieceSig';
 import type { Quality } from './post';
 import { bandMargins } from './tulipFields';
-import { LEVEL_STEP, joinsCrops, tileCrop, resolveFlow, waterReach, waterShape, riceField, type BuildOpts, type NbWater } from './tileBuilder';
+import { LEVEL_STEP, RIO, joinsCrops, tileCrop, resolveFlow, waterReach, waterShape, riceField, type BuildOpts, type NbWater } from './tileBuilder';
 import { trackOf, type TowTrack } from './towTrack';
 import { canHostCore, coreBase, type CoreHost } from './villageMark';
 
@@ -400,7 +400,8 @@ export class TileContext {
   towMap(board = this.h.board) {
     if (!board || !townTrade || !this.h.theme?.towboat || !this.h.hillsOn) return null;
     if (this.towCache?.board !== board || this.towCache.n !== board.list.length) {
-      const chains = towpaths(board.list, (p) => !p.def.special, (a, b) => this.levelOf(a.q, a.r, board) === this.levelOf(b.q, b.r, board));
+      const chains = towpaths(board.list, (p) => !p.def.special, (a, b) => this.levelOf(a.q, a.r, board) === this.levelOf(b.q, b.r, board),
+        (p, corner) => this.h.vivaOn && this.drowned(p.q, p.r, corner, (q, r) => board.get(q, r)));
       this.towCache = { board, n: board.list.length, chains, at: new Map(chains.flatMap((chain) => chain.reaches.map((r, i) => [r.p.key, { chain, i }] as const))) };
     }
     return this.towCache;
@@ -609,7 +610,8 @@ export class TileContext {
    */
   widthsAt(q: number, r: number, def: TileDef, rot: number, board = this.h.board, viva = this.h.vivaOn) {
     const own = waterShape(def.edges, def.seed).widths;
-    const out = [0, 0, 0, 0, 0, 0];
+    // Com a Paisagem viva, seis valores a mais: os cantos alagados (ver `BuildOpts.widths`).
+    const out: number[] = Array(viva ? 12 : 6).fill(0);
     if (!own.some(Boolean)) return out;
     const candidate = { q, r, def, rot, edges: rotateEdges(def.edges, rot) };
     const at = (aq: number, ar: number) => aq === q && ar === r ? candidate : board?.get(aq, ar);
@@ -633,7 +635,19 @@ export class TileContext {
         if (nw?.[other]) out[s] = nw[other];
       }
     }
+    if (viva) for (let s = 0; s < 6; s++) out[6 + s] = Number(this.drowned(q, r, s, at));
     return out;
+  }
+
+  /**
+   * Canto alagado (entre as bordas `s` e `s + 1` do mundo): três peças de rio em volta dele, com água nas três divisas e no mesmo nível. As
+   * três chegam à mesma conclusão. No Relevo e na Terra cada peça tem a sua altura e a água pode cair ali: o canto fica como era.
+   */
+  private drowned(q: number, r: number, s: number, at: (q: number, r: number) => { edges: readonly T[] } | undefined) {
+    if (!RIO.continuo || this.h.pieceRelief) return false;
+    const wet = (p: { edges: readonly T[] } | undefined, side: number) => p?.edges[side % 6] === T.Water && p.edges[(side + 1) % 6] === T.Water;
+    const [aq, ar] = [q + DIRS[s][0], r + DIRS[s][1]], [bq, br] = [q + DIRS[(s + 1) % 6][0], r + DIRS[(s + 1) % 6][1]], level = this.levelOf(q, r);
+    return wet(at(q, r), s) && wet(at(aq, ar), s + 2) && wet(at(bq, br), s + 4) && this.levelOf(aq, ar) === level && this.levelOf(bq, br) === level;
   }
 
   /** Uma emenda nova também pode alargar as outras bocas da vizinha. */

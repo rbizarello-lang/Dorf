@@ -18,14 +18,16 @@ import { trackDist } from './towTrack';
  * chega a `houseWide` e NUNCA passa dele: a fundação da D47 supõe no máximo +15% no estágio 3, `FOOT_HALF`), das copas e altura das plantas; tamanho do celeiro
  * no estágio 2 (`barn`) e o que ele ganha no 3 (`barnUp`).
  * Antes (D53) a casa subia 0,22 por estágio (+66% no 3) e alargava 5%: virava torre estreita, todas iguais. O celeiro saía a 0,55 a 0,75
- * do kit (o paiol ficava com 5 cm de largura, menor que um pé de café e um terço de uma casa); agora fica do porte de uma casa pequena (1,7 a 1,9),
+ * do kit (o paiol ficava com 5 cm de largura, menor que um pé de café e um terço de uma casa); agora fica do porte de uma casa pequena (1,7 a 1,9; o stolp, de uma casa grande),
  * abaixo do celeiro do sítio de lavoura (`Theme.farmstead`, 2,0). */
 export const GROW = { house: 0.075, houseTall: 0.06, houseWide: 0.05, treeH: 0.18, treeW: 0.08, cropH: 0.12, barn: 1.7, barnUp: 0.2 } as const;
 
 /** Onde o celeiro fica: no eixo de um setor de plantação, a esta fração do meio da borda (longe das vias e da água dos outros setores). */
 const BARN_AT = 0.58;
-/** Raio do chão que o celeiro ocupa, no tamanho do estágio 3: o que estiver aqui dentro sai (plantas, capim) ou o impede (o resto). */
-const BARN_R = gardenStudy ? 0.16 : 0.13;
+/** Raio do que impede o celeiro (casa, árvore, enfeite alto, caminho de sirga), no tamanho do estágio 3. O stolp é maior. */
+const barnClear = (style?: string) => (style === 'stolp' ? 0.165 : gardenStudy ? 0.16 : 0.13);
+/** Raio em que as plantas somem: até o canto mais longe da parede de cada celeiro (`tests/celeiro-fruta.ts`). */
+const BARN_ROOM: Record<string, number> = { stolp: 0.168, fenil: 0.166, bergerie: 0.181, ahir: 0.183 };
 /** O que o celeiro pode cobrir: plantas, capim, flores, pedras e arbustos somem debaixo dele. */
 const BARN_OVER = /^(crop:|row:|grass|flower|rock|bush|stump)/;
 /** O que anda e não impede o celeiro (o bicho passeia em volta). */
@@ -65,7 +67,8 @@ const copy = (d: Deco, over: Partial<Deco>): Deco => ({ ...d, color: d.color.clo
  * Desenvolve a peça no lugar. `edges` são as bordas de ORIGEM (a orientação em que a peça é montada), porque as decorações estão
  * nessa orientação; `stages` é por terreno e não depende do giro. Estágios todos 0 não mexem em nada.
  */
-export function developBuild(tile: TileBuild, edges: readonly T[], stages: Stages) {
+export function developBuild(tile: TileBuild, edges: readonly T[], stages: Stages, barn?: string) {
+  const barnR = barnClear(barn), room = Math.max(barnR, BARN_ROOM[barn ?? ''] ?? 0);
   const town = stages[T.Village], forest = stages[T.Forest], field = stages[T.Field], grass = stages[T.Grass];
   if (!town && !forest && !field && !grass) return;
   const add: Deco[] = [];
@@ -129,9 +132,9 @@ export function developBuild(tile: TileBuild, edges: readonly T[], stages: Stage
     for (let i = 0; i < 6; i++) {
       if (edges[i] !== T.Field) continue;
       const bx = MIDS[i][0] * BARN_AT, bz = MIDS[i][1] * BARN_AT;
-      if (tile.towpath && trackDist(tile.towpath.pts, bx, bz) < BARN_R + 0.05) continue;
-      const under = (d: Deco) => Math.hypot(d.x - bx, d.z - bz) < BARN_R;
-      if (tile.decos.some((d) => under(d) && !BARN_OVER.test(d.key) && !BARN_PASS.test(d.key))) continue;
+      if (tile.towpath && trackDist(tile.towpath.pts, bx, bz) < barnR + 0.05) continue;
+      const under = (d: Deco, r = room) => Math.hypot(d.x - bx, d.z - bz) < r;
+      if (tile.decos.some((d) => under(d, barnR) && !BARN_OVER.test(d.key) && !BARN_PASS.test(d.key))) continue;
       let base: Deco | null = null, bd = 0.08;
       for (const d of tile.decos) {
         const dd = Math.hypot(d.x - bx, d.z - bz);

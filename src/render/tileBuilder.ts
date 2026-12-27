@@ -34,6 +34,7 @@ import { CLIFF_DEPTH_MAX, ICE_SPLAT, PADDY_STAGE } from './groundMesh';
 import { bandCrop, NO_BAND, pieceBand, TULIP_AXIS_X, TULIP_AXIS_Z, TULIP_CLUSTER_PITCH, TULIP_PITCH, TULIP_ROW_PITCH, TULIP_ROWS, tulipBandColor } from './tulipFields';
 import { TRACK, trackDist, towTrack, type TowTrack } from './towTrack';
 import { SPECIAL_TERMINUS, TERMINUS_RESERVE, TERMINUS_SCALE, TERMINUS_SIDE } from './kits/terminus';
+import { fruitBush } from './kits/flora';
 
 // `corner` e `edgeMid` fazem seno e cosseno a cada chamada e entram nos laços de cada vértice (distância à borda, arrimos): guarda por índice.
 /** Comporta no relevo suave: o espelho do arrozal de baixo cresce este tanto e mede a altura da água a esta distância do centro. */
@@ -225,6 +226,15 @@ const LAKE_R = 0.3;
 const LAKE_DEEP = 0.035;
 /** Faixa junto à borda em que o perfil da água vira o da borda (é o que casa com a vizinha). */
 const SEAM_W = 0.16;
+/** Água no canto alagado, onde três peças de rio se encontram (distância até a margem, com sinal trocado): rasa, mas sem terra. */
+const WELL_DEPTH = 0.14;
+/** Faixa junto à borda em que a correnteza vira a da borda, a mesma da vizinha. */
+const FLOW_SEAM = 0.3;
+/**
+ * Rio contínuo entre peças: a correnteza casa na emenda e o canto onde três peças de rio se encontram fica debaixo d'água, sem a
+ * ilhota de margem que sobrava ali. `?rio=base` volta ao de antes. Só aparência.
+ */
+export const RIO = { continuo: true };
 /** Afastamento extra que a decoração guarda dos lagos. */
 const BANK_EXTRA = 0.055;
 /** Profundidade do leito e largura da margem inclinada (a partir da linha d'água nominal). */
@@ -478,7 +488,8 @@ export interface BuildOpts {
   flow?: readonly number[];
   /**
    * Meia-largura da água em cada borda, na orientação de origem: a da peça vizinha onde ela
-   * já existe. Sem isso (pilha), vale a de `waterShape`.
+   * já existe. Sem isso (pilha), vale a de `waterShape`. As posições 6 a 11, quando vêm, dizem que canto está alagado (1): o que fica
+   * entre as bordas `i` e `i + 1` e onde as três peças têm rio nas três divisas (`TileContext.widthsAt`).
    */
   widths?: readonly number[];
   /** Nascente (modo Relevo, águas que descem): uma poça clara no meio da água, com junco em volta. */
@@ -1335,11 +1346,12 @@ export function waterReach(edges: readonly T[], seed: number, widths?: readonly 
   if (!shape.idx.length) return null;
   if (special === 'watermill') shape.lake = null;
   const w = shape.widths.map((v, i) => (v > 0 ? (widths?.[i] || v) : 0));
-  return waterField(shape, waterPaths(shape, w, seed), w, [], seed).reach;
+  return waterField(shape, waterPaths(shape, w, seed), w, [], seed, widths?.slice(6)).reach;
 }
 
 /** Eixo navegável da mesma curva usada para escavar o canal. Bordas na orientação de origem; -1 é o centro do lago. */
-export function riverAxis(def: TileDef, widths: readonly number[], a: number, b: number): V2[] {
+export function riverAxis(def: TileDef, all: readonly number[], a: number, b: number): V2[] {
+  const widths = all.slice(0, 6);
   const shape = waterShape(def.edges, def.seed);
   if (def.special === 'watermill') shape.lake = null;
   const paths = waterPaths(shape, widths, def.seed);
@@ -1415,9 +1427,11 @@ export function riverAxis(def: TileDef, widths: readonly number[], a: number, b:
  * dentro do rio), perfil do leito e correnteza. Junto a cada borda o campo vira o perfil
  * da própria borda (só a largura dela), então peças vizinhas concordam na emenda.
  */
-function waterField(shape: WaterShape, paths: Path[], widths: readonly number[], flow: readonly number[], seed: number) {
+function waterField(shape: WaterShape, paths: Path[], widths: readonly number[], flow: readonly number[], seed: number, drowned: readonly number[] = []) {
   const { idx, lake } = shape;
   const n = idx.length;
+  // Cantos alagados (`BuildOpts.widths`, posições 6 a 11): o rio passa por cima do canto entre as bordas `i` e `i + 1`.
+  const wells = drowned.flatMap((v, i) => (v ? [i] : []));
   const junction = n >= 3 && !lake ? Math.max(...widths) * 1.05 : 0;
   // Margem orgânica: ondula no interior da peça; lagos ganham lóbulos.
   const r = mulberry32(seed ^ 0x51ed);
@@ -1442,6 +1456,12 @@ function waterField(shape: WaterShape, paths: Path[], widths: readonly number[],
   const interior = (x: number, z: number) => {
     let d = Infinity;
     for (const p of paths) d = Math.min(d, nearestParam(x, z, p).d);
+    // Antes do lago, para a língua não cortar a ilhota arborizada dele.
+    for (const i of wells) {
+      // Do miolo até o canto, uma língua de água larga: sem ela sobrava uma meia-lua de terra entre a faixa da emenda e o rio.
+      const a = (Math.PI / 3) * (i + 1), u = Math.max(0.35, Math.min(1, x * Math.cos(a) + z * Math.sin(a)));
+      d = Math.min(d, Math.hypot(x - Math.cos(a) * u, z - Math.sin(a) * u) - 0.24);
+    }
     if (lake) {
       const a = Math.atan2(z - lake.z, x - lake.x);
       const lobes = 1 + 0.1 * Math.sin(3 * a + o[4]) + 0.06 * Math.sin(5 * a + o[5]);
@@ -1474,7 +1494,9 @@ function waterField(shape: WaterShape, paths: Path[], widths: readonly number[],
       if (b >= SEAM_W) continue;
       const a = 1 - smooth(0, SEAM_W, b);
       const s = (z * mx - x * mz) / INR;
-      const prof = widths[i] > 0 ? Math.abs(s) - widths[i] : open ? Math.max(0.3, fi) : 0.3;
+      // O lado de um canto alagado não sobe até a margem: a água segue rasa e contínua até o canto, com a mesma conta nas três peças.
+      const well = widths[i] > 0 && drowned[s > 0 ? i : (i + 5) % 6];
+      const prof = widths[i] > 0 ? (well ? (Math.abs(s) * (widths[i] - WELL_DEPTH)) / 0.5 : Math.abs(s)) - widths[i] : open ? Math.max(0.3, fi) : 0.3;
       const w = a / Math.max(b, 1e-5) ** 2;
       sw += w;
       se += w * prof;
@@ -1527,7 +1549,43 @@ function waterField(shape: WaterShape, paths: Path[], widths: readonly number[],
     }
     return [b.tx * dir * speed, b.tz * dir * speed];
   };
-  return { e, reach: (x: number, z: number) => e0(x, z, true), ground, at, islet };
+  /**
+   * Correnteza contínua: dentro da peça os braços se misturam pela distância (antes valia só o mais perto, e o sentido saltava no
+   * meio do rio); junto da borda ela vira a da própria borda, reta para fora ou para dentro e parando na beira e no canto, a mesma
+   * conta na peça vizinha. A água anda com ela, então onde ela saltava a renda da espuma saía cortada em linha reta na emenda.
+   */
+  const smoothAt = (x: number, z: number): [number, number] => {
+    if (idx.every((i) => flow[i] === 0)) return [0, 0];
+    let fx = 0, fz = 0;
+    if (paths.length === 1) [fx, fz] = at(x, z);
+    else {
+      const near = paths.map((p) => nearestParam(x, z, p)), d0 = Math.min(...near.map((b) => b.d));
+      let sum = 0;
+      near.forEach((b, k) => {
+        const w = Math.exp((d0 - b.d) / 0.08), v = w * (flow[idx[k]] < 0 ? 1 : -1) * smooth(0, 0.5, 1 - b.t);
+        sum += w;
+        fx += b.tx * v;
+        fz += b.tz * v;
+      });
+      const slow = lake ? 0.15 + 0.85 * smooth(lake.r * 0.4, lake.r * 1.2, Math.hypot(x - lake.x, z - lake.z)) : 1;
+      fx *= slow / sum;
+      fz *= slow / sum;
+    }
+    let A = 0, sw = 0, ex = 0, ez = 0;
+    for (let i = 0; i < 6; i++) {
+      const [mx, mz] = edgeMid(i);
+      const b = INR - (x * mx + z * mz) / INR;
+      if (b >= FLOW_SEAM) continue;
+      const a = 1 - smooth(0, FLOW_SEAM, b), w = a / Math.max(b, 1e-5) ** 2;
+      const v = widths[i] > 0 ? Math.sign(flow[i]) * (1 - smooth(0.12, 0.48, Math.abs(z * mx - x * mz) / INR)) : 0;
+      sw += w;
+      ex += w * v * (mx / INR);
+      ez += w * v * (mz / INR);
+      A = Math.max(A, a);
+    }
+    return A > 0 ? [(A * ex) / sw + (1 - A) * fx, (A * ez) / sw + (1 - A) * fz] : [fx, fz];
+  };
+  return { e, reach: (x: number, z: number) => e0(x, z, true), ground, at: RIO.continuo ? smoothAt : at, islet };
 }
 
 /**
@@ -2089,7 +2147,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const road = railPaths(edges, seed, opts.special === 'station');
   const hasWater = water.idx.length > 0;
   const flow = opts.flow ?? resolveFlow(edges);
-  const field = hasWater ? waterField(shape, water.paths, widths, flow, seed) : null;
+  const field = hasWater ? waterField(shape, water.paths, widths, flow, seed, opts.widths?.slice(6)) : null;
   /** Distância até a água ou a via mais próxima (negativa dentro): a decoração desvia. */
   // Encostas: a decoração foge da subida forte (a mesma ideia do `steep` do campo de altura da base).
   let hillSurf: HillSurface | undefined;
@@ -3278,11 +3336,13 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   for (const s of opts.synergies ?? []) {
     const [mx, mz] = edgeMid(s.sector);
     const x = mx * 0.64, z = mz * 0.64;
-    reserved.push([x, z, 0.15]);
+    // O pé de pedra do moinho de vento é largo: a reserva cresce, e o moleiro anda ao longo dele, não para o meio da peça (rio, estrada).
+    const wide = s.kind === 'mill' && theme.mill === 'windmill';
+    reserved.push([x, z, wide ? 0.2 : 0.15]);
     const ry = yawTo(mx, mz) + Math.PI / 2;
     // Aldeão do ofício, dentro da área reservada, entre a construção e o meio da peça (sem sorteio).
-    const wx = x - mx * 0.13 - mz * 0.06, wz = z - mz * 0.13 + mx * 0.06;
-    if (s.kind === 'mill') D('folk:sack', wx, 0, wz, yawTo(-mx, -mz), 1, shirt(s.sector), 'carry');
+    const out = wide ? 0.21 : 0.13, side = wide ? 0.069 : 0.06, wx = x - mx * out - mz * side, wz = z - mz * out + mx * side;
+    if (s.kind === 'mill') D('folk:sack', wx, 0, wz, wide ? yawTo(mz, -mx) : yawTo(-mx, -mz), 1, shirt(s.sector), 'carry');
     else D(s.kind === 'lumber' ? 'folk:axe' : 'folk:hoe', wx, 0, wz, yawTo(x - wx, z - wz), 1, shirt(s.sector), s.kind === 'lumber' ? 'chop' : 'tend');
     if (s.kind === 'lumber') {
       D('logs', x, 0, z, ry, 1.25, WHITE);
@@ -3298,7 +3358,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       for (let a = 0; a < 3; a++) D('animal', x + (rng() - 0.5) * 0.1, 0, z + (rng() - 0.5) * 0.1, rng() * 6, randRange(rng, 0.9, 1.15), vary(rng, tc(pick(rng, theme.animals.colors)), 0.05), 'wander');
     } else if (s.kind === 'mill') {
       const sails = theme.mill === 'windmill' || theme.mill === 'tower';
-      const sc = (sails ? 1.1 : theme.mill === 'windpump' ? 1 : theme.mill === 'engenho' ? 1.55 : 1.2) * LANDMARK_SCALE;
+      // O moinho do pôlder passa da cumeeira da casa ao lado (26/12/2026: a 1,1 ele ficava da altura dela).
+      const sc = (theme.mill === 'windmill' ? 1.5 : sails ? 1.1 : theme.mill === 'windpump' ? 1 : theme.mill === 'engenho' ? 1.55 : 1.2) * LANDMARK_SCALE;
       const face = Math.atan2(-mx, -mz); // +z local (porta e pás) voltado para o centro da peça
       // Moinho d'água (`Theme.millByWater`): com rio de caminho na peça (não lago), a casa fica na margem mais perto do setor e a
       // roda gira na corrente, com o eixo para a água. Sem sorteio: só as bordas e o rio decidem. Uma roda só por peça: a peça
@@ -5540,7 +5601,10 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       }
       const b = samplePoint(r2, i, 0.12, 0.08);
       if (theme.berry && berryRoll < BERRY_CHANCE && b && free(b[0], b[1], 0.07) && clear(b[0], b[1]) > 0.05) {
-        D('berry', b[0], 0, b[1], r2() * Math.PI * 2, randRange(r2, 1.1, 1.5), tc(theme.berry));
+        // A moita do tema com os cachos por cima (`berryClusters`): a folhagem é a das outras moitas, também de perto.
+        const ry = r2() * Math.PI * 2, sc = randRange(r2, 1.1, 1.5);
+        D(fruitBush(theme), b[0], 0, b[1], ry, sc, tc(theme.bush[0]));
+        D('berry', b[0], 0, b[1], ry, sc, tc(theme.berry));
         taken.push(b);
       }
     }
@@ -6859,7 +6923,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     for (const d of decos) {
       const away = trackDist(track, d.x, d.z), tree = d.key.startsWith('tree:');
       // A pegada cresce com a escala do pé; a árvore ainda engrossa com os estágios da Paisagem viva.
-      const room = tree ? 0.065 * d.sx : d.key === 'bush' ? 0.07 * d.sx : d.key.startsWith('prop:') ? 0.065 * d.sx : 0.012;
+      const room = tree ? 0.065 * d.sx : d.key.startsWith('bush') ? 0.07 * d.sx : d.key.startsWith('prop:') ? 0.065 * d.sx : 0.012;
       // A corda passa entre o caminho e a água: árvore ali vai para o lado de fora, se couber; o miúdo sai só de cima da terra batida.
       if (tree && away < 0.17 && field.e(d.x, d.z) < bank) {
         const h = 0.012, e = field.e(d.x, d.z), gx = field.e(d.x + h, d.z) - field.e(d.x - h, d.z), gz = field.e(d.x, d.z + h) - field.e(d.x, d.z - h), l = Math.hypot(gx, gz) || 1;
@@ -7263,6 +7327,15 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const small = tree ? 0.5 + 0.5 * smooth(0.05, CLEARING, t) : 0.62;
         o.sx *= small, o.sz *= small, o.sy *= tree ? small : 0.45;
       }
+    }
+  }
+
+  // A fruta são só os cachos: sem a moita que os segura (uma das limpezas acima a tirou), ficariam no ar.
+  if (theme.berry) {
+    const host = fruitBush(theme);
+    for (let k = decos.length - 1; k >= 0; k--) {
+      const o = decos[k];
+      if (o.key === 'berry' && !decos.some((b) => b.key === host && b.x === o.x && b.z === o.z)) decos.splice(k, 1);
     }
   }
 
