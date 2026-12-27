@@ -5377,6 +5377,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const a0 = (k / seg) * Math.PI * 2, a1 = ((k + 1) / seg) * Math.PI * 2;
         const x1 = x + Math.cos(a0) * r, z1 = z + Math.sin(a0) * r, x2 = x + Math.cos(a1) * r, z2 = z + Math.sin(a1) * r;
         const y1 = hs.at(x1, z1), y2 = hs.at(x2, z2);
+        // Na encosta forte o disco inteiro escalaria o arrimo de uma casa: ele encolhe até caber no desnível de um decalque.
+        if (Math.max(y0, y1, y2) - Math.min(y0, y1, y2) > DRAPE_STEP) return false;
         for (const [w1, w2] of DISC_PROBE) {
           const w0 = 1 - w1 - w2;
           if (Math.abs(hs.at(w0 * x + w1 * x1 + w2 * x2, w0 * z + w1 * z1 + w2 * z2) - (w0 * y0 + w1 * y1 + w2 * y2)) > DISC_TOL) return false;
