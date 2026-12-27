@@ -8,6 +8,8 @@ import { edgeMid } from '../core/hex';
 import { T } from '../core/tiles';
 import type { Stages } from '../core/living';
 import { CHIM } from './chimneys';
+import { JARDIM_KEY } from './kits/jardins';
+import { RAIO } from './kits/jardins/oficina';
 import type { Deco, TileBuild } from './tileBuilder';
 import { trackDist } from './towTrack';
 
@@ -146,7 +148,8 @@ export function developBuild(tile: TileBuild, edges: readonly T[], stages: Stage
       break;
     }
   }
-  // A planta a mais não nasce em cima do caminho de sirga, que o `buildTile` já abriu.
-  const track = tile.towpath?.pts;
+  // A planta a mais não nasce dentro do jardim nem em cima do caminho de sirga, que o `buildTile` já abriu.
+  const track = tile.towpath?.pts, plot = tile.decos.find((d) => d.key === JARDIM_KEY);
+  if (plot) for (let j = add.length - 1; j >= 0; j--) if (Math.hypot(add[j].x, add[j].z) < RAIO * plot.sx) add.splice(j, 1);
   tile.decos.push(...(track ? add.filter((d) => trackDist(track, d.x, d.z) > (d.key.startsWith('tree:') ? 0.1 : 0.04)) : add));
 }

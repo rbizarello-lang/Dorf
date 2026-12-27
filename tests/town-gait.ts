@@ -37,7 +37,7 @@ for (const theme of THEMES) {
   const mid = board.list.reduce((a, p) => ((a.x += hexToWorld(p.q, p.r).x / board.list.length), (a.z += hexToWorld(p.q, p.r).z / board.list.length), a), { x: 0, z: 0 });
   for (const easy of [false, true]) {
     // Na Nova Inglaterra, uma semente em que os rebanhos de antes se cruzavam.
-    Math.random = mulberry32(theme.id === 'novainglaterra' ? 4 : seed);
+    Math.random = mulberry32(theme.id === 'novainglaterra' ? 10 : seed);
     const life = new Life(lib, new THREE.Group());
     life.reset(theme);
     const town = life.town!;

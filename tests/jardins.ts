@@ -85,6 +85,7 @@ for (const theme of THEMES) {
     const lush = buildTile(edges, seed, theme, opts), was0 = JSON.stringify(lush.decos.filter((d) => d.garden));
     developBuild(lush, edges, [3, 3, 3, 3, 3, 3]);
     ok(JSON.stringify(lush.decos.filter((d) => d.garden)) === was0, `${id}, semente ${seed}: as plantas do jardim não crescem com a mata`);
+    ok(!lush.decos.some((d) => !d.garden && d.key.startsWith('tree:') && Math.hypot(d.x, d.z) < jardimRaio(j) - 0.011), `${id}, semente ${seed}: a copa a mais da mata fica fora do jardim`);
     // Planta solta da peça não nasce dentro do jardim, e a rua passa rente a ele: fechado no disco, aberto fora dele.
     ok(!b.decos.some((d) => !d.garden && /^(tree:|bush|flower|rock|ground:)/.test(d.key) && Math.hypot(d.x, d.z) < jardimRaio(j) - 0.011), `${id}, semente ${seed}: planta solta dentro do jardim`);
     const only = { ...b, relief: undefined, decos: b.decos.filter((d) => d.key === JARDIM_KEY) };

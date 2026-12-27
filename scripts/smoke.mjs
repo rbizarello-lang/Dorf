@@ -209,7 +209,7 @@ const BUDGET = {
   // rosto, mãos e nove trajes de época, e a pele que serve a todos os bichos de quatro patas e às aves.
   // E para 3215 e 1115: a feira da rua (`kits/feiraDaRua.ts`, `streetThings.ts`) soma 38 e 15: bancas com 27 mercadorias, barris, cestos, horta,
   // serraria e a moita de folha miúda. Peças comuns (torneado, folhagem, cesto, tábua) servem a todas as formas.
-  // E para 3305 e 1138: as nove casas de jardim (`kits/jardins/`) somam 88 e 22: cada tema tem a casa, o lago, os canteiros e as plantas podadas do
+  // E para 3305 e 1138: as nove casas de jardim (`kits/jardins/`) somam 88 e 33: cada tema tem a casa, o lago, os canteiros e as plantas podadas do
   // lugar dele. As ferramentas são de todos (`oficina.ts`), e o que o jogo já tinha (peixe, água, árvores do tema) não se repete ali.
   pacote: {
     'pacote (KB)': [3291, 3305],

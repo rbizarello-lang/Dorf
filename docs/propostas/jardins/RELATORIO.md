@@ -55,7 +55,7 @@ Smoke da CI, WebGL2 por software, Holanda, `main` (402861c) contra este PR:
 | 300 peças, Baixa | 972.545 → 1.005.990 (+3,4%) | 99 → 101 | 116 → 116 MB |
 
 - Cada jardim: de 7.154 a 7.498 triângulos de perto e de 2.984 a 3.439 de longe.
-- Pacote: 3.202 → 3.291 KB (1.104 → 1.126 comprimido). Os tetos subiram, com o porquê em `scripts/smoke.mjs`.
+- Pacote: 3.202 → 3.291 KB (1.093 → 1.126 comprimido). Os tetos subiram, com o porquê em `scripts/smoke.mjs`.
 - Gente e rebanhos (`tests/town.ts`): o jardim barra o caminho como um disco. Em 40 sorteios da Nova Inglaterra, 5 passaram de algum limite
   do teste com os jardins e 9 sem eles; no Brasil, 1 e 0 em 18. É o acaso de sempre do elenco, não o jardim: o teste passou a usar outro sorteio.
 

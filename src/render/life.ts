@@ -2423,8 +2423,8 @@ export class Life {
       const b = this.bobbers[i];
       return b ? { x: b.base.elements[12], z: b.base.elements[14] } : null;
     }
-    // Um por centro de volta: o cardume do rio tem três peixes, o lago do jardim tem de três a cinco.
-    const f = this.fish.filter((f, k, all) => !k || Math.hypot(f.cx - all[k - 1].cx, f.cz - all[k - 1].cz) > 0.01)[i];
+    // Um por peça: o cardume do rio tem três peixes, o lago do jardim tem de três a cinco.
+    const f = this.fish.filter((f, k, all) => all.findIndex((o) => o.owner === f.owner) === k)[i];
     return f ? { x: f.cx, z: f.cz } : null;
   }
 
