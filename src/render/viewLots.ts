@@ -5,13 +5,14 @@ import type { Pool } from './pool';
 import { retire } from './retire';
 import { widen } from './updateRange';
 
-// Plantas rasteiras (lavoura, capim, flores) com a câmera de perto: só as que estão na tela vão à placa.
+// Plantas rasteiras (lavoura, capim, flores): só as que estão na tela vão à placa.
 //
 // O lote de um tipo de planta cobre o mapa inteiro e não tem como ser recortado: com 300 peças na Holanda, a câmera na vila mandava
 // 1,35 milhão de triângulos de tulipa, flor e capim, um terço da cena, quase todos fora do quadro. Aqui cada lote grande ganha uma
 // segunda malha só com as plantas do quadro (mais uma margem), desenhada no lugar da dele: a imagem é a mesma e não há draw call a
 // mais. Dividir o lote por região (`?lotes=`) poupa menos e custa chamadas. Estas plantas não fazem sombra, então nenhum outro passe
-// precisa das que ficam de fora. De longe quase tudo aparece e o lote volta a ser desenhado inteiro.
+// precisa das que ficam de fora. Vale também na vista de jogo e de longe: com 1.000 peças, a 22 de distância, quatro em cada cinco
+// plantas ainda estão fora do quadro. Lote que aparece quase todo é desenhado inteiro, sem cópia.
 
 /** `?plantas=base` desenha os lotes inteiros, como antes. */
 export const plantsInView = typeof window === 'undefined' || new URLSearchParams(window.location?.search).get('plantas') !== 'base';
@@ -23,11 +24,13 @@ export const plantsInView = typeof window === 'undefined' || new URLSearchParams
 const STEP = 0.6, TURN = 0.04, SLACK = 1.2;
 /** Lote pequeno não paga a segunda malha. */
 const MIN = 300;
+/** Com mais do que esta parte do lote no quadro, a cópia custaria mais do que poupa. */
+const MOST = 0.75;
 
 const vp = new THREE.Matrix4();
 
 export class ViewLots {
-  private readonly lots = new Map<Pool, { mesh: KitMesh; geo: THREE.BufferGeometry; cap: number; rev: number; round: number; at: Float32Array }>();
+  private readonly lots = new Map<Pool, { mesh?: KitMesh; whole: boolean; geo: THREE.BufferGeometry; cap: number; rev: number; round: number; at: Float32Array }>();
   private readonly eye = new THREE.Vector3(1e9, 1e9, 1e9);
   private readonly pose = new THREE.Quaternion();
   private lens = 0;
@@ -41,7 +44,7 @@ export class ViewLots {
    */
   sync(pools: Iterable<Pool>, on: boolean, camera: THREE.PerspectiveCamera) {
     if (!on) {
-      for (const lot of this.lots.values()) lot.mesh.visible = false;
+      for (const lot of this.lots.values()) if (lot.mesh) lot.mesh.visible = false;
       return;
     }
     const lens = camera.projectionMatrix.elements[0] * 1e3 + camera.projectionMatrix.elements[5];
@@ -57,12 +60,12 @@ export class ViewLots {
       let lot = this.lots.get(p);
       const use = p.mesh.visible && p.live >= MIN;
       if (!use) {
-        if (lot) lot.mesh.visible = false;
+        if (lot?.mesh) lot.mesh.visible = false;
         continue;
       }
       if (!lot || lot.geo !== p.shape || lot.rev !== p.rev || lot.round !== this.round) lot = this.fill(p, lot);
-      p.mesh.visible = false;
-      lot.mesh.visible = lot.mesh.count > 0;
+      p.mesh.visible = lot.whole;
+      if (lot.mesh) lot.mesh.visible = !lot.whole && lot.mesh.count > 0;
     }
   }
 
@@ -93,15 +96,27 @@ export class ViewLots {
       const w = e3 * x + e7 * y + e11 * z + e15;
       if (w >= -SLACK && Math.abs(e0 * x + e4 * y + e8 * z + e12) <= w * kx + sx && Math.abs(e1 * x + e5 * y + e9 * z + e13) <= w * ky + sy) seen.push(i);
     }
-    if (!lot || lot.geo !== p.shape || lot.cap < seen.length) {
-      if (lot) this.drop(lot.mesh);
+    if (!lot) this.lots.set(p, (lot = { whole: false, geo: p.shape, cap: 0, rev: 0, round: 0, at }));
+    lot.at = at;
+    lot.rev = p.rev;
+    lot.round = this.round;
+    lot.whole = seen.length > p.live * MOST;
+    if (lot.geo !== p.shape || (!lot.whole && lot.cap < seen.length)) {
+      if (lot.mesh) this.drop(lot.mesh);
+      lot.mesh = undefined;
+      lot.geo = p.shape;
+      lot.cap = 0;
+    }
+    if (lot.whole) return lot;
+    if (!lot.mesh) {
       const cap = Math.max(1024, Math.ceil(seen.length * 1.5));
       const mesh = new KitMesh(instGeometry(p.shape, cap), p.mesh.material as THREE.Material, cap);
       mesh.receiveShadow = true;
       // Já é o recorte do quadro.
       mesh.frustumCulled = false;
       this.root.add(mesh);
-      this.lots.set(p, (lot = { mesh, geo: p.shape, cap, rev: 0, round: 0, at }));
+      lot.mesh = mesh;
+      lot.cap = cap;
     }
     const im = lot.mesh.instanceMatrix, ic = lot.mesh.geometry.getAttribute('iColor') as THREE.InstancedBufferAttribute;
     const to = im.array as Float32Array, dye = ic.array as Float32Array;
@@ -121,17 +136,14 @@ export class ViewLots {
       // A vaga trocou de planta, a planta não andou: sem isto o TRAA leria um salto e borraria um quadro.
       lot.mesh.settle();
     }
-    lot.at = at;
-    lot.rev = p.rev;
-    lot.round = this.round;
     return lot;
   }
   private readonly seen: number[] = [];
 
   /** Quantas plantas foram à placa e em quantos lotes (`window.__arvores`). */
   stats() {
-    const live = [...this.lots.values()].filter((l) => l.mesh.visible);
-    return { lots: live.length, plants: live.reduce((n, l) => n + l.mesh.count, 0) };
+    const live = [...this.lots.values()].filter((l) => l.mesh?.visible);
+    return { lots: live.length, plants: live.reduce((n, l) => n + l.mesh!.count, 0) };
   }
 
   private drop(mesh: KitMesh) {
@@ -142,7 +154,7 @@ export class ViewLots {
 
   /** Reconstrução do mapa: os lotes de origem saíram. */
   clear() {
-    for (const lot of this.lots.values()) this.drop(lot.mesh);
+    for (const lot of this.lots.values()) if (lot.mesh) this.drop(lot.mesh);
     this.lots.clear();
     this.eye.setScalar(1e9);
   }

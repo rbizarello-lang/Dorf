@@ -148,8 +148,8 @@ const STREET_FX = { scale: 0.26, box: new THREE.Vector2(3, 1.8) } as const;
 const TREE_CLOSE = 9.5;
 /** Até esta distância da câmera as casas do quadro usam a forma do passeio (`StreetHouses.view`). */
 const HOUSES_NEAR = 12;
-/** Até esta distância da câmera as plantas rasteiras fora da tela não são desenhadas (`viewLots.ts`). */
-const PLANTS_NEAR = 11;
+/** Até esta distância da câmera as plantas rasteiras fora da tela não são desenhadas (`viewLots.ts`); além dela o recorte poupa pouco. */
+const PLANTS_NEAR = 30;
 /** Mapa de sombra por nível. No Ultra e no Cinema, cada uma das cascatas tem esse tamanho. */
 // Conta os draw calls dos passes de sombra (um por cascata redesenhada): é o que mostra, em
 // `stats().shadowDraws`, que num quadro parado o mapa guardado não é refeito.
@@ -2499,7 +2499,7 @@ export class World {
     return p;
   }
 
-  /** Lavoura, capim e flores: com a câmera de perto, só as plantas da tela são desenhadas (`viewLots.ts`). */
+  /** Lavoura, capim e flores: só as plantas da tela são desenhadas (`viewLots.ts`). */
   private readonly plantLots = new Set<Pool>();
   private readonly viewLots = new ViewLots(this.staticRoot);
   private plantsNear = false;
@@ -4486,7 +4486,7 @@ export class World {
       this.streetHouses.view(this.theme, this.housesNear, this.camera, this.rig.target.y, boardHouses ? realDt : 0);
     }
 
-    // Lavoura, capim e flores com a câmera de perto: só as que estão na tela (por último: a visibilidade do lote já foi decidida).
+    // Lavoura, capim e flores: só as que estão na tela (por último: a visibilidade do lote já foi decidida).
     this.plantsNear = plantsInView && this.rig.dist < PLANTS_NEAR + (this.plantsNear ? 0.4 : -0.4);
     this.viewLots.sync(this.plantLots, this.plantsNear, this.camera);
 
