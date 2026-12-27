@@ -22,7 +22,7 @@ const ok = (c: boolean, msg: string) => { if (!c) { fails++; console.error('FALH
 /** Triângulos no máximo: de perto (dois ou três por ilha) e de longe. */
 const TETO = 7000, TETO_LONGE = 3000;
 /** As plantas do jardim, nos três níveis das copas: de perto (só os lotes emprestados), na vista de jogo e de longe. */
-const TETO_VERDE = [18000, 7800, 2900];
+const TETO_VERDE = [18000, 6500, 2900];
 
 // A regra.
 const V = T.Village, G = T.Grass, F = T.Forest;

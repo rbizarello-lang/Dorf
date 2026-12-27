@@ -15,7 +15,7 @@ type V2 = [number, number];
 const FIRME = 5 / 3;
 
 /** Densidade e tamanho da folha por nível. */
-const FOLHA = [0.0086, 0.0145, 0] as const, COBRE = [1.15, 0.85, 0] as const;
+const FOLHA = [0.0086, 0.0158, 0] as const, COBRE = [1.15, 0.72, 0] as const;
 
 const GOLDEN = 0.6180339887;
 const frac = (v: number) => v - Math.floor(v);
@@ -291,9 +291,9 @@ export function folhagem(P: Prims, lod: Lod) {
   /** Flores de haste num canteiro: folhas em fita no pé, a haste e a cabeça do tipo pedido. */
   const flores = (pts: readonly V2[], h: number, r: number, cores: readonly Col[], folha: Col = '#4f7a3c', y = 0, tipo: Tipo = 'aberta', miolo: Col | null = '#f2c83a') => pts.forEach(([x, z], k) => {
     const H = h * (0.82 + rnd(k + 3, 5) * 0.36), px = x + (rnd(k, 5) - 0.5) * r, pz = z + (rnd(k + 60, 5) - 0.5) * r, cor = new THREE.Color(cores[k % cores.length]).multiplyScalar(0.93 + rnd(k + 30, 5) * 0.14), a = k * 2.4;
-    if (lod < 2 || k % 2 === 0) touceira(px, pz, H * (tipo === 'iris' ? 0.95 : 0.66), tipo === 'iris' ? 5 : lod ? 3 : 2, folha, { dobras: lod ? 1 : 2, y, w: tipo === 'tulipa' ? r * 0.42 : r * 0.3, alto: tipo === 'iris' ? 0.95 : 0.8, raio: r * 0.35, s: k + 1 });
+    if (!lod || k % 2 === 0) touceira(px, pz, H * (tipo === 'iris' ? 0.95 : 0.66), tipo === 'iris' ? 5 : lod ? 3 : 2, folha, { dobras: lod ? 1 : 2, y, w: tipo === 'tulipa' ? r * 0.42 : r * 0.3, alto: tipo === 'iris' ? 0.95 : 0.8, raio: r * 0.35, s: k + 1 });
     const topo: V3 = [px + Math.cos(a) * r * 0.3, y + H, pz + Math.sin(a) * r * 0.3], g = lod === 2 ? 1.5 : lod === 1 ? 1.2 : 1;
-    if (lod < 2) { const v: number[] = [], n: number[] = [], s: number[] = []; haste([px, y, pz], topo, r * 0.11, v, n, s); add(solta(v, n, s), folha); }
+    if (!lod || (lod === 1 && tipo !== 'tulipa')) { const v: number[] = [], n: number[] = [], s: number[] = []; haste([px, y, pz], topo, r * 0.11, v, n, s); add(solta(v, n, s), folha); }
     if (tipo === 'tulipa') taca(topo, r * 0.62 * g, r * 1.35 * g, cor);
     else if (tipo === 'espiga') espiga([topo[0], topo[1] - H * 0.38, topo[2]], H * 0.5, r * 0.52 * g, cor);
     else if (tipo === 'bola') bola(topo[0], topo[1], topo[2], r * 0.8, cor, k + 1);
