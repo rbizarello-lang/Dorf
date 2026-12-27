@@ -46,6 +46,7 @@ import { ianqueChimney, ianqueGables, ianqueRoof, ianqueTrim, isIanqueRoof, tron
 import { loft, sculpt, type V3 } from './kits/escultura';
 import { dairyHerd, epochPieces, figures, gardenStudy, ironRoads } from './boardClarity';
 import { EPOCH_ALT, EPOCH_KEY, epochGeometry } from './kits/epoca';
+import { jardimGeometry, JARDIM_KEY } from './kits/jardins';
 import { platformGeometry } from './kits/epoca/plataforma';
 import { dairyCow } from './kits/dairyCow';
 import { beastFigure, hasFigure } from './kits/bichos';
@@ -3640,10 +3641,20 @@ function berryClusters(bush: THREE.BufferGeometry, far = false): THREE.BufferGeo
 /** Pesca (proposta 10 do docs/IDEIAS_AOE.md): o peixe do cardume, e o cais com o varal de peixes. */
 function fishingGeometries(theme: Theme) {
   const wood = theme.trunk;
-  // Peixe achatado, visto de cima na superfície (a água é opaca): corpo e rabo, tingidos pela instância.
+  // Peixe visto de cima, à flor da água (ela é opaca): corpo em fuso, com a cabeça mais cheia que o rabo, cauda aberta em V e as duas
+  // nadadeiras. A faixa clara do dorso leva metade da cor da instância: é a mancha da carpa.
+  const spindle = (at: [number, number][], y: number, flat: number) =>
+    loft(at.map(([x, r]) => Array.from({ length: 6 }, (_, k) => [x, y + Math.sin((k * Math.PI) / 3) * r * flat, Math.cos((k * Math.PI) / 3) * r] as [number, number, number])));
+  const fin = (a: number[], b: number[], c: number[]) =>
+    new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...a, ...c, ...b], 3));
+  const tinted = (geo: THREE.BufferGeometry, tint = 1) => ({ geo, color: '#ffffff', tint });
   const fish = kit([
-    { geo: oct(0.017).scale(1.5, 0.2, 0.55), color: '#ffffff', tint: 1 },
-    { geo: oct(0.01).scale(0.9, 0.2, 1).translate(-0.029, 0, 0), color: '#ffffff', tint: 1 },
+    tinted(spindle([[-0.024, 0.0015], [-0.012, 0.0055], [0.002, 0.0088], [0.014, 0.0078], [0.0225, 0.004], [0.025, 0.0008]], 0, 0.45)),
+    tinted(spindle([[-0.009, 0.0008], [0.001, 0.0042], [0.012, 0.0008]], 0.0026, 0.4), 0.5),
+    ...[1, -1].flatMap((s) => [
+      tinted(fin([-0.022, 0.0004, 0], [-0.042, 0.0004, s * 0.0105], [-0.034, 0.0004, s * 0.001])),
+      tinted(fin([0.011, -0.0004, s * 0.006], [0.0015, -0.0004, s * 0.0155], [0.002, -0.0004, s * 0.007])),
+    ]),
   ]);
   // Cais: tábuas da margem para a água (+x) sobre estacas, e o varal em A com 4 peixinhos na terra.
   const pier: Part[] = [];
@@ -4238,6 +4249,13 @@ export class Lib {
       this.farGeos.delete(key);
       if (piece !== 'coin') this.softKeys.add(key);
       if (choice.base) set(EPOCH_KEY[piece], epochGeometry(PRIMS, choice.base, epochColors));
+    }
+    // Casa especial com jardim (`Theme.jardim`), com a versão leve do zoom aberto.
+    this.farGeos.delete(JARDIM_KEY);
+    if (theme.jardim) {
+      set(JARDIM_KEY, jardimGeometry(PRIMS, theme.jardim));
+      this.farGeos.set(JARDIM_KEY, jardimGeometry(PRIMS, theme.jardim, true));
+      this.softKeys.add(JARDIM_KEY);
     }
     for (const [k, g] of Object.entries(workedGeometries(theme))) set(k, g);
     for (const [k, g] of Object.entries(fishingGeometries(theme))) set(k, g);
