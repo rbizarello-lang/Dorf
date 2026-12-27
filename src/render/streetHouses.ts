@@ -57,7 +57,12 @@ export class StreetHouses {
   private stale = false;
   /** Há forma em obra ou casa trocando. */
   get busy() {
-    return !!this.job || this.dirty || this.melting.size > 0 || this.centerFades;
+    return !!this.job || this.dirty || this.fading;
+  }
+
+  /** Há troca de forma em curso, também a de quem volta com a câmera já longe. */
+  get fading() {
+    return this.melting.size > 0 || this.centerFades;
   }
 
   /** Depuração (`__casas`): quantas casas estão emprestadas e quantas formas já foram montadas. */
@@ -280,12 +285,14 @@ export class StreetHouses {
     for (const p of this.h.pools.values()) if (p.tag && kindOf(p.tag)) n += p.rev;
     return n;
   }
-  /** Um quadro do tabuleiro: as casas perto da câmera e na tela, com `ground` = a cota do chão sob o alvo; `on` falso = longe demais. */
+  /** Um quadro do tabuleiro: as casas perto da câmera e na tela, com `ground` = a cota do chão sob o alvo; `on` falso = longe demais; `dt` 0 = de uma vez. */
   view(theme: Theme, on: boolean, camera: THREE.PerspectiveCamera, ground: number, dt: number) {
     const e = this.eye;
     if (!on) {
       // A câmera se afastou: as casas voltam à forma do mapa aos poucos.
       if (!this.lent.size && !this.center && !this.sails) return;
+      // Sem a troca aos poucos (o shader não descarta nada: toque, `?casas=base`) as duas formas apareceriam juntas.
+      if (dt <= 0) return this.restore();
       for (const [p, of] of this.lent) for (const [i, loan] of of) if (loan.up) (loan.up = false), this.melting.set(loan, { p, i });
       if (this.center) this.center.up = false;
       this.stepMelt(dt);

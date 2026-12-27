@@ -388,5 +388,12 @@ let marks = 0;
   assert(!h.stats().center && center.visible && mid[3] === 0, 'o Centro do mapa não voltou inteiro');
   assert.equal(h.stats().houses, 0);
   assert.deepEqual(Float32Array.from(wall().mesh.instanceMatrix.array as Float32Array), before, 'de volta ao mapa os lotes mudaram');
+  // Sem a troca aos poucos (toque, `?casas=base`), quem sobe do passeio acha o mapa inteiro no primeiro quadro.
+  h.step(theme, true, 0, 0);
+  h.step(theme, true, 0, 0);
+  assert(h.stats().houses > 5 && !h.fading, 'no passeio sem troca aos poucos as casas não entraram de uma vez');
+  h.view(theme, false, camera, 0, 0);
+  assert(!h.stats().houses && !h.stats().center && center.visible && !h.fading, 'na volta as duas formas ficaram juntas');
+  assert.deepEqual(Float32Array.from(wall().mesh.instanceMatrix.array as Float32Array), before);
 }
 console.log(`ok: ${forms} casas da rua, ${marks} igrejas, moinhos e Centros`);

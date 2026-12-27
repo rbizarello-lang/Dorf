@@ -3915,7 +3915,7 @@ export class World {
     if (U.eraWave.value.w > 0 && this.time - U.eraWave.value.z < 8) return 'onda de era';
     if (this.rig.moving(this.focusGoalY)) return 'câmera';
     if (this.ghostLayer.moving()) return 'fantasma';
-    if (this.housesNear && this.streetHouses.busy) return 'casas';
+    if (this.streetHouses.fading || (this.housesNear && this.streetHouses.busy)) return 'casas';
     const a = this.sky, b = this.skyTarget;
     // A passagem lenta do ciclo do dia (72 s) não segura a taxa cheia: com menos quadros por segundo ela já é lisa.
     if (a && b && this.passageSlow === 1 && (Math.abs(a.night - b.night) > 1e-3 || Math.abs(a.sunI - b.sunI) > 1e-3 || a.sunDir.distanceToSquared(b.sunDir) > 1e-6 || Math.abs(a.haze - b.haze) > 1e-3)) return 'hora';
@@ -4479,7 +4479,7 @@ export class World {
     // As casas do passeio também aqui, nas mais próximas da câmera; depois das filas, para a peça refeita neste quadro não piscar.
     if (!this.street?.t) {
       this.housesNear = boardHouses && this.trees.closeTrees && !this.phone && this.rig.dist < HOUSES_NEAR + (this.housesNear ? 0.4 : -0.4);
-      this.streetHouses.view(this.theme, this.housesNear, this.camera, this.rig.target.y, realDt);
+      this.streetHouses.view(this.theme, this.housesNear, this.camera, this.rig.target.y, boardHouses ? realDt : 0);
     }
 
     // Lavoura, capim e flores com a câmera de perto: só as que estão na tela (por último: a visibilidade do lote já foi decidida).
