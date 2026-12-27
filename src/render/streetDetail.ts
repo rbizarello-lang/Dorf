@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
-import { Fn, If, abs, atan, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, hash, length, luminance, max, min, mix, positionGeometry, select, smoothstep, step, texture, uniform, vec2, vec3 } from 'three/tsl';
+import { Discard, Fn, If, abs, atan, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, hash, length, luminance, max, min, mix, positionGeometry, select, smoothstep, step, texture, uniform, vec2, vec3, frameId, interleavedGradientNoise, screenCoordinate } from 'three/tsl';
 import type { HouseKind, TrimStyle } from '../themes/types';
-import { streetShaders } from './boardClarity';
+import { boardHouses, streetShaders } from './boardClarity';
 
 /**
  * O que só se vê a um palmo do olho, no passeio na rua (`street.ts`): pedrinhas, torrões e folhas no chão; tijolo, reboco, tábua e
@@ -38,6 +38,8 @@ export function wallCode(k: Pick<HouseKind, 'architecture' | 'trimStyle'>) {
   const [pale, deep] = cut ? (['cantaria', 'cantaria'] as const) : (k.trimStyle && TRIM_LOOKS[k.trimStyle]) || (['reboco', 'reboco'] as const);
   return looksCode(pale, deep);
 }
+/** Soma-se ao `near` das formas de perto (`streetHouses.ts`): nelas o tijolo e o reboco aparecem também no tabuleiro. */
+export const NEAR_LOT = 64;
 /** O número que o kit leva para o shader (`userData.near`): o tamanho da planta na rua, ou nada. */
 export const plantNear = (key: string): number | undefined => (Object.hasOwn(NEAR_PLANT, key) ? NEAR_PLANT[key] : undefined);
 
@@ -137,17 +139,17 @@ const BOARD = { h: 0.0128, len: 0.12 };
  */
 export function wallNear(color: N, o: { tint: N; own: N; seed: N; scale: N; noise: THREE.Texture }): N {
   if (!streetShaders) return color;
-  const code = ofKit(0);
+  const mark = ofKit(0), lot = step(NEAR_LOT - 0.5, mark), code = mark.sub(lot.mul(NEAR_LOT)), real = max(STREET_REAL as N, lot) as N;
   return Fn(() => {
     const c = vec3(color).toVar();
-    If(STREET_REAL.mul(code).greaterThan(0), () => {
+    If(real.mul(code).greaterThan(0), () => {
       const pg: N = positionGeometry.toVar();
       const across = cross(dFdx(pg) as N, dFdy(pg) as N).toVar(), n: N = across.div(length(across).max(1e-9)).toVar();
       const flat: N = length(n.xz).max(0.001);
       const u = pg.x.mul(n.z).sub(pg.z.mul(n.x)).div(flat).mul(o.scale.x).toVar(), v = pg.y.mul(o.scale.y).toVar();
       const px = length(vec2(fwidth(u as N), fwidth(v as N)) as N).toVar();
       const own = hash(o.seed.add(77)).toVar();
-      const k = STREET_REAL.mul(step(0.98, o.tint)).mul(smoothstep(0.75, 0.9, flat)).mul(float(1).sub(smoothstep(0.004, 0.011, px))).toVar();
+      const k = real.mul(step(0.98, o.tint)).mul(smoothstep(0.75, 0.9, flat)).mul(float(1).sub(smoothstep(0.004, 0.011, px))).toVar();
       const looks = code.sub(1), deep = floor(looks.div(8)), pale = looks.sub(deep.mul(8));
       // Na casa, a parede escura é a da cor escura; na igreja e no Centro, que têm as duas, a tinta diz qual (`SECOND_LOOK`).
       const look = select(luminance(o.own).greaterThan(0.3).and(o.tint.greaterThan(0.992)), pale, deep).add(0.5).floor().toVar();
@@ -200,6 +202,24 @@ export function wallNear(color: N, o: { tint: N; own: N; seed: N; scale: N; nois
       });
     });
     return c;
+  })();
+}
+
+/** A dissolução (`Pool.melt`) viaja na mesma saída de vértice da pincelada, em degraus de `MELT` somados a ela: a textura se repete a cada 1. */
+const MELT = 8, MELT_STEPS = 60;
+export const packMelt = (brush: N, k: N): N => boardHouses ? vec2(brush.x.add(select(k.equal(0), float(0), k.add(1).mul(MELT_STEPS / 2).floor().add(1)).mul(MELT)), brush.y) : brush;
+/** Casa que troca de forma: a que sai perde pontos e a que chega ocupa os mesmos, sem buraco entre as duas; a média temporal alisa. */
+export function melt(color: N, packed: N): N {
+  if (!boardHouses) return color;
+  return Fn(() => {
+    const n = floor(packed.div(MELT)).toVar();
+    If((n as N).greaterThan(0), () => {
+      const k = n.sub(0.5).div(MELT_STEPS / 2).sub(1).toVar(), grain = interleavedGradientNoise((screenCoordinate.xy as N).add(float(frameId.mod(32)).mul(5.588238)));
+      If(select(k.greaterThan(0), grain.lessThan(k), grain.greaterThanEqual(k.negate())) as N, () => {
+        Discard();
+      });
+    });
+    return vec3(color);
   })();
 }
 

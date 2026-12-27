@@ -134,6 +134,15 @@ export class Pool {
     this.mesh.setMatrixAt(i, ZERO_M);
     this.touch(i);
   }
+  /**
+   * Quanto da instância está dissolvido na troca de forma (`streetHouses.ts`): positivo = saindo, negativo = o que já entrou da que
+   * chega, 0 = inteira. Mora no `w` da primeira coluna da matriz, que a conta da posição não lê (`kitMesh.ts`), e quem o desenha é `melt`.
+   * O `w` da segunda, no lote de perto, é o índice que a casa tem no do mapa.
+   */
+  melt(i: number, k: number) {
+    (this.mesh.instanceMatrix.array as Float32Array)[i * 16 + 3] = k;
+    this.touch(i);
+  }
   show(i: number, m: Float32Array) {
     (this.mesh.instanceMatrix.array as Float32Array).set(m, i * 16);
     this.touch(i);
@@ -149,12 +158,29 @@ export class Pool {
     this.boundsDirty = true;
   }
 
+  /** `set` numa instância emprestada que cresce: ficam a troca em curso (`melt`) e o índice do lote do mapa (`StreetHouses.lend`). */
+  setMarked(i: number, m: THREE.Matrix4, c: THREE.Color) {
+    const e = this.mesh.instanceMatrix.array as Float32Array, k = e[i * 16 + 3], own = e[i * 16 + 7];
+    this.set(i, m, c);
+    e[i * 16 + 3] = k;
+    e[i * 16 + 7] = own;
+  }
+
   /** Esconde a instância (escala zero) e a deixa livre para a próxima. */
   remove(i: number) {
     this.guard?.(this, i);
     this.mesh.setMatrixAt(i, ZERO_M);
     this.touch(i);
     this.free.push(i);
+  }
+
+  /** Encolhe o lote até a última instância em uso: vaga vazia no fim, mesmo com escala zero, custa os vértices todos. */
+  trim() {
+    const empty = new Set(this.free);
+    while (empty.delete(this.count - 1)) this.count--;
+    // A próxima a entrar ocupa a vaga mais baixa.
+    this.free = [...empty].sort((a, b) => b - a);
+    this.mesh.count = this.count;
   }
 
   // Cada nível conserva seus próprios buffers, inclusive a matriz anterior usada pelo TRAA; a montagem do material é uma só
