@@ -97,11 +97,12 @@ export function papyrusParts(): KitPart[] {
     }
     const turn = r() * 6;
     for (let i = 0; i < RAYS; i++) {
-      const a = turn + (i / RAYS) * Math.PI * 2 + (r() - 0.5) * 0.3, c = Math.cos(a), s = Math.sin(a), len = 0.022 * (0.86 + r() * 0.3), w = 0.0066;
+      const a = turn + (i / RAYS) * Math.PI * 2 + (r() - 0.5) * 0.3, c = Math.cos(a), s = Math.sin(a), len = 0.0245 * (0.86 + r() * 0.3), w = 0.0084;
       const at = (d: number, side: number, up: number): P3 => [x + c * d - s * side, h + up, z + s * d + c * side];
-      const nor: P3 = [c * 0.25, 1, s * 0.25], lit = 1.4 + r() * 0.2, core = at(0, 0, 0), tip = at(len, 0, 0.001 - r() * 0.006);
-      heads.tri(core, at(len * 0.62, w, 0.008), tip, nor, [1.1, lit, lit * 1.1]);
-      heads.tri(core, tip, at(len * 0.62, -w, 0.008), nor, [1.1, lit * 1.1, lit]);
+      // A mesma normal no penacho inteiro: raio a raio, o traço de tinta contornava cada um e o papiral escurecia.
+      const nor: P3 = [0, 1, 0], lit = 1.12 + r() * 0.16, core = at(0, 0, 0), tip = at(len, 0, 0.002 - r() * 0.004);
+      heads.tri(core, at(len * 0.62, w, 0.006), tip, nor, [0.9, lit, lit * 1.1]);
+      heads.tri(core, tip, at(len * 0.62, -w, 0.006), nor, [0.9, lit * 1.1, lit]);
     }
   }
   return [{ geo: stems.geometry(), color: '#fff', tint: 1 }, { geo: heads.geometry(), color: '#fff', tint: 1 }];

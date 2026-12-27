@@ -6098,7 +6098,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // nível 0, então a queda vira uma soleira de pedras soltas atravessando o rio, línguas de espuma rio abaixo e a névoa da queda.
   if (opts.rapids && hasWater) {
     const rr = mulberry32((seed ^ 0x7a91d5) >>> 0);
-    const wetRock = shade(tc(theme.relief?.rock ?? theme.rock), 0.86);
+    const wetRock = shade(tc(theme.relief?.rock ?? theme.rock), 0.95);
     for (const i of water.idx) {
       const d = opts.rapids[i];
       if (!d) continue;
@@ -6131,7 +6131,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const n = Math.max(3, Math.round((Wf * 2) / RAPID_PITCH)), bow = (rr() - 0.35) * 0.12;
       for (let k = 0; k < n; k++) {
         const u = ((k + 0.5) / n) * 2 - 1, bank = Math.abs(u) ** 3;
-        const size = randRange(rr, 0.9, 1.7) + bank * 0.8, off = (rr() - 0.5) * 0.09, skip = rr() < 0.22 && bank < 0.5;
+        const size = randRange(rr, 0.9, 1.7) + bank * 0.5, off = (rr() - 0.5) * 0.09, skip = rr() < 0.22 && bank < 0.5;
         if (skip) continue;
         stone(0.02 + bow * (1 - u * u) + off, u * Wf + (rr() - 0.5) * RAPID_PITCH * 0.5, size, 0.016);
       }

@@ -1921,7 +1921,7 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
         [-0.01, 0.01, 0.12],
       ]) {
         parts.push({ geo: cyl(0.0018, 0.0025, h, 3, x, 0, z), color: '#fff', tint: 1, grad: [0.85, 1.25, 0, h] });
-        parts.push({ geo: cone(0.02, 0.014, 6, x, h - 0.006, z).rotateX(Math.PI).translate(0, 2 * h + 0.002, 0), color: '#fff', tint: 1, grad: [1.3, 1.36, 0, h] });
+        parts.push({ geo: cone(0.0235, 0.012, 6, x, h - 0.006, z).rotateX(Math.PI).translate(0, 2 * h + 0.002, 0), color: '#fff', tint: 1, grad: [1.06, 1.12, 0, h] });
       }
       return kit(parts);
     }
