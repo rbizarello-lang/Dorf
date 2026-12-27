@@ -95,7 +95,7 @@ import { frameBoard, hudBoxes } from './ui/frameBoard';
 import './ui/style.css';
 import './ui/voyage.css';
 import { UI_MODES, setRetalho } from './ui/retalho';
-import { CHAO_CAMPO, CLIFF, LAVOURAS, setLavoura, type Lavoura } from './render/tileBuilder';
+import { CHAO_CAMPO, CLIFF, LAVOURAS, RIO, setLavoura, type Lavoura } from './render/tileBuilder';
 
 // ------------------------------------------------------------------ estado
 
@@ -130,7 +130,7 @@ function visitBloom(enter: boolean) {
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#bench=grande`, `#benchlevel=ultra`, `#benchtiles=300`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo', 'grande'], benchlevel: ['low', 'medium', 'high', 'ultra'], benchtiles: ['45', '60', '300', '1000'], gpu: [''], debug: [''], passeio: ['0'], casas: ['base'], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], chao: ['egito-base'], vilachao: ['base'], campo: ['base'], ciclo: ['0', '20', '60'], grade: ['base'], vazio: ['base'], barranco: ['base'], luar: ['base'], cintilo: ['base'], marco: ['brasil-base'], clareira: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], camadas: ['0', '1', '2', '3'], lavoura: ['base', 'sorteada'], momento: ['0'], quadra: ['base'], miolo: ['base'], realce: ['0'], pouso: ['base', 'curto'], fachada: ['base'], vidro: ['base'], serra: ['base'], falesia: ['base'], nuvens: ['base'], noite: ['base'], poente: ['base'], paleta: ['base'], bichos: ['base'], neve: ['base'], tom: ['base'], vida: ['base', 'leva1', 'leva2', 'leva3', 'leva4'], pilha: ['base'], quina: ['base'], tinta: ['base'], taau: ['0'], longe: ['base'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], celular: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar', 'plano'], gelo: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], fusao: ['0', '1'], vento: ['0', '1'], arte: ['', 'base', '1', 'tudo', 'pintor', 'traco', '1,pintor', '1,traco', 'pintor,traco', '1,pintor,traco'], foco: ['base'], brisa: ['0', '1'], cresce: ['0', '1'], ui: [...UI_MODES], quadro: ['', 'pintura'], amplia: ['fsr'] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo', 'grande'], benchlevel: ['low', 'medium', 'high', 'ultra'], benchtiles: ['45', '60', '300', '1000'], gpu: [''], debug: [''], passeio: ['0'], casas: ['base'], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], chao: ['egito-base'], vilachao: ['base'], campo: ['base'], ciclo: ['0', '20', '60'], rio: ['base'], grade: ['base'], vazio: ['base'], barranco: ['base'], luar: ['base'], cintilo: ['base'], marco: ['brasil-base'], clareira: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], camadas: ['0', '1', '2', '3'], lavoura: ['base', 'sorteada'], momento: ['0'], quadra: ['base'], miolo: ['base'], realce: ['0'], pouso: ['base', 'curto'], fachada: ['base'], vidro: ['base'], serra: ['base'], falesia: ['base'], nuvens: ['base'], noite: ['base'], poente: ['base'], paleta: ['base'], bichos: ['base'], neve: ['base'], tom: ['base'], vida: ['base', 'leva1', 'leva2', 'leva3', 'leva4'], pilha: ['base'], quina: ['base'], tinta: ['base'], taau: ['0'], longe: ['base'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], celular: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar', 'plano'], gelo: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], fusao: ['0', '1'], vento: ['0', '1'], arte: ['', 'base', '1', 'tudo', 'pintor', 'traco', '1,pintor', '1,traco', 'pintor,traco', '1,pintor,traco'], foco: ['base'], brisa: ['0', '1'], cresce: ['0', '1'], ui: [...UI_MODES], quadro: ['', 'pintura'], amplia: ['fsr'] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
@@ -200,6 +200,8 @@ const phone = phoneProfile(params.get('celular'), { vendor: navigator.vendor ?? 
 const arteBase = params.get('arte') === 'base';
 if (!arteBase) enableArte();
 CHAO_CAMPO.continuo = !arteBase;
+// `?rio=base` (ou `#rio=base`): o rio de antes, com a correnteza cortada na emenda e a ilhota no canto de três peças de rio.
+RIO.continuo = params.get('rio') !== 'base';
 async function createWorld(): Promise<World> {
   try {
     // ?webgl força o backend WebGL2 (para comparar com o WebGPU).

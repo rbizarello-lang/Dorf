@@ -1,4 +1,3 @@
-import { gardenStudy } from '../boardClarity';
 import * as THREE from 'three/webgpu';
 import type { Prims } from './inverno';
 import { block, lathe, loft, type SPart, type V3 } from './escultura';
@@ -45,37 +44,38 @@ const facing = (g: THREE.BufferGeometry, x: number, z: number) => g.rotateY(Math
 
 // ---------------------------------------------------------------- stolp
 
+/** Stolp: planta e altura da parede e do telhado, na escala do kit (a peça o põe a 2×). */
+const STOLP = { w: 0.118, h: 0.05, roof: 0.105 };
+
 /**
  * Stolp, a fazenda do pôlder da Holanda do Norte: paredes baixas de tijolo em planta quadrada e, por cima, o telhado em
  * pirâmide de junco que abriga o feno, com a fiada de telha no beiral. Na frente (+z), a porta dupla do celeiro sob a
- * água-furtada e a porta e as janelas da moradia. Cabe na clareira do celeiro (`developBuild`), como os outros.
+ * água-furtada e a porta e as janelas da moradia. Maior que uma casa, como as de verdade (26/12/2026): com a parede de antes, de
+ * altura de um botão de tulipa, o campo em flor a escondia inteira e só o telhado aparecia.
  */
 export function stolpGeometry(P: Prims, [wall, roof, det]: C3, door: Col, win: Col): THREE.BufferGeometry {
-  const W = 0.1, H = gardenStudy ? 0.068 : 0.03, f = W / 2 + 0.0012;
-  const rise = H - 0.03, k = H / 0.03;
+  const W = STOLP.w, H = STOLP.h, f = W / 2 + 0.0012, e = W / 2 + 0.01, top = H + STOLP.roof, k = H / 0.03;
   const parts: SPart[] = [
     { geo: P.box(W + 0.006, 0.005, W + 0.006), color: det },
+    // Alicerce: na encosta o canto de baixo não fica no ar.
+    { geo: P.box(W, 0.034, W, 0, -0.034, 0), color: shade(det, 0.65) },
     { geo: P.box(W, H, W), color: wall, grad: [0.86, 1.04, 0, H] },
     // Beiral de telha e, acima dele, o junco: barriga leve e cumeeira curta.
-    { geo: loft([rect(H - 0.004, 0.06, 0.06), rect(H + 0.007, 0.053, 0.053)], [true, false]), color: '#a5553a' },
-    { geo: loft([rect(H + 0.006, 0.054, 0.054), rect(0.066 + rise, 0.031, 0.03), rect(0.094 + rise, 0.013, 0.003)], [false, true]), color: roof, grad: [0.84, 1.1, H, 0.094 + rise] },
-    { geo: P.box(0.03, 0.004, 0.008, 0, 0.092 + rise, 0), color: shade(roof, 0.78) },
+    { geo: loft([rect(H - 0.004, e, e), rect(H + 0.007, e - 0.007, e - 0.007)], [true, false]), color: '#a5553a' },
+    { geo: loft([rect(H + 0.006, e - 0.006, e - 0.006), rect(H + STOLP.roof * 0.56, e * 0.52, e * 0.5), rect(top, 0.015, 0.003)], [false, true]), color: roof, grad: [0.84, 1.1, H, top] },
+    { geo: P.box(0.034, 0.004, 0.008, 0, top - 0.002, 0), color: shade(roof, 0.78) },
     // Água-furtada do feno sobre a porta do celeiro.
-    { geo: P.box(0.026, 0.02, 0.022, 0.02, H - 0.002, 0.043), color: wall },
-    { geo: prism(0.032, 0.012, 0.026, H + 0.018, 0.02, 0.043), color: roof },
-    { geo: P.box(0.012, 0.012, 0.002, 0.02, H + 0.003, 0.0545), color: DARK },
+    { geo: P.box(0.026, 0.02, 0.022, 0.02, H - 0.002, f - 0.0082), color: wall },
+    { geo: prism(0.032, 0.012, 0.026, H + 0.018, 0.02, f - 0.0082), color: roof },
+    { geo: P.box(0.012, 0.012, 0.002, 0.02, H + 0.003, f + 0.0033), color: DARK },
     { geo: P.box(0.03, 0.024 * k, 0.003, 0.02, 0, f), color: door },
     { geo: P.box(0.002, 0.024 * k, 0.0035, 0.02, 0, f), color: det },
     { geo: P.box(0.009, 0.019 * k, 0.003, -0.016, 0, f), color: door },
     { geo: P.box(0.011, 0.011 * k, 0.003, -0.034, 0.011 * k, f), color: win, glow: 1 },
     ...[-0.022, 0.012].flatMap((z) => [-1, 1].map((s) => ({ geo: P.box(0.003, 0.011 * k, 0.011, s * f, 0.011 * k, z), color: win, glow: 1 }))),
-    { geo: P.box(0.009, 0.02, 0.009, -0.022, 0.072 + rise, -0.004), color: wall },
-    { geo: P.box(0.011, 0.003, 0.011, -0.022, 0.092 + rise, -0.004), color: det },
+    { geo: P.box(0.01, 0.034, 0.01, -0.022, top - 0.026, -0.004), color: wall },
+    { geo: P.box(0.012, 0.003, 0.012, -0.022, top + 0.008, -0.004), color: det },
   ];
-  if (gardenStudy) {
-    parts.push({ geo: P.box(W, 0.036, W, 0, -0.035, 0), color: shade(det, 0.65) });
-    return P.kit(parts).scale(1.1, 1, 1.1);
-  }
   return P.kit(parts);
 }
 

@@ -51,7 +51,7 @@ assert(forms > 120, `só ${forms} formas`);
 const holanda = themeById('holanda');
 lib.applyTheme(holanda);
 const root = new THREE.Group(), layers = [new PropLayer(lib.mats.prop, root), new PropLayer(lib.mats.prop, root)], pools = new Map<string, Pool>();
-for (const key of ['rock', 'berry', 'woodpile']) {
+for (const key of ['rock', 'woodpile']) {
   const p = new Pool(lib.geo(key)!, lib.material(key), root, true, 16);
   p.tag = key;
   pools.set(`${key}@0,0`, p);

@@ -1734,7 +1734,7 @@ export class World {
     const villageCore = this.context.coreAt(def, at && { ...at, eraMark: rest.eraMark, site: rest.site, wonder: rest.wonder });
     const margins = at ? bandMargins(this.theme, def, at, this.board, (p) => this.context.cropSeedAt(p.def, p)) : 0;
     const tb = buildTile(def.edges, def.seed, this.theme, { detail: DETAIL[this.quality], tier: at ? this.context.tierOf(at.q, at.r) : 0, synergies, houses: this.lib.houseMeta, villageCore, coreMark: this.lib.coreMark, flow, special: def.special, continuous: !!this.warp, fieldPose, bandMargins: margins, cropSeed: at && this.context.cropSeedAt(def, at), ...this.context.hillFor(def, at), ...rest });
-    if (stages) developBuild(tb, def.edges, stages);
+    if (stages) developBuild(tb, def.edges, stages, this.theme.barn.style);
     if (at && this.theme.wonder?.span) this.wonderLayer.clearSpan(tb, at);
     return tb;
   }
@@ -4192,6 +4192,8 @@ export class World {
 
     // Foco da profundidade de campo: o ponto que a câmera olha.
     P.focus.value = eye;
+    // De perto o foco macro abre (`MACRO_CLOSE`).
+    P.macroClose.value = this.isleFocus ? 1 - THREE.MathUtils.smoothstep(this.rig.dist, 6, 15) : 0;
     // De longe a faixa nítida estreita: o mapa inteiro vira maquete (tilt-shift).
     P.focalLength.value = eye * THREE.MathUtils.lerp(0.42, 0.16, THREE.MathUtils.smoothstep(this.rig.dist, 10, 30));
     this.followIsle(eye, realDt);

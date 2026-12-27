@@ -98,6 +98,8 @@ const ALL = [
   ['falls'],
   ['roads'],
   ['water-seams'],
+  ['agua-continua'],
+  ['celeiro-fruta'],
   ['cordada'],
   // Em partes que não dependem uma da outra: inteiro ele levava 3 min.
   ['tile-relief', 'temas0'],

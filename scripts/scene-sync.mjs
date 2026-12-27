@@ -52,6 +52,9 @@ const all = [
   // Defeito 2: semente 3, Viva ligada, (1,0) e (2,0) com giro 3, a segunda antes de a primeira assentar.
   { name: 'rapida-s3-viva', q: 'theme=holanda&seed=3&mode=classico&viva=1', moves: [[1, 0, 3], [2, 0, 3]], fast: true },
   { name: 'rapida-s3-sem-viva', q: 'theme=holanda&seed=3&mode=classico&viva=0', moves: [[1, 0, 3], [2, 0, 3]], fast: true },
+  // Canto alagado: a 5ª peça fecha o encontro de três rios, e as outras duas são refeitas com o canto debaixo d'água; desfeita, voltam à margem.
+  { name: 'canto-alagado', q: 'theme=holanda&seed=95&mode=classico&viva=1', moves: [[-1, 0, 0], [0, -1, 2], [-1, -1, 4], [1, -1, 5], [0, -2, 0]], undo: true },
+  { name: 'canto-alagado-rapido', q: 'theme=holanda&seed=95&mode=classico&viva=1', moves: [[-1, 0, 0], [0, -1, 2], [-1, -1, 4], [1, -1, 5], [0, -2, 0]], fast: true, undo: true },
   // Sequências sorteadas: quantidade que muda, tipos e ordem que mudam, com a Viva ligada e desligada, no Clássico e no Terra.
   { name: 'sorteio-classico-viva', cost: 55, q: 'theme=holanda&seed=11&mode=classico&viva=1', fuzz: 22, rng: 11 },
   { name: 'sorteio-classico-sem-viva', cost: 75, q: 'theme=oriental&seed=12&mode=classico&viva=0', fuzz: 22, rng: 12 },
