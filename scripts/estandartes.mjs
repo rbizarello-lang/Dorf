@@ -3,7 +3,7 @@
 // transparentes da tela de abertura (`.marker.warm`) pagam essa conta antes.
 //   npm run build && node scripts/estandartes.mjs
 // Abre o dist duas vezes, com o navegador compondo a página pela placa (o Vulkan do SwiftShader), e aproxima a câmera até os estandartes
-// surgirem. Sem os da abertura tem de haver programas novos (é a prova de que a medida enxerga); com eles, nenhum.
+// surgirem. Sem os da abertura tem de haver uns dez programas novos (é a prova de que a medida enxerga); com eles, quase nenhum.
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -47,7 +47,12 @@ async function programs(cold) {
       window.__goto(0, 0, 13);
     });
     await page.waitForFunction(() => [...document.querySelectorAll('.marker:not(.far, .site)')].some((el) => el.style.display !== 'none'), null, { timeout: 30000 });
-    await page.waitForTimeout(3000);
+    // Espera por quadros, e não por tempo: o navegador só chama o `requestAnimationFrame` seguinte quando a placa dá conta dos anteriores.
+    // Num runner lento, 3 s não bastavam para o estandarte ser desenhado e a conta saía 0 dos dois lados.
+    await page.evaluate(async () => {
+      const end = performance.now() + 4000;
+      for (let n = 0; n < 60 || performance.now() < end; n++) await new Promise(requestAnimationFrame);
+    });
     await browser.stopTracing();
     const events = JSON.parse(fs.readFileSync(file, 'utf8')).traceEvents;
     const mark = events.find((e) => e.name === 'estandarte');
@@ -58,9 +63,13 @@ async function programs(cold) {
   }
 }
 
-const [cold, warm] = await Promise.all([programs(true), programs(false)]);
+// Um de cada vez: os dois navegadores juntos disputam a CPU, que aqui faz o papel da placa.
+const cold = await programs(true), warm = await programs(false);
 server.close();
 console.log(`primeiro estandarte: ${cold} programas sem o preparo, ${warm} com ele`);
-if (!cold) console.log('FALHOU: sem o preparo nenhum programa apareceu; o navegador não está compondo a página pela placa e a medida não vale');
-if (warm) console.log('FALHOU: o estandarte da abertura não cobre o desenho do estandarte de missão (.marker em style.css)');
-process.exit(cold && !warm ? 0 : 1);
+// Com o preparo a conta é 0, com 1 de vez em quando num navegador lento: outro pedaço da página (uma dica, um cartão) também pode estrear
+// na janela da medida. Sem a escala do jogo sobravam de 3 a 4, e sem o preparo são 10.
+const SPARE = 2, SEEN = 5;
+if (cold < SEEN) console.log('FALHOU: sem o preparo quase nenhum programa apareceu; o navegador não está compondo a página pela placa e a medida não vale');
+if (warm > SPARE) console.log('FALHOU: os estandartes da abertura não cobrem o desenho dos de missão (.marker em style.css)');
+process.exit(cold >= SEEN && warm <= SPARE ? 0 : 1);

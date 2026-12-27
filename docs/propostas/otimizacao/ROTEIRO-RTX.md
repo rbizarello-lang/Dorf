@@ -20,6 +20,8 @@ Mudança que espera a placa entra aqui **no mesmo PR dela**, com a chave de volt
 
 7. **O zoom até a vila depois do preparo dos estandartes:** o mesmo zoom contínuo de 27/12 (22 a 4,5 em 5 s; Holanda com 1.000 peças e Nova Inglaterra com 300), num perfil novo do Chrome, porque o navegador guarda os programas já compilados de uma rodada para a outra. O esperado é nenhum quadro acima de 50 ms. Se a pausa continuar, repita com `document.getElementById('markers').hidden = true` antes do zoom: se sumir, ainda são os estandartes.
 
+8. **Borda da lavoura na encosta (#385):** Relevo e Terra contínua, 300 peças, Alta e Ultra em 4K, de perto sobre lavoura de encosta (Provença ou Capadócia), `ccc8d643` contra `63436bd1`. São 8 leituras de textura a mais por pixel do chão na borda; triângulos e draw calls iguais, sem chave de volta.
+
 O resto da lista vem depois, na ordem que sobrar tempo.
 
 ## Antes

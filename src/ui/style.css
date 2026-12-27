@@ -1173,6 +1173,11 @@ body.capture .over-chip {
   opacity: 0.004;
   transform: translate(20.3px, 90.7px) scale(0.62);
 }
+@media (max-width: 520px) {
+  .marker.warm {
+    transform: translate(20.3px, 90.7px) scale(0.5);
+  }
+}
 
 .marker::before {
   content: '';
