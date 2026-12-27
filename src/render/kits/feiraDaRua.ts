@@ -92,7 +92,7 @@ export function foliage(f: Figure, at: V3, r: V3, n: number, len: number, seed: 
 // ---------------------------------------------------------------- madeira
 
 /** Tábuas lado a lado, do centro da base: `along` = o eixo do comprimento. */
-export function planks(f: Figure, n: number, w: number, h: number, d: number, x: number, y: number, z: number, color: string, along: 'x' | 'z' = 'x') {
+function planks(f: Figure, n: number, w: number, h: number, d: number, x: number, y: number, z: number, color: string, along: 'x' | 'z' = 'x') {
   const step = (along === 'x' ? d : w) / n;
   for (let i = 0; i < n; i++) {
     const o = (i - (n - 1) / 2) * step, cut = rnd(i, x + z + 3) * 0.8, c = shade(color, 0.86 + rnd(i, y + 9) * 0.3);

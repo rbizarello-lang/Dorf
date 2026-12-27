@@ -9,7 +9,7 @@ import { Figure, type Paint, type Stuff } from './figura';
 // mapa mostra (`wellGeometry`, `kits/epoca/pocos.ts`, `bridgeGeometry`), agora pedra por pedra, tábua por tábua, em MILÉSIMOS, com o pé na origem.
 // Usa a oficina das figuras no nível 3, como a feira (`kits/feiraDaRua.ts`), que empresta as ferramentas miúdas.
 
-export interface ObraColors { wood: string; stone: string; roof: string; bridge?: Theme['bridge']; epoch?: Theme['epoch'] }
+interface ObraColors { wood: string; stone: string; roof: string; bridge?: Theme['bridge']; epoch?: Theme['epoch'] }
 type C = ObraColors;
 const IRON = '#3a3532', ROPE = '#b89a62', PALE = '#d8bf92', FOAM = '#d5eef2', DARK = '#231d19';
 const TAU = Math.PI * 2, Q = Math.PI / 2, dark = new THREE.Color(), sky = new THREE.Color();
