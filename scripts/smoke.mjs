@@ -216,9 +216,11 @@ const BUDGET = {
   // E para 3305 e 1138: as nove casas de jardim (`kits/jardins/`) somam 88 e 33: cada tema tem a casa, o lago, os canteiros e as plantas podadas do
   // lugar dele. As ferramentas são de todos (`oficina.ts`), e o que o jogo já tinha (peixe, água, árvores do tema) não se repete ali.
   // E para 3325 (o comprimido fica): as plantas desses jardins, folha por folha (`kits/jardins/folhagem.ts`), somam 18 e 5 com o replantio dos nove temas.
+  // E para 3365 e 1153: troncos com casca, pontes e poços da rua (`kits/casca.ts`, `kits/obrasDaRua.ts`) somam 36 e 14: sete poços e quatro pontes, com a
+  // alvenaria, a viga e o telhado em comum; as 45 árvores usam a receita que já existia, com a casca ligada.
   pacote: {
-    'pacote (KB)': [3312, 3325],
-    'pacote comprimido (KB)': [1131, 1138],
+    'pacote (KB)': [3354, 3365],
+    'pacote comprimido (KB)': [1149, 1153],
   },
 };
 // Zoom da câmera de perto nos orçamentos de 300 peças (o de jogo fica entre 9 e 12; 7 já põe árvores e enfeites no anel de perto).

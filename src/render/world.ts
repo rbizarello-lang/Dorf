@@ -2292,6 +2292,7 @@ export class World {
     for (const pool of this.pools.values()) pool.flush();
     for (const pool of this.trees.closePools.values()) pool.flush();
     for (const pool of this.trees.midPools.values()) pool.flush();
+    for (const pool of this.trees.barkPools.values()) pool.flush();
     for (const layer of this.propLayers.values()) layer.flush();
   }
 
@@ -2760,6 +2761,7 @@ export class World {
       figures: () => w.life.figures(),
       layers: () => w.propLayers.values(),
       leafy: (on: boolean) => { w.trees.bushes = on; },
+      get trees() { return w.trees; },
       /** O Centro da vila, quando está parado na era que a biblioteca mostra. */
       get center() { return w.centerAnim < 0 && w.centerEra === w.lib.era ? w.center : null; },
       shapeSails: (geo: THREE.BufferGeometry | null) => w.life.shapeSails(geo),
