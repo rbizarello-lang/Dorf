@@ -883,9 +883,11 @@ const crownSway = (p: N3, vol: N, t: N, inst: N, now: boolean) => {
   const hk = vol.x, rr = vol.y;
   const ph = p.x.mul(0.55).add(p.z.mul(0.45)).add(inst.mul(6.2832));
   const gust = mix(sin(dot(p.xz, U.wind).mul(0.8).sub(t.mul(0.9))).mul(0.4).add(0.6), smoothstep(0.3, 0.7, gustAt(p, now)).mul(0.8).add(0.2), U.oneWind);
+  // Planta de jardim (`FIRME`, kits/jardins/folhagem.ts): baixa e podada, anda um oitavo do que anda uma copa.
+  const firm = select(rr.greaterThan(1.5), float(0.12), float(1));
   const slow = vec3(sin(t.mul(1.6).add(ph)).mul(0.9), float(0), cos(t.mul(1.3).add(ph.mul(1.2))).mul(0.7)).mul(hk.pow(1.4).mul(0.03));
   const tips = vec3(sin(t.mul(5.1).add(ph.mul(2.3)).add(p.y.mul(40))), sin(t.mul(4.3).add(ph.mul(1.7))).mul(0.4), cos(t.mul(4.7).add(ph.mul(1.9)).add(p.y.mul(33)))).mul(hk.pow(2).mul(rr).mul(0.011));
-  return slow.add(tips).mul(gust.mul(0.6).add(0.55)).mul(U.gust);
+  return slow.add(tips).mul(gust.mul(0.6).add(0.55)).mul(U.gust).mul(firm);
 };
 
 /**
@@ -1523,6 +1525,11 @@ const GUST_FINE = 0.057;
  * Borrar arredonda a quina do hexágono; deslocar e somar ruído faz o contorno ondular; a mesma conta vale nos dois lados de uma emenda.
  */
 const LAND_LOD = 2.1;
+/** Borda da lavoura na encosta: o borrão do mapa que faz a passagem (menor que `LAND_LOD`, para a cultura vizinha não entrar no talhão) e o
+ * quanto a leitura sobe a ladeira, para a cor da água e da areia do pé não entrar na média. */
+const CROP_LOD = 1.4, CROP_UPHILL = 0.35;
+/** Duas culturas lado a lado: o borrão da média de cada lado da emenda e a diferença de cor em que a passagem abre. */
+const CROP_SIDE_LOD = 3.2, CROP_OTHER = [0.05, 0.14] as const;
 const LAND_SOFT = 0.2;
 /** Encosta do campo contínuo: o y da normal onde a cor já deixou a do vértice (até 85%) e onde começa a deixar (~44 e ~26 graus). */
 const SLOPE_BLEND = [0.72, 0.9] as const;
@@ -1535,16 +1542,11 @@ const LAND_NOISE_AMP: readonly [number, number, number, number] = [0.34, 0.34, 0
 /** Passo da diferença central do mapa de alturas (um pouco mais de um texel): quanto mais largo, mais lisa a encosta. */
 const RELIEF_E = 0.19;
 
-/**
- * Peso da costura de cor (1 na borda do hexágono, 0 a SEAM_WIDTH para dentro) e a cor média do
- * mapa do chão em volta do ponto, só das peças já postas. O mip borrado é o mesmo dos dois lados
- * da emenda, então as duas peças calculam a mesma cor ali e a divisa some.
- */
-const seamAt = Fn(() => {
-  const p = positionWorld;
+/** O ponto do chão medido do centro da peça em que ele cai. */
+const hexLocal = (p: N2): N2 => {
   // Centro do hexágono (flat-top, HEX_R = 1) por arredondamento cúbico.
   const fx = p.x.mul(2 / 3);
-  const fz = p.z.mul(Math.sqrt(3) / 3).sub(p.x.div(3));
+  const fz = p.y.mul(Math.sqrt(3) / 3).sub(p.x.div(3));
   const fy = fx.add(fz).negate();
   const rx = floor(fx.add(0.5)), ry = floor(fy.add(0.5)), rz = floor(fz.add(0.5));
   const dx = abs(rx.sub(fx)), dy = abs(ry.sub(fy)), dz = abs(rz.sub(fz));
@@ -1552,7 +1554,25 @@ const seamAt = Fn(() => {
   const fixZ = fixX.not().and(dy.lessThanEqual(dz));
   const q = select(fixX, ry.add(rz).negate(), rx);
   const r = select(fixZ, rx.add(ry).negate(), rz);
-  const l = vec2(p.x.sub(q.mul(1.5)), p.z.sub(r.add(q.mul(0.5)).mul(Math.sqrt(3))));
+  return vec2(p.x.sub(q.mul(1.5)), p.y.sub(r.add(q.mul(0.5)).mul(Math.sqrt(3))));
+};
+/** A normal, para fora, da borda da peça mais próxima do ponto (`l` é o de `hexLocal`), e as escolhas que a deram. */
+const edgeOut = (l: N2) => {
+  const s1 = l.x.mul(0.8660254).add(l.y.mul(0.5)), s3 = l.x.mul(-0.8660254).add(l.y.mul(0.5));
+  const w1 = abs(s1).greaterThanEqual(abs(l.y)).and(abs(s1).greaterThanEqual(abs(s3)));
+  const w2 = w1.not().and(abs(l.y).greaterThanEqual(abs(s3)));
+  const out: N2 = select(w1, vec2(0.8660254, 0.5).mul(sign(s1)), select(w2, vec2(0, 1).mul(sign(l.y)), vec2(-0.8660254, 0.5).mul(sign(s3))));
+  return { s1, s3, w1, w2, out };
+};
+
+/**
+ * Peso da costura de cor (1 na borda do hexágono, 0 a SEAM_WIDTH para dentro) e a cor média do
+ * mapa do chão em volta do ponto, só das peças já postas. O mip borrado é o mesmo dos dois lados
+ * da emenda, então as duas peças calculam a mesma cor ali e a divisa some.
+ */
+const seamAt = Fn(() => {
+  const p = positionWorld;
+  const l = hexLocal(p.xz);
   // Distância à borda: o apótema menos a maior projeção nas três normais das bordas (30, 90 e 150 graus).
   const proj = max(abs(l.x.mul(0.8660254).add(l.y.mul(0.5))), max(abs(l.y), abs(l.x.mul(-0.8660254).add(l.y.mul(0.5)))));
   const edge = float(0.8660254).sub(proj);
@@ -1565,10 +1585,7 @@ const seamAt = Fn(() => {
     const col = texture(groundMap.texture, uv).level(float(SEAM_LOD)).rgb.div(max(cov, 0.02));
     // Só onde há peça do outro lado da borda: o ponto espelhado pela borda mais próxima cai na vizinha.
     // Sem vizinha, a peça fica com a cor dela (uma peça isolada sai igual à de sempre).
-    const s1 = l.x.mul(0.8660254).add(l.y.mul(0.5)), s3 = l.x.mul(-0.8660254).add(l.y.mul(0.5));
-    const w1 = abs(s1).greaterThanEqual(abs(l.y)).and(abs(s1).greaterThanEqual(abs(s3)));
-    const w2 = w1.not().and(abs(l.y).greaterThanEqual(abs(s3)));
-    const out = select(w1, vec2(0.8660254, 0.5).mul(sign(s1)), select(w2, vec2(0, 1).mul(sign(l.y)), vec2(-0.8660254, 0.5).mul(sign(s3))));
+    const { s1, s3, w1, w2, out } = edgeOut(l);
     const across = p.xz.add(out.mul(edge.mul(2).add(0.03)));
     const nb = texture(groundMap.coverTexture, across.div(GROUND_EXTENT * 2).add(0.5)).level(float(1)).r;
     const near = float(1).sub(smoothstep(0, SEAM_WIDTH, edge)).mul(smoothstep(0.25, 0.6, nb)).toVar();
@@ -1636,6 +1653,8 @@ export function makeGroundMaterial(land = false) {
   let flatY: N = normalWorld.y;
   /** Campo contínuo: a cor do chão no terreno que venceu. */
   let landed: N = null;
+  /** Campo contínuo: quanto das fileiras da lavoura fica (some na passagem para a peça ao lado). */
+  let rowsIn: N = float(1);
   // --- Campo contínuo do terreno (`land`, um material à parte para o fluido: os outros modos compilam o chão de sempre).
   if (land) {
     // --- Campo contínuo do terreno (U.land): o mapa do chão lido borrado e deslocado, no lugar dos pesos por vértice.
@@ -1690,6 +1709,28 @@ export function makeGroundMaterial(land = false) {
       const flank = U.land.mul(lHave).mul(follows).mul(smoothstep(0.15, 0.5, sum0)).mul(smoothstep(SLOPE_BLEND[1], SLOPE_BLEND[0], flatY)).mul(float(1).sub(smoothstep(0, 0.4, lField.z)));
       sp = mix(sp, lField.mul(min(sum0, 1)), flank);
       landed = mix(landed, landMix(lField), flank.mul(0.85));
+      // Borda da lavoura: `shut` a prende na peça que planta, e a cor da cultura (a do vértice) acabava numa reta contra o prado ou contra
+      // outra cultura. Aqui a cor sai do próprio mapa do chão, borrado: a média das duas, igual nos dois lados da emenda, sem a cor padrão
+      // do tema. Ficam de fora a estrada (peso perto de zero; o pé da saia ainda tem 0,2), a vila (`share.w`), que manchava a rua, e o pé molhado (`dry`), onde a média traria a cor da água.
+      const cUV = landUV(p.sub(nSmooth.xz.mul(CROP_UPHILL))), cCov = texture(groundMap.coverTexture, cUV).level(float(CROP_LOD)).r;
+      const cCol = texture(groundMap.texture, cUV).level(float(CROP_LOD)).rgb.div(max(cCov, 0.02));
+      const cRaw = texture(groundMap.landTexture, cUV).level(float(CROP_LOD));
+      const cSum = cRaw.x.add(cRaw.y).add(cRaw.z).add(cRaw.w), share = cRaw.div(max(cSum, 0.02));
+      const dry = smoothstep(0.55, 0.85, cSum.div(max(cCov, 0.02)));
+      // Só na borda: no meio do talhão a média apagaria as faixas da lavanda e das tulipas. Entre dois talhões a passagem só abre onde a cor
+      // média muda de um lado para o outro da emenda mais próxima (outra cultura).
+      const cl = hexLocal(p), side = edgeOut(cl).out, cEdge = float(0.8660254).sub(dot(cl, side));
+      const meanAt = (d: number) => { const u = landUV(p.add(side.mul(cEdge.add(d)))), c = texture(groundMap.coverTexture, u).level(float(CROP_SIDE_LOD)).r; return vec4(texture(groundMap.texture, u).level(float(CROP_SIDE_LOD)).rgb.div(max(c, 0.02)), smoothstep(0.4, 0.8, c)); };
+      const mIn = meanAt(-0.45), mOut = meanAt(0.45), dif = abs(mIn.xyz.sub(mOut.xyz));
+      const other = smoothstep(...CROP_OTHER, max(dif.x, max(dif.y, dif.z))).mul(mIn.w).mul(mOut.w).mul(float(1).sub(smoothstep(0.12, 0.32, cEdge)));
+      const hereRaw = texture(groundMap.landTexture, landUV(p)).level(float(CROP_LOD));
+      const here = hereRaw.z.div(max(hereRaw.x.add(hereRaw.y).add(hereRaw.z).add(hereRaw.w), 0.02));
+      const rim = max(float(1).sub(smoothstep(0.8, 0.97, here)), other);
+      const pass = smoothstep(0.05, 0.4, here).mul(rim).mul(float(1).sub(smoothstep(0.02, 0.2, share.w)));
+      const passK = U.land.mul(lHave).mul(follows).mul(pass).mul(dry).mul(smoothstep(0.03, 0.15, sum0));
+      landed = mix(landed, cCol, passK);
+      sp = mix(sp, cRaw.div(max(cCov, 0.02)), passK);
+      rowsIn = mix(float(1), smoothstep(0.5, 0.85, share.z), passK);
     }
   }
   if (!land) {
@@ -1734,7 +1775,7 @@ export function makeGroundMaterial(land = false) {
   // distância através das fileiras da peça: leira clara, sulco escuro e, a cada quatro, um eito de outro tom, que ainda se lê quando a
   // fileira não cabe mais em pixels.
   // Alfa cheio = peça sem fileiras (sem lavoura, ou `?lavoura=base`).
-  const rowsOn = step(0.001, U.fieldRows.x).mul(step(vertexColor().a, 0.97));
+  const rowsOn = step(0.001, U.fieldRows.x).mul(step(vertexColor().a, 0.97)).mul(rowsIn);
   const tilled = Fn(() => {
     const tone = field.toVar();
     If(U.fieldRows.x.greaterThan(0), () => {

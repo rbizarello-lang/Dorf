@@ -1784,7 +1784,7 @@ export class World {
       const now = st.flow.get(p.key) ?? [0, 0, 0, 0, 0, 0];
       if (!slot || !old || old.every((v, i) => v === now[i])) continue;
       // A fila escreve a lâmina e a correnteza em uma só operação quando a largura muda.
-      if (this.vivaOn && this.context.channelChanged(p, this.context.widthsAt(p.q, p.r, p.def, p.rot))) continue;
+      if (this.context.channelChanged(p, this.context.widthsNow(p))) continue;
       const m = tileMatrix(p.q, p.r, p.rot, this.heightOf(p.q, p.r));
       const widths = flowBase(this.widths.get(p.key) ?? [0, 0, 0, 0, 0, 0], p.rot);
       const b0 = this.build(p.def, synBase(p.synergies, p.rot), flowBase(now, p.rot), { center: p.index === 0, widths, levels: this.context.levelsFor(p.q, p.r, p.rot, p.def), at: p });
@@ -2481,7 +2481,7 @@ export class World {
       const fine = key.endsWith('~');
       const base = fine ? key.slice(0, -1) : key;
       // Árvore de miniatura: o lote fica na forma de longe e quem está perto da câmera é emprestado (`CloseTrees.syncTrees`).
-      const mini = !fine && ((base.startsWith('tree:') && !!this.lib.closeGeo(base)) || base === 'bush');
+      const mini = !fine && ((/^(tree|verde):/.test(base) && !!this.lib.closeGeo(base)) || base === 'bush');
       const geo = this.lib.lodGeo(base, fine ? 1 : mini || this.trees.farTrees ? 2 : 1)!;
       if (!geo) return null;
       p = new Pool(geo, fine ? this.lib.fineMaterial(base) : this.lib.material(base), this.staticRoot, this.lib.castsShadow(base), 128, lot !== null);
@@ -2704,7 +2704,7 @@ export class World {
         if (nb?.edges[opposite(i)] === T.Field && !this.hillQueue.includes(nb.key)) this.hillQueue.push(nb.key);
       }
     }
-    if (this.vivaOn && p.edges.includes(T.Water)) {
+    if (p.edges.includes(T.Water)) {
       if (!this.hillsOn && this.rebakeHill(p)) n++;
       for (const nb of this.context.channelNeighbors(p, this.board)) {
         if (this.baked.has(nb.key) && !this.hillQueue.includes(nb.key)) this.hillQueue.push(nb.key);
@@ -2993,8 +2993,8 @@ export class World {
     const sig = restore?.sig ?? (this.hillsOn || this.theme.wonder?.span || (this.theme.tulipFields && this.theme.crops.length > 1) ? this.context.hillSig(p.def, p) : rec.sig);
     const vsig = restore?.vsig ?? this.context.vivaSig(p.def, p);
     const oldWidths = this.widths.get(p.key) ?? [0, 0, 0, 0, 0, 0];
-    const channelOn = this.vivaOn && p.edges.includes(T.Water);
-    const nextWidths = restore?.widths ?? (channelOn ? this.context.widthsAt(p.q, p.r, p.def, p.rot) : oldWidths);
+    const channelOn = p.edges.includes(T.Water);
+    const nextWidths = restore?.widths ?? (channelOn ? this.context.widthsNow(p) : oldWidths);
     const channel = restore?.changedWater ?? (channelOn && this.context.channelChanged(p, nextWidths));
     // O marco do miolo que chega ou sai muda também o chão (a reserva dele empurra as casas, e a terra e as ruas sob elas vão junto).
     const ground = channel || sig !== rec.sig || coreOfSig(vsig) !== coreOfSig(rec.vsig);

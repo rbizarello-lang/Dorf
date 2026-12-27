@@ -135,38 +135,42 @@ export const capadocia: Jardim = {
     // Os quatro canteiros: rosas, lírios e ervas, com a beira de buxo.
     for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
       const q = (x: number, z: number): V2 => [CX + sx * x, CZ + sz * z];
-      o.correr([q(0.186, 0.03), q(0.186, 0.096), q(0.13, 0.146), q(0.036, sz > 0 ? 0.158 : 0.124)], o.seco(0.012, 0, 0.015), '#456a32', { grad: [0.62, 1.14, 0, 0.015] });
+      o.sebe([q(0.186, 0.03), q(0.186, 0.096), q(0.13, 0.146), q(0.036, sz > 0 ? 0.158 : 0.124)], 0.013, 0.017, '#456a32');
       const [rx, rz] = q(0.147, 0.066), [ex, ez] = q(0.066, sz > 0 ? 0.126 : 0.108);
       if (sx * sz > 0) {
-        o.moita(rx, rz, 0.026, FOLHA, '#c8304a', 0.022, 0, 3 + sx);
-        o.flores([q(0.125, 0.11), q(0.103, 0.126), q(0.148, 0.102)], 0.028, 0.009, ['#f4f1e6']);
+        o.arbusto(rx, 0, rz, 0.024, FOLHA, { corFlor: '#c8304a', miolo: '#f2c83a', s: 3 + sx, n: 4, flores: 26, tam: 0.27 });
+        o.flores([q(0.125, 0.11), q(0.103, 0.126), q(0.148, 0.102)], 0.03, 0.0105, ['#f4f1e6'], '#5d8a45', 0, 'umbela');
       } else {
-        o.flores([q(0.145, 0.052), q(0.162, 0.076), q(0.14, 0.092), q(0.12, 0.112)], 0.034, 0.0095, ['#f7f3e8', '#e8a0b4']);
-        o.moita(ex, ez, 0.0195, '#8fa674', '#8a6ab8', 0.016, 0, 5);
+        o.flores([q(0.145, 0.052), q(0.162, 0.076), q(0.14, 0.092), q(0.12, 0.112)], 0.034, 0.0112, ['#f7f3e8', '#e8a0b4'], '#5d8a45', 0, 'umbela');
+        for (let k = 0; k < 3; k++) o.almofada(ex + (k - 1) * 0.017, ez + (k % 2) * 0.011, 0.0125, '#8fa674', k % 2 ? '#a088d0' : '#8a6ab8', { h: 0.024, n: 9, s: k + 5 });
       }
-      o.moita(...q(0.098, 0.108), 0.019, sx * sz > 0 ? '#93a878' : '#527a38', sx * sz > 0 ? undefined : '#d8404e', 0.015, 0, 8 + sx);
+      if (sx * sz > 0) o.almofada(...q(0.095, 0.1), 0.017, '#93a878', null, { h: 0.022, s: 8 + sx });
+      else o.arbusto(q(0.098, 0.108)[0], 0, q(0.098, 0.108)[1], 0.018, '#527a38', { corFlor: '#d8404e', s: 8 + sx, n: 3, flores: 14, tam: 0.3 });
     }
 
     // Romãzeiras: tronco curto, copa em três tufos e as romãs.
     for (const [x, z, s] of [[0.283, 0.02, 1], [-0.262, 0.135, 0.85], [0.272, 0.14, 0.8]]) {
-      for (const d of [-1, 1]) o.ripa([x, 0, z], [x + d * 0.012 * s, 0.05 * s, z], 0.0055, '#7a5a40');
-      o.moita(x, z, 0.036 * s, '#53803a', undefined, 0.038 * s, 0.034 * s, s * 7);
-      if (!far) for (const d of [-1, 1]) o.moita(x + d * 0.026 * s, z - d * 0.014 * s, 0.0199, d > 0 ? '#628f3e' : '#47722f', undefined, 0.028 * s, 0.028 * s, d * 3);
+      for (const d of [-1, 1]) o.galho([[x + d * 0.003, 0, z], [x - d * 0.003 * s, 0.022 * s, z + d * 0.002], [x + d * 0.014 * s, 0.05 * s, z]], 0.0042 * s, 0.0022, '#7a5a40');
+      o.arbusto(x, 0.034 * s, z, 0.034 * s, '#53803a', { corFlor: null, s: Math.round(s * 7), n: 5, h: 0.95 });
       for (let k = 0; k < (far ? 3 : 6); k++) {
         const a = k * 2.4 + s, u = 0.62 + 0.36 * ((k % 3) / 3), y = 0.034 * s + 0.038 * s * (0.42 + Math.sqrt(1 - u * u) * 0.95);
-        o.add(far ? P.oct(0.007 * s).translate(x + Math.cos(a) * 0.037 * s * u, y, z + Math.sin(a) * 0.037 * s * u) : P.ico(0.0068 * s, 0).translate(x + Math.cos(a) * 0.037 * s * u, y, z + Math.sin(a) * 0.037 * s * u), k % 2 ? '#d63a28' : '#e8632c');
+        o.fruta([x + Math.cos(a) * 0.041 * s * u, y, z + Math.sin(a) * 0.041 * s * u], 0.0064 * s, k % 2 ? '#d63a28' : '#e8632c');
       }
     }
     // Ciprestes esguios.
     for (const [x, z, h] of [[-0.335, -0.11, 0.2], [-0.215, -0.3, 0.17], [0.29, -0.215, 0.19], [0.36, -0.045, 0.15]]) {
-      o.add(P.cyl(0.004, 0.005, 0.02, 4, x, 0, z), '#6b4a34');
-      o.add(P.jitter(lathe([[0.006, 0.014], [0.022, 0.05], [0.024, h * 0.45], [0.016, h * 0.75], [0, h]], far ? 5 : 7), 0.004, 5).translate(x, 0, z), '#3c5e38', { grad: [0.72, 1.16, 0, h] });
+      o.galho([[x, 0, z], [x, 0.02, z]], 0.005, 0.004, '#6b4a34');
+      o.torneado(x, z, [[0.006, 0.012], [0.021, 0.045], [0.024, h * 0.4], [0.017, h * 0.75], [0, h]], '#3c5e38', { solta: 0.4, folha: 1.25, cobre: 0.8 });
     }
     // Caramanchão de parreira à esquerda, com os cachos.
     for (const x of [-0.355, -0.265]) for (const z of [-0.035, 0.075]) o.box(0.008, 0.078, 0.008, x, 0, z, MADEIRA);
     for (const x of [-0.355, -0.265]) o.box(0.006, 0.006, 0.136, x, 0.076, 0.02, MADEIRA);
     for (let k = 0; k < 5; k++) o.box(0.108, 0.004, 0.0048, -0.31, 0.082, -0.04 + k * 0.03, MADEIRA);
-    for (let k = 0; k < 6; k++) o.moita(-0.333 + (k % 2) * 0.046, -0.022 + Math.floor(k / 2) * 0.042, 0.0199, k % 3 ? '#5f8a36' : '#7a9a3e', undefined, 0.013, 0.08, k + 2);
+    o.trepadeira([[-0.352, 0, 0.072], [-0.35, 0.05, 0.07], [-0.342, 0.086, 0.058], [-0.33, 0.09, 0.0], [-0.335, 0.09, -0.04]], 0.0165, 0.019, '#5f8a36', null, 2);
+    o.trepadeira([[-0.318, 0.09, 0.066], [-0.296, 0.09, 0.02], [-0.282, 0.09, -0.036]], 0.0165, 0.021, '#7a9a3e', null, 5);
+    // Damasco de junquilhos e capins ao pé do muro.
+    for (const [x, z, h, s] of [[0.33, 0.1, 0.036, 1], [-0.35, 0.14, 0.032, 2], [0.24, 0.255, 0.034, 3], [-0.26, 0.235, 0.034, 4], [-0.335, -0.17, 0.036, 5], [0.33, -0.17, 0.034, 6]] as const) o.touceira(x, z, h, 15, s % 2 ? '#a3a65c' : '#8b9a50', { w: 0.002, alto: 0.72, raio: 0.011, s });
+    o.beirada([[0.12, 0.31], [0.2, 0.285], [0.29, 0.215], [-0.12, 0.32], [-0.22, 0.29], [-0.3, 0.2], [0.35, 0.04]], 0.018, '#8f9f4e', ['#d8404e', '#f4c040', '#f7f3e8']);
     if (!far) for (let k = 0; k < 4; k++) o.add(lathe([[0, 0.055], [0.004, 0.064], [0.0065, 0.074], [0, 0.079]], 5, -0.345 + (k % 3) * 0.035, -0.03 + k * 0.019), '#5e2f66');
 
     // O pavão: peito azul, crista e a cauda verde arrastada, com os olhos.
@@ -186,7 +190,7 @@ export const capadocia: Jardim = {
     });
 
     // Vasos de barro na entrada dos canteiros.
-    for (const [x, z, r, f] of [[-0.062, 0.268, 0.0105, '#d8404e'], [0.062, 0.268, 0.0105, '#f7f3e8'], [-0.2, 0.245, 0.009, '#f4c040']] as const) o.vaso(x, z, r, '#b86a3e', FOLHA, far ? undefined : f);
+    for (const [x, z, r, f] of [[-0.062, 0.268, 0.0105, '#d8404e'], [0.062, 0.268, 0.0105, '#f7f3e8'], [-0.2, 0.245, 0.009, '#f4c040']] as const) o.vaso(x, z, r, '#b86a3e', FOLHA, f);
     o.add(lathe([[0.01, 0], [0.019, 0.016], [0.017, 0.032], [0.007, 0.042], [0.01, 0.047], [0, 0.046]], far ? 6 : 10, -0.172, 0.225), '#a85a34', far ? {} : { soft: 50 });
     o.passos([[0.0, 0.26], [0.004, 0.298], [-0.003, 0.338]], 0.022, '#e4d4b0');
 

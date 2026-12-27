@@ -35,22 +35,8 @@ function janela(o: Oficina, x: number, y: number, z: number, w: number, h: numbe
   o.box(w + 0.014, 0.0034, 0.007, x, y - 0.0056, z + 0.002, SABAO_C);
 }
 
-/** Folha larga e curva (bananeira, samambaia, helicônia): do pé `a`, sai no rumo `ry` e cai na ponta. */
-function folha(o: Oficina, a: V3, ry: number, len: number, w: number, cor: string, alto = 0.6) {
-  const n = o.far ? 2 : 3, cs = Math.cos(ry), sn = Math.sin(ry);
-  const rings = Array.from({ length: n + 1 }, (_, k) => {
-    const t = k / n, r = len * t, y = a[1] + len * (alto * t * 2 - alto * 1.5 * t * t), L = Math.max(0.0012, w * Math.sin(Math.PI * Math.min(0.93, t * 0.8 + 0.12)));
-    const p = (s: number, h: number): V3 => [a[0] + cs * r - sn * s, y + h, a[2] + sn * r + cs * s];
-    return [p(-L, L * 0.3), p(0, -0.0012), p(L, L * 0.3)];
-  });
-  o.add(loft(rings, [false, false]), cor, { grad: [0.78, 1.18, a[1], a[1] + len * alto] });
-}
-
-/** Tufo de copa ou de flor: um bolo irregular de poucas faces, com as flores ou frutos salpicados. */
-function tufo(o: Oficina, x: number, y: number, z: number, r: number, cor: string, flor?: string, s = 1) {
-  o.add(o.P.jitter(o.P.ico(1, 0), 0.3, Math.round(s * 7) + 2).scale(r, r * 0.72, r).rotateY(s * 1.7).translate(x, y, z), cor, { grad: [0.62, 1.2, y - r * 0.7, y + r * 0.7] });
-  if (flor && !o.far) for (let k = 0; k < 3; k++) { const a = k * 2.3 + s; o.add(o.P.oct(r * 0.24).translate(x + Math.cos(a) * r * 0.6, y + r * (0.35 + (k % 2) * 0.28), z + Math.sin(a) * r * 0.6), flor); }
-}
+/** Moita solta com a base em `y`, com as flores ou os frutos salpicados. */
+const tufo = (o: Oficina, x: number, y: number, z: number, r: number, cor: string, flor?: string, s = 1) => o.arbusto(x, y - r * 0.7, z, r, cor, { corFlor: flor ?? null, s: Math.round(s), n: 3, flores: 15, tam: 0.24 });
 
 export const brasil: Jardim = {
   chao: [
@@ -162,9 +148,9 @@ export const brasil: Jardim = {
     for (const s of [1, -1]) {
       const canteiro: V2[] = [[s * 0.082, 0.268], [s * 0.2, 0.222], [s * 0.235, 0.268], [s * 0.093, 0.348]];
       o.muro(canteiro, 0.012, 0.019, PEDRA, SABAO_C, true);
-      o.laje(canteiro, 0, 0.012, '#6a4632');
+      o.laje(canteiro, 0, 0.012, '#55632f');
       for (const [x, z, r, c] of [[0.11, 0.297, 0.017, '#4f8a3a'], [0.19, 0.254, 0.017, '#3f7a3a']] as const) tufo(o, s * x, 0.019, z, r, c, undefined, x * 40);
-      o.flores([[0.128, 0.284], [0.14, 0.296], [0.146, 0.27], [0.158, 0.282], [0.17, 0.262], [0.176, 0.276], [0.098, 0.315], [0.212, 0.263]].map(([x, z]) => [s * x, z] as V2), 0.02, 0.0075, s > 0 ? ['#f2c12e', '#f2c12e', '#ffffff'] : ['#e05a8a', '#ffffff', '#c58ad0'], '#4f8a3a', 0.01);
+      o.flores([[0.128, 0.284], [0.14, 0.296], [0.146, 0.27], [0.158, 0.282], [0.17, 0.262], [0.176, 0.276], [0.098, 0.315], [0.212, 0.263]].map(([x, z]) => [s * x, z] as V2), 0.024, 0.0092, s > 0 ? ['#f2c12e', '#f2c12e', '#ffffff'] : ['#e05a8a', '#ffffff', '#c58ad0'], '#4f8a3a', 0.01);
     }
 
     // Jabuticabeira: troncos claros e lisos cobertos de frutos pretos, copa miúda e fechada.
@@ -184,7 +170,7 @@ export const brasil: Jardim = {
     // Bananeiras aos lados do solar.
     for (const [x, z, h, s] of [[-0.25, -0.188, 0.09, 1], [-0.222, -0.258, 0.13, 2], [0.238, -0.232, 0.12, 3], [0.276, -0.18, 0.07, 4]] as const) {
       o.add(tube([[x, 0, z], [x + 0.004, h * 0.55, z], [x + 0.002, h, z]], 0.0105, 0.006, far ? 4 : 6), '#8fa35a', { grad: [0.6, 1.1, 0, h] });
-      for (let k = 0; k < (far ? 4 : 5); k++) folha(o, [x, h - 0.008 - (k % 3) * 0.008, z], s + k * 1.26, 0.08 + (k % 2) * 0.016, 0.023, k % 2 ? '#62a03c' : FOLHA, k % 3 === 0 ? 0.95 : 0.55);
+      for (let k = 0; k < (far ? 4 : 5); k++) o.folhao([x, h - 0.008 - (k % 3) * 0.008, z], s + k * 1.26, 0.08 + (k % 2) * 0.016, 0.021, k % 2 ? '#62a03c' : FOLHA, k % 3 === 0 ? 0.95 : 0.55);
       if (s === 2 && !far) {
         o.add(tube([[x, h - 0.01, z], [x + 0.022, h - 0.012, z + 0.018], [x + 0.028, h - 0.04, z + 0.022]], 0.0022, 0.0022, 4), '#6f7f3a');
         for (let k = 0; k < 6; k++) o.add(P.oct(0.006).scale(0.7, 1.3, 0.7).translate(x + 0.026 + Math.cos(k * 2.4) * 0.007, h - 0.028 - k * 0.0022, z + 0.02 + Math.sin(k * 2.4) * 0.007), '#d8c43a');
@@ -194,7 +180,7 @@ export const brasil: Jardim = {
 
     // Helicônias: folhas em pé e a haste de brácteas vermelhas em zigue-zague.
     for (const [x, z, s] of [[0.235, -0.045, 1], [-0.245, -0.075, 2], [0.27, 0.19, 3]] as const) {
-      for (let k = 0; k < (far ? 2 : 4); k++) folha(o, [x, 0, z], s + k * 1.4, 0.052, 0.012, k % 2 ? '#3f7a3a' : '#57933c', 1.15);
+      for (let k = 0; k < (far ? 2 : 4); k++) o.folhao([x, 0, z], s + k * 1.4, 0.052, 0.011, k % 2 ? '#3f7a3a' : '#57933c', 1.15);
       for (const [dx, h] of (far ? [[0.008, 0.082]] : [[0.008, 0.082], [-0.014, 0.062]])) {
         o.ripa([x, 0, z], [x + dx, h, z + 0.006], 0.0024, '#4f7a3a');
         for (let k = 0; k < 4; k++) { const d = k % 2 ? 1 : -1, y = h - 0.03 + k * 0.01; o.add(tube([[x + dx, y, z + 0.006], [x + dx + d * 0.018, y + 0.01, z + 0.009]], 0.0052, 0.0006, 4), k === 3 ? '#e8742a' : '#d6282c'); }
@@ -203,7 +189,13 @@ export const brasil: Jardim = {
 
     // Samambaias em tufos, ao pé da casa e do tanque.
     for (const [x, z, r, s] of [[-0.18, -0.152, 0.044, 1], [0.175, -0.155, 0.046, 2], [0.198, 0.145, 0.036, 3], [-0.2, 0.135, 0.038, 4], [-0.095, -0.075, 0.032, 5]] as const)
-      for (let k = 0; k < (far ? 3 : 5); k++) folha(o, [x, 0.004, z], s + k * (far ? 2.1 : 1.26), r * (0.85 + o.jit(k + s) * 0.35), r * 0.19, k % 2 ? '#5f9e3e' : '#47853a', 0.75);
+      o.feto(x, z, r * 1.05, s % 2 ? '#5f9e3e' : '#47853a', { y: 0.003, s, n: 9 });
+    // Costela-de-adão, agapantos azuis, manacá e a forração que cobre a terra entre as pedras.
+    for (const [x, z, r, s] of [[-0.265, 0.075, 0.034, 1], [0.232, 0.09, 0.03, 2], [0.205, -0.115, 0.027, 3], [-0.155, -0.165, 0.024, 4]] as const) o.roseta(x, z, r, s % 2 ? '#2f7a40' : '#3f8a44', { s, n: 11, fecha: 0.75, cor2: '#5aa04a' });
+    for (const [x, z, h, s] of [[-0.225, 0.2, 0.04, 1], [-0.24, 0.22, 0.036, 2], [0.232, 0.2, 0.038, 3], [-0.275, 0.225, 0.034, 4]] as const) { o.touceira(x, z, h * 0.8, 9, '#4f8f3e', { w: 0.003, alto: 0.6, s }); o.galho([[x, 0, z], [x + 0.002, h, z + 0.002]], 0.0012, 0.001, '#5a9a44'); o.bola(x + 0.002, h, z + 0.002, 0.0085, s % 2 ? '#5a74d8' : '#eef0fa', s); }
+    o.arbusto(-0.345, 0, -0.09, 0.034, '#3f7a38', { corFlor: '#9a6ad0', s: 5, flores: 26, tam: 0.2 });
+    o.arbusto(0.325, 0, 0.215, 0.028, '#4a8238', { corFlor: '#f2f0fa', s: 6, flores: 20, tam: 0.22 });
+    o.beirada([[-0.3, 0.12], [-0.33, 0.06], [0.24, 0.02], [0.33, 0.03], [0.3, 0.275], [-0.29, 0.265], [0.07, 0.262], [-0.085, 0.262], [-0.24, 0.0]], 0.018, '#6f9f3e', ['#f2c12e', '#ffffff']);
 
     // Caramanchão com a buganvília, e a arara na travessa.
     o.em(-0.318, 0.005, 0.12, () => {

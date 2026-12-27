@@ -46,7 +46,7 @@ import { ianqueChimney, ianqueGables, ianqueRoof, ianqueTrim, isIanqueRoof, tron
 import { loft, sculpt, type V3 } from './kits/escultura';
 import { dairyHerd, epochPieces, figures, gardenStudy, ironRoads } from './boardClarity';
 import { EPOCH_ALT, EPOCH_KEY, epochGeometry } from './kits/epoca';
-import { jardimGeometry, JARDIM_KEY } from './kits/jardins';
+import { jardimGeometry, jardimVerde, JARDIM_KEY, VERDE_KEY } from './kits/jardins';
 import { platformGeometry } from './kits/epoca/plataforma';
 import { dairyCow } from './kits/dairyCow';
 import { beastFigure, hasFigure } from './kits/bichos';
@@ -424,7 +424,7 @@ function trapezoid(wb: number, wt: number, h: number) {
 }
 
 /** As primitivas que os kits de tema (src/render/kits/) recebem por injeção, sem import em ciclo. */
-const PRIMS: inv.Prims = {
+export const PRIMS: inv.Prims = {
   kit, box, cyl, cone, oct, ico, jitter, strut, taper, pyramid,
   get far() {
     return farCrop;
@@ -3760,6 +3760,47 @@ export function packKit(g: THREE.BufferGeometry) {
 }
 
 /**
+ * `packKit` com os vértices repetidos juntados por um índice: a folhagem é feita de tiras, e metade dos vértices dela é cópia exata de
+ * outro. Compara a linha inteira (posição, normal, cor...), então a imagem não muda.
+ */
+function weldKit(g: THREE.BufferGeometry) {
+  interleaved(g);
+  const packed = packedOf.get(g);
+  if (!packed || g.index) return packKit(g);
+  const { stride, data } = packed, n = data.length / stride, bits = new Int32Array(data.buffer, data.byteOffset, data.length);
+  // A comparação é pelos bits, e o −0 das normais tem de casar com o 0.
+  for (let i = 0; i < data.length; i++) data[i] += 0;
+  let size = 1024;
+  while (size < n * 2) size *= 2;
+  const table = new Int32Array(size).fill(-1), first = new Uint32Array(n), index = new Uint32Array(n);
+  let unique = 0;
+  for (let i = 0; i < n; i++) {
+    const row = i * stride;
+    let h = 0;
+    for (let c = 0; c < stride; c++) h = Math.imul(h ^ bits[row + c], 0x9e3779b1), h ^= h >>> 15;
+    for (let at = h & (size - 1); ; at = (at + 1) & (size - 1)) {
+      const u = table[at];
+      if (u < 0) {
+        table[at] = index[i] = unique;
+        first[unique++] = i;
+        break;
+      }
+      const other = first[u] * stride;
+      let c = 0;
+      while (c < stride && bits[row + c] === bits[other + c]) c++;
+      if (c < stride) continue;
+      index[i] = u;
+      break;
+    }
+  }
+  const slim = new Float32Array(unique * stride);
+  for (let u = 0; u < unique; u++) slim.set(data.subarray(first[u] * stride, (first[u] + 1) * stride), u * stride);
+  packed.data = slim;
+  g.setIndex(new THREE.BufferAttribute(unique > 65535 ? index : Uint16Array.from(index), 1));
+  return packKit(g);
+}
+
+/**
  * Geometria para um InstancedMesh: compartilha o array do kit (o buffer da GPU é de cada geometria) e acrescenta
  * `iColor`, a cor de cada instância (a mesma geometria base serve a vários meshes).
  */
@@ -4253,9 +4294,12 @@ export class Lib {
     // Casa especial com jardim (`Theme.jardim`), com a versão leve do zoom aberto.
     this.farGeos.delete(JARDIM_KEY);
     if (theme.jardim) {
-      set(JARDIM_KEY, jardimGeometry(PRIMS, theme.jardim));
-      this.farGeos.set(JARDIM_KEY, jardimGeometry(PRIMS, theme.jardim, true));
+      set(JARDIM_KEY, weldKit(jardimGeometry(PRIMS, theme.jardim)));
+      this.farGeos.set(JARDIM_KEY, weldKit(jardimGeometry(PRIMS, theme.jardim, true)));
       this.softKeys.add(JARDIM_KEY);
+      set(VERDE_KEY, weldKit(jardimVerde(PRIMS, theme.jardim, 1)));
+      this.farGeos.set(VERDE_KEY, weldKit(jardimVerde(PRIMS, theme.jardim, 2)));
+      this.closeGeos.set(VERDE_KEY, weldKit(jardimVerde(PRIMS, theme.jardim, 0)));
     }
     for (const [k, g] of Object.entries(workedGeometries(theme))) set(k, g);
     for (const [k, g] of Object.entries(fishingGeometries(theme))) set(k, g);
@@ -4375,6 +4419,7 @@ export class Lib {
     const leaf = key.endsWith('-ancia') ? anc.ANCIA_LEAF[key.slice(4) as keyof typeof anc.ANCIA_LEAF] : undefined;
     if (leaf) return this.mats[leaf];
     if (key === 'bush' || key === 'bush:fruta') return this.mats.foliage;
+    if (key === VERDE_KEY) return this.mats.evergreen;
     if (key === 'crop:icefield' || key === 'icehole') return this.mats.ice;
     if (this.restCrop && key.startsWith(this.restCrop)) return this.mats.cropRest;
     if (key.startsWith('crop:') || key === 'grass' || key === 'reed' || key === 'flower') return this.mats.crop;
@@ -4411,7 +4456,9 @@ export class Lib {
     let v = this.litKeys.get(key);
     if (v === undefined) {
       const g = this.geos.get(key)?.getAttribute('glow');
-      v = !!g && Array.prototype.some.call(g.array, (x: number) => x > 0.9);
+      // Por `getX`: no kit intercalado (`weldKit`) o `array` é o da forma inteira.
+      v = false;
+      for (let i = 0; g && !v && i < g.count; i++) v = g.getX(i) > 0.9;
       this.litKeys.set(key, v);
     }
     return v;
