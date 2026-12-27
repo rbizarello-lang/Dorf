@@ -100,6 +100,7 @@ const ROWS = [-1, -0.95, -0.88, -0.8, -0.72, -0.65, -0.6, -0.56, -0.52, -0.47, -
 const COLS = 38;
 /** Ângulo da coluna: as da frente são mais juntas, onde ficam nariz, olhos e boca. */
 const angle = (k: number) => { const t = (k / COLS) * 2 - 1; return Math.sign(t) * Math.abs(t) ** 1.55 * Math.PI; };
+const ANGLES = Array.from({ length: COLS + 1 }, (_, k) => angle(k));
 const EYE_Y = 0.07, EYE_Z = 0.29;
 
 /** Ponto da pele da cabeça na altura `v` e no ângulo `a` (0 = frente), empurrado para fora por `out`. */
@@ -129,9 +130,12 @@ interface Look { skin: string; hair: string; beard: boolean; woman: boolean }
 
 /** Casca por cima da pele (cabelo, barba, touca): `out(v, a)` = quanto sai; onde dá 0 não há casca. */
 function shell(f: Figure, at: (p: V3) => V3, out: (v: number, a: number) => number, paint: Paint, of: 'cabelo' | 'pano' | 'la' = 'cabelo') {
-  const v: number[] = [], P = (j: number, k: number) => at(skull(ROWS[j], angle(k), Math.max(0.004, out(ROWS[j], angle(k)))));
+  // Cada ponto serve a quatro quadros: a conta dele é feita uma vez.
+  const v: number[] = [], W = COLS + 1, far = ROWS.flatMap((r) => ANGLES.map((a) => out(r, a))), pts: V3[] = [];
+  const P = (j: number, k: number) => (pts[j * W + k] ??= at(skull(ROWS[j], ANGLES[k], Math.max(0.004, far[j * W + k]))));
   for (let j = 0; j + 1 < ROWS.length; j++) for (let k = 0; k < COLS; k++) {
-    if (Math.max(out(ROWS[j], angle(k)), out(ROWS[j + 1], angle(k)), out(ROWS[j], angle(k + 1)), out(ROWS[j + 1], angle(k + 1))) <= 0.004) continue;
+    const i = j * W + k;
+    if (Math.max(far[i], far[i + W], far[i + 1], far[i + W + 1]) <= 0.004) continue;
     const a = P(j, k), b = P(j, k + 1), c = P(j + 1, k + 1), d = P(j + 1, k);
     v.push(...a, ...c, ...b, ...a, ...d, ...c);
   }
@@ -145,7 +149,7 @@ function head(f: Figure, folk: Folk, look: Look, x: number, y: number, z: number
   const H = 4.75 * s, { skin, hair, beard, woman } = look;
   const at = ([a, b, c]: V3): V3 => [x + a * H - 0.12 * H, y + b * H, z + c * H];
   const v: number[] = [];
-  const grid = ROWS.map((r) => Array.from({ length: COLS + 1 }, (_, k) => at(skull(r, angle(k), 0, woman))));
+  const grid = ROWS.map((r) => ANGLES.map((a) => at(skull(r, a, 0, woman))));
   for (let j = 0; j + 1 < grid.length; j++) for (let k = 0; k < COLS; k++) v.push(...grid[j][k], ...grid[j + 1][k], ...grid[j + 1][k + 1], ...grid[j][k], ...grid[j + 1][k + 1], ...grid[j][k + 1]);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3));
@@ -447,7 +451,7 @@ export function personNear(f: Figure, folk: Folk, { hands, skirt, apron, legs, w
     });
   });
 
-  head(f, folk, { skin, hair, beard: !woman && dress.beards[v], woman }, hx, headY, oz, s * (upright ? 1 : 0.95));
+  f.whole(() => head(f, folk, { skin, hair, beard: !woman && dress.beards[v], woman }, hx, headY, oz, s * (upright ? 1 : 0.95)));
   f.lift = was;
   return f;
 }

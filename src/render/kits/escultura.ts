@@ -160,46 +160,76 @@ const PIECE = 500;
 function soften(g: THREE.BufferGeometry, from: number, count: number, deg: number) {
   finish(softenJob(g, from, count, deg));
 }
+/** Vértices por fatia das contas corridas (normais, escala): múltiplo de 3, para não partir um triângulo. */
+export const RUN = 6000;
+/** As normais de uma malha sem índice, trecho por trecho: as contas do three sobre uma janela do mesmo vetor. */
+export function* normalsJob(pos: Float32Array): Generator<void, Float32Array> {
+  const nor = new Float32Array(pos.length);
+  for (let i = 0; i < pos.length; i += RUN * 3) {
+    yield;
+    const part = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos.subarray(i, i + RUN * 3), 3));
+    part.computeVertexNormals();
+    nor.set(part.attributes.normal.array, i);
+  }
+  return nor;
+}
+
 /** O mesmo, em fatias (`slices.ts`). */
 export function* softenJob(g: THREE.BufferGeometry, from: number, count: number, deg: number): Generator<void> {
-  const pos = g.attributes.position as THREE.BufferAttribute, nor = g.attributes.normal as THREE.BufferAttribute;
+  const pos = g.attributes.position.array, nor = g.attributes.normal.array;
   const faces = count / 3, fn = new Float32Array(faces * 3), w = new Float32Array(count);
-  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
-  // Os cantos no mesmo ponto: pela conta de x e y, e dentro dela por z (chave em texto era metade do tempo de montar uma figura).
-  const columns = new Map<number, { z: number; list: number[] }[]>(), buckets: number[][] = [];
+  // Os cantos no mesmo ponto, numa tabela de dispersão com a fila de cada ponto em `next`, na ordem dos triângulos (a soma depende dela).
+  let bits = 4;
+  while (1 << bits < count * 1.5) bits++;
+  const mask = (1 << bits) - 1, table = new Int32Array(mask + 1).fill(-1), at = new Int32Array(count * 3);
+  const next = new Int32Array(count).fill(-1), last = new Int32Array(count), firsts: number[] = [];
+  const angle = (d: number) => Math.acos(d < -1 ? -1 : d > 1 ? 1 : d);
   for (let f = 0; f < faces; f++) {
     if (f % PIECE === PIECE - 1) yield;
-    const i = from + f * 3;
-    a.fromBufferAttribute(pos, i); b.fromBufferAttribute(pos, i + 1); c.fromBufferAttribute(pos, i + 2);
-    const n = e1.subVectors(b, a).cross(e2.subVectors(c, a)).normalize();
-    fn[f * 3] = n.x; fn[f * 3 + 1] = n.y; fn[f * 3 + 2] = n.z;
+    const o = (from + f * 3) * 3;
+    // As três arestas; a volta de cada uma é a mesma com o sinal trocado.
+    let ux = pos[o + 3] - pos[o], uy = pos[o + 4] - pos[o + 1], uz = pos[o + 5] - pos[o + 2];
+    let vx = pos[o + 6] - pos[o + 3], vy = pos[o + 7] - pos[o + 4], vz = pos[o + 8] - pos[o + 5];
+    let tx = pos[o + 6] - pos[o], ty = pos[o + 7] - pos[o + 1], tz = pos[o + 8] - pos[o + 2];
+    const nx = uy * tz - uz * ty, ny = uz * tx - ux * tz, nz = ux * ty - uy * tx, n = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+    fn[f * 3] = nx * n; fn[f * 3 + 1] = ny * n; fn[f * 3 + 2] = nz * n;
     // Peso de cada canto: o ângulo do triângulo nele (lascas compridas não puxam a normal).
-    const P = [a, b, c];
-    for (let k = 0; k < 3; k++) {
-      e1.subVectors(P[(k + 1) % 3], P[k]).normalize(); e2.subVectors(P[(k + 2) % 3], P[k]).normalize();
-      w[f * 3 + k] = Math.acos(THREE.MathUtils.clamp(e1.dot(e2), -1, 1));
-      const key = Math.round(P[k].x * 2e4) + Math.round(P[k].y * 2e4) * 2 ** 26, z = Math.round(P[k].z * 2e4);
-      let column = columns.get(key);
-      if (!column) columns.set(key, column = []);
-      let at = column.find((o) => o.z === z);
-      if (!at) column.push(at = { z, list: [] }), buckets.push(at.list);
-      at.list.push(f * 3 + k);
+    const u = 1 / (Math.sqrt(ux * ux + uy * uy + uz * uz) || 1), v = 1 / (Math.sqrt(vx * vx + vy * vy + vz * vz) || 1), t = 1 / (Math.sqrt(tx * tx + ty * ty + tz * tz) || 1);
+    ux *= u; uy *= u; uz *= u; vx *= v; vy *= v; vz *= v; tx *= t; ty *= t; tz *= t;
+    w[f * 3] = angle(ux * tx + uy * ty + uz * tz);
+    w[f * 3 + 1] = angle(-(vx * ux + vy * uy + vz * uz));
+    w[f * 3 + 2] = angle(tx * vx + ty * vy + tz * vz);
+    for (let i = f * 3; i < f * 3 + 3; i++) {
+      const p = (from + i) * 3, x = (at[i * 3] = Math.round(pos[p] * 2e4)), y = (at[i * 3 + 1] = Math.round(pos[p + 1] * 2e4)), z = (at[i * 3 + 2] = Math.round(pos[p + 2] * 2e4));
+      let h = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)) >>> 0;
+      h = (h ^ (h >>> 15)) & mask;
+      for (let j; ; h = (h + 1) & mask) {
+        if ((j = table[h]) < 0) {
+          table[h] = last[i] = i;
+          firsts.push(i);
+          break;
+        }
+        if (at[j * 3] !== x || at[j * 3 + 1] !== y || at[j * 3 + 2] !== z) continue;
+        next[last[j]] = i;
+        last[j] = i;
+        break;
+      }
     }
   }
   const cosT = Math.cos((deg * Math.PI) / 180);
   let done = 0;
-  for (const list of buckets) {
+  for (const first of firsts) {
     if (++done % PIECE === 0) yield;
-    for (const i of list) {
-      const f = Math.floor(i / 3);
+    for (let i = first; i >= 0; i = next[i]) {
+      const f = (i - (i % 3)), fx = fn[f], fy = fn[f + 1], fz = fn[f + 2];
       let x = 0, y = 0, z = 0;
-      for (const j of list) {
-        const h = Math.floor(j / 3);
-        if (fn[f * 3] * fn[h * 3] + fn[f * 3 + 1] * fn[h * 3 + 1] + fn[f * 3 + 2] * fn[h * 3 + 2] < cosT) continue;
-        x += fn[h * 3] * w[j]; y += fn[h * 3 + 1] * w[j]; z += fn[h * 3 + 2] * w[j];
+      for (let j = first; j >= 0; j = next[j]) {
+        const h = j - (j % 3), hx = fn[h], hy = fn[h + 1], hz = fn[h + 2];
+        if (fx * hx + fy * hy + fz * hz < cosT) continue;
+        x += hx * w[j]; y += hy * w[j]; z += hz * w[j];
       }
-      const l = Math.hypot(x, y, z) || 1;
-      nor.setXYZ(from + i, x / l, y / l, z / l);
+      const l = Math.hypot(x, y, z) || 1, o = (from + i) * 3;
+      nor[o] = x / l; nor[o + 1] = y / l; nor[o + 2] = z / l;
     }
   }
 }
