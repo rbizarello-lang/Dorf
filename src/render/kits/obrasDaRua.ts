@@ -573,7 +573,7 @@ const WELL: EpochPiece = 'well';
 /** Qual obra o tema tem nesta chave do mapa; vazio = nenhuma com forma de perto. */
 function obraOf(key: string, c: C): string {
   if (key === 'bridge') return c.bridge && BRIDGES[c.bridge.style] ? `ponte:${c.bridge.style}` : '';
-  const own = c.epoch?.[WELL], kit = own && (key !== 'well' || !own.both) ? own.kit : key === 'well' ? 'poco' : '';
+  const own = c.epoch?.[WELL], kit = own && (key === 'well') === !own.both ? own.kit : key === 'well' ? 'poco' : '';
   return kit in WELLS ? kit : '';
 }
 export const isObra = (key: string) => key === 'bridge' || key === 'well' || key === 'well:epoca';

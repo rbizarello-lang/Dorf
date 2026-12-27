@@ -343,7 +343,8 @@ export function bole(path: V3[], r0: number, r1: number, color: Col, lod: Lod, o
     const [x1, y1, z1] = pts[1];
     const run = Math.hypot(x1 - x, z1 - z);
     const drop = r0 * (1 + flare) * run / (Math.hypot(run, y1) || 1);
-    pts[0] = [x, -drop - 0.001, z];
+    // Na encosta, quem anda na rua vê o pé pelo lado de baixo: lá ele desce mais fundo.
+    pts[0] = [x, -drop - (casca ? 0.03 : 0.001), z];
   }
   const fork = !!o.fork && lod < 2, body = pts.length - 1;
   if (fork) {
