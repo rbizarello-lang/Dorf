@@ -239,7 +239,7 @@ function mass(r: number, at: V3, seed: number, lod: Lod, o: TuftOpts, core = 0):
 
 /** Um tufo de copa: de longe, a massa lisa; na vista de jogo e de perto, o miolo em lóbulos com a casca de folhas (`leafShell`), numa parte só. */
 export function tuft(r: number, at: V3, seed: number, lod: Lod, o: TuftOpts = {}): Part {
-  if (casca && o.burl) return mass(r * 0.84, at, seed, lod, { ...o, s: [1, 0.92, 1], lobes: 0.62 });
+  if (casca && o.burl) return mass(r * 0.88, at, seed, lod, { ...o, s: [1, 0.94, 1], lobes: 0.3 }, 20);
   if (lod === 2 || o.leaf === 0) return mass(r, at, seed, lod, o);
   if (!casca) return shell(r, at, seed, lod, o);
   const part: Part = { geo: VAZIA, color: o.color ?? '#fff', tint: o.color ? (o.tint ?? 0) : 1 }, bark = casca;

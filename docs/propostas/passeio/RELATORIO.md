@@ -103,7 +103,7 @@ Escolha do Roger em 26/12/2026, depois de andar na prévia de gente e bichos: pu
 - **Custo na rua** (60 peças, Alta, por software, no ponto com mais coisas em volta): Holanda de 1,66 para 2,00 milhões de triângulos e de 137 para 151 draw calls; Oriente de 1,79 para 2,18 e de 148 para 162. Passa da regra dos 10%, só durante o passeio, e é o pedido. A primeira medida deu o dobro: o lote desenhava as 24 vagas mesmo vazias, e agora vai só até a última cheia.
 - **O teste** (`tests/street-things.ts`) confere as 189 formas e o empréstimo. Ele pegou a pilha de toras 4 centésimos fora do lugar antes de ela ir para a rua.
 - **Pranchas:** `pranchas/feira.jpg` (antes e depois do mesmo ponto).
-- **Falta:** a RTX 3060; os troncos das árvores e as pontes, que seguem com a forma do mapa.
+- **Falta:** a RTX 3060.
 
 ## As casas da rua no tabuleiro
 
@@ -117,6 +117,20 @@ Pergunta do Roger em 26/12/2026: "qual é a dificuldade de detalhar as casas no 
 - **O que troca de uma vez:** as pás do moinho, que giram no lote da vida.
 - **A revisão pegou** a casa do mapa que só reaparecia no fim da volta (buraco ao afastar a câmera) e os telhados de cúpula e as casas escavadas, cujos materiais não sabiam se dissolver; os dois têm teste.
 - **Falta:** a RTX 3060 (`casas=base` no roteiro).
+
+## Troncos, pontes e poços
+
+Escolha do Roger em 26/12/2026 (22:27Z), confirmada em 27/12: o que ainda andava na rua com a forma do mapa, com outra prévia antes de publicar.
+
+- **Os troncos:** as até 24 árvores a 1,7 de quem anda, nas 45 combinações de espécie e tema, ganham o tronco redondo com a casca em relevo de verdade (sulcada, em placas, lisa, em anéis, em fibra, de bétula e de plátano, `kits/casca.ts`), raízes que entram na terra e as folhas soltas na beira da copa. É a mesma receita da árvore do mapa (`miniTree` com a casca ligada), então o porte, a copa e os galhos são os dela.
+- **As pontes:** a levadiça da Holanda (encontros de tijolo com quinas de pedra, correntes de elos, contrapeso cheio de pedra), o arco de pedra do Brasil, da Capadócia, dos Alpes e da Provença (aduelas, guarda com capa, calçamento), o arco de madeira do Oriente e do Inverno (tabuado, corrimão de três réguas, cabeças torneadas) e a coberta da Nova Inglaterra (treliça de ripas cruzadas à vista pela fresta e pela boca).
+- **Os poços e as fontes:** sete formas: o poço de sarilho, a cisterna de adobe do Egito, o poço de Edo, o chafariz mineiro com as carrancas, o cocho dos Alpes, a fonte oitavada da Provença e a cisterna no tufo da Capadócia. Tudo no lugar, no tamanho e nas cores das do mapa (`kits/obrasDaRua.ts`).
+- **Como:** pontes e poços saem da oficina das figuras, em fatias, e entram pelo mesmo empréstimo da feira; as árvores, pelo do anel de perto (`CloseTrees`), que ganhou um degrau. Nenhum programa de shader novo: a casca é um código no `glow` que o material das copas já lia.
+- **Custo:** na rua (60 peças, Alta, por software, no mesmo ponto e sem o quadro da sombra), a mata da Provença vai de 1,32 para 1,55 milhão de triângulos e de 129 para 135 draw calls; a ponte coberta, de 1,82 para 2,07 milhões e de 153 para 160; a levadiça, de 1,76 para 2,08 milhões e de 155 para 164. São 13% a 18%, acima da regra dos 10%, só durante o passeio, e é o pedido. No mapa nada muda. Pacote: 36 KB crus e 14 comprimidos.
+- **Engasgo:** a pior fatia de montagem de uma ponte leva 7 ms em Node; a descida na Provença, com 60 peças, continua sem programa novo e com o mesmo pior quadro (por software).
+- **Os testes:** `tests/street-things.ts` (19 poços e pontes e as 45 árvores: lugar, tamanho, teto) e `tests/street-trees.ts` (o empréstimo). O primeiro pegou uma fonte de época pedida num tema que não a tem.
+- **Prancha:** `pranchas/obras.jpg` (antes e depois do mesmo ponto).
+- **Falta:** a RTX 3060.
 
 ## Conferência (26/12/2026)
 

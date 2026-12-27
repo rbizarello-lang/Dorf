@@ -214,9 +214,11 @@ const BUDGET = {
   // serraria e a moita de folha miúda. Peças comuns (torneado, folhagem, cesto, tábua) servem a todas as formas.
   // E para 3305 e 1138: as nove casas de jardim (`kits/jardins/`) somam 88 e 33: cada tema tem a casa, o lago, os canteiros e as plantas podadas do
   // lugar dele. As ferramentas são de todos (`oficina.ts`), e o que o jogo já tinha (peixe, água, árvores do tema) não se repete ali.
+  // E para 3345 e 1153: troncos com casca, pontes e poços da rua (`kits/casca.ts`, `kits/obrasDaRua.ts`) somam 36 e 14: sete poços e quatro pontes, com a
+  // alvenaria, a viga e o telhado em comum; as 45 árvores usam a receita que já existia, com a casca ligada.
   pacote: {
-    'pacote (KB)': [3291, 3305],
-    'pacote comprimido (KB)': [1126, 1138],
+    'pacote (KB)': [3335, 3345],
+    'pacote comprimido (KB)': [1144, 1153],
   },
 };
 // Zoom da câmera de perto nos orçamentos de 300 peças (o de jogo fica entre 9 e 12; 7 já põe árvores e enfeites no anel de perto).
