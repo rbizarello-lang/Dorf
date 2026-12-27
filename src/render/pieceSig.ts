@@ -16,8 +16,8 @@ export function levelSig(lvs: BuildOpts['levels']): string {
 export function synBase(hits: SynHit[], rot: number): { sector: number; kind: SynKind }[] {
   return hits.map((h) => ({ sector: (h.edge - rot + 6) % 6, kind: h.kind }));
 }
-/** Correnteza por borda (mundo) convertida para a orientação de origem da peça. */
-export const flowBase = (f: readonly number[], rot: number) => f.map((_, s) => f[(s + rot) % 6]);
+/** Valor por borda (mundo) convertido para a orientação de origem da peça; a segunda meia dúzia, quando vem, é por canto e gira igual. */
+export const flowBase = (f: readonly number[], rot: number) => f.map((_, s) => f[((s + rot) % 6) + (s < 6 ? 0 : 6)]);
 export const synSig = (s: { sector: number; kind: SynKind }[]) =>
   s
     .map((x) => `${x.sector}${x.kind[0]}`)

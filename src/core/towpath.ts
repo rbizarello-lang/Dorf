@@ -7,6 +7,8 @@
 //   2. O canal com `minTiles` peças ou mais que passa por uma peça com vila ganha o caminho, de ponta a ponta.
 //   3. MARGEM: a que tem menos vila, mata e estrada nas `minTiles` peças mais antigas do canal. Elas não mudam quando o canal cresce,
 //      então a obra se estende pela mesma margem (só a junção de dois canais prontos pode trocar o lado do mais novo).
+//   4. Onde três peças de rio fecham um canto (`drowned`), a margem de dentro da curva fica debaixo d'água: o caminho vai pela outra, e o canal
+//      com cantos assim dos dois lados fica sem ele. É o outro caso em que o lado pode trocar: o canal inteiro é refeito.
 import { DIRS, hkey, opposite } from './hex';
 import { T } from './tiles';
 
@@ -40,7 +42,7 @@ function trouble({ p, a, b }: Reach<TowCell>, side: 1 | -1): number {
   return n ? sum : 1.5;
 }
 
-export function towpaths<P extends TowCell>(list: readonly P[], accepts: (p: P) => boolean, joins: (a: P, b: P) => boolean): TowChain<P>[] {
+export function towpaths<P extends TowCell>(list: readonly P[], accepts: (p: P) => boolean, joins: (a: P, b: P) => boolean, drowned: (p: P, corner: number) => boolean = () => false): TowChain<P>[] {
   const at = new Map<number, P>(), ends = (p: P) => p.edges.flatMap((t, i) => (t === T.Water ? [i] : []));
   for (const p of list) if (ends(p).length === 2 && accepts(p)) at.set(p.key, p);
   const next = (p: P, e: number) => {
@@ -67,10 +69,14 @@ export function towpaths<P extends TowCell>(list: readonly P[], accepts: (p: P) 
       a = opposite(b);
     }
     if (reaches.length < TOWPATH.minTiles || !reaches.some((o) => o.p.edges.includes(T.Village))) continue;
+    // Margens que não existem: só a curva fechada (bordas vizinhas) tem canto alagado, e ele fica do lado de dentro dela.
+    const sunk = (s: 1 | -1) => reaches.some(({ p, a, b }) => (s > 0 ? (b + 1) % 6 === a && drowned(p, b) : (a + 1) % 6 === b && drowned(p, a)));
+    const noRight = sunk(1), noLeft = sunk(-1);
+    if (noRight && noLeft) continue;
     const first = [...reaches].sort((x, y) => x.p.index - y.p.index).slice(0, TOWPATH.minTiles);
     const right = first.reduce((s, o) => s + trouble(o, 1), 0), left = first.reduce((s, o) => s + trouble(o, -1), 0);
     // Empate: decide a passagem mais antiga, pela borda de número menor, seja qual for o sentido da fila.
-    out.push({ reaches, side: right < left || (right === left && first[0].a < first[0].b) ? 1 : -1 });
+    out.push({ reaches, side: noLeft || (!noRight && (right < left || (right === left && first[0].a < first[0].b))) ? 1 : -1 });
   }
   return out;
 }

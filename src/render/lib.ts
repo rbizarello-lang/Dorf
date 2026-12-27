@@ -6,7 +6,7 @@ import { hillGeometry, peakGeometry, reliefBase } from './relief';
 import { paintCover } from './serra';
 import { atlanticGeometry, graniteGeometry } from './kits/rio';
 import { miniTree, type Lod } from './kits/arvore';
-import { bushParts, floraParts, flowerParts, grassParts, lilyParts, reedParts } from './kits/flora';
+import { bushParts, floraParts, flowerParts, fruitBush, grassParts, lilyParts, reedParts } from './kits/flora';
 import { awningRoofParts, crocodileGeometry, ibisGeometry, mesaGeometry, oxGeometry, pylonGateGeometry, shadufGeometry, terraceWallParts, TERRACE } from './kits/egito';
 import { barrowFigure, goodFigure } from './kits/carga';
 import { barqueFigure, marcherFigure } from './kits/cortejo';
@@ -3612,11 +3612,29 @@ function workedGeometries(theme: Theme) {
     { geo: oct(0.012).scale(1.2, 0.6, 1.2).translate(0.045, 0.026, 0.05), color: '#ffffff', tint: 1, glow: 0.2 },
     { geo: cone(0.026, 0.024, 6, 0.04, 0, -0.035), color: '#ffffff', tint: 1, grad: [0.55, 0.9, 0, 0.024] },
   ]);
-  const berry = kit([
-    { geo: jitter(ico(0.042, 0), 0.008, 12).scale(1.1, 0.8, 1.1).translate(0, 0.03, 0), color: '#4e7038', grad: [0.75, 1.1, 0, 0.06] },
-    ...[0, 1, 2, 3, 4, 5].map((i) => ({ geo: oct(0.0085).translate(Math.cos(i * 1.05) * 0.036, 0.03 + (i % 3) * 0.009, Math.sin(i * 1.05) * 0.036), color: '#ffffff', tint: 1 })),
-  ]);
-  return { stump, ore, mine, berry };
+  return { stump, ore, mine };
+}
+
+/**
+ * Frutas do arbusto de frutas, para ficar por cima da moita do tema (`bush`, a mesma posição e escala): cachos pequenos pousados na
+ * casca de folhas, longe uns dos outros e só da metade para cima. Os lugares saem da própria moita, então servem a qualquer forma dela.
+ */
+function berryClusters(bush: THREE.BufferGeometry, far = false): THREE.BufferGeometry {
+  const pos = bush.getAttribute('position'), pts: THREE.Vector3[] = [];
+  bush.computeBoundingBox();
+  const { min, max } = bush.boundingBox!, mid = new THREE.Vector3((min.x + max.x) / 2, max.y * 0.35, (min.z + max.z) / 2);
+  for (let i = 0; i < pos.count; i++) if (pos.getY(i) > max.y * 0.42) pts.push(new THREE.Vector3().fromBufferAttribute(pos, i));
+  // Do mais alto em diante, sempre o ponto mais longe dos já escolhidos.
+  const spots = [pts.reduce((a, b) => (b.y > a.y ? b : a))];
+  while (spots.length < (far ? 4 : 7)) spots.push(pts.reduce((a, b) => (Math.min(...spots.map((s) => s.distanceTo(b))) > Math.min(...spots.map((s) => s.distanceTo(a))) ? b : a)));
+  return kit(spots.flatMap((s, k) => {
+    const out = s.clone().sub(mid).normalize(), c = s.clone().addScaledVector(out, -0.004);
+    if (far) return [{ geo: oct(0.0095).scale(1, 0.8, 1).translate(c.x, c.y, c.z), color: '#ffffff', tint: 1 }];
+    return [0, 1, 2].map((j) => {
+      const a = k * 1.7 + j * 2.1, r = 0.0052 - j * 0.0005;
+      return { geo: ico(r, 0).translate(c.x + Math.cos(a) * 0.0052, c.y - j * 0.0022, c.z + Math.sin(a) * 0.0052), color: '#ffffff', tint: 1, round: true, grad: [0.72, 1.15, c.y - r * 1.6, c.y + r] as [number, number, number, number] };
+    });
+  }));
 }
 
 /** Pesca (proposta 10 do docs/IDEIAS_AOE.md): o peixe do cardume, e o cais com o varal de peixes. */
@@ -4013,6 +4031,16 @@ export class Lib {
     // As moitas em tufos (`bushParts`) ficam com o alisamento das árvores de miniatura, para os lóbulos aparecerem.
     set('bush', crownVol(softCanopy(kit(bushParts(ug?.bush, false, ug?.bushAccent)), MINI_SOFT)));
     this.farGeos.set('bush', crownVol(softCanopy(kit(bushParts(ug?.bush, true, ug?.bushAccent)), MINI_SOFT)));
+    if (theme.berry) {
+      // Moita aberta (varas secas, roseta) não segura cacho: as frutas nascem numa moita redonda de folhas.
+      if (fruitBush(theme) !== 'bush') {
+        set('bush:fruta', crownVol(softCanopy(kit(bushParts(undefined, false)), MINI_SOFT)));
+        this.farGeos.set('bush:fruta', crownVol(softCanopy(kit(bushParts(undefined, true)), MINI_SOFT)));
+      }
+      const host = this.geos.get(fruitBush(theme))!;
+      set('berry', berryClusters(host));
+      this.farGeos.set('berry', berryClusters(host, true));
+    }
     set('rock', kit([{ geo: new THREE.DodecahedronGeometry(0.04, 0).scale(1, 0.6, 1).translate(0, 0.012, 0), color: '#fff', tint: 1 }]));
     this.farGeos.set('rock', kit([{ geo: new THREE.OctahedronGeometry(0.042, 0).scale(1, 0.55, 1).translate(0, 0.012, 0), color: '#fff', tint: 1 }]));
     // Relevo decorativo (Theme.relief): serra e morro, com a versão leve no mesmo molde das árvores.
@@ -4310,7 +4338,7 @@ export class Lib {
     // A copa das árvores anciãs é a da mata: folhagem pintada, vento nas pontas e a estação (o freixo nu fica com os esculpidos).
     const leaf = key.endsWith('-ancia') ? anc.ANCIA_LEAF[key.slice(4) as keyof typeof anc.ANCIA_LEAF] : undefined;
     if (leaf) return this.mats[leaf];
-    if (key === 'bush') return this.mats.foliage;
+    if (key === 'bush' || key === 'bush:fruta') return this.mats.foliage;
     if (key === 'crop:icefield' || key === 'icehole') return this.mats.ice;
     if (this.restCrop && key.startsWith(this.restCrop)) return this.mats.cropRest;
     if (key.startsWith('crop:') || key === 'grass' || key === 'reed' || key === 'flower') return this.mats.crop;
