@@ -70,7 +70,7 @@ export class CloseTrees {
   readonly closePools = new Map<Pool, Pool>();
   readonly midPools = new Map<Pool, Pool>();
   /** Lotes das árvores a um palmo de quem anda na rua (`Lib.streetGeos`). */
-  private readonly barkPools = new Map<Pool, Pool>();
+  readonly barkPools = new Map<Pool, Pool>();
   /** Árvores emprestadas: por lote de origem, a instância de lá, a do lote que a recebeu, a matriz guardada e o anel (`Tier`). */
   readonly lent = new Map<Pool, Map<number, { to: Pool; ci: number; m: Float32Array; tier: Tier; seen: number }>>();
   private lentCount: [number, number, number] = [0, 0, 0];

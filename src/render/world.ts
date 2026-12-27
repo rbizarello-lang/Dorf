@@ -2292,6 +2292,7 @@ export class World {
     for (const pool of this.pools.values()) pool.flush();
     for (const pool of this.trees.closePools.values()) pool.flush();
     for (const pool of this.trees.midPools.values()) pool.flush();
+    for (const pool of this.trees.barkPools.values()) pool.flush();
     for (const layer of this.propLayers.values()) layer.flush();
   }
 

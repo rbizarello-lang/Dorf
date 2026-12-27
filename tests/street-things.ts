@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three/webgpu';
 import { STREET_THINGS, feiraJob } from '../src/render/kits/feiraDaRua';
 import { hasObra, obraJob } from '../src/render/kits/obrasDaRua';
+import { miniTree } from '../src/render/kits/arvore';
 import { Lib } from '../src/render/lib';
 import { Pool } from '../src/render/pool';
 import { PropLayer, type PropItem } from '../src/render/propLayer';
@@ -56,9 +57,11 @@ for (const theme of THEMES) {
     g.dispose();
   }
   // As árvores: a mesma do mapa, com a casca em relevo e a folha solta.
-  for (const key of new Set(theme.forest.map((f) => `tree:${f.geo}`))) {
+  for (const key of new Set([...theme.forest, ...[theme.squareTree ?? [], theme.orchard ?? [], theme.hedgerows ?? []].flat()].flatMap((f) => (typeof f === 'object' && 'geo' in f ? [`tree:${f.geo}`] : [])))) {
     const map = lib.closeGeo(key) ?? lib.geo(key)!;
-    finish(lib.treeJob(theme, key));
+    // Outra árvore montada entre duas fatias (o mapa monta as dele no mesmo quadro) não pega a casca nem a estraga.
+    const plain = JSON.stringify(miniTree('oak', theme.trunk, 0)!.map((p) => p.geo.getAttribute('position').count));
+    for (const job = lib.treeJob(theme, key); !job.next().done;) assert.equal(JSON.stringify(miniTree('oak', theme.trunk, 0)!.map((p) => p.geo.getAttribute('position').count)), plain, `${theme.id}, ${key}: a casca vazou para a árvore do mapa`);
     const g = lib.streetGeos.get(key);
     assert(g, `${theme.id}, ${key}: sem forma de perto`);
     const tris = (g.index?.count ?? g.attributes.position.count) / 3, a = boxOf(g), b = boxOf(map), size = b.getSize(new THREE.Vector3());
