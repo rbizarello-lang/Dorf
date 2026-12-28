@@ -5,8 +5,8 @@ const START = 30;
 /** Dali em diante, sem parar a roda: o descanso depois de cada giro (ms) e quanto ela ainda anda (px) até o próximo. */
 const REST_MS = 300;
 const NEXT = 100;
-/** Roda parada por este tempo (ms): o próximo evento é outro movimento. */
-const PAUSE_MS = 180;
+/** Roda parada por este tempo (ms): o próximo evento é outro movimento. Folgado porque, num quadro lento, o navegador junta o resto do empurrão num evento só. */
+const PAUSE_MS = 250;
 /** Pixels de uma unidade de `deltaMode` (pixel, linha, página). A linha é a mesma do zoom, em `input.ts`. */
 const UNIT = [1, 33, 400];
 

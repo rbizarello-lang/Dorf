@@ -23,6 +23,8 @@ ok(is(roll(new SideWheel(), times(30, [8]), 8), [1]), 'roda fina, 30 eventos de 
 ok(is(roll(new SideWheel(), [[1, 0, 1]], 0), [1]), 'evento em linhas (Firefox): um dente gira');
 ok(is(roll(new SideWheel(), times(3, [6]), 16), []), 'esbarrão de 18 px não gira');
 
+ok(is(roll(new SideWheel(), [[100], [700]], 220), [1]), 'quadro lento, com o resto do empurrão junto num evento 0,22 s depois: um giro só');
+
 console.log('Vários giros');
 ok(is(roll(new SideWheel(), times(4, [100]), 400), [1, 1, 1, 1]), 'dente a dente, com pausa: um giro por dente');
 {
