@@ -5,6 +5,7 @@ import type { Capture } from './capture';
 import type { Hud } from './hud';
 import { TwoFingers, type GestureStep } from './gesture';
 import { stepCell, type ScreenCell } from './keyCells';
+import { SideWheel } from './sideWheel';
 
 // Entrada no tabuleiro: mouse, toque (um dedo; dois dedos em `gesture.ts`) e teclado.
 // Os botões da interface ficam no main.ts; aqui só o canvas e as teclas.
@@ -191,12 +192,16 @@ export function bindInput(h: InputHost): Input {
     if (e.pointerType === 'mouse' && !drag) h.setHover(null);
   });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  /** A roda lateral gira a peça; a de cima fica com o zoom. */
+  const side = new SideWheel();
   canvas.addEventListener(
     'wheel',
     (e) => {
       e.preventDefault();
       if (capture.stage === 'export') return;
-      world.rig.zoom(Math.exp(e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015)));
+      const turn = side.read(e.deltaX, e.deltaY, e.deltaMode, e.timeStamp);
+      if (turn && capture.stage === 'play' && !hud.modalOpen) h.rotate(turn);
+      if (e.deltaY) world.rig.zoom(Math.exp(e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015)));
     },
     { passive: false },
   );

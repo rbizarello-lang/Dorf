@@ -137,6 +137,7 @@ const ALL = [
   ['phone'],
   ['bench-veredito'],
   ['gesture'],
+  ['side-wheel'],
   ['audio-graph'],
   ['fontes'],
   ['inks'],
