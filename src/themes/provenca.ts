@@ -106,7 +106,7 @@ export const provenca: Theme = {
   road: 'dirt',
   roadBed: '#dccaa2',
   roadDetail: '#a8946e',
-  roadLook: { kind: 'terra', bed: '#efe6d0', alt: '#d9cba6', detail: '#a48f6c', litter: ['#fbf6e8', '#d8ccb0', '#c4b594'], stones: ['#f4ecd8', '#e2d6bc'] },
+  roadLook: { kind: 'terra', bed: '#efe6d0', alt: '#d9cba6', detail: '#a48f6c', litter: ['#fbf6e8', '#d8ccb0', '#c4b594'], stones: ['#f4ecd8', '#e2d6bc'], wander: 1 },
   sleeper: '#5f4939',
   vehicle: 'cart',
   // Na era do Burgo do mercado chega a linha métrica de Nice a Digne (1892 a 1911), a do Trem das Pinhas.
