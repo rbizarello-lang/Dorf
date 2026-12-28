@@ -1,14 +1,14 @@
 import { curve, lathe, loft, tube, type V3 } from '../escultura';
 import { margem, type Jardim, type V2 } from './oficina';
 
-// Provença, século XVIII: o jardim de uma bastide de Aix. A casa quadrada de reboco ocre-rosado com três fiadas de janelas de
-// venezianas azul-lavanda, quatro águas baixas de telha canal sobre a génoise; o bassin comprido com a carranca na parede,
-// a lavanda em fileiras, as bolas de buxo, a oliveira no vaso de Anduze, a pérgola com glicínia e o muro de pedra seca.
-const REBOCO = '#e0a184', CUNHAL = '#f0e2c6', AZUL = '#7f86c4', TELHA = '#c4704a', TELHA2 = '#a9583a', PEDRA = '#ddd0b2', SECA = '#b5a788', BUXO = '#55723c', ROXO = ['#8a6cb4', '#9a7ec2', '#7b5ea4'], FERRO = '#4a4a44';
+// Provença, século XVIII: o jardim de uma bastide de Aix, diante da casa do tema. O bassin comprido com a carranca na parede, a lavanda
+// em fileiras, as bolas de buxo, a oliveira no vaso de Anduze, a pérgola com glicínia e o muro de pedra seca.
+const PEDRA = '#ddd0b2', SECA = '#b5a788', BUXO = '#55723c', ROXO = ['#8a6cb4', '#9a7ec2', '#7b5ea4'], FERRO = '#4a4a44';
 
 const TANQUE: V2[] = [[-0.145, -0.04], [0.145, -0.04], [0.145, 0.06], [0.12, 0.085], [-0.12, 0.085], [-0.145, 0.06]];
 
 export const provenca: Jardim = {
+  casa: { tipo: 4, s: [1.8, 1.7, 1.65], frente: -0.195 },
   chao: [
     { poly: margem([[0.42, 0.04], [0.37, 0.2], [0.25, 0.33], [0.08, 0.41], [-0.12, 0.39], [-0.29, 0.3], [-0.4, 0.14], [-0.42, -0.06], [-0.34, -0.25], [-0.16, -0.39], [0.08, -0.41], [0.27, -0.32], [0.39, -0.15]], 34), color: '#aba56c', relva: true },
     // Saibro claro do terreiro da casa até a rua.
@@ -17,56 +17,11 @@ export const provenca: Jardim = {
   agua: [{ poly: TANQUE, y: 0.007, fundo: '#2f6670', fundura: 0.026 }],
   plantas: [
     ['tree:cypress', -0.225, -0.285, 0.92, '#2f4a32'], ['tree:cypress', 0.215, -0.29, 0.82, '#38553a'], ['tree:cypress', 0.27, -0.255, 0.62, '#2a4430'],
-    ['tree:plane', -0.335, -0.11, 0.66, '#86a04c'], ['tree:oldolive', 0.345, -0.13, 0.66, '#97a27a'], ['tree:aleppo', -0.05, -0.38, 0.55, '#6f8a48'],
+    ['tree:plane', -0.335, -0.11, 0.66, '#86a04c'], ['tree:oldolive', 0.345, -0.13, 0.66, '#97a27a'],
   ],
   gente: [['folk:plain', -0.07, 0.125, 2.75], ['folk:plain', 0.285, 0.045, -1.9]],
   kit: (o) => {
     const { P, far } = o;
-    // --- A bastide: soco, três fiadas de vãos, cunhais e a porta em arco.
-    const HZ = -0.245, W = 0.288, D = 0.12, F = HZ + D / 2, piso = 0.02, H = 0.146, topo = piso + H;
-    o.box(W + 0.012, piso, D + 0.012, 0, 0, HZ, '#b6a78a');
-    o.parede(W, H, D, 0, piso, HZ, REBOCO);
-    if (!far) for (const s of [1, -1]) for (let k = 0; k < 10; k++) {
-      const w = k % 2 ? 0.013 : 0.02;
-      o.box(w, 0.012, 0.004, s * (W / 2 - w / 2 + 0.002), piso + 0.002 + k * 0.0144, F, CUNHAL);
-    }
-    // Só algumas acesas à noite: a fachada inteira estourava.
-    const vao = (x: number, y: number, h: number, w = 0.02) => {
-      const de = o.parts.length, acesa = o.jit(x * 900 + y * 400) > 0.66;
-      o.janela(x, y, F, w, h, CUNHAL, acesa ? '#ffd98a' : '#64788c', AZUL);
-      if (!acesa) o.parts[de + 1].glow = 0;
-    };
-    for (const k of [-2, -1, 1, 2]) { vao(k * 0.058, piso + 0.012, 0.034); vao(k * 0.058, piso + 0.064, 0.042); vao(k * 0.058, piso + 0.12, 0.021, 0.018); }
-    vao(0, piso + 0.064, 0.044, 0.022);
-    vao(0, piso + 0.12, 0.021, 0.018);
-    for (const s of [1, -1]) for (const z of [HZ - 0.027, HZ + 0.027]) o.em(s * W / 2, z, s * Math.PI / 2, () => {
-      for (const [y, h] of [[piso + 0.012, 0.034], [piso + 0.064, 0.042], [piso + 0.12, 0.021]]) { o.placa(0.025, h + 0.007, 0, y - 0.0035, 0.0008, CUNHAL); o.placa(0.018, h, 0, y, 0.0016, '#64788c'); }
-    });
-    o.porta(0, piso, F, 0.028, 0.052, CUNHAL, '#6d77a8', true);
-    o.degraus(0, F, piso, 0.062, 3, PEDRA);
-    // Génoise: as duas fiadas de telhas em balanço, com os dentes das telhas emborcadas.
-    o.box(W + 0.014, 0.005, D + 0.014, 0, topo, HZ, TELHA2);
-    o.box(W + 0.02, 0.003, D + 0.02, 0, topo + 0.005, HZ, CUNHAL);
-    o.box(W + 0.03, 0.005, D + 0.03, 0, topo + 0.008, HZ, TELHA);
-    if (!far) for (let k = 0; k < 17; k++) o.box(0.0075, 0.005, 0.004, (k - 8) * 0.018, topo + 0.0035, F + 0.0135, '#d98a62');
-    // Telhado baixo de quatro águas, com as canaletas descendo do cume ao beiral.
-    const ye = topo + 0.017, rise = 0.046, cume = 0.13, rw = W + 0.042, rd = D + 0.042;
-    o.quatroAguas(rw, rd, ye, rise, cume, TELHA, { z: HZ });
-    if (!far) {
-      const hw = rw / 2, hd = rd / 2, tw = cume / 2;
-      for (let k = 0; k < 15; k++) {
-        const x = (k - 7) * (rw / 15.6), t = Math.min(1, (hw - Math.abs(x)) / (hw - tw));
-        for (const s of [1, -1]) o.ripa([x, ye + 0.001, HZ + s * hd], [x, ye + rise * t + 0.001, HZ + s * hd * (1 - t)], 0.0033, k % 2 ? TELHA2 : '#d4845a');
-      }
-      for (const s of [1, -1]) for (const q of [1, -1]) o.ripa([s * hw, ye + 0.002, HZ + q * hd], [s * tw, ye + rise + 0.002, HZ], 0.0055, TELHA2);
-    }
-    o.add(tube([[-cume / 2 - 0.004, ye + rise + 0.001, HZ], [cume / 2 + 0.004, ye + rise + 0.001, HZ]], 0.005, 0.005, far ? 4 : 6), TELHA2);
-    for (const s of [1, -1]) {
-      o.box(0.022, 0.038, 0.018, s * 0.074, ye + rise - 0.018, HZ - 0.012, '#e8b898');
-      o.box(0.027, 0.005, 0.023, s * 0.074, ye + rise + 0.02, HZ - 0.012, CUNHAL);
-      o.duasAguas(0.024, 0.022, ye + rise + 0.027, 0.008, TELHA2, { x: s * 0.074, z: HZ - 0.012, t: 0.004 });
-    }
-
     // --- O bassin: guia de pedra larga, a parede da fonte e a carranca que jorra.
     o.correr(TANQUE, o.seco(0.019, 0, 0.018, 0.004), PEDRA, { grad: [0.82, 1.06, 0, 0.018] }, true);
     const parede: V2[] = [[-0.05, 0.001], [0.05, 0.001], [0.05, 0.05], [0.032, 0.056], [0.022, 0.07], [0, 0.077], [-0.022, 0.07], [-0.032, 0.056], [-0.05, 0.05]];
@@ -101,7 +56,7 @@ export const provenca: Jardim = {
       fileira([[s * 0.21, 0.15], [s * 0.222, 0.22], [s * 0.214, 0.29]], 9 + s);
     }
     // Bolas de buxo nas quinas do tanque e junto da porta.
-    for (const [x, z, r, k] of [[-0.172, 0.095, 0.022, 1], [0.172, 0.095, 0.022, 2], [-0.175, -0.058, 0.019, 3], [0.175, -0.058, 0.019, 4], [-0.058, -0.155, 0.015, 5], [0.058, -0.155, 0.015, 6], [-0.135, -0.165, 0.019, 7], [0.135, -0.165, 0.019, 8]]) o.moita(x, z, r, BUXO, undefined, r * 1.05, 0, k);
+    for (const [x, z, r, k] of [[-0.172, 0.095, 0.022, 1], [0.172, 0.095, 0.022, 2], [-0.175, -0.058, 0.019, 3], [0.175, -0.058, 0.019, 4], [-0.058, -0.148, 0.015, 5], [0.058, -0.148, 0.015, 6], [-0.19, -0.155, 0.019, 7], [0.19, -0.155, 0.019, 8]]) o.moita(x, z, r, BUXO, undefined, r * 1.05, 0, k);
     // Vasos de Anduze, verniz verde escorrido de ocre, com a guirlanda e uma oliveirinha ou um buxo.
     const anduze = (x: number, z: number, k: number, oliva: boolean) => {
       const perfil: V2[] = [[0.0075, 0], [0.009, 0.004], [0.006, 0.008], [0.0135, 0.018], [0.0165, 0.029], [0.0185, 0.033], [0.0185, 0.037], [0, 0.036]];
@@ -157,7 +112,6 @@ export const provenca: Jardim = {
     // Agaves, capim dourado e as roseiras que sobem na fachada.
     for (const [x, z, r, s] of [[0.36, 0.06, 0.026, 1], [-0.365, 0.03, 0.024, 2], [-0.23, 0.31, 0.022, 3]] as const) o.touceira(x, z, r * 1.25, 13, '#8fa68c', { w: 0.0042, alto: 0.62, raio: 0.004, s });
     for (const [x, z, h, s] of [[0.28, 0.265, 0.036, 1], [-0.31, 0.24, 0.034, 2], [0.375, -0.02, 0.034, 3], [-0.3, -0.03, 0.032, 4], [0.235, 0.32, 0.03, 5]] as const) o.touceira(x, z, h, 16, s % 2 ? '#c6b264' : '#b2a85a', { w: 0.0019, alto: 0.78, raio: 0.011, s });
-    for (const s of [1, -1]) o.trepadeira([[s * 0.036, 0.004, F + 0.007], [s * 0.034, 0.045, F + 0.006], [s * 0.026, 0.07, F + 0.006], [s * 0.052, 0.082, F + 0.006]], 0.0085, 0.013, '#5f8240', s > 0 ? '#f0a0b0' : '#f6e6d8', 3 + s, 4);
     o.flores([[0.29, 0.19], [0.305, 0.205], [0.32, 0.215], [0.24, 0.28], [0.255, 0.292], [-0.25, 0.29], [-0.265, 0.275], [-0.232, 0.3], [-0.33, 0.165]], 0.026, 0.0098, ['#d8402c', '#e8c84a']);
   },
 };

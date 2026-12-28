@@ -1,10 +1,10 @@
 import { block, curve, loft, tube, type V3 } from '../escultura';
 import { elipse, margem, type Jardim, type V2 } from './oficina';
 
-// Oriente: a casa `shoin` de papel e madeira aberta para o lago. Do Ninomaru de Nijō vêm o lago de margem recortada, a cascata em dois
-// degraus, as pontes de laje e as muitas rochas; da foto do Roger, a ponte de pedra em arco, o corredor coberto em zigue-zague até o
-// pavilhão sobre a água, a rocha em pé, os bonsais e as carpas; de Xógum, a madeira escura, o papel aceso e o braseiro à beira d'água.
-const MADEIRA = '#4e3b2c', TELHA = '#5d6672', PAPEL = '#f3e4c4', PEDRA = '#8f938c', GRANITO = '#aeb0a8', MUSGO = '#6d8447', AZALEIA = '#54793f', REBOCO = '#e8dfca';
+// Oriente: o lago diante da casa de madeira e papel do tema. Do Ninomaru de Nijō vêm a margem recortada, a cascata em dois degraus, as
+// pontes de laje e as muitas rochas; da foto do Roger, a ponte de pedra em arco, o corredor coberto em zigue-zague até o pavilhão sobre a
+// água, a rocha em pé, os bonsais e as carpas; de Xógum, a madeira escura e o braseiro à beira d'água.
+const MADEIRA = '#4e3b2c', TELHA = '#5d6672', PEDRA = '#8f938c', GRANITO = '#aeb0a8', MUSGO = '#6d8447', AZALEIA = '#54793f';
 
 const LAGO = margem([[0.06, -0.125], [0.2, -0.135], [0.29, -0.06], [0.3, 0.06], [0.235, 0.17], [0.12, 0.235], [0.0, 0.2], [-0.1, 0.225], [-0.215, 0.19], [-0.27, 0.09], [-0.225, 0], [-0.265, -0.075], [-0.19, -0.125], [-0.08, -0.105]], 34);
 const ILHA: V2 = [0.055, 0.075];
@@ -12,6 +12,7 @@ const ILHA: V2 = [0.055, 0.075];
 const GALERIA: V2[] = [[0.135, -0.235], [0.225, -0.2], [0.225, -0.11], [0.29, -0.075], [0.27, 0.0]];
 
 export const oriente: Jardim = {
+  casa: { tipo: 3, s: [1.72, 1.62, 1.6], frente: -0.195, x: -0.03 },
   chao: [{ poly: margem([[0.42, 0.02], [0.4, 0.2], [0.3, 0.33], [0.13, 0.405], [-0.03, 0.385], [-0.14, 0.42], [-0.3, 0.335], [-0.375, 0.22], [-0.43, 0.06], [-0.39, -0.13], [-0.3, -0.31], [-0.14, -0.4], [0.06, -0.39], [0.24, -0.37], [0.37, -0.25], [0.41, -0.12]], 34), color: MUSGO, relva: true }, { poly: margem([[-0.2, -0.17], [0.13, -0.17], [0.15, -0.125], [-0.1, -0.1], [-0.215, -0.115]], 14), color: '#d8d2c0' }],
   agua: [{ poly: LAGO, y: 0.007, fundo: '#40705c', fundura: 0.026 }],
   plantas: [
@@ -26,34 +27,6 @@ export const oriente: Jardim = {
   gente: [['folk:plain', -0.07, -0.128, 0.2]],
   kit: (o) => {
     const { P, far } = o;
-    // A casa: piso erguido sobre esteios, varanda na frente, os painéis de papel e o telhado de telha cinza com empena.
-    const HX = -0.03, HZ = -0.25, W = 0.29, D = 0.12, piso = 0.03, H = 0.094, F = HZ + D / 2;
-    o.box(W + 0.05, 0.007, D + 0.075, HX, piso - 0.007, HZ + 0.012, MADEIRA);
-    for (let k = 0; k < (far ? 3 : 6); k++) for (const z of [F + 0.044, HZ - D / 2]) o.box(0.008, piso - 0.006, 0.008, HX + (k / (far ? 2 : 5) - 0.5) * (W + 0.03), 0, z, o.tone(MADEIRA, 0.75));
-    o.parede(W, H, D, HX, piso, HZ, REBOCO);
-    if (!far) for (const s of [1, -1]) for (const [y, h] of [[piso, 0.006], [piso + H * 0.52, 0.004], [piso + H - 0.006, 0.006]]) o.box(0.003, h, D, HX + s * W / 2, y, HZ, MADEIRA);
-    const n = 7, pw = (W - 0.012) / n;
-    for (let k = 0; k < n; k++) {
-      const x = HX + (k - (n - 1) / 2) * pw, aberto = k === 3;
-      // O painel do meio está corrido: vê-se o tatame e o biombo dourado lá dentro.
-      o.placa(pw - 0.004, H * 0.72, x, piso + 0.004, F + 0.0014, aberto ? '#c79a52' : PAPEL, { glow: aberto ? 0.3 : 0.49 });
-      if (far) continue;
-      if (!aberto) {
-        for (const f of [0.25, 0.5, 0.75]) o.box(pw - 0.004, 0.0013, 0.0012, x, piso + 0.004 + H * 0.72 * f, F + 0.002, MADEIRA);
-        for (const f of [-0.17, 0.17]) o.box(0.0012, H * 0.72, 0.0012, x + pw * f, piso + 0.004, F + 0.002, MADEIRA);
-      }
-    }
-    for (let k = 0; k <= n; k++) o.box(0.0052, H, 0.0052, HX + (k - n / 2) * pw, piso, F + 0.001, MADEIRA);
-    o.box(W + 0.004, 0.006, 0.006, HX, piso + H * 0.76, F + 0.001, MADEIRA);
-    for (let k = 0; k < 4; k++) o.box(0.0062, H - 0.008, 0.0062, HX + (k / 3 - 0.5) * (W + 0.034), piso, F + 0.042, MADEIRA);
-    // Guarda-corpo baixo nas duas pontas da varanda e a pedra de descalçar.
-    if (!far) for (const s of [1, -1]) o.box(0.003, 0.004, 0.044, HX + s * (W / 2 + 0.018), piso + 0.02, F + 0.02, MADEIRA);
-    o.add(block(0.05, 0.012, 0.022, 0.004, HX, 0, F + 0.062), PEDRA);
-    const ye = piso + H + 0.004;
-    o.quatroAguas(W + 0.082, D + 0.108, ye, 0.04, W * 0.72, TELHA, { x: HX, z: HZ + 0.008, bojo: -0.09, canto: 0.007, topo: 0.034 });
-    o.duasAguas(W * 0.78, 0.1, ye + 0.033, 0.058, TELHA, { x: HX, z: HZ + 0.008, fiadas: 11, cume: '#474f59', ponta: REBOCO });
-    for (const s of [1, -1]) o.add(P.box(0.007, 0.017, 0.013, HX + s * W * 0.395, ye + 0.086, HZ + 0.008), '#474f59');
-
     // O corredor coberto e o pavilhão sobre a água.
     const base = 0.02, altura = 0.058;
     o.correr(GALERIA, o.seco(0.044, base - 0.005, base), MADEIRA);
@@ -138,7 +111,7 @@ export const oriente: Jardim = {
       o.galho([[x - 0.002 * d, 0.031, z], [x + 0.006 * d, 0.041, z + 0.001], [x - 0.001 * d, 0.052, z], [x + 0.004 * d, 0.062, z]], 0.0028, 0.0011, '#6a4a34');
       for (const [dx, y, r] of [[0.013, 0.044, 0.0095], [-0.01, 0.052, 0.0085], [0.004, 0.062, 0.0105]]) o.moita(x + dx * d, z + dx * 0.2, r, '#3f6a3a', undefined, r * 0.62, y, Math.round(y * 500));
     };
-    bonsai(-0.185, -0.178, 1); bonsai(0.09, -0.178, -1);
+    bonsai(-0.25, -0.172, 1); bonsai(0.168, -0.162, -1);
     const arcoCerca = (a0: number, a1: number): V2[] => Array.from({ length: 7 }, (_, k) => { const a = a0 + ((a1 - a0) * k) / 6; return [Math.cos(a) * 0.405, Math.sin(a) * 0.405]; });
     for (const [a, b] of [[0.6, 1.15], [2.0, 2.75]]) o.cerca(arcoCerca(a, b), 0.034, 0.016, '#b89a5c', { travessas: [0.35, 0.82], t: 0.0028 });
     // O braseiro de ferro sobre três pés.
