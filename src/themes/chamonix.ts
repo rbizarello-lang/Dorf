@@ -111,7 +111,6 @@ export const chamonix: Theme = {
     center: 'spire', centerScale: undefined, landmark: 'church', landmarks: undefined, landmarkScale: undefined, landmarkColors: ['#e0dac8', '#535d68', '#ad946e'],
     wonder: { name: 'Ponte do Montenvers', core: 'trestle', colors: ['#827163', '#424c54', '#9e3d32'] },
     barn: { style: 'schuur', colors: ['#79573e', '#474f58', '#9a876d'] }, fauna: FAUNA_BEFORE,
-    eras: ['Povoado', 'Vila do vale', 'Estação alpina', 'Chamonix'],
   },
   // A igreja de torre de bulbo, em escala: passa de duas vezes a cumeeira de um chalé.
   jardim: 'alpes',
@@ -268,7 +267,7 @@ export const chamonix: Theme = {
   folk: { skin: '#daba9d', hat: 'cap', hatColor: '#4f5558', dress: 'alpino' },
   music: { scale: [0, 2, 4, 5, 7, 9, 11], timbre: 'bell' },
   wonder: { name: 'Viaduto de Landwasser', core: 'landwasser', colors: ['#857f76', '#5a5e62', '#b3352b'], span: 'viaduto' },
-  eras: ['Alpe de verão', 'Vila do vale', 'Estação alpina', 'Grande hotel'],
+  levels: ['Alpe de verão', 'Aldeia dos pastores', 'Vila do vale', 'Vila dos guias', 'Estação alpina', 'Estação dos hotéis', 'Grande hotel', 'Estação de inverno', 'Cidade da montanha', 'Capital do alpinismo'],
   center: 'alpe',
   centerScale: 2,
 };

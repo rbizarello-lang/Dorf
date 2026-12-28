@@ -219,11 +219,13 @@ const BUDGET = {
   // E para 3365 e 1153: troncos com casca, pontes e poços da rua (`kits/casca.ts`, `kits/obrasDaRua.ts`) somam 36 e 14: sete poços e quatro pontes, com a
   // alvenaria, a viga e o telhado em comum; as 45 árvores usam a receita que já existia, com a casca ligada.
   // E para 3370 e 1156: o cafeeiro e o papiro folha por folha (`kits/moitas.ts`), a corredeira e a luz que atravessa a pétala somam 3 e 1.
-  // E para 3380 e 1162: o anexo do quintal nos nove temas (`kits/anexos.ts`) e os celeiros refeitos (`kits/celeiros.ts`, o stolp da Holanda) somam 14
+  // E para 3379 e 1160: os dez níveis da vila (`core/levels.ts`, `render/plaza.ts`) somam 8 e 4: os noventa nomes, o texto dos cartões e a arrumação da
+  // praça do Centro, que usa só kits que já existiam.
+  // E para 3392 e 1167: o anexo do quintal nos nove temas (`kits/anexos.ts`) e os celeiros refeitos (`kits/celeiros.ts`, o stolp da Holanda) somam 14
   // e 5. O kit morto do silo antigo saiu; o que sobrou de repetido entre eles (água de telhado, tronco de pirâmide) já é comum.
   pacote: {
-    'pacote (KB)': [3374, 3380],
-    'pacote comprimido (KB)': [1159, 1162],
+    'pacote (KB)': [3382, 3392],
+    'pacote comprimido (KB)': [1163, 1167],
   },
 };
 // Zoom da câmera de perto nos orçamentos de 300 peças (o de jogo fica entre 9 e 12; 7 já põe árvores e enfeites no anel de perto).

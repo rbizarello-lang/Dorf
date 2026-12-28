@@ -1,5 +1,6 @@
 // O placar final (`showGameOver`) e o compartilhar do desafio, tirados do main.ts (ponto 7 da auditoria). O que eles leem da
 // partida chega por `GameOverHost`; o que muda a cada partida é lido na hora, por getter.
+import { hasLevels } from '../core/levels';
 import type { Game } from '../core/game';
 import type { Mode } from '../core/modes';
 import { dailyRule } from '../core/modes';
@@ -46,7 +47,7 @@ export interface GameOverHost {
   noteBest(): void;
   startRival(): void;
   rivalText(): string;
-  eraName(i: number): string;
+  levelName(i: number): string;
   modeLabel(): string;
   shownTheme(): Theme;
   marksLine(): string;
@@ -56,7 +57,7 @@ export interface GameOverHost {
 
 /** Monta o placar final sobre o main.ts: devolve as funções que o resto do jogo chama. */
 export function gameOver(h: GameOverHost) {
-  const { hud, sfx, params, special, ensureTurns, noteBest, startRival, rivalText, eraName, modeLabel, shownTheme, marksLine, dailyBlock, specialsLine } = h;
+  const { hud, sfx, params, special, ensureTurns, noteBest, startRival, rivalText, levelName, modeLabel, shownTheme, marksLine, dailyBlock, specialsLine } = h;
 
   /** Compartilhar o resultado do desafio: `navigator.share` quando há, área de transferência como reserva. */
   async function shareResult() {
@@ -92,7 +93,7 @@ export function gameOver(h: GameOverHost) {
     startRival();
     const nSyn = Object.values(b.synergyCount).reduce((a, c) => a + c, 0);
     const details = [
-      `Era ${eraName(b.era)}`,
+      ...(hasLevels(h.game.rules) ? [`Nível ${b.level + 1} da vila, ${levelName(b.level)}`] : []),
       ...(nSites ? [`${b.sites.filter((x) => x.found).length} de ${nSites} ${pluralWord(nSites, 'sítio', 'sítios')}`] : []),
       plural(b.perfects, 'encaixe perfeito', 'encaixes perfeitos'),
       plural(nSyn, 'interação', 'interações'),
@@ -137,7 +138,7 @@ export function gameOver(h: GameOverHost) {
     if (retalhoOn()) {
       // Cartaz (interface costurada): o mapa à vista, o cartão à direita com o essencial e duas ações; o gráfico, as linhas de
       // detalhe e as outras ações abrem no ⋯ ali mesmo. Nada sai do placar de sempre, só muda de lugar.
-      const bits = posterBits({ emblem: EMBLEM_SVG[shownTheme().ui.emblem], seal: record ? 'Novo recorde' : `Era ${['I', 'II', 'III', 'IV', 'V', 'VI'][b.era] ?? b.era + 1}`, over: `${PERIOD_LABEL[h.theme.period]} · ${eraName(b.era)}`, name: h.theme.name });
+      const bits = posterBits({ emblem: EMBLEM_SVG[shownTheme().ui.emblem], seal: record ? 'Novo recorde' : `Nível ${b.level + 1}`, over: `${PERIOD_LABEL[h.theme.period]} · ${levelName(b.level)}`, name: h.theme.name });
       hud.showModal(`${bits.seal}${head}
     <div class="row">${main}${posterMoreBtn()}</div>
     <div id="rt-more" class="rt-more" hidden>
