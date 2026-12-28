@@ -78,7 +78,7 @@ export function help(h: HelpHost) {
         'eras',
         'Níveis e eras',
         `<ul>
-        <li>A vila tem ${R.levelScores.length} níveis, que se abrem com ${list(R.levelScores.slice(1).map((v) => v.toLocaleString('pt-BR')))} pontos. A cada um a praça do Centro cresce ou as casas mudam: a feira, as árvores, a luz de rua, as bandeiras.</li>
+        <li>A vila tem ${R.levelScores.length} níveis, que se abrem com ${list(R.levelScores.slice(1).map((v) => v.toLocaleString('pt-BR')))} pontos. A cada um a praça do Centro cresce ou as casas mudam: a feira, as árvores, a luz de rua, as bandeiras.${R.levelTiles > 0 && !R.fixedStack && !R.infinite ? ` Cada nível traz +${R.levelTiles} peça, e os que abrem uma era, +${R.eraTiles}.` : ''}</li>
         <li><b>Eras</b>: nos níveis ${list(R.levelScores.flatMap((_, i) => (opensEra(R, i) ? [String(i + 1)] : [])))} a vila muda de era e ganha +${R.eraTiles} peças. O Centro, no meio da primeira peça, muda de forma, as casas mudam de estilo, e a próxima peça com vila ergue o marco da era.</li>
         ${R.influence ? `<li><b>Influência</b>: cada interação marca as casas em volta da peça dela, com contorno dourado. Uma peça colocada ali ganha pontos por setor do terreno que a construção trabalha (até +8), e o valor cresce com a era.</li>` : ''}
         ${R.blessings ? `<li><b>Escolha da era</b>: a cada era nova a vila escolhe 1 de 2 cartas (teclas <kbd>1</kbd> e <kbd>2</kbd>), como ${blessingName('mill', h.theme)} ou ${blessingName('surveyors', h.theme)}. A carta vale até o fim da partida.</li>` : ''}

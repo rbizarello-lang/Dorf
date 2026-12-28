@@ -34,10 +34,10 @@ export interface Rules {
   eraTiles: number;
   /**
    * Pontuação que abre cada nível da vila (a primeira é 0; `src/core/levels.ts`). As pontuações de `eraScores` estão entre elas: a era é um
-   * nível que também troca o Centro, dá carta e peças. Os outros níveis só mudam a vila, sem mexer no placar nem no replay.
+   * nível que também troca o Centro, dá carta e mais peças. Os outros níveis mudam a vila e dão `levelTiles`.
    */
   levelScores: number[];
-  /** Peças ganhas a cada nível que não abre era (0 = nenhuma; medido em docs/propostas/niveis/PROPOSTA.md). */
+  /** Peças ganhas a cada nível que não abre era (escolha do Roger, 28/12/2026; medida em docs/propostas/niveis/PROPOSTA.md). */
   levelTiles: number;
   /** Bônus do tema: pontos extras por borda encaixada de um terreno. */
   matchBonus: Partial<Record<T, number>>;
@@ -151,7 +151,7 @@ export const DEFAULT_RULES: Rules = {
   eraScores: [0, 500, 1500, 3000],
   eraTiles: 3,
   levelScores: [0, 200, 500, 900, 1500, 2200, 3000, 4000, 5500, 7000],
-  levelTiles: 0,
+  levelTiles: 1,
   matchBonus: {},
   synergyBonus: {},
   seasonBonus: true,
@@ -363,6 +363,8 @@ export interface PlaceResult {
   levelUp: number | null;
   /** Quantas eras esta jogada abriu (cada uma traz `Rules.eraTiles` peças). */
   erasUp: number;
+  /** Peças dos níveis abertos nesta jogada, fora as das eras (já contadas em `tilesGained`). */
+  levelTiles: number;
   /** Maravilha: começou nesta peça (etapa 0), avançou ou ficou pronta nesta jogada; null se nada mudou. */
   wonder: { stage: number; started: boolean; done: boolean } | null;
   /** Exploradores: pontos pelas peças que sobraram quando o último sítio foi achado. */
@@ -1001,11 +1003,13 @@ export class Board {
     }
     // Níveis: a mesma pontuação abre os degraus da vila, entre as eras e depois da última.
     const levelBefore = this.level;
+    let levelTiles = 0;
     if (hasLevels(R)) while (this.level + 1 < R.levelScores.length && this.score >= R.levelScores[this.level + 1]) {
       this.level++;
-      if (!opensEra(R, this.level)) tilesGained += R.levelTiles;
+      if (!opensEra(R, this.level)) levelTiles += R.levelTiles;
     }
-    return { placed, points, matches: c.matches, neighbors: c.neighbors, steps: c.steps, falls: c.falls, terra, water, perfect, closed, closedBack, synergies: c.synergies, synergyGains, tilesGained, questsDone, questTiles, questsFailed, newQuest, site, siteTiles, eraUp, erasUp: this.era - eraBefore, levelUp: this.level > levelBefore ? this.level : null, wonder, special, influence: c.influence, produced, flagsBorn: flags.born, flagsDone: flags.done, flagPoints: flags.points, flagTiles: flags.tiles, routes, deliveries };
+    tilesGained += levelTiles;
+    return { placed, points, matches: c.matches, neighbors: c.neighbors, steps: c.steps, falls: c.falls, terra, water, perfect, closed, closedBack, synergies: c.synergies, synergyGains, tilesGained, questsDone, questTiles, questsFailed, newQuest, site, siteTiles, eraUp, erasUp: this.era - eraBefore, levelUp: this.level > levelBefore ? this.level : null, levelTiles, wonder, special, influence: c.influence, produced, flagsBorn: flags.born, flagsDone: flags.done, flagPoints: flags.points, flagTiles: flags.tiles, routes, deliveries };
   }
 
   /** Bandeiras, depois dos grupos e das missões da jogada: junta as que caíram no mesmo grupo, paga as fechadas e finca as das missões cumpridas. */

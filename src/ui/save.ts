@@ -14,8 +14,9 @@ import { DEFAULT_VOYAGE, chartId, freightId, type Voyage } from './voyage';
  * v15: regras novas (docs/propostas/regras/PLANO.md): missões, produção das construções, bônus dos temas e cartas da era.
  * O replay de todos os modos mudou, então os saves anteriores são descartados com o aviso de versão anterior.
  * v16: teto de peças que os cercos devolvem por partida (`Rules.closedCap`).
+ * v17: cada nível da vila que não abre era dá uma peça (`Rules.levelTiles`, docs/propostas/niveis/PROPOSTA.md).
  */
-export const SAVE_VERSION = 16;
+export const SAVE_VERSION = 17;
 
 /** Identifica uma partida mesmo quando ela tem a mesma semente de outra. */
 export const newSessionId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');

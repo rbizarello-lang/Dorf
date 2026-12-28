@@ -46,12 +46,18 @@ const PLAZA_GAIN: Record<number, string> = {
   [PLAZA_AT.market]: 'uma feira maior', [PLAZA_AT.flags]: 'bandeiras na praça',
 };
 
+/** As peças que o nível `level` põe na pilha: as da era ou a do nível; nenhuma onde a pilha não cresce. */
+function tilesOf(R: Rules, level: number) {
+  const n = !stackGrows(R) ? 0 : opensEra(R, level) ? R.eraTiles : R.levelTiles;
+  return n > 0 ? `+${plural(n, 'peça', 'peças')}` : '';
+}
+
 /** O que a vila ganhou ao chegar ao nível `level`, com o que a trouxe: abre as cartas da era e, sem elas, é o cartão do marco. */
 export function levelText(s: Pick<MilestoneState, 'rules' | 'theme' | 'placed'>, level: number) {
-  const R = s.rules, era = opensEra(R, level);
+  const R = s.rules, era = opensEra(R, level), tiles = tilesOf(R, level);
   const houses = level > 0 && housesChange(s.theme, houseStage(R, level - 1), houseStage(R, level));
   const gains = [
-    era && stackGrows(R) && R.eraTiles > 0 ? `+${plural(R.eraTiles, 'peça', 'peças')} na pilha` : '', era ? '+1 ajuda no Onde encaixa' : '',
+    tiles && `${tiles} na pilha`, era ? '+1 ajuda no Onde encaixa' : '',
     PLAZA_GAIN[level] ?? '', era ? 'um Centro novo' : '', houses ? 'casas renovadas' : '',
   ].filter(Boolean);
   const list = gains.length > 1 ? `${gains.slice(0, -1).join(', ')} e ${gains[gains.length - 1]}` : gains[0];
@@ -67,9 +73,9 @@ function levelAfter(R: Rules, level: number) {
 
 /** Quanto falta para o próximo nível da vila. */
 function nextLevel(s: MilestoneState) {
-  const R = s.rules, at = R.levelScores[s.level + 1];
+  const R = s.rules, at = R.levelScores[s.level + 1], tiles = tilesOf(R, s.level + 1);
   if (at === undefined) return `A vila já está no último nível, <b>${esc(s.levelName(s.level))}</b>.`;
-  return `A vila está no nível ${s.level + 1} de ${R.levelScores.length}. Faltam <b>${num(Math.max(0, at - s.score))} pontos</b> para o próximo, ${esc(s.levelName(s.level + 1))}${opensEra(R, s.level + 1) && stackGrows(R) && R.eraTiles > 0 ? `, que traz +${plural(R.eraTiles, 'peça', 'peças')}` : ''}.`;
+  return `A vila está no nível ${s.level + 1} de ${R.levelScores.length}. Faltam <b>${num(Math.max(0, at - s.score))} pontos</b> para o próximo, ${esc(s.levelName(s.level + 1))}${tiles && `, que traz ${tiles}`}.`;
 }
 
 /** Tudo o que a partida já alcançou, do mais importante ao menos. Só o maior de cada escada vira cartão. */
