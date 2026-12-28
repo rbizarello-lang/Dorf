@@ -26,8 +26,8 @@ export const ACABAMENTOS: Record<StreetHousesStyle, Acabamento> = {
       ['3c4857 4a525c', ardosia],
       ['bb8b52 8e603b 6e5b45 afa177 9b8e69 a2956e', colmo],
       ['346389 44746f', chumbo],
-      ['734332 4a3326 263a2e', porta],
-      ['451b0b 3d1709 a56137 5a4030', b],
+      ['734332 4a3326 263a2e 2f4a38', porta],
+      ['451b0b 3d1709 a56137 5a4030 3a302a', b],
     ],
   },
   egipcias: {
@@ -42,7 +42,7 @@ export const ACABAMENTOS: Record<StreetHousesStyle, Acabamento> = {
   japonesas: {
     near: looksCode('reboco', 'tabua'), frame: '#4a3428',
     peles: [
-      ['677689 3c4857 39445a 8592a4 657283 748396 677485 6e7c8e 687586', kawara],
+      ['677689 3c4857 3a4850 39445a 8592a4 657283 748396 677485 6e7c8e 687586', kawara],
       ['a49160 a89463 b49f6a 988659', colmo],
       ['ffedcc f9efda f3ead6 dbd3c0 f8f2e2 e2dccd ddd5c2 cfbb97 bcaa89', a],
       ['513637', e(b, tabuinha)],
@@ -97,11 +97,11 @@ export const ACABAMENTOS: Record<StreetHousesStyle, Acabamento> = {
   ianques: {
     near: looksCode('tabua', 'tijolo'), frame: '#fbf7ef',
     peles: [
-      ['3c4857 536777', ardosia],
+      ['3c4857 536777 5e5852', ardosia],
       ['906d4a 896847 9a7550 926f4b 9f7953 97734e 916e4b 9e7852', tabuinha],
       ['fcf5de e6dbc6 fff1d4 fbf7ef e7e3db f0e8d6 e1d9c8 f4efe4 ece4d2', a],
       ['ae492b 93301f', a],
-      ['dca846 ae492b 93301f', {}],
+      ['dca846 ae492b 93301f d9721f', {}],
       ['9d4b35 8e442f 9a4a34 a3432f', b],
       ['8c929b 8a9199 87857d', laje],
       ['285048 734332 4a3326 1f3a2c', porta],

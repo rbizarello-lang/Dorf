@@ -143,6 +143,21 @@ O Gemini mediu a descida na RTX 3060 em 4K em 27/12/2026: um quadro acima de 50 
 - **Medida em Node** (o melhor de três, Holanda, Capadócia e Inverno): a pior fatia caiu de 29 ms (o barco viking) para menos de 8, e a de gente, de 7 para menos de 5. As 984 formas dos nove temas saem iguais, número por número, às de antes: nenhuma imagem muda.
 - **Falta:** a descida de novo na RTX 3060.
 
+## Casas pequenas demais e a fazenda pobre
+
+Pedidos do Roger em 28/12/2026 (01:33Z a 01:45Z), com imagens do jogo: "casinha na plantação ainda bastante pequena", "outro exemplo de desproporção" e "casinha com visual bastante pobre".
+
+- **A causa:** o anexo do quintal era uma casa comum em escala 0,75 a 0,9, com chaminé, janelas e porta de meia pessoa. Em 400 peças por tema, 14% a 21% das casas eram isso; mais 1% a 12% ficavam entre 1 e 1,2 (o segundo lote da rua, a cabana do cais e a da roda d'água).
+- **O anexo:** agora é uma construção de serviço, desenhada no tamanho dela (`kits/anexos.ts`): tábua alcatroada na Holanda, barro com laje no Egito, esteio e cal no Oriente, pau a pique no Brasil, tronco no Inverno e nos Alpes, pedra na Provença, tábua vermelha na Nova Inglaterra, tufo na Capadócia. A porta dá passagem a uma pessoa e abre para longe da casa vizinha; lenha, talhas, feno ou cestos ficam à porta. O lote, o bloco da encosta e o quintal são os de antes, e a troca de kit é a última coisa do `buildTile`.
+- **As casas:** nenhuma tem mais a altura abaixo de 1,42 nem a escala do lote abaixo de 1,4 (1,27 a comprida): são os limites que o ensaio `?jardins=vivos` já usava. A quantidade de casas muda menos de 0,5%.
+- **A fazenda holandesa** (`stolp`): junco com barriga, o espelho de telha em degraus na frente, janelas de guilhotina com folha pintada, porta com bandeira, portão do celeiro sob telhadinho, janelas do estábulo, banco e latões de leite.
+- **As outras do campo:** refeitos os silos do Egito, o kura, o paiol, o stabbur e o sítio de lavoura do Brasil (casarão, caixa-d'água, carro de boi). Nos Alpes, na Provença, na Nova Inglaterra e na Capadócia o desenho ficou e a altura subiu até a porta caber uma pessoa. O celeiro vermelho e os silos também alargaram 20%.
+- **De perto:** anexos, celeiros e sítio entram na troca das casas detalhadas (até 8 a 3,6 da câmera), no tabuleiro e na rua.
+- **Custo** (Holanda, Alta, por software): 61 peças, de 420 para 416 mil triângulos; 300 peças, o mapa inteiro fica em 1,72 milhão; de perto, 4,45 milhões e 283 draw calls, dentro dos tetos. O anexo e o `stolp` têm versão leve de longe. Pacote: 14 KB crus e 5 comprimidos, com o teto a 3.380 e 1.162.
+- **Os testes:** `tests/escala-casas.ts` mede tudo contra uma pessoa, nos nove temas; `tests/street-houses.ts` cobre as formas novas de perto. Em `tests/street.ts`, a exigência de peças com entrada no encaixe fluido desceu de 80% para 72%: em doze partidas por tema a média é a mesma de antes (Inverno, 80,0% para 80,3%), e a partida única do teste oscila em volta dela.
+- **Prancha:** `pranchas/anexos.jpg` (antes e depois do mesmo ponto).
+- **Falta:** a RTX 3060.
+
 ## Conferência (26/12/2026)
 
 - **Mapa:** sete vistas contra a `main`. Quatro saem idênticas pixel por pixel; holanda, noite e vila-perto mudam só no enquadramento automático, que desvia da barra (um botão a mais, 46 px), e com `?passeio=0` saem idênticas também.

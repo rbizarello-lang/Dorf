@@ -12,6 +12,7 @@ import { Pool, poolKey } from './pool';
 import { retire } from './retire';
 import type { Slices } from './slices';
 import { NEAR_LOT, wallCode } from './streetDetail';
+import { GROW } from './livingBuild';
 import { FOOT_HALF } from './tileBuilder';
 import { markScale } from './villageMark';
 
@@ -19,22 +20,22 @@ import { markScale } from './villageMark';
 // casa inteira (porta, caixilho, cordões, telha por telha), como as árvores de perto em `closeTrees.ts`.
 // No tabuleiro, com a câmera perto, valem as casas mais próximas do olho que estão na tela (`view`): só o que se vê grande paga a forma cheia,
 // e o custo não cresce com o mapa. A troca é uma dissolução (`Pool.melt`), porque algumas casas mudam de silhueta.
-// Igreja, moinho e Centro da vila entram do mesmo jeito, com a forma do mapa coberta de telha, tábua e caixilho (`kits/acabamento.ts`); o
+// Igreja, moinho, Centro da vila e as construções do campo (celeiro, anexo do quintal, sítio) entram do mesmo jeito, com a forma do mapa coberta de telha, tábua e caixilho (`kits/acabamento.ts`); o
 // Centro é uma malha só, fora dos lotes: a dele some enquanto a da rua está no lugar.
 // As pás do moinho trocam de forma no lote da vida, todas de uma vez (`kits/pasDaRua.ts`).
 // Cada forma é montada na primeira vez que alguém chega perto dela, uma por vez e em fatias (`slices.ts`), durante a descida.
 /** Alcance em volta de quem anda e teto de cada espécie, a folga de quem já está emprestada e o passo que pede outra rodada. */
-const KINDS = { wall: [3, 40], roof: [3, 40], mark: [4.2, 4], mill: [3, 5] } as const;
+const KINDS = { wall: [3, 40], roof: [3, 40], mark: [4.2, 4], mill: [3, 5], farm: [3.6, 8] } as const;
 type Kind = keyof typeof KINDS;
 const KEEP = 0.5, STEP = 0.12;
 /** No tabuleiro: até onde do olho, a folga da tela para entrar e para sair, a altura do meio da casa, a duração da troca (s) e de quantos em quantos quadros a escolha se refaz. */
 const VIEW = { reach: 15, enter: 1.08, stay: 1.25, mid: 0.2, fade: 0.45, every: 4 };
 const tmpVP = new THREE.Matrix4();
 /** A telha das igrejas e do Centro é maior que a das casas: há muito mais telhado, e ele fica no alto. */
-const GRAIN = { mark: 1.5, mill: 1.1, center: 1.3 };
+const GRAIN = { mark: 1.5, mill: 1.1, center: 1.3, farm: 1 };
 const tmpM = new THREE.Matrix4(), tmpColor = new THREE.Color(), white = new THREE.Color('#ffffff');
 
-const kindOf = (key: string): Kind | null => (key.startsWith('wall:') ? 'wall' : key.startsWith('roof:') ? 'roof' : key === 'landmark' || key.startsWith('landmark:') ? 'mark' : key === 'mill' || key === 'mill:water' ? 'mill' : null);
+const kindOf = (key: string): Kind | null => (/^(barn|shed|farm:)/.test(key) ? 'farm' : key.startsWith('wall:') ? 'wall' : key.startsWith('roof:') ? 'roof' : key === 'landmark' || key.startsWith('landmark:') ? 'mark' : key === 'mill' || key === 'mill:water' ? 'mill' : null);
 /** `k` = quanto da forma de perto já entrou (1 = a do mapa está escondida); `up` = entrando. */
 interface Loan { to: Pool; ci: number; m: Float32Array; k: number; up: boolean }
 
@@ -175,7 +176,7 @@ export class StreetHouses {
   /** Casa e Centro são de uma era; marco e moinho são os mesmos em todas. */
   private idOf(key: string) {
     const kind = kindOf(key);
-    return kind === 'mark' || kind === 'mill' ? key : `${this.h.lib.era}:${key}`;
+    return kind && kind !== 'wall' && kind !== 'roof' ? key : `${this.h.lib.era}:${key}`;
   }
   private form(key: string) {
     return this.forms.get(this.idOf(key));
@@ -206,8 +207,8 @@ export class StreetHouses {
       return true;
     }
     const lib = this.h.lib, kind = key === 'center' ? key : kindOf(key), id = this.idOf(key);
-    if (kind === 'mark' || kind === 'mill' || kind === 'center') {
-      const scale = kind === 'mark' ? markScale(theme) : kind === 'center' ? (theme.centerScale ?? 1) : 1;
+    if (kind && kind !== 'wall' && kind !== 'roof') {
+      const scale = kind === 'mark' ? markScale(theme) : kind === 'center' ? (theme.centerScale ?? 1) : kind === 'farm' && key !== 'shed' ? GROW.barn : 1;
       const { body, cloth } = yield* acabamentoJob(lib.geo(kind === 'center' ? `center:${lib.era}` : key)!, ACABAMENTOS[theme.streetHouses!], scale, GRAIN[kind]);
       yield* packKit(body);
       if (cloth) yield* packKit(cloth);
@@ -372,7 +373,7 @@ export class StreetHouses {
     this.at.set(x, z);
     const cut = this.cut || dt <= 0;
     let missing = '', miss = Infinity;
-    for (const kind of ['wall', 'roof', 'mark', 'mill'] as const) {
+    for (const kind of ['wall', 'roof', 'mark', 'mill', 'farm'] as const) {
       const [round, most] = KINDS[kind], limit = reach || round;
       const near: { p: Pool; i: number; d: number }[] = [];
       for (const [id, p] of this.h.pools) {
@@ -420,7 +421,7 @@ export class StreetHouses {
     let to = this.lots.get(p.tag);
     if (!to) {
       // O marco do mapa tem material próprio, liso; na rua ele é de tijolo, reboco ou tábua como as casas.
-      const mat = this.h.lib.material(kind === 'mark' || kind === 'mill' ? 'center' : p.tag);
+      const mat = this.h.lib.material(kind === 'wall' || kind === 'roof' ? p.tag : 'center');
       to = new Pool(this.form(p.tag)!, mat, this.h.staticRoot, this.h.lib.castsShadow(p.tag), KINDS[kind][1]);
       to.tag = p.tag;
       this.lots.set(p.tag, to);

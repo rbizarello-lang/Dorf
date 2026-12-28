@@ -205,6 +205,8 @@ const FALL_LIP = 0.16;
 const OPEN_LIP = 0.1;
 /** Superfície da água: abaixo do chão, dentro do leito escavado. */
 export const WATER_Y = -0.02;
+/** Corredeira: até onde a espuma sobe e desce o rio a partir da borda, e a distância média entre as pedras da soleira. */
+const RAPID_UP = 0.1, RAPID_DOWN = 0.42, RAPID_PITCH = 0.085;
 /** Fundo do rio no lábio da cachoeira: 12 mm de água por cima. */
 const LIP_Y = WATER_Y - 0.012;
 const BED_Y = 0.004;
@@ -305,6 +307,8 @@ export interface Deco {
   orbit?: number;
   /** Só existe na peça viva (andaime de obra): o World não o grava nos blocos. */
   transient?: boolean;
+  /** Lote do anexo do quintal, reservado e assentado como uma casa pequena: vira o kit `shed` no fim (`raiseSheds`). Meia largura e meio fundo do bloco dele. */
+  shed?: readonly [number, number];
   /** O marco do miolo da vila (A6): a Paisagem viva o faz subir com as casas. */
   core?: boolean;
   /** As pás do marco do miolo: sobem junto com ele (o cubo fica no eixo do corpo crescido). */
@@ -389,7 +393,7 @@ export interface TileBuild {
   /**
    * Cachoeira (R3). `fall` = lâmina d'água vertical das quedas desta peça (opaca, posição, normal e `fdat` = [altura 0 a 1
    * do lábio ao nível da vizinha (passa de 1 na extensão até o chão), lado em unidades do mundo, semente, altura total] por vértice); `foam` = anel de espuma da bacia, na água desta peça
-   * (transparente; `fdat` = [distância à borda, lado, meia-largura, semente]); `falls` = de 6 em 6, por queda: x e z do lábio,
+   * (transparente; `fdat` = [distância à borda, lado, meia-largura, semente], com 2 somado à semente na corredeira); `falls` = de 6 em 6, por queda: x e z do lábio,
    * saída (nx, nz), meia-largura e altura da queda (névoa, som e câmera).
    */
   fall: { pos: Float32Array; nrm: Float32Array; dat: Float32Array };
@@ -739,11 +743,16 @@ const EVEN_LIFT = 0.0025, EVEN_TOL = 0.004;
 /** Chão de mata nas Encostas: quanto o chão pode se afastar do plano de cada triângulo do disco, e onde isso é medido (pesos de dois vértices da borda; o resto é do centro). */
 const DISC_TOL = 0.004;
 const DISC_PROBE: readonly (readonly [number, number])[] = [[1 / 3, 1 / 3], [0.5, 0], [0, 0.5], [0.5, 0.5], [0.25, 0.25], [0.75, 0], [0, 0.75], [0.5, 0.25], [0.25, 0.5], [0.375, 0.375]];
+/** Lados do chão escuro sob cada árvore, e o terreno do meio dele (mata). */
+const FLOOR_SEG = 6;
+const FLOOR_SPLAT: Splat = [0, 1, 0, 0];
 const DRAPE_DEPTH = 1;
 /** Desnível (entre os vértices) a partir do qual um decalque sobre o arrimo de uma casa é descartado, e o anel em volta da fundação onde vale. */
 export const DRAPE_STEP = 0.05, DRAPE_RING = 0.12;
 const UP: V3 = [0, 1, 0];
 const WHITE = new THREE.Color(1, 1, 1);
+/** Menor escala de altura de uma casa: com ela a porta do kit (0,05) dá passagem a uma pessoa (0,07). */
+const DOOR_SCALE = 1.42;
 /** Terraços (Theme.terraces): altura de cada patamar, altura do beiral sobre ele e o tamanho de cada patamar de cima em relação à parcela (2 e 3 patamares). */
 const TERRACE_H = 0.012;
 const TERRACE_LIP = 0.004;
@@ -3627,8 +3636,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const bx = s.x + s.nx * 0.11 - s.nz * 0.07, bz = s.z + s.nz * 0.11 + s.nx * 0.07;
         if (field.e(bx, bz) < -0.03) D('moored', bx, WATER_Y, bz, ry, 0.85, WHITE, 'bob');
         const hx = s.x - s.nx * 0.17, hz = s.z - s.nz * 0.17;
-        D('wall:0', hx, 0, hz, ry, gardenStudy ? [1.2, 1.42, 1.2] : 1.1, WHITE.clone().multiply(tc(theme.houses[0].walls[0])));
-        D('roof:0', hx, 0, hz, ry, gardenStudy ? [1.2, 1.42, 1.2] : 1.1, tc(theme.houses[0].roofs[0]).clone());
+        D('wall:0', hx, 0, hz, ry, [1.2, 1.42, 1.2], WHITE.clone().multiply(tc(theme.houses[0].walls[0])));
+        D('roof:0', hx, 0, hz, ry, [1.2, 1.42, 1.2], tc(theme.houses[0].roofs[0]).clone());
         reserved.push([s.x, s.z, 0.12], [hx, hz, 0.13], [bx, bz, 0.08]);
       } else if (edges[i] === T.Village && edges[j] === T.Water && !watermill && !millWheel && water.paths.length && !lakeTile) {
         const n = nearestOnPaths(tx0, tz0, water.paths);
@@ -3642,8 +3651,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         if (theme.waterwheels !== false) D('wheel', wx, WATER_Y + 0.05, wz, yawTo(px, pz), 1, WHITE, 'spin-x');
         const hx = n.p[0] + px * (n.hw + 0.11), hz = n.p[1] + pz * (n.hw + 0.11);
         const ry = yawTo(n.t[0], n.t[1]);
-        D('wall:0', hx, 0, hz, ry, gardenStudy ? [1.2, 1.42, 1.2] : 1.15, WHITE.clone().multiply(tc(theme.houses[0].walls[0])));
-        D('roof:0', hx, 0, hz, ry, gardenStudy ? [1.2, 1.42, 1.2] : 1.15, tc(theme.houses[0].roofs[0]).clone());
+        D('wall:0', hx, 0, hz, ry, [1.2, 1.42, 1.2], WHITE.clone().multiply(tc(theme.houses[0].walls[0])));
+        D('roof:0', hx, 0, hz, ry, [1.2, 1.42, 1.2], tc(theme.houses[0].roofs[0]).clone());
         reserved.push([wx, wz, 0.08], [hx, hz, 0.13]);
       }
       if (edges[i] === T.Village && edges[j] === T.Rail && !station && road.paths.length) {
@@ -4304,6 +4313,11 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     }
     return best;
   };
+  /** Cor e pesos de terreno do chão no ponto (os da malha do topo), para o que assenta nele não abrir borda. */
+  const groundAt = (x: number, z: number) => {
+    const i = sectorAt(x, z), [ax, az] = corner(i), [bx, bz] = corner((i + 1) % 6), k = N / (ax * bz - az * bx);
+    return topColor(i, (x * bz - z * bx) * k, (ax * z - az * x) * k, x, z);
+  };
   const sectors = [0, 1, 2, 3, 4, 5].filter(roomy);
   // Falésia (estilo 'falesia'): arenito longe do rio, então a peça com água fica sem ela.
   // A peça que ganha um monumento de segredo (kit com `size`) fica sem serra nem morro: o achado é o destaque dela, e
@@ -4486,10 +4500,11 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     // casas médias e pequenas nos lotes extras. Escala anisotrópica (kx, kz) do D27 por cima da escala do lote.
     const drawn = villageStep ? (small ? randRange(R, small[0], small[1]) : randRange(R, 1.61, 1.77)) * (kind.body === 'long' ? 0.94 : 1)
       : small ? randRange(R, small[0], small[1]) * (kind.body === 'long' ? 0.85 : 1) : randRange(R, 1.65, HOUSE_LOT_MAX) * (kind.body === 'long' ? 0.9 : 1);
-    // O lote comprido pode ser estreito. A altura mínima da porta independe da frente.
-    const s = gardenStudy ? Math.max(kind.body === 'long' ? 1.27 : 1.4, drawn) : drawn;
+    // Nenhuma casa fica com a porta menor que uma pessoa (0,07 no mundo; a do kit tem 0,05): o lote comprido pode ser estreito, a
+    // altura mínima independe da frente. Quem é menor que isso é anexo (`shed`), não casa encolhida.
+    const s = Math.max(kind.body === 'long' ? 1.27 : 1.4, drawn);
     const height = villageStep ? randRange(R, 0.99, 1.04) : randRange(R, 0.92, HOUSE_HEIGHT_MAX);
-    let sy = gardenStudy ? Math.max(height, 1.42 / s) : height;
+    let sy = Math.max(height, DOOR_SCALE / s);
     let ry = sector >= 0 ? baseAng + (R() - 0.5) * 0.08 : baseAng + (R() < 0.5 ? 0 : Math.PI / 2) + (R() - 0.5) * 0.12;
     // 25% das casas de vila giram (um quarto delas 90°, o resto ±20°) para quebrar a grade de cumeeiras.
     if (sector >= 0) {
@@ -4656,7 +4671,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       // Em volta do jardim as casas são mais baixas: a casa dele é a que manda, e o lago aparece de qualquer lado.
       const rk = rhythm(villageCount, Math.hypot(x, z) / INR) * (garden ? 0.74 : 1);
       if (rk < 1) {
-        sy = gardenStudy ? Math.max(height * rk, 1.42 / s) : height * rk;
+        sy = Math.max(height * rk, DOOR_SCALE / s);
         sc[1] = s * sy;
       }
     }
@@ -4868,7 +4883,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       lotsAt(1, [1.49, 1.62]);
     } else {
       lotsAt(1, gardenStudy ? [1.48, 1.61] : [1.35, 1.55]);
-      lotsAt(r4() < 0.7 ? 1 : 0, gardenStudy ? [1.4, 1.49] : [1.05, 1.25]);
+      lotsAt(r4() < 0.7 ? 1 : 0, [1.4, 1.49]);
     }
     // Anexos atrás da casa dominante (do lado de dentro da vila, longe da rua).
     const back = (d: number, w: number): V2 => [dom.x - ux * d - uz * w, dom.z - uz * d + ux * w];
@@ -4879,7 +4894,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       if (houses.some((h) => Math.hypot(h.x - bx, h.z - bz) < houseR(h.s) + 0.06)) continue;
       if (pick1 < 0.45) {
         if (villageStep) continue;
-        // Galpão: casa pequena de paredes e telhado escuros, sem fumaça.
+        // Galpão: o lote, o bloco da encosta e o quintal se resolvem como os de uma casa pequena; no fim ele vira o anexo do tema (`shed`).
         const gi = houseKinds.find(([k]) => !isTower(theme.houses[k].body) && theme.houses[k].body !== 'long')?.[0] ?? 0;
         const ry = sectorAng + (r4() < 0.5 ? 0 : Math.PI / 2);
         const gs = 0.75 + r4() * 0.15;
@@ -4890,6 +4905,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         else {
           D(`wall:${gi}`, bx, 0, bz, ry, [gs, gs, gs], wall);
           D(`roof:${gi}`, bx, 0, bz, ry, [gs, gs, gs], roof);
+          const pad = BODY[theme.houses[gi].body];
+          for (const d of decos.slice(-2)) d.shed = [pad.w * gs * FOOT_HALF, pad.d * gs * FOOT_HALF];
         }
         taken.push([bx, bz]);
       } else if (pick1 < 0.7) {
@@ -5085,9 +5102,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const stone = tc(rel!.rock ?? theme.rock);
     type P = { p: V3; c: THREE.Color; s: Splat; h: number };
     const point = (x: number, z: number): P => {
-      const h = at(x, z), i = sectorAt(x, z);
-      const [ax, az] = corner(i), [bx, bz] = corner((i + 1) % 6);
-      const k = N / (ax * bz - az * bx), { c, s } = topColor(i, (x * bz - z * bx) * k, (ax * z - az * x) * k, x, z);
+      const h = at(x, z), { c, s } = groundAt(x, z);
       const e = 0.04, slope = Math.hypot(at(x + e, z) - at(x - e, z), at(x, z + e) - at(x, z - e)) / (2 * e);
       const near = spot.kind === 'peak' ? 1 - smooth(0.55, 1.05, Math.hypot(x - spot.x, z - spot.z) / (PEAK.r * Math.max(spot.sx, spot.sz))) : 0;
       const bare = Math.min(0.75, (spot.kind === 'peak' ? 0.55 * near : 0) + (theme.relief?.style === 'dique' ? 0 : 0.7 * smooth(0.62, 1.0, slope + 0.25 * (bNoise(seed ^ 0x51c3, x * 2, z * 2) - 0.5))));
@@ -5382,21 +5397,19 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   if (trees.length) {
     const floor = tc(theme.ground[T.Forest]).clone().lerp(tc(theme.trunk), 0.35).multiplyScalar(0.62);
     const wide = forestBase ? 1 : FOREST_FLOOR;
-    // Discos maiores que a copa de baixo: com a mata mais cheia eles se unem num chão escuro contínuo.
+    // Discos maiores que a copa de baixo: com a mata mais cheia eles se unem num chão escuro contínuo. Cada um esmaece até o chão que
+    // está ali (cor e terreno), senão a árvore solta no prado ou na franja leva uma placa escura de borda reta.
     for (const [x, z, s] of trees) {
-      if (!opts.continuous) {
-        const r = discFit(x, z, 0.075 * s * wide, 5);
-        if (r) disc(g, x, z, r, 0.0025, floor, 5, [0, 1, 0, 0]);
-        continue;
-      }
-      // Terra contínua: o disco é redondo e esmaece até a cor do chão ao redor (uma árvore na franja não leva uma placa escura de 5 lados).
-      const r = discFit(x, z, 0.085 * s * wide, 10);
+      const r = discFit(x, z, 0.1 * s * wide, FLOOR_SEG);
       if (!r) continue;
-      const rim = floor.clone().lerp(groundCols[sectorAt(x, z)], 0.85);
-      for (let k = 0; k < 10; k++) {
-        const a0 = (k / 10) * Math.PI * 2, a1 = ((k + 1) / 10) * Math.PI * 2;
-        g.tri([x, 0.0025, z], [x + Math.cos(a0) * r, 0.0025, z + Math.sin(a0) * r], [x + Math.cos(a1) * r, 0.0025, z + Math.sin(a1) * r], floor, rim, rim, UP, [0, 1, 0, 0]);
-      }
+      const rim = Array.from({ length: FLOOR_SEG }, (_, k) => {
+        const a = (k / FLOOR_SEG) * Math.PI * 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+        return { p: [px, 0.0025, pz] as V3, ...groundAt(px, pz) };
+      });
+      rim.forEach((v, k) => {
+        const w = rim[(k + 1) % FLOOR_SEG];
+        g.tri([x, 0.0025, z], v.p, w.p, floor, v.c, w.c, UP, FLOOR_SPLAT, v.s, w.s);
+      });
     }
   }
 
@@ -6089,10 +6102,10 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   }
 
   // --- Corredeira no vale (Relevo e Terra com as Encostas): a água pontuada desce de nível para a vizinha, mas o chão é desenhado no
-  // nível 0, então a queda vira um degrau baixo de pedra atravessando o rio, espuma dos dois lados da borda, pedras e a névoa da queda.
+  // nível 0, então a queda vira uma soleira de pedras soltas atravessando o rio, línguas de espuma rio abaixo e a névoa da queda.
   if (opts.rapids && hasWater) {
     const rr = mulberry32((seed ^ 0x7a91d5) >>> 0);
-    const rockR = tc(theme.relief?.rock ?? theme.rock);
+    const wetRock = shade(tc(theme.relief?.rock ?? theme.rock), 0.95);
     for (const i of water.idx) {
       const d = opts.rapids[i];
       if (!d) continue;
@@ -6104,26 +6117,32 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const k = 1 - b / INR;
         return [mx * k + tx * sj, mz * k + tz * sj];
       };
-      const q = [[0, -Wf * 1.15], [0, Wf * 1.15], [0.2, -Wf * 1.15], [0.2, Wf * 1.15]].map(([b, sj]) => {
+      // Espuma: da soleira para baixo, já sobre a água da vizinha (`b` negativo). O 2 somado à semente diz ao material que é corredeira:
+      // línguas entre as pedras, sem a linha reta de impacto da cachoeira.
+      const q = [[RAPID_UP, -Wf], [RAPID_UP, Wf], [-RAPID_DOWN, -Wf], [-RAPID_DOWN, Wf]].map(([b, sj]) => {
         const [x, z] = at(b, sj);
-        return { p: [x, WATER_Y + 0.004, z] as V3, d: [b, sj, Wf * 1.15, seedF] };
+        return { p: [x, WATER_Y + 0.004, z] as V3, d: [-b, sj, Wf, 2 + seedF] };
       });
-      for (const [a, b, c2] of [[q[0], q[2], q[1]], [q[1], q[2], q[3]]]) {
+      for (const [a, b, c2] of [[q[0], q[1], q[2]], [q[1], q[3], q[2]]]) {
         for (const v of [a, b, c2]) {
           foamPos.push(...v.p);
           foamDat.push(...v.d);
         }
       }
-      if (d > 0) {
-        // Degrau de pedra: uma laje baixa atravessando o rio, um fio acima da água, e a névoa da queda.
-        const c = at(0.025, 0);
-        beam(g, [c[0] - tx * (Wf + 0.025), c[1] - tz * (Wf + 0.025)], [c[0] + tx * (Wf + 0.025), c[1] + tz * (Wf + 0.025)], 0.024, -0.1, WATER_Y + 0.008, rockR.clone().lerp(WHITE, 0.1), shade(rockR, 0.5));
-        falls.push(mx, mz, nx, nz, Wf, Math.min(2, d) * LEVEL_STEP * 0.5);
+      falls.push(mx, mz, nx, nz, Wf, Math.min(2, d) * LEVEL_STEP * 0.5);
+      // Soleira de pedras soltas, em arco e com vãos: uma laje inteira lia como barragem de concreto. As maiores ficam junto das margens.
+      const stone = (b: number, sj: number, size: number, sink: number) => {
+        const [x, z] = at(b, sj);
+        D('rock', x, WATER_Y - sink, z, rr() * 6, size, vary(rr, wetRock, 0.12));
+      };
+      const n = Math.max(3, Math.round((Wf * 2) / RAPID_PITCH)), bow = (rr() - 0.35) * 0.12;
+      for (let k = 0; k < n; k++) {
+        const u = ((k + 0.5) / n) * 2 - 1, bank = Math.abs(u) ** 3;
+        const size = randRange(rr, 0.9, 1.7) + bank * 0.5, off = (rr() - 0.5) * 0.09, skip = rr() < 0.22 && bank < 0.5;
+        if (skip) continue;
+        stone(0.02 + bow * (1 - u * u) + off, u * Wf + (rr() - 0.5) * RAPID_PITCH * 0.5, size, 0.016);
       }
-      for (let k = 0; k < 3; k++) {
-        const [x, z] = at(0.05 + rr() * 0.1, (k - 1) * Wf * 0.62 + (rr() - 0.5) * 0.02);
-        D('rock', x, WATER_Y - 0.012, z, rr() * 6, randRange(rr, 0.9, 1.4), vary(rr, rockR, 0.1));
-      }
+      for (let k = 0; k < 4; k++) stone(-0.05 - rr() * 0.16, (rr() * 2 - 1) * Wf * 0.8, randRange(rr, 0.6, 1.05), 0.018);
     }
   }
 
@@ -7343,6 +7362,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     }
   }
 
+  raiseSheds(decos);
+
   // Sem Encostas a lâmina guardada do arrozal entra na água sem levantar.
   pad?.settle();
   // O jardim fica inteiro na cota do meio da peça (o miolo plano), e o lago dele é a última água da lista (`TileBuild.pond`).
@@ -7390,6 +7411,27 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     falls,
     ascents,
   };
+}
+
+/** Troca a casinha de cada lote de anexo pelo kit `shed`, no tamanho dele, com a porta para o lado mais aberto. */
+function raiseSheds(decos: Deco[]) {
+  for (let k = decos.length - 1; k >= 0; k--) {
+    const d = decos[k];
+    if (!d.shed) continue;
+    if (d.key.startsWith('roof:')) {
+      decos.splice(k, 1);
+      continue;
+    }
+    const room = (s: number) => {
+      const x = d.x + Math.sin(d.ry) * 0.12 * s, z = d.z + Math.cos(d.ry) * 0.12 * s;
+      return Math.min(...decos.map((o) => (o.shed || !/^(wall:|landmark|mill|jardim)/.test(o.key) ? 1 : Math.hypot(o.x - x, o.z - z))));
+    };
+    if (room(-1) > room(1) + 1e-6) d.ry += Math.PI;
+    d.key = 'shed';
+    d.sx = d.sz = 1;
+    d.sy = 0.97 + (d.sy - 0.75) * 0.4;
+    d.color = WHITE.clone();
+  }
 }
 
 const _m = new THREE.Matrix4();

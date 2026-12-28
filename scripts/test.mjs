@@ -85,6 +85,7 @@ const ALL = [
   ['kit-keys'],
   ['crop-far'],
   ['chao-lavoura'],
+  ['pe-de-arvore'],
   ['camera-rest'],
   ['landing'],
   ['upscale'],
@@ -102,6 +103,7 @@ const ALL = [
   ['water-seams'],
   ['agua-continua'],
   ['celeiro-fruta'],
+  ['escala-casas'],
   ['cordada'],
   // Em partes que não dependem uma da outra: inteiro ele levava 3 min.
   ['tile-relief', 'temas0'],

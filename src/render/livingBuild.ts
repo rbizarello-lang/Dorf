@@ -24,10 +24,10 @@ export const GROW = { house: 0.075, houseTall: 0.06, houseWide: 0.05, treeH: 0.1
 
 /** Onde o celeiro fica: no eixo de um setor de plantação, a esta fração do meio da borda (longe das vias e da água dos outros setores). */
 const BARN_AT = 0.58;
-/** Raio do que impede o celeiro (casa, árvore, enfeite alto, caminho de sirga), no tamanho do estágio 3. O stolp é maior. */
-const barnClear = (style?: string) => (style === 'stolp' ? 0.165 : gardenStudy ? 0.16 : 0.13);
+/** Raio do que impede o celeiro (casa, árvore, enfeite alto, caminho de sirga), no tamanho do estágio 3. O stolp, o celeiro vermelho e os silos são maiores. */
+const barnClear = (style?: string) => (style === 'stolp' ? 0.165 : style === 'gambrel' || style === 'silos' ? 0.15 : gardenStudy ? 0.16 : 0.13);
 /** Raio em que as plantas somem: até o canto mais longe da parede de cada celeiro (`tests/celeiro-fruta.ts`). */
-const BARN_ROOM: Record<string, number> = { stolp: 0.168, fenil: 0.166, bergerie: 0.181, ahir: 0.183 };
+const BARN_ROOM: Record<string, number> = { stolp: 0.168, fenil: 0.166, bergerie: 0.181, ahir: 0.183, gambrel: 0.178, silos: 0.166 };
 /** O que o celeiro pode cobrir: plantas, capim, flores, pedras e arbustos somem debaixo dele. */
 const BARN_OVER = /^(crop:|row:|grass|flower|rock|bush|stump)/;
 /** O que anda e não impede o celeiro (o bicho passeia em volta). */

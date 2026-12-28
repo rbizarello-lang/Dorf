@@ -54,7 +54,7 @@ for (const theme of THEMES) {
 
 // A troca não mexe no resto da peça: tirando os lotes da troca (e a roda do que não usa roda), a lista é a mesma.
 const EPOCH = new Set(Object.values(EPOCH_KEY).flatMap((k) => [k, k + EPOCH_ALT]));
-const MIX = [T.Rail, T.Village, T.Grass, T.Village, T.River, T.Field, T.Forest, T.Village];
+const MIX = [T.Rail, T.Village, T.Grass, T.Village, T.Water, T.Field, T.Forest, T.Village];
 let both = 0, swapped = 0, total = 0;
 for (const theme of THEMES) {
   const plain: Theme = { ...theme, epoch: undefined, platform: undefined };
