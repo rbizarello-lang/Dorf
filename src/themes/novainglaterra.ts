@@ -105,7 +105,7 @@ export const novainglaterra: Theme = {
   roadBed: '#9a8a6a',
   roadDetail: '#6a5a46',
   // Estrada de condado: terra e cascalho, com o meio abaulado, os sulcos das carroças e as folhas do bordo varridas para a beira.
-  roadLook: { kind: 'terra', bed: '#bba486', alt: '#8f8644', detail: '#6b5038', litter: ['#c8641f', '#a8321c', '#d8972c'] },
+  roadLook: { kind: 'terra', bed: '#bba486', alt: '#8f8644', detail: '#6b5038', litter: ['#c8641f', '#a8321c', '#d8972c'], wander: 1 },
   sleeper: '#5f4939',
   vehicle: 'oxcart',
   // Na era da Vila da praça chega a ferrovia, como em Vermont em 1848: locomotiva de chaminé em balão e carros amarelos.
