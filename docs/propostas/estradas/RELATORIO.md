@@ -5,7 +5,7 @@ Pedido do Roger: a da Holanda "é ruim. Vermelha com riscos, representa o que? e
 ## O que mudou
 
 - **Holanda** (`holanda.jpg`): o topo do dique era uma chapa vermelha com um risco a cada 7 centésimos. Agora é **klinker**, o tijolo duro de calçar, em espinha de peixe, do ocre ao arroxeado, com uma fiada em pé de cada lado e capim entrando pela beira. A parte chata do aterro usa o mesmo prado do tema; antes era um verde chapado, mais claro.
-- **Nova Inglaterra** (`nova-inglaterra.jpg`): a faixa lisa com duas listras virou **estrada de terra e cascalho**: a beira se desfaz no pasto, os sulcos das rodas são mais fundos, há capim na crista e folhas de bordo na margem. Os sulcos seguem inteiros pelos cruzamentos.
+- **Nova Inglaterra** (`nova-inglaterra.jpg`): a faixa lisa com duas listras virou **estrada de terra e cascalho**: a beira se desfaz no pasto, os sulcos das rodas são mais fundos, há capim na crista e folhas de bordo na margem. Desde as linhas irregulares (abaixo), no cruzamento um caminho manda e os outros se apagam.
 - As duas são dado do tema (`Theme.roadLook`, `docs/MECANISMOS.md`). `roadBed` continua a tingir a vila, que não mudou. `?tom=base` volta às vias de antes.
 
 ## Como o tijolo é desenhado

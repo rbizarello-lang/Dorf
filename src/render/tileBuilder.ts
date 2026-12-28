@@ -3126,6 +3126,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       g.tri(a.p, b.p, c.p, a.c, b.c, c.c, UP, a.s, b.s, c.s);
       g.tri(a.p, c.p, d.p, a.c, c.c, d.c, UP, a.s, c.s, d.s);
     };
+    /** Distância do ponto à divisa mais próxima. */
+    const roomAt = (x: number, z: number) => [0, 1, 2, 3, 4, 5].reduce((d, e) => Math.min(d, INR - (x * edgeMid(e)[0] + z * edgeMid(e)[1]) / INR), 1);
     /**
      * Rastro que não anda em régua (`roadLook.wander`): por ponto do caminho, quanto a via toda desvia, a beira e o sulco de cada lado (centro, largura e
      * quanto está marcado) e o quanto a crista falha. Na divisa tudo volta à medida de sempre, igual à da vizinha.
@@ -3142,7 +3144,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const weak = wr() < 0.5 ? 0 : 1, side0 = merged && n !== mainWay;
       return pts.map(([x, z], k) => {
         const t = k / (pts.length - 1);
-        const room = [0, 1, 2, 3, 4, 5].reduce((d, e) => Math.min(d, INR - (x * edgeMid(e)[0] + z * edgeMid(e)[1]) / INR), 1);
+        const room = roomAt(x, z);
         // Os ramos do cruzamento dividem o sulco na saída: ali ele só se mexe mais para dentro, e o do ramo fraco some antes de os dois se separarem.
         const env = stray * (merged ? smooth(0.06, 0.3, room) : smooth(0.01, 0.24, room)), out = side0 ? stray * smooth(0.03, 0.26, room) : 0;
         const ruts = [0, 1].map((w) => {
@@ -3164,13 +3166,13 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       // Na terra, entre os dois do miolo vão os sulcos das rodas e a crista de capim. No cruzamento os sulcos vão por cima de todos os ramos.
       const ruts = earth && !merged;
       const lanes = ruts ? [-1.45, -1.05, -0.7, -0.54, -0.36, -0.2, 0.2, 0.36, 0.54, 0.7, 1.05, 1.45] : [-1.6, -1.05, -0.5, 0.5, 1.05, 1.6], last = lanes.length - 1;
-      const sides = lanes.map((o) => side(pts, o * p.hw)), track = ruts && look!.wander ? trackOf(pts, n) : undefined;
+      const sides = lanes.map((o) => side(pts, o * p.hw)), track = ruts ? trackOf(pts, n) : undefined;
       const wob = [0, 0];
       let prev: SandV[] = [];
       for (let k = 0; k < pts.length; k++) {
         const [cx, cz] = pts[k];
         // A largura da beira anda aos solavancos; na divisa ela volta à medida de sempre, igual à da vizinha.
-        const room = [0, 1, 2, 3, 4, 5].reduce((d, e) => Math.min(d, INR - (cx * edgeMid(e)[0] + cz * edgeMid(e)[1]) / INR), 1);
+        const room = roomAt(cx, cz);
         for (let w = 0; w < 2; w++) wob[w] = wob[w] * 0.3 + (jr() - 0.5) * 1.1;
         const past = Math.max(0, k - (p.pts.length - 1)) / (tail || 1);
         const f = trod(cx, cz) * (1 - smooth(0, 1, past));
@@ -3222,41 +3224,33 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     }
     /** Terra: os sulcos do cruzamento (da cor do leito nas duas beiras deles), o capim da crista e da margem e as folhas que o vento junta na beira. */
     function earthMarks(p: Path) {
-      const nth = road.paths.indexOf(p), lift = BED_Y + 0.0065 + (look!.wander && nth === mainWay ? road.paths.length : nth) * 0.0003;
-      if (look!.wander) {
-        const n = nth, track = trackOf(p.pts, n), out = side(p.pts, p.hw), er = mulberry32((seed ^ 0x2b6d ^ (n * 977)) >>> 0);
-        /** Um sulco por cima do leito: centro e largura em meias larguras, e o quanto ele marca em cada ponto. */
-        const rutLine = (from: number, to: number, f: (k: number) => { at: number; wide: number; mark: number }) => {
-          const rows = [];
-          for (let k = from; k <= to; k++) {
-            const { at, wide, mark } = f(k), [x, z] = p.pts[k], [ox, oz] = out[k];
-            rows.push({ mark, c: bed.clone().lerp(det, Math.max(0.01, mark)), v: [-0.25 * wide, 0, 0.25 * wide].map((d) => [x + (ox - x) * (at + d), lift, z + (oz - z) * (at + d)] as V3) });
-          }
-          for (let k = 1; k < rows.length; k++) {
-            const { c: c0, v: [a0, b0, d0], mark: m0 } = rows[k - 1], { c: c1, v: [a1, b1, d1], mark: m1 } = rows[k];
-            if (m0 + m1 < 0.04) continue;
-            g.quad(b0, a0, a1, b1, c0, bed, bed, c1, UP, PAVED);
-            g.quad(b0, d0, d1, b1, c0, bed, bed, c1, UP, PAVED);
-          }
-        };
-        const last = p.pts.length - 1;
-        if (merged) for (const w of [0, 1]) rutLine(0, last, (k) => ({ ...track[k].ruts[w], at: track[k].ruts[w].at + track[k].sway }));
-        // O desvio de quem fugiu da poça: sai de um dos sulcos, passa por fora e volta.
-        else if (last > 14 && er() < 0.65) {
-          const from = 3 + Math.floor(er() * (last - 12)), long = 7 + Math.floor(er() * 4), to = Math.min(last - 2, from + long), w = er() < 0.5 ? 0 : 1, far = 0.3 + er() * 0.2;
-          rutLine(from, to, (k) => {
-            const u = Math.sin((Math.PI * (k - from)) / (to - from)), wide = 0.75 * Math.sqrt(Math.max(0, u));
-            // Ele fica no leito: a borda do rastro tem a cor do miolo e riscaria o chão se passasse da beira.
-            const at = Math.min(Math.abs(track[k].ruts[w].at) + far * u, 1.05 * (1 + track[k].rim[w]) * 0.95 - 0.25 * wide);
-            return { at: (w ? at : -at) + track[k].sway, wide, mark: track[k].ruts[w].mark * (1 - u) + 0.6 * u };
-          });
+      const nth = road.paths.indexOf(p), lift = BED_Y + 0.0065 + (nth === mainWay ? road.paths.length : nth) * 0.0003;
+      const track = trackOf(p.pts, nth), out = side(p.pts, p.hw), er = mulberry32((seed ^ 0x2b6d ^ (nth * 977)) >>> 0);
+      /** Um sulco por cima do leito: centro e largura em meias larguras, e o quanto ele marca em cada ponto. */
+      const rutLine = (from: number, to: number, f: (k: number) => { at: number; wide: number; mark: number }) => {
+        const rows = [];
+        for (let k = from; k <= to; k++) {
+          const { at, wide, mark } = f(k), [x, z] = p.pts[k], [ox, oz] = out[k];
+          rows.push({ mark, c: bed.clone().lerp(det, Math.max(0.01, mark)), v: [-0.25 * wide, 0, 0.25 * wide].map((d) => [x + (ox - x) * (at + d), lift, z + (oz - z) * (at + d)] as V3) });
         }
-      } else if (merged) for (const sg of [-1, 1]) {
-        const [a, b, c] = [0.2, 0.45, 0.7].map((o) => side(p.pts, o * sg * p.hw).map(([x, z]) => [x, lift, z] as V3));
-        for (let k = 0; k < a.length - 1; k++) {
-          g.quad(b[k], a[k], a[k + 1], b[k + 1], det, bed, bed, det, UP, PAVED);
-          g.quad(b[k], c[k], c[k + 1], b[k + 1], det, bed, bed, det, UP, PAVED);
+        for (let k = 1; k < rows.length; k++) {
+          const { c: c0, v: [a0, b0, d0], mark: m0 } = rows[k - 1], { c: c1, v: [a1, b1, d1], mark: m1 } = rows[k];
+          if (m0 + m1 < 0.04) continue;
+          g.quad(b0, a0, a1, b1, c0, bed, bed, c1, UP, PAVED);
+          g.quad(b0, d0, d1, b1, c0, bed, bed, c1, UP, PAVED);
         }
+      };
+      const last = p.pts.length - 1;
+      if (merged) for (const w of [0, 1]) rutLine(0, last, (k) => ({ ...track[k].ruts[w], at: track[k].ruts[w].at + track[k].sway }));
+      // O desvio de quem fugiu da poça: sai de um dos sulcos, passa por fora e volta.
+      else if (look!.wander && last > 14 && er() < 0.65) {
+        const from = 3 + Math.floor(er() * (last - 12)), long = 7 + Math.floor(er() * 4), to = Math.min(last - 2, from + long), w = er() < 0.5 ? 0 : 1, far = 0.3 + er() * 0.2;
+        rutLine(from, to, (k) => {
+          const u = Math.sin((Math.PI * (k - from)) / (to - from)), wide = 0.75 * Math.sqrt(Math.max(0, u));
+          // Ele fica no leito: a borda do rastro tem a cor do miolo e riscaria o chão se passasse da beira.
+          const at = Math.min(Math.abs(track[k].ruts[w].at) + far * u, 1.05 * (1 + track[k].rim[w]) * 0.95 - 0.25 * wide);
+          return { at: (w ? at : -at) + track[k].sway, wide, mark: track[k].ruts[w].mark * (1 - u) + 0.6 * u };
+        });
       }
       alongPath(p.pts, 0.05, 0.075, (cx, cz, tx, tz, k) => {
         const o = p.hw * (k % 3 ? (k % 3 === 1 ? 1 : -1) * (1.1 + sr() * 0.35) : (sr() - 0.5) * 0.25), x = cx - tz * o, z = cz + tx * o;
