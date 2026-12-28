@@ -208,7 +208,7 @@ tests/water-seams.ts  água e emenda entre platôs (partidas de todos os temas, 
 tests/agua-continua.ts  rio contínuo entre peças: correnteza igual dos dois lados da divisa, canto de três rios sem terra, caminho de sirga fora da margem alagada
 tests/celeiro-fruta.ts  o que divide o mesmo chão na peça: nenhuma planta dentro do celeiro da Paisagem viva, todo cacho de fruta com a moita dele, e o moleiro fora do pé do moinho
 tests/falls.ts      cachoeiras (`buildTile` em Node): lábio e lâmina na peça alta, espuma na baixa, largura igual nas duas metades, água plana, determinismo, nível 0 sem degrau = peça plana
-tests/roads.ts      a via no chão montado, nos temas e partidas do Clássico: nenhuma grama por cima do tijolo do dique, a seção dele termina na linha da divisa, todo piso leva a marca da estrada, o leito fica rente ao morro e sulcos, pedras e seixos, por cima do leito
+tests/roads.ts      a via no chão montado, nos temas e partidas do Clássico: nenhuma grama por cima do tijolo do dique, a seção dele termina na linha da divisa, todo piso leva a marca da estrada, o tijolo do desenho acompanha a malha, o leito fica rente ao morro e sulcos, pedras e seixos, por cima do leito
 tests/storage.ts    ida e volta do backup com armazenamento falso e recusas sem gravar
 tests/paiois.ts    paióis e colmeias de época: tamanho, triângulos, a Estação de cada tema e o resto da peça igual com e sem os campos
 tests/place-notes.ts  os números dos avisos de uma jogada: joga partidas em todos os modos e confere que as peças escritas somam as que entraram

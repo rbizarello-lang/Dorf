@@ -272,6 +272,10 @@ export const U = {
   vilaTread: uniform(0),
   vilaTuft: uniform(0.55),
   vilaBeds: uniform(1),
+  /** Via (`Theme.roadLook`): o segundo tom e a junta do tijolo; o alcance do cascalho na de terra (0 nas outras). */
+  roadAlt: uniform(new THREE.Color()),
+  roadJoint: uniform(new THREE.Color()),
+  roadGrit: uniform(0),
   /** Cor de cada terreno do tema [prado, mata, plantação, vila]: a cor do campo de terreno, para somar só a diferença à cor do vértice. */
   landCol: [uniform(new THREE.Color()), uniform(new THREE.Color()), uniform(new THREE.Color()), uniform(new THREE.Color())],
   /** Modo Relevo: 1 mostra a rocha das encostas íngremes no chão (0 nos outros modos e na pilha) e a cor dela (a rocha do tema). */
@@ -1638,6 +1642,9 @@ const PADDY_TURN = 0.38, PADDY_BUND = 0.0075;
 /** Lago congelado (Theme.iceFields): rumo do vento que deita as línguas de neve, o mesmo em todo o mundo. */
 const ICE_WIND = 0.9, ICE_WIND_C = Math.cos(ICE_WIND), ICE_WIND_S = Math.sin(ICE_WIND);
 
+/** Tijolo da via (`Theme.roadLook`): largura (a peça tem o dobro disso de comprido) e onde começa a fiada de borda, na distância do eixo à beira. */
+const BRICK_W = 0.021, KERB = 0.83;
+
 /** Conta que só acontece com o uniforme `on` acima de zero; sem ele vale `none`. Só para o que o resto do material não lê por conta própria. */
 const whenOn = (on: N, f: () => N, none: N): N => Fn(() => {
   const out = none.toVar();
@@ -1667,7 +1674,12 @@ export function makeGroundMaterial(land = false) {
   const m = new LitMaterial({ roughness: 0.95, metalness: 0, flatShading: true });
   m.positionNode = displaced();
   const p = positionWorld.xz;
-  const sp0 = attribute('splat', 'vec4');
+  const spRaw = attribute('splat', 'vec4');
+  // Piso de tijolo (`laid`, `tileBuilder.ts`): os pesos dele levam o ponto no desenho; o resto do material o lê como a marca da estrada.
+  const isLaid = spRaw.y.greaterThan(0.999).and(spRaw.z.greaterThan(0.89)).and(spRaw.x.add(spRaw.w).lessThan(1.45));
+  // Por peso, e não por `select`: ele vira um ramo, e o que nascesse dentro dele (a normal do Relevo) valeria zero fora.
+  const laidK = select(isLaid, float(1), float(0));
+  const sp0: N = mix(spRaw, vec4(0, 0, 0, 0.001), laidK);
   // A cor de vértice do chão vem em 16 bits, dividida por `GROUND_COLOR_RANGE` (`groundMesh.ts`).
   const vcol = vertexColor().rgb.mul(GROUND_COLOR_RANGE);
   let sp: N = sp0;
@@ -1923,7 +1935,10 @@ export function makeGroundMaterial(land = false) {
     return v;
   })();
   const rest = float(1).sub(sp.x.add(sp.y).add(sp.z).add(sp.w)).max(0);
-  const plain = vec3(texture(noiseTex, p.div(3.5)).g.mul(0.2).add(0.9));
+  // Terra e cascalho na via de terra (`U.roadGrit`), pela marca do piso, que esmaece com a beira: manchas de barro e pedriscos claros.
+  const gritK = smoothstep(0.0002, 0.0009, sp0.w).mul(U.roadGrit);
+  const gritty = mix(vec3(0.8, 0.77, 0.74), vec3(1.14, 1.13, 1.1), blot2.mul(0.55).add(fine.mul(0.45))).mul(mix(vec3(1), vec3(1.35, 1.36, 1.38), smoothstep(0.66, 0.78, grain)));
+  const plain = mix(vec3(texture(noiseTex, p.div(3.5)).g.mul(0.2).add(0.9)), gritty, gritK);
   const t2 = texture(waterTex, p.mul(2.3).add(vec2(0.17, 0.43)));
   const t3 = texture(waterTex, p.mul(6.4).add(vec2(0.61, 0.29)));
   // O micro-relevo só se lê quando cabe em vários pixels; no panorama prevalecem a cor e a encosta larga.
@@ -1962,7 +1977,31 @@ export function makeGroundMaterial(land = false) {
   // Do lado da lavoura a passagem de cor é curta, seja qual for a vizinha: o campo termina como talhão, e não como mancha borrada.
   const seamK = mix(seam.a, smoothstep(0.55, 1, seam.a), rowsOn.mul(sp.z.mul(1.7).min(1)));
   const blend = seamK.mul(top).mul(select(lane.or(via), 0.18, 1));
-  const base0 = land ? mix(landed, seam.rgb, blend.mul(float(1).sub(U.land))) : mix(vcol, seam.rgb, blend);
+  // Tijolo em espinha de peixe, 2 por 1, a 45 graus da via, com uma fiada em pé de cada lado: cada peça com o seu tom, areia nas juntas e capim que
+  // entra pela beira. De longe o desenho vira a média dele (cintilaria) e ficam as manchas e as fiadas de borda.
+  const bricks = Fn(() => {
+    const at = vec2(spRaw.x, spRaw.w).div(0.7).sub(0.5).mul(2).div(BRICK_W).toVar(), near = spRaw.z.sub(0.9).mul(10).toVar();
+    const px = fwidth(at).toVar(), wide = blot2.toVar(), grit = fine.toVar(), speck = grain.toVar(), out = vec3(vcol).toVar();
+    If(isLaid, () => {
+      const q = vec2(at.x.add(at.y), at.y.sub(at.x)).mul(Math.SQRT1_2), c = floor(q), f = fract(q), m = mod(c.x.sub(c.y), 4);
+      const lying = step(m, 1.5), second = select(lying.greaterThan(0.5), step(0.5, m), step(m, 2.5));
+      const long = mix(f.y, f.x, lying).add(second), short = mix(f.x, f.y, lying);
+      const id = c.sub(mix(vec2(0, 1), vec2(1, 0), lying).mul(second));
+      const kerb = step(KERB, near), stand = select(kerb.greaterThan(0.5), floor(at.y), float(0)), fk = fract(at.y);
+      const kerbAt = near.sub(KERB).mul(0.1055 / BRICK_W);
+      const edge = mix(min(min(short, float(1).sub(short)), min(long, float(2).sub(long))), min(min(fk, float(1).sub(fk)), kerbAt), kerb);
+      const aa = max(px.x, px.y), body = smoothstep(0.03, aa.mul(0.8).add(0.12), edge);
+      const seed = mix(signed(id.x).add(signed(id.y).mul(613)), signed(stand).add(7001), kerb);
+      const t1 = hash(seed), t2 = hash(seed.add(3571));
+      const sharp = float(1).sub(smoothstep(0.3, 0.85, aa));
+      const tone = mix(vcol, U.roadAlt, mix(float(0.42), smoothstep(0.25, 0.95, t1), sharp)).mul(mix(float(1), t2.mul(0.36).add(0.84), sharp));
+      const clay = tone.mul(wide.mul(0.3).add(0.86)).mul(mix(float(1), float(0.74), kerb));
+      out.assign(mix(clay, mix(U.roadJoint, clay, body), mix(float(0.22), float(1), sharp)));
+      out.assign(mix(out, U.landCol[0].mul(0.72), smoothstep(0.79, 0.92, near.mul(0.62).add(grit.mul(0.28)).add(speck.mul(0.16))).mul(0.85)));
+    });
+    return out;
+  })();
+  const base0 = land ? mix(mix(landed, bricks, laidK), seam.rgb, blend.mul(float(1).sub(U.land))) : mix(bricks, seam.rgb, blend);
   // Várzea: o prado e a plantação perto da água puxam para a cor fértil do tema (mapa de distância ao rio).
   // A plantação conta por inteiro já com 1/4 do peso: a célula da lavoura leva 0,6 e o bisel dela 0,25 (`tileBuilder`), e com o
   // peso cru o bisel ficava menos fértil que o chão em volta e desenhava um contorno claro em cada célula (lóbulos com borda).
@@ -2309,7 +2348,7 @@ export function makeGroundMaterial(land = false) {
   // pouco. Não lê `ground`: a poça entra na normal, que o three monta à parte da cor, e a cor pronta lida lá saía depois sem os ramos
   // dela (sumiam as faixas das tulipas, a água do arrozal e o gelo escuro; o smoke confere, `watchGroundShader`).
   const pool: N | null = puddle ? puddle.w.mul(float(1).sub(smoothstep(-0.01, 0.03, vcol.y.sub(vcol.x)))).toVar() : null;
-  const nearColor = groundNear(wallColor, { p, sp: sp0, vcol, flat: top, bare: float(1).sub(U.snow.mul(0.9)), noise: noiseTex, sunDir: U.sunDir, night: U.night });
+  const nearColor = groundNear(wallColor, { p, sp: mix(sp0, vec4(1, 0, 0, 0), laidK), vcol, flat: top, bare: float(1).sub(U.snow.mul(0.9)), noise: noiseTex, sunDir: U.sunDir, night: U.night });
   m.colorNode = mix(wetK ? wetColor(nearColor, wetK).mul(float(1).sub(pool!.mul(0.55))) : nearColor, vec3(1), U.silhouette);
   // Micro-relevo: três escalas do mapa de declive (a mesma textura da água) inclinam a normal, então a luz rasante lê tufos de
   // capim, folhiço, torrões e pedregulhos; as escalas finas somem com a distância (cintilariam). Nos campos, sulcos na direção do pincel.

@@ -853,6 +853,13 @@ export interface Theme {
   roadBed: string;
   /** Trilho, sulco ou pedra, conforme o estilo. */
   roadDetail: string;
+  /**
+   * De que a via é feita, para ela se ler no mapa e de perto (sem isto, sai o leito liso com `roadBed` e `roadDetail`, que ainda tinge a vila):
+   *  - `klinker` (sobre `road: 'dike'`): tijolo em espinha de peixe com fiada de borda. `bed` e `alt` são os dois tons do tijolo; `detail`, a junta;
+   *  - `terra` (sobre `road: 'dirt'`): terra batida que se desfaz no chão, com dois sulcos de roda (`detail`), a crista de capim no meio (`alt`) e
+   *    folhas caídas na beira (`litter`).
+   */
+  roadLook?: { kind: 'klinker' | 'terra'; bed: string; alt: string; detail: string; litter?: string[] };
   /** Dormente (só em 'rail'). */
   sleeper: string;
   vehicle: VehicleKind;

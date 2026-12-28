@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three/webgpu';
 import { DEFAULT_RULES, type Board, type Placed } from '../src/core/board';
 import { Game } from '../src/core/game';
-import { DIRS, hkey, unkey, worldToHex } from '../src/core/hex';
+import { DIRS, edgeMid, hkey, unkey, worldToHex } from '../src/core/hex';
 import { modeById, modeRules } from '../src/core/modes';
 import { newLine, railway, railwayAt } from '../src/core/railway';
 import { mulberry32 } from '../src/core/rng';
@@ -14,7 +14,7 @@ import { TRAINS } from '../src/render/kits/trens';
 import { Lib } from '../src/render/lib';
 import { Life } from '../src/render/life';
 import { synBase } from '../src/render/pieceSig';
-import { buildTile } from '../src/render/tileBuilder';
+import { buildTile, railCurve } from '../src/render/tileBuilder';
 import { groundOf } from '../src/render/walkGrid';
 import { THEMES } from '../src/themes/themes';
 
@@ -112,7 +112,11 @@ for (const theme of themes) {
     const edges = Array.from({ length: 6 }, (_, i) => (i === a || (i === b && seed % 4) ? T.Rail : land[Math.floor(r() * 4)]));
     const opts = { detail: 1, houses: lib.houseMeta, tier: 2 }, road = buildTile(edges, seed, theme, opts), iron = buildTile(edges, seed, theme, { ...opts, railway: true });
     const rest = (t: typeof road) => t.decos.filter((d) => !/^(gate:|terminus|depot)/.test(d.key)).map((d) => [d.key.replace(/^station:epoca$/, 'station'), d.x, d.y, d.z, d.ry, d.s]);
-    assert.deepEqual(rest(iron), rest(road), `${theme.id}, semente ${seed}: o trilho mexeu no resto da peça`);
+    const ends = edges.flatMap((e, i) => (e === T.Rail ? [i] : [])), path = ends.length > 1 ? railCurve(edges, seed, ends[0], ends[1], false, 60) : Array.from({ length: 31 }, (_, i) => edgeMid(ends[0]).map((v) => (v * i) / 30));
+    const nearRoad = (x: number, z: number) => path.some(([px, pz]) => Math.hypot(px - x, pz - z) < 0.17);
+    // O capim da crista e da margem é da estrada de terra (`roadLook`) e sai com ela.
+    const kept = new Set(rest(iron).map(String)), own = (d: unknown[]) => theme.roadLook?.kind === 'terra' && d[0] === 'grass' && !kept.has(String(d)) && nearRoad(Number(d[1]), Number(d[3]));
+    assert.deepEqual(rest(iron), rest(road).filter((d) => !own(d)), `${theme.id}, semente ${seed}: o trilho mexeu no resto da peça`);
     assert(iron.railway && !road.railway && !iron.decos.some((d) => /^(gate:|terminus)/.test(d.key)));
     assert.equal(iron.decos.filter((d) => d.key === 'depot').length, seed % 4 ? 0 : 1, 'a estação fica no fim da linha');
     same++;

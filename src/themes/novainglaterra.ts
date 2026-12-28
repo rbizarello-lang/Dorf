@@ -67,6 +67,7 @@ export const novainglaterra: Theme = {
   surroundLook: { relief: 0.2, scale: 3.4, stretch: 1.4, angle: 35, tint: '#b3bfb4', patch: 0.38, tint2: '#b47a48', detail: 0.4, leaves: true, wash: '#cdd5d3', night: 0.7 },
   surroundGrid: '#6f7a7a',
   tomBefore: {
+    roadLook: undefined,
     // A mata de um amarelo só e a copa lisa de longe.
     forest: [
       { geo: 'sugarmaple', weight: 0.34, colors: ['#e08a2a', '#d9741e', '#e0b02b', '#c8521f'] },
@@ -103,6 +104,8 @@ export const novainglaterra: Theme = {
   road: 'dirt',
   roadBed: '#9a8a6a',
   roadDetail: '#6a5a46',
+  // Estrada de condado: terra e cascalho, com o meio abaulado, os sulcos das carroças e as folhas do bordo varridas para a beira.
+  roadLook: { kind: 'terra', bed: '#bba486', alt: '#8f8644', detail: '#6b5038', litter: ['#c8641f', '#a8321c', '#d8972c'] },
   sleeper: '#5f4939',
   vehicle: 'oxcart',
   // Na era da Vila da praça chega a ferrovia, como em Vermont em 1848: locomotiva de chaminé em balão e carros amarelos.
