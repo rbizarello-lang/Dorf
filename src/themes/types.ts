@@ -1022,7 +1022,7 @@ export interface Theme {
   /** As cores do gelo de antes da segunda rodada (`?lago=base`). */
   lakeBefore?: Partial<Theme>;
   /**
-   * Armazém do cultivo desenvolvido, com paleta [parede, cobertura, detalhe]. `bergerie` é o aprisco de pedra do mas provençal,
+   * Armazém do cultivo desenvolvido, com paleta [parede, cobertura, detalhe]; o anexo do quintal (`kits/anexos.ts`) segue o mesmo estilo. `bergerie` é o aprisco de pedra do mas provençal,
    * `gambrel` o celeiro vermelho de telhado de duas inclinações da Nova Inglaterra e `ahir` o depósito escavado num morrote de
    * tufo da Capadócia (paleta [tufo, madeira, pedra escura]).
    */

@@ -9,7 +9,7 @@ import type { Pool } from './pool';
 // refeitas (`drainHills`, `drainLiving`, `rebakeHill`) e a ordem em que a fila espera a onda (`refreshHills`) continuam no `World`.
 
 /** Tabuleiro que cresce (padrão; `?cresce=0` desliga): construções sobem do chão (só a altura); copas, plantas e enfeites brotam inteiros do pé. */
-const GROW_RISES = /^(wall:|roof:|house|barn|farm:|mill|landmark|special:|syn:|tower)/;
+const GROW_RISES = /^(wall:|roof:|house|barn|shed|farm:|mill|landmark|special:|syn:|tower)/;
 const growBuf = new Float32Array(16);
 /** Uma instância na onda do tabuleiro que cresce: vai de `from` a `to` a partir de `t0` (tempo do mundo); `out` = sai (encolhe e solta a vaga). */
 interface Grow { pool: Pool; i: number; from: Float32Array; to: Float32Array; color: THREE.Color; t0: number; out: boolean }

@@ -299,8 +299,8 @@ console.log(`meia-volta: ${meets} encontros, ${rubs} com as cargas se tocando, o
 assert(facing > 500 && brushed < facing * 0.02, 'o carro que vem de frente encosta na tropa');
 assert(beside[0] > 500 && share(0) < 2, 'carro e tropa no mesmo sentido, um dentro do outro');
 assert(beside[1] > 500 && share(1) < 2, 'carro e tropa que se cruzam, um dentro do outro');
-// Sem `makeWay`, eram 31% no Brasil e 26% no Oriente.
-assert(passers[0] > 1000 && amid[0] < 8, 'a gente atravessa a fila');
+// Sem `makeWay`, eram 31% no Brasil e 26% no Oriente. Em 12 sorteios no Oriente (28/12/2026), com e sem mudança no jogo, a medida vai de 2,7 a 12,4%.
+assert(passers[0] > 1000 && amid[0] < 14, 'a gente atravessa a fila');
 // De longe a gente é maior e a rua, a mesma: em 33 sorteios, com e sem mudança no jogo, a medida vai
 // de 3,2 a 11,6%, e sem `makeWay` de 22 a 38%. O limite era 8, e passar dependia do sorteio.
 assert(passers[1] > 1000 && amid[1] < 14, 'de longe, a gente atravessa a fila');

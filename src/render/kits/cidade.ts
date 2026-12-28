@@ -44,38 +44,72 @@ const facing = (g: THREE.BufferGeometry, x: number, z: number) => g.rotateY(Math
 
 // ---------------------------------------------------------------- stolp
 
-/** Stolp: planta e altura da parede e do telhado, na escala do kit (a peça o põe a 2×). */
-const STOLP = { w: 0.118, h: 0.05, roof: 0.105 };
+/** Stolp: planta e altura da parede e do telhado, na escala do kit (a peça o põe a 1,7 a 2×). */
+const STOLP = { w: 0.118, h: 0.052, roof: 0.108 };
 
 /**
  * Stolp, a fazenda do pôlder da Holanda do Norte: paredes baixas de tijolo em planta quadrada e, por cima, o telhado em
- * pirâmide de junco que abriga o feno, com a fiada de telha no beiral. Na frente (+z), a porta dupla do celeiro sob a
- * água-furtada e a porta e as janelas da moradia. Maior que uma casa, como as de verdade (26/12/2026): com a parede de antes, de
- * altura de um botão de tulipa, o campo em flor a escondia inteira e só o telhado aparecia.
+ * pirâmide de junco que abriga o feno, com a fiada de telha no beiral. Na frente (+z), a moradia: a porta com bandeira, as janelas de
+ * guilhotina com as folhas pintadas e, no meio do junco, o "espelho", o pano de telha recortado que é a marca dessas fazendas. Do lado
+ * +x, o portão do celeiro, alto, que sobe pelo beiral. Refeita em 28/12/2026: a de antes tinha uma porta mais baixa que uma pessoa, uma
+ * janela só e as paredes nuas (pedido do Roger). A porta tem 0,043, uma pessoa na escala de 1,7.
  */
-export function stolpGeometry(P: Prims, [wall, roof, det]: C3, door: Col, win: Col): THREE.BufferGeometry {
-  const W = STOLP.w, H = STOLP.h, f = W / 2 + 0.0012, e = W / 2 + 0.01, top = H + STOLP.roof, k = H / 0.03;
-  const parts: SPart[] = [
-    { geo: P.box(W + 0.006, 0.005, W + 0.006), color: det },
-    // Alicerce: na encosta o canto de baixo não fica no ar.
-    { geo: P.box(W, 0.034, W, 0, -0.034, 0), color: shade(det, 0.65) },
-    { geo: P.box(W, H, W), color: wall, grad: [0.86, 1.04, 0, H] },
-    // Beiral de telha e, acima dele, o junco: barriga leve e cumeeira curta.
-    { geo: loft([rect(H - 0.004, e, e), rect(H + 0.007, e - 0.007, e - 0.007)], [true, false]), color: '#a5553a' },
-    { geo: loft([rect(H + 0.006, e - 0.006, e - 0.006), rect(H + STOLP.roof * 0.56, e * 0.52, e * 0.5), rect(top, 0.015, 0.003)], [false, true]), color: roof, grad: [0.84, 1.1, H, top] },
-    { geo: P.box(0.034, 0.004, 0.008, 0, top - 0.002, 0), color: shade(roof, 0.78) },
-    // Água-furtada do feno sobre a porta do celeiro.
-    { geo: P.box(0.026, 0.02, 0.022, 0.02, H - 0.002, f - 0.0082), color: wall },
-    { geo: prism(0.032, 0.012, 0.026, H + 0.018, 0.02, f - 0.0082), color: roof },
-    { geo: P.box(0.012, 0.012, 0.002, 0.02, H + 0.003, f + 0.0033), color: DARK },
-    { geo: P.box(0.03, 0.024 * k, 0.003, 0.02, 0, f), color: door },
-    { geo: P.box(0.002, 0.024 * k, 0.0035, 0.02, 0, f), color: det },
-    { geo: P.box(0.009, 0.019 * k, 0.003, -0.016, 0, f), color: door },
-    { geo: P.box(0.011, 0.011 * k, 0.003, -0.034, 0.011 * k, f), color: win, glow: 1 },
-    ...[-0.022, 0.012].flatMap((z) => [-1, 1].map((s) => ({ geo: P.box(0.003, 0.011 * k, 0.011, s * f, 0.011 * k, z), color: win, glow: 1 }))),
-    { geo: P.box(0.01, 0.034, 0.01, -0.022, top - 0.026, -0.004), color: wall },
-    { geo: P.box(0.012, 0.003, 0.012, -0.022, top + 0.008, -0.004), color: det },
-  ];
+export function stolpGeometry(P: Prims, [wall, roof, det]: C3, door: Col, win: Col, far = false): THREE.BufferGeometry {
+  const W = STOLP.w, H = STOLP.h, f = W / 2, e = f + 0.011, top = H + STOLP.roof, tile = '#a5553a', white = '#f1ead8';
+  /** Meia largura do telhado na altura `y`: a barriga leve do junco. */
+  const waist = H + STOLP.roof * 0.5, half = (y: number) => (y < waist ? e - 0.007 + ((e * 0.56 - e + 0.007) * (y - H - 0.008)) / (waist - H - 0.008) : (e * 0.56 * (top - y)) / (top - waist) + 0.004);
+  const parts: SPart[] = [];
+  const add = (geo: THREE.BufferGeometry, color: Col, more: Partial<SPart> = {}) => parts.push({ geo, color, ...more });
+  // Alicerce: na encosta o canto de baixo não fica no ar.
+  add(P.box(W, 0.034, W, 0, -0.034, 0), shade(det, 0.65));
+  add(P.box(W + 0.005, 0.007, W + 0.005), shade(det, 0.6));
+  add(P.box(W, H - 0.007, W, 0, 0.007, 0), wall, { grad: [0.86, 1.04, 0, H] });
+  add(P.box(W + 0.006, 0.004, W + 0.006, 0, H - 0.004), white);
+  // Beiral de telha e, acima dele, o junco, com o capelo claro na ponta.
+  add(loft([rect(H - 0.002, e, e), rect(H + 0.009, e - 0.007, e - 0.007)], [true, false]), tile);
+  add(loft([rect(H + 0.008, e - 0.006, e - 0.006), rect(waist, half(waist), half(waist)), rect(top, 0.014, 0.004)], [false, true]), roof, { grad: [0.84, 1.1, H, top] });
+  add(P.box(0.034, 0.005, 0.011, 0, top - 0.002, 0), shade(roof, 0.72));
+  // O espelho: o pano de telha no junco da frente, com a borda branca em três degraus.
+  const at = (y: number, x: number, o: number): V3 => [x, y, half(y) + o];
+  const panel = (y0: number, y1: number, x0: number, x1: number, o: number) => loft([[at(y0, -x0, o), at(y0, x0, o), at(y0, x0, o - 0.006), at(y0, -x0, o - 0.006)], [at(y1, -x1, o), at(y1, x1, o), at(y1, x1, o - 0.006), at(y1, -x1, o - 0.006)]]);
+  const y0 = H + 0.008, ym = H + 0.03, yt = H + 0.05;
+  add(panel(y0, ym, 0.036, 0.028, 0.0046), white), add(panel(ym - 0.001, yt + 0.002, 0.022, 0.014, 0.0046), white);
+  add(panel(y0, ym - 0.002, 0.0325, 0.0248, 0.0062), tile), add(panel(ym - 0.002, yt - 0.001, 0.0185, 0.0108, 0.0062), tile);
+  // A janelinha do sótão dentro do espelho.
+  add(P.box(0.013, 0.013, 0.012, 0, H + 0.013, half(H + 0.02) + 0.001), white);
+  add(P.box(0.009, 0.0095, 0.003, 0, H + 0.0145, half(H + 0.02) + 0.0065), win, { glow: 1 });
+
+  // A frente da moradia: porta verde de moldura branca e bandeira acesa; de cada lado, a janela de guilhotina e a folha pintada.
+  const z = f + 0.0008;
+  add(P.box(0.022, 0.0465, 0.004, 0, 0, z), white);
+  add(P.box(0.0165, 0.036, 0.0035, 0, 0.002, z + 0.0014), door);
+  add(P.box(0.0145, 0.0055, 0.0035, 0, 0.0392, z + 0.0014), win, { glow: 1 });
+  add(P.box(0.028, 0.003, 0.012, 0, 0, z + 0.006), shade(det, 0.75));
+  // De longe (`Lib.farGeo`) bastam o corpo, o telhado, o espelho e a porta.
+  if (far) return P.kit(parts);
+  for (const s of [-1, 1]) {
+    const x = s * 0.0335;
+    add(P.box(0.0165, 0.027, 0.0035, x, 0.015, z), white);
+    add(P.box(0.0125, 0.0225, 0.0035, x, 0.0172, z + 0.001), win, { glow: 1 });
+    add(P.box(0.0135, 0.0014, 0.0042, x, 0.028, z + 0.0012), white);
+    add(P.box(0.019, 0.0022, 0.006, x, 0.0132, z + 0.0012), shade(det, 0.85));
+    add(P.box(0.0065, 0.0225, 0.0028, x + s * 0.0122, 0.0172, z + 0.0006), door);
+  }
+  // Os lados: o portão do celeiro (+x), que corta o beiral sob um telhadinho próprio, e as janelas em meia-lua do estábulo.
+  add(P.box(0.02, 0.058, 0.04, f - 0.0085, 0.004, -0.008), wall);
+  add(prism(0.05, 0.02, 0.044, 0.061, 0.008, f - 0.007).rotateY(Math.PI / 2), roof);
+  add(P.box(0.0035, 0.053, 0.034, f + 0.0016, 0.003, -0.008), white);
+  for (const s of [-1, 1]) add(P.box(0.0035, 0.049, 0.0143, f + 0.0028, 0.004, -0.008 + s * 0.0077), door);
+  for (const [s, zs] of [[1, [0.036]], [-1, [-0.034, -0.004, 0.028]]] as const) for (const q of zs) {
+    add(P.box(0.0035, 0.0155, 0.0175, s * (f + 0.0004), 0.021, q), white);
+    add(P.box(0.0035, 0.0115, 0.0135, s * (f + 0.0014), 0.023, q), win, { glow: 1 });
+  }
+  // As âncoras de ferro que prendem as vigas, a chaminé na cumeeira e o banco com os latões de leite à porta.
+  for (const x of [-0.05, 0.05]) add(P.box(0.0016, 0.009, 0.002, x, 0.036, z + 0.0004), DARK);
+  add(P.box(0.012, 0.03, 0.012, -0.012, top - 0.02, -0.005), wall), add(P.box(0.015, 0.0035, 0.015, -0.012, top + 0.009, -0.005), white);
+  add(P.box(0.017, 0.0025, 0.007, 0.0355, 0.0085, z + 0.0085), door);
+  for (const x of [0.029, 0.042]) add(P.box(0.002, 0.0085, 0.006, x, 0, z + 0.0085), door);
+  for (const [x, zz] of [[-0.03, 0.0085], [-0.038, 0.0065]] as const) add(lathe([[0.0036, 0], [0.0038, 0.0085], [0.002, 0.011], [0.0025, 0.0135], [0, 0.0135]], 6, x, z + zz), '#b9c0c2');
   return P.kit(parts);
 }
 

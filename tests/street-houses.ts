@@ -75,8 +75,9 @@ for (const theme of THEMES) {
 }
 assert(forms >= 9 * 4 * 4, `só ${forms} casas da rua`);
 
-// --- igreja, moinho e Centro: a forma do mapa, coberta
+// --- igreja, moinho, Centro e as construções do campo: a forma do mapa, coberta
 let marks = 0;
+const FARM = ['barn', 'shed', 'farm:house', 'farm:silo', 'farm:tank', 'farm:cart'];
 {
   const TRIS = 80_000, ray = new THREE.Raycaster(), skin = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
   for (const theme of THEMES) {
@@ -84,13 +85,13 @@ let marks = 0;
     const seen = new Set<THREE.BufferGeometry>();
     for (const era of [0, 1, 2, 3]) {
       lib.setEra(era);
-      for (const key of ['landmark', 'landmark:0', 'mill', 'mill:water', `center:${era}`]) {
+      for (const key of ['landmark', 'landmark:0', 'mill', 'mill:water', `center:${era}`, ...FARM]) {
         const map = lib.geo(key);
         if (!map || seen.has(map)) continue;
         seen.add(map);
         marks++;
-        const at = `${theme.id}, era ${era}, ${key}`, center = key.startsWith('center'), scale = center ? (theme.centerScale ?? 1) : key.startsWith('landmark') ? markScale(theme) : 1;
-        const { body, cloth } = acabamento(map, ACABAMENTOS[theme.streetHouses!], scale, center ? 1.3 : key.startsWith('mill') ? 1.1 : 1.5);
+        const at = `${theme.id}, era ${era}, ${key}`, center = key.startsWith('center'), scale = center ? (theme.centerScale ?? 1) : key.startsWith('landmark') ? markScale(theme) : FARM.includes(key) && key !== 'shed' ? 1.7 : 1;
+        const { body, cloth } = acabamento(map, ACABAMENTOS[theme.streetHouses!], scale, center ? 1.3 : key.startsWith('mill') ? 1.1 : FARM.includes(key) ? 1 : 1.5);
         const tris = body.attributes.position.count / 3, before = (map.index?.count ?? map.attributes.position.count) / 3;
         assert(tris > before * 1.2 && tris <= TRIS, `${at}: ${tris} triângulos (no mapa, ${before})`);
         const sway = (g: THREE.BufferGeometry) => [Math.min(...g.attributes.tint.array), Math.max(...g.attributes.tint.array)];
