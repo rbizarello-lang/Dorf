@@ -22,7 +22,7 @@ const fluido = new Warp(7);
 const ok = (c: boolean, msg: string) => { if (!c) { fails++; console.error('FALHOU:', msg); } };
 
 /** Triângulos no máximo: de perto (dois ou três por ilha) e de longe. */
-const TETO = 7000, TETO_LONGE = 3000;
+const TETO = 5200, TETO_LONGE = 2700;
 /** As plantas do jardim, nos três níveis das copas: de perto (só os lotes emprestados), na vista de jogo e de longe. */
 const TETO_VERDE = [18000, 6500, 3200];
 
