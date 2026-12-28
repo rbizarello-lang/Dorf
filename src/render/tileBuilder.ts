@@ -1771,10 +1771,11 @@ class PaddyBuf {
 }
 
 /**
- * Chão reservado em volta do meio da casa do jardim, que passa um pouco do disco dele, para trás. A folga é a do encaixe fluido: ela anda com
- * o meio da peça e a vizinha com o ponto dela (com 0,25, até 4% das peças juntavam as duas).
+ * Chão reservado em volta do meio da casa do jardim, que passa um pouco do disco dele, para trás. No encaixe fluido ela anda com o meio da
+ * peça e a vizinha com o ponto dela: as duas se tocam em 1% a 4% das casas do mapa medidas, menos que casas comuns entre si. Com 0,31 isso
+ * cai para perto de zero, mas some uma casa a cada duas peças com jardim em todos os modos, e o jardim fica isolado da vila.
  */
-const HOUSE_PLOT = 0.31;
+const HOUSE_PLOT = 0.25;
 /** Quanto o chão do jardim vai para as cores do chão da vila. */
 const GARDEN_BLEND = 0.55;
 
