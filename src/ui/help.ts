@@ -2,6 +2,7 @@
 // partida chega por `HelpHost`; o que muda a cada partida (tema, partida, viagem) é lido na hora, por getter.
 import type { Rules } from '../core/board';
 import type { Game } from '../core/game';
+import { opensEra } from '../core/levels';
 import { SPECIAL_KINDS, type SpecialKind } from '../core/specials';
 import type { Theme } from '../themes/themes';
 import { glyph, type Hud } from './hud';
@@ -11,6 +12,9 @@ import { SPECIAL_NAME, UNLOCKS } from './progress';
 import { tipText } from './tipText';
 import type { Tutorial } from './tutorial';
 import { voyageHelp, type Voyage } from './voyage';
+
+/** "a, b e c". */
+const list = (l: readonly string[]) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} e ${l[l.length - 1]}` : l.join(''));
 
 /** O que a ajuda usa do main.ts. */
 export interface HelpHost {
@@ -72,9 +76,10 @@ export function help(h: HelpHost) {
       ],
       [
         'eras',
-        'Eras',
+        'Níveis e eras',
         `<ul>
-        <li>Com ${R.eraScores.slice(1).map((v) => v.toLocaleString('pt-BR')).join(', ')} pontos a vila muda de era e ganha +${R.eraTiles} peças. O Centro, no meio da primeira peça, muda de forma, as casas mudam de estilo, e a próxima peça com vila ergue o marco da era.</li>
+        <li>A vila tem ${R.levelScores.length} níveis, que se abrem com ${list(R.levelScores.slice(1).map((v) => v.toLocaleString('pt-BR')))} pontos. A cada um a praça do Centro cresce ou as casas mudam: a feira, as árvores, a luz de rua, as bandeiras.</li>
+        <li><b>Eras</b>: nos níveis ${list(R.levelScores.flatMap((_, i) => (opensEra(R, i) ? [String(i + 1)] : [])))} a vila muda de era e ganha +${R.eraTiles} peças. O Centro, no meio da primeira peça, muda de forma, as casas mudam de estilo, e a próxima peça com vila ergue o marco da era.</li>
         ${R.influence ? `<li><b>Influência</b>: cada interação marca as casas em volta da peça dela, com contorno dourado. Uma peça colocada ali ganha pontos por setor do terreno que a construção trabalha (até +8), e o valor cresce com a era.</li>` : ''}
         ${R.blessings ? `<li><b>Escolha da era</b>: a cada era nova a vila escolhe 1 de 2 cartas (teclas <kbd>1</kbd> e <kbd>2</kbd>), como ${blessingName('mill', h.theme)} ou ${blessingName('surveyors', h.theme)}. A carta vale até o fim da partida.</li>` : ''}
         ${wonder ? `<li><b>Maravilha</b>: na última era, a próxima peça com 2 ou mais bordas de vila vira o canteiro da maravilha do tema. Cada peça colocada depois avança uma etapa, e as ${R.wonderStages} etapas rendem +${R.wonderPoints} pontos e +${R.wonderTiles} peças.</li>` : ''}

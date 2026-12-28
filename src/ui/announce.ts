@@ -2,6 +2,7 @@
 // (ponto 7 da auditoria). O que eles leem da partida chega por `AnnounceHost`; `game` e `theme` são lidos na hora, por getter.
 import type { PlaceResult } from '../core/board';
 import type { Game } from '../core/game';
+import { isTopLevel } from '../core/levels';
 import { DIRS, hexToWorld } from '../core/hex';
 import type { RouteHit } from '../core/routes';
 import { SEASON_KIND, SEASON_NAME, seasonAt } from '../core/seasons';
@@ -29,13 +30,14 @@ export interface AnnounceHost {
   buzz(ms: number): void;
   screenOf(q: number, r: number, y?: number): { x: number; y: number; visible: boolean };
   eraName(i: number): string;
+  levelName(i: number): string;
   shownTheme(): Theme;
   offerTip(id: TipId, ev?: TipEvent): void;
 }
 
 /** Monta os avisos sobre o main.ts: devolve as funções que o resto do jogo chama. */
 export function announcements(h: AnnounceHost) {
-  const { hud, sfx, world, siteLabel: SITE_LABEL, synTimers, buzz, screenOf, eraName, shownTheme, offerTip } = h;
+  const { hud, sfx, world, siteLabel: SITE_LABEL, synTimers, buzz, screenOf, eraName, levelName, shownTheme, offerTip } = h;
 
   function routeLabel(rt: RouteHit) {
     const name = rt.kind === 'market' ? 'Mercado' : 'Porto';
@@ -66,8 +68,12 @@ export function announcements(h: AnnounceHost) {
     if (res.terra?.closedPatches) sfx.discover();
     if (res.water && res.water.seas > 0) sfx.discover();
     if (res.site) sfx.discover();
-    if (res.eraUp !== null) {
-      sfx.eraFanfare(res.eraUp);
+    // A fanfarra é da era nova e do último nível; os outros têm o som da obra e do achado.
+    if (res.eraUp !== null || (res.levelUp !== null && isTopLevel(h.game.rules, res.levelUp))) {
+      sfx.eraFanfare(h.game.board.era);
+      sfx.hammer(0.45);
+    } else if (res.levelUp !== null) {
+      sfx.discover();
       sfx.hammer(0.45);
     }
     if (res.wonder?.started) sfx.hammer(0.2);
@@ -110,7 +116,7 @@ export function announcements(h: AnnounceHost) {
       closedBack: h.game.board.closedBack,
       fairWaits: !!fair && !fairConnected && fair.connectedAt !== undefined && !fair.delivered,
       questLabel: (q) => questLabel(q, h.theme),
-      routeLabel, eraName,
+      routeLabel, eraName, levelName,
       siteName: (kind) => SITE_LABEL[kind].name,
       specialName: (kind) => specialName(kind, h.theme),
       wonderName: h.theme.wonder?.name ?? 'Maravilha',
@@ -145,7 +151,7 @@ export function announcements(h: AnnounceHost) {
       hud.floater(p.x, p.y - 20, n > 0 ? `+${n} peça${n > 1 ? 's' : ''}` : `Cercada +${h.game.rules.closedBonus}`, n > 0 ? 'tiles' : '');
     });
     if (res.terra?.closedPatches) hud.floater(s.x, s.y - (res.perfect ? 78 : 46), `${patchText(res)}${tilesSuffix(grows ? res.terra.backTiles : 0)}`, 'tiles');
-    if (res.eraUp !== null) {
+    if (res.levelUp !== null) {
       const el = document.getElementById('era')!;
       el.classList.remove('up');
       void el.offsetWidth;

@@ -32,6 +32,7 @@ const ALL = [
   ['arrozal-steps'],
   ['village-core', '12'],
   ['village-mark', '40'],
+  ['niveis'],
   ['moinho-dagua'],
   ['house-lod'],
   ['synthetic'],

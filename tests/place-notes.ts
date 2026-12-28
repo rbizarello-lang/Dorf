@@ -36,7 +36,7 @@ function check(g: Game, res: PlaceResult, at: string, stack: number, cards: read
   const grows = stackGrows(g.rules);
   const notes = placeNotes(res, {
     rules: g.rules, closedBack: g.board.closedBack, fairWaits: false,
-    questLabel: () => 'missão', routeLabel: (rt) => `rota${tilesSuffix(grows ? rt.tiles : 0)}`, eraName: (i) => `era ${i}`,
+    questLabel: () => 'missão', routeLabel: (rt) => `rota${tilesSuffix(grows ? rt.tiles : 0)}`, eraName: (i) => `era ${i}`, levelName: (i) => `nome ${i}`,
     siteName: (k) => k, specialName: (k) => k, wonderName: 'maravilha',
   });
   const said = notes.reduce((sum, t) => sum + written(t.text), 0) + (grows ? res.closedBack.reduce((a, b) => a + b, 0) : 0);

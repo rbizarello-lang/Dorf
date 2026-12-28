@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { Board, PlaceResult, Placed } from '../core/board';
+import { isTopLevel } from '../core/levels';
 import type { PatchView } from '../core/terra';
 import { DIRS, HEX_R, hexToWorld, hkey, opposite, worldToHex } from '../core/hex';
 import { seasonIndex } from '../core/worldRhythm';
@@ -53,7 +54,7 @@ export interface PlaceEffectsHost {
   /** O ponto já com o deslocamento do desenho fluido. */
   fl(x: number, z: number): { x: number; z: number };
   ripple(x: number, z: number, strength?: number): void;
-  eraUp(era: number): void;
+  levelUp(level: number): void;
   /** Terra contínua: o laço do pouso nas manchas que a jogada fechou (`terraTrace.ts`). */
   landClosed(views: readonly PatchView[]): void;
 }
@@ -146,9 +147,10 @@ export class PlaceEffects {
     }
     // Terra contínua: a mancha que a jogada fechou (o laço dourado, o chão que respira, a peça que volta).
     if (res.terra?.closedPatches) this.h.landClosed(res.terra.closedViews());
-    if (res.eraUp !== null) {
-      this.h.eraUp(res.eraUp);
-      if (!this.h.reducedMotion) {
+    if (res.levelUp !== null) {
+      this.h.levelUp(res.levelUp);
+      // A festa grande é da era nova; os níveis entre elas têm só a da praça.
+      if ((res.eraUp !== null || (this.h.board && isTopLevel(this.h.board.rules, res.levelUp))) && !this.h.reducedMotion) {
         this.h.ripple(x, z, 2.2);
         this.burst(x, z, 'sparkle', 60);
         this.halo(x, z, 2);

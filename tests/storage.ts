@@ -72,7 +72,7 @@ recusa({ ...good(), data: { ...good().data, 'retalhos.progress': 'não é json' 
 const sujo = cleanProgress(JSON.stringify({ totals: { games: -4, tiles: 'x', quests: 7 }, themes: { holanda: { games: 2, era: 9 }, 'Falso!': { games: 1 }, vale: { games: 5 } }, unlocked: ['station', 'bomba'] }), THEMES)!;
 const p = JSON.parse(sujo);
 ok(p.totals.games === 0 && p.totals.tiles === 0 && p.totals.quests === 7, 'totais inválidos viram zero');
-ok(p.themes.holanda.era === 3 && !('Falso!' in p.themes), 'era limitada e id fora do formato de tema some');
+ok(p.themes.holanda.era === 3 && p.themes.holanda.level === 6 && !('Falso!' in p.themes), 'era limitada, o nível que ela abre no registro antigo, e id fora do formato de tema some');
 ok(p.themes.vale?.games === 5, 'tema removido (vale) fica guardado sem uso');
 ok(p.unlocked.length === 1 && p.unlocked[0] === 'station', 'só peças conhecidas');
 
