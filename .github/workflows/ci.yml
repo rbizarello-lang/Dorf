@@ -26,10 +26,22 @@ jobs:
     # Preso no 24.04: o ubuntu-latest passou ao 26.04 em dezembro de 2026 e lá o `playwright-core install --with-deps`
     # não acha as fontes que pede (fonts-unifont, xfonts-cyrillic...) e o job cai antes do smoke.
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # Leva de 10 a 20 min conforme o runner; em 28/12/2026 um runner lento foi cortado aos 20, sem teste com falha. O limite só
+    # existe para o job que trava.
+    timeout-minutes: 30
     steps:
       # Ações presas ao commit (a etiqueta pode ser movida, o commit não); o Dependabot propõe as atualizações.
+      # O checkout leva segundos, mas em 28/12/2026 um `git fetch` preso gastou os 30 min do smoke na main e segurou a publicação:
+      # prazo curto e uma segunda tentativa. Se as duas falharem, o job falha.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: codigo
+        timeout-minutes: 3
+        continue-on-error: true
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.codigo.outcome != 'success'
+        timeout-minutes: 5
         with:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -57,7 +69,16 @@ jobs:
       matrix:
         group: [webgpu, webgl2, longos, orcamento]
     steps:
+      # Prazo curto e segunda tentativa, como no job dos testes.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: codigo
+        timeout-minutes: 3
+        continue-on-error: true
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.codigo.outcome != 'success'
+        timeout-minutes: 5
         with:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
