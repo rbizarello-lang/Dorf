@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { mrt, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { Board, Check, PlaceResult, Placed } from '../core/board';
+import { DEFAULT_RULES, type Board, type Check, type PlaceResult, type Placed } from '../core/board';
 import type { PatchView, TerraView } from '../core/terra';
 import { phaseOfTod, type EggSpec } from '../core/eggs';
 import { EggLayer, type EggHost } from './eggLayer';
@@ -9,6 +9,7 @@ import { GpuTimer, type GpuHost } from './gpuTimer';
 import { STEP_SEAM } from '../core/hills';
 import { DIRS, edgeMid, HEX_R, hexToWorld, hkey, opposite, unkey, worldToHex } from '../core/hex';
 import { tierReach } from '../core/settled';
+import { hasLevels, houseStage, isTopLevel } from '../core/levels';
 import { propGeometry, PropLayer, type PropItem } from './propLayer';
 import { developBuild } from './livingBuild';
 import { tileProfile } from '../core/relief';
@@ -1580,6 +1581,8 @@ export class World {
       get flows() { return w.flows; },
       get widths() { return w.widths; },
       get nbWant() { return w.ghostLayer.nbWant; },
+      get shownLevel() { return w.shownLevel; },
+      get shownStage() { return w.lib.era; },
       spanSig: (at) => w.wonderLayer.spanSig(at),
     };
   }
@@ -1733,7 +1736,7 @@ export class World {
     }
     const villageCore = this.context.coreAt(def, at && { ...at, eraMark: rest.eraMark, site: rest.site, wonder: rest.wonder });
     const margins = at ? bandMargins(this.theme, def, at, this.board, (p) => this.context.cropSeedAt(p.def, p)) : 0;
-    const tb = buildTile(def.edges, def.seed, this.theme, { detail: DETAIL[this.quality], tier: at ? this.context.tierOf(at.q, at.r) : 0, synergies, houses: this.lib.houseMeta, villageCore, coreMark: this.lib.coreMark, flow, special: def.special, continuous: !!this.warp, fieldPose, bandMargins: margins, cropSeed: at && this.context.cropSeedAt(def, at), ...this.context.hillFor(def, at), ...rest, spanned: !!at && !!this.theme.wonder?.span && this.wonderLayer.spanSig(at) !== '' });
+    const tb = buildTile(def.edges, def.seed, this.theme, { detail: DETAIL[this.quality], tier: at ? this.context.tierOf(at.q, at.r) : 0, synergies, houses: this.lib.houseMeta, villageCore, plaza: rest.center ? this.context.plazaSpec() : undefined, coreMark: this.lib.coreMark, flow, special: def.special, continuous: !!this.warp, fieldPose, bandMargins: margins, cropSeed: at && this.context.cropSeedAt(def, at), ...this.context.hillFor(def, at), ...rest, spanned: !!at && !!this.theme.wonder?.span && this.wonderLayer.spanSig(at) !== '' });
     if (stages) developBuild(tb, def.edges, stages, this.theme.barn.style);
     if (at && this.theme.wonder?.span) this.wonderLayer.clearSpan(tb, at);
     return tb;
@@ -1860,7 +1863,8 @@ export class World {
       this.settleFlow(p);
       this.settleWidths(p);
     }
-    this.setHouseEra(board.era, false);
+    this.shownLevel = this.nextLevel = board.level;
+    this.setHouseEra(this.stageOf(board.level), false);
     for (const p of board.list) {
       const rec = this.baked.get(p.key);
       const flow = this.flows.get(p.key)!, widths = this.widths.get(p.key)!;
@@ -1885,8 +1889,8 @@ export class World {
         groundMap.contact(...shade);
       }
     }
-    this.skyDriver.applySeason(true);
-    this.syncedEra = board.era;
+    // Sem pôr no lugar: uma peça a menos volta a estação aos poucos, como a jogada a levou.
+    this.skyDriver.applySeason();
     // Antes da troca de era a matriz já pode estar encolhida, mesmo na cota original.
     const interrupted = this.centerAnim >= 0;
     this.centerAnim = -1;
@@ -2016,8 +2020,8 @@ export class World {
     this.updateBays(board.frontier, (q, r) => board.tiles.has(hkey(q, r)));
     riverMap.clear();
     this.paintSig = null;
-    this.lib.setEra(board.era);
-    this.syncedEra = board.era;
+    this.shownLevel = this.nextLevel = board.level;
+    this.lib.setEra(this.stageOf(board.level));
     // Easter eggs de peça: reavaliados na ordem das peças (em silêncio), então o replay mostra os mesmos kits.
     this.eggLayer.reset();
     this.eggLayer.feed(board.list);
@@ -2043,11 +2047,17 @@ export class World {
   /** Monumentos já conquistados, na praça do Centro (fora dos pools, como o próprio Centro). */
   private monumentKinds: string[] = [];
   private monumentMeshes: THREE.InstancedMesh[] = [];
-  /** Tempo desde o avanço de era (-1 = parado) e a era que o Centro vai mostrar. */
+  /** Tempo desde o avanço de era (-1 = parado; -2 = à espera de `releaseEra`). */
   private centerAnim = -1;
-  private centerNext = 0;
-  /** A era do tabuleiro que o mundo já mostra (rebuild, eraUp e lote instantâneo); os ganchos de depuração não mexem nela. */
-  private syncedEra = 0;
+  /** O nível da vila que o mundo mostra (`core/levels.ts`): na virada de era, só troca quando o Centro velho some. */
+  private shownLevel = 0;
+  /** O nível para onde o mundo vai: o do tabuleiro, depois de `levelUp`, da reconstrução ou do lote instantâneo. */
+  private nextLevel = 0;
+  /** A era das casas e do Centro num nível, com meio passo (`houseStage`). O modo sem níveis conta pelas regras comuns (só a depuração pede). */
+  private stageOf(level: number) {
+    const R = this.board?.rules;
+    return houseStage(R && hasLevels(R) ? R : DEFAULT_RULES, level);
+  }
   /**
    * Cota do miolo plano da peça inicial (`coreH` em `buildTile`): o Centro e os monumentos ficam nela, não na cota 0, senão a praça
    * afundava num buraco quando a encosta subia em volta. Muda quando uma vizinha refaz a encosta da peça (`syncCenterLift`).
@@ -2115,23 +2125,46 @@ export class World {
     }
   }
 
+  /** Mostra a vila no nível `level`, de uma vez: o Centro e as casas dele, e a praça (a peça inicial entra na fila para ser refeita). */
+  private showLevel(level: number, dust: boolean) {
+    this.shownLevel = level;
+    const stage = this.stageOf(level), era = Math.floor(stage), start = hkey(0, 0);
+    if (this.centerEra !== era || !this.center) this.setCenter(era);
+    if (this.lib.era !== stage) this.setHouseEra(stage, dust);
+    if (this.baked.has(start) && !this.hillQueue.includes(start)) this.hillQueue.push(start);
+  }
+
   /**
-   * Avanço de era: o Centro afunda, volta na forma nova (com poeira), e uma onda dourada
-   * corre pelo mapa a partir dele.
+   * A vila subiu de nível. O que abre uma era: o Centro afunda, volta na forma nova (com poeira), e uma onda dourada corre pelo mapa a
+   * partir dele. Os outros: a praça e parte das casas mudam na hora, com uma onda mais fraca.
    */
-  eraUp(era: number) {
-    this.syncedEra = era;
+  levelUp(level: number) {
+    this.nextLevel = level;
     if (this.reducedMotion) {
       this.centerAnim = -1;
-      this.setCenter(era);
-      this.setHouseEra(era, false);
+      this.showLevel(level, false);
       U.eraWave.value.w = 0;
       return;
     }
-    this.centerNext = era;
-    this.centerAnim = this.holdEra ? -2 : 0;
-    if (!this.holdEra) U.eraWave.value.set(0, 0, this.time, 1);
-    this.holdEra = false;
+    if (this.holdEra) {
+      this.holdEra = false;
+      this.centerAnim = -2;
+    } else this.turnLevel(1);
+  }
+
+  /** A virada de `levelUp` acontece agora, com a onda na força `wave`. */
+  private turnLevel(wave: number) {
+    const level = this.nextLevel;
+    if (Math.floor(this.stageOf(level)) !== this.centerEra) this.centerAnim = 0;
+    else {
+      // O Centro que ainda sobe da era que acabou de abrir termina de subir.
+      if (this.centerAnim === -2) this.centerAnim = -1;
+      this.showLevel(level, true);
+      this.burst(0, 0, 'dust', 14, 0, this.centerLift);
+      this.burst(0, 0, 'sparkle', 24, 0.12, this.centerLift);
+      if (!isTopLevel(this.board?.rules ?? DEFAULT_RULES, level)) wave *= 0.4;
+    }
+    U.eraWave.value.set(0, 0, this.time, wave);
   }
 
   /** A próxima virada de era espera por `releaseEra`: a câmera chega ao Centro antes de ele mudar (`ui/levelMoment.ts`). */
@@ -2140,16 +2173,16 @@ export class World {
   releaseEra() {
     this.holdEra = false;
     if (this.centerAnim !== -2) return;
-    this.centerAnim = 0;
     // De perto a faixa de luz enche a tela: mais fraca que na virada vista de longe.
-    U.eraWave.value.set(0, 0, this.time, 0.6);
+    this.turnLevel(0.6);
   }
 
-  /** Depuração: o Centro numa era, parado, e a onda dourada já com `waveAge` segundos (negativo = sem onda). */
-  showEra(era: number, waveAge = -1) {
+  /** Depuração: a vila num nível, parada, e a onda dourada já com `waveAge` segundos (negativo = sem onda). */
+  holdLevel(level: number, waveAge = -1) {
     this.centerAnim = -1;
-    this.setCenter(era);
-    this.setHouseEra(era, false);
+    this.nextLevel = level;
+    this.showLevel(level, false);
+    this.setCenter(this.centerEra);
     if (waveAge >= 0) U.eraWave.value.set(0, 0, this.time - waveAge, 1);
   }
 
@@ -2205,10 +2238,9 @@ export class World {
     let xz = 1, y = 1;
     if (t < SINK) y = Math.max(0.02, 1 - (t / SINK) ** 2);
     else {
-      if (this.centerEra !== this.centerNext) {
-        this.setCenter(this.centerNext);
+      if (this.shownLevel !== this.nextLevel) {
+        this.showLevel(this.nextLevel, true);
         this.burst(0, 0, 'dust', 34, 0, this.centerLift);
-        this.setHouseEra(this.centerNext, true);
       }
       const b = Math.min(1, (t - SINK) / RISE);
       y = Math.max(0.02, easeOutBack(b));
@@ -2763,7 +2795,7 @@ export class World {
       leafy: (on: boolean) => { w.trees.bushes = on; },
       get trees() { return w.trees; },
       /** O Centro da vila, quando está parado na era que a biblioteca mostra. */
-      get center() { return w.centerAnim < 0 && w.centerEra === w.lib.era ? w.center : null; },
+      get center() { return w.centerAnim < 0 && w.centerEra === Math.floor(w.lib.era) ? w.center : null; },
       shapeSails: (geo: THREE.BufferGeometry | null) => w.life.shapeSails(geo),
     };
   }
@@ -2893,7 +2925,7 @@ export class World {
       if (!near) this.livingQueue = [];
       for (const key of near ?? this.baked.keys()) {
         const rec = this.baked.get(key), p = rec && this.board.tiles.get(key);
-        if (rec && p && this.context.vsigOf(null, 0, this.context.tierOf(p.q, p.r)) !== rec.vsig && !this.livingQueue.includes(key)) this.livingQueue.push(key);
+        if (rec && p && this.context.vsigOf(null, 0, this.context.tierOf(p.q, p.r), p) !== rec.vsig && !this.livingQueue.includes(key)) this.livingQueue.push(key);
       }
       return;
     }
@@ -2904,8 +2936,8 @@ export class World {
     for (const [key, rec] of this.baked) {
       const s = map?.get(key) ?? null, p = this.board.tiles.get(key);
       if ((map && !s) || !p) continue;
-      const tier = !near || near.has(key) ? this.context.tierOf(p.q, p.r) : Number(rec.vsig.slice(rec.vsig.lastIndexOf('|') + 1));
-      if (this.context.vsigOf(s, coreMap?.get(key) ?? 0, tier) !== rec.vsig) this.livingQueue.push(key);
+      const tier = !near || near.has(key) ? this.context.tierOf(p.q, p.r) : parseInt(rec.vsig.slice(rec.vsig.lastIndexOf('|') + 1), 10);
+      if (this.context.vsigOf(s, coreMap?.get(key) ?? 0, tier, p) !== rec.vsig) this.livingQueue.push(key);
     }
   }
   /** Refaz até `max` peças da fila enquanto não passar de `budget` ms (ou tudo, com `all`). Devolve se ainda resta. */
@@ -3149,7 +3181,7 @@ export class World {
    * soma dos lotes (instâncias vivas que nenhuma peça reclama são "órfãs"). `pending` diz se ainda há peça caindo ou na fila.
    */
   pending() {
-    return { drops: this.drops.length, queue: this.livingQueue.length + this.hillQueue.length + this.trackQueue.length + this.growth.grows.length };
+    return { drops: this.drops.length, queue: this.livingQueue.length + this.hillQueue.length + this.trackQueue.length + this.growth.grows.length + (this.shownLevel === this.nextLevel ? 0 : 1) };
   }
 
   sceneSig() {
@@ -3411,13 +3443,14 @@ export class World {
     this.life.sync(board);
     this.fireflies.sync(board);
     this.syncWonder(board, false);
-    // Sem animação não há `eraUp`: o lote termina na era do placar, então o Centro e as casas vão para ela
-    // (antes ficavam na primeira, com o placar na terceira).
-    if (board.era !== this.syncedEra) {
-      this.syncedEra = board.era;
+    // Sem animação não há `levelUp`: o lote termina no nível do placar, então o Centro, as casas e a praça vão para ele
+    // (antes ficavam na primeira era, com o placar na terceira).
+    if (board.level !== this.nextLevel) {
       this.centerAnim = -1;
-      this.setCenter(board.era);
-      this.setHouseEra(board.era, false);
+      this.nextLevel = board.level;
+      this.showLevel(board.level, false);
+      this.drainHills(0, true);
+      this.flushPools();
     }
   }
 
@@ -3635,7 +3668,7 @@ export class World {
       riseAt: (x, z) => w.riseAt(x, z),
       fl: (x, z) => w.fl(x, z),
       ripple: (x, z, strength) => w.ripple(x, z, strength),
-      eraUp: (era) => w.eraUp(era),
+      levelUp: (level) => w.levelUp(level),
       landClosed: (views) => w.terraTrace.landClosed(views),
     };
   }

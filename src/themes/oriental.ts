@@ -148,7 +148,6 @@ export const oriental: Theme = {
       { style: 'paifang', colors: ['#a8362a', '#3f6b5a'] },
     ],
     center: 'pagoda', centerScale: undefined,
-    eras: ['Mura', 'Vila de mercado', 'Cidade murada', 'Capital'],
     wonder: { name: 'Grande Pagode', core: 'pagoda', colors: ['#9a4a34', '#3f4650', '#d9b45a'], stories: 9 },
   },
   // O pagode de cinco andares do templo domina a vila; em parte delas, o santuário xintoísta com o grande torii.
@@ -372,7 +371,7 @@ export const oriental: Theme = {
   // Da China fica só a maravilha (D3): a Torre de Porcelana de Nanquim, o pagode Ming de nove andares. Com ela nasce a Muralha (pedido
   // do Roger em 04/12/2026), em outro ponto do mapa: a passagem fortificada num vale e os braços pelos altos, de tijolo cinza Ming.
   wonder: { name: 'Torre de Porcelana', core: 'porcelana', colors: ['#f3f0e8', '#4f8a64', '#d9b45a'], stories: 9, span: 'muralha', spanColors: ['#8e8a82', '#4b5056', '#9b3326'] },
-  eras: ['Mura', 'Vila de mercado', 'Vila de posta', 'Cidade de castelo'],
+  levels: ['Mura', 'Aldeia dos arrozais', 'Vila de mercado', 'Vila dos artesãos', 'Vila de posta', 'Vila do templo', 'Cidade de castelo', 'Cidade das pontes', 'Cidade das lanternas', 'Grande Edo'],
   // Da aldeia de colmo à torre do castelo; o prédio da praça passa das casas.
   center: 'joka',
   centerScale: 2.4,

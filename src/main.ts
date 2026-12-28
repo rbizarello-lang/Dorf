@@ -4,6 +4,8 @@ import { Sfx } from './audio';
 import { ambience } from './ambience';
 import { SEASON_NAME, seasonAt } from './core/seasons';
 import { type PlaceResult, type Rules } from './core/board';
+import { hasLevels, isTopLevel, opensEra } from './core/levels';
+import { eraNameOf, levelNames } from './themes/progress';
 import { Game } from './core/game';
 import { MODES, dailyRule, dailySeed, modeById, type Mode, type ModeId } from './core/modes';
 import { replayGame, type MoveRec } from './core/replay';
@@ -834,7 +836,7 @@ function showHintStock() {
 // Os cartões de marco da partida (src/ui/milestones.ts).
 const milestones = new Milestones();
 const milestoneState = (): MilestoneState => ({
-  rules: game.rules, theme, placed: game.placedCount, score: game.board.score, era: game.board.era, eraName, groups: game.board.largestGroups(), production: game.board.production,
+  rules: game.rules, theme, placed: game.placedCount, score: game.board.score, level: game.board.level, levelName, groups: game.board.largestGroups(), production: game.board.production,
 });
 // "Onde encaixa" e a partida da IA (src/ui/hintJobs.ts): as contas que andam alguns ms por quadro.
 const { clearHints, clearStaleHints, stepHints, toggleHints, shownHints, startRival, rivalText, stepRival, rival, rivalDone } = hintJobs({
@@ -879,8 +881,8 @@ const linkedFreight = freightId(params.get('freight') ?? hashParams.get('freight
 let mode: Mode = modeById(linkedMode ?? store.get('mode'));
 let voyageSettings: Voyage = DEFAULT_VOYAGE;
 let undone = 0;
-const ERA_NAMES = ['Aldeia', 'Vila', 'Burgo', 'Cidade'];
-const eraName = (i: number) => (theme.eras ?? ERA_NAMES)[i] ?? ERA_NAMES[ERA_NAMES.length - 1];
+const levelName = (i: number) => levelNames(theme)[i];
+const eraName = (i: number) => eraNameOf(theme, i);
 const SITE_LABEL: Record<SiteKind, { name: string; icon: string }> = {
   ruin: { name: 'Ruína', icon: '⌂' },
   treasure: { name: 'Tesouro', icon: '◆' },
@@ -1131,17 +1133,16 @@ function refreshHud(instant = false) {
   voyagePanel.render(game.board.ports, voyageSettings, !moves.length && !game.over, (p) => !!game.board.get(p.q, p.r));
   hud.setScore(game.board.score, bestAtStart, instant);
   hud.setStack(game.stack, game.rules.infinite);
-  const b = game.board, es = game.rules.eraScores;
-  const nextAt = es[b.era + 1];
+  const b = game.board, R = game.rules, at = R.levelScores[b.level], nextAt = R.levelScores[b.level + 1];
   const seasonNow = seasonAt(Math.max(0, b.list.length - 2), game.rules.seasonLock);
   const season = theme.seasonLook?.[seasonNow]?.name ?? SEASON_NAME[seasonNow];
-  const showsEra = es.length > 1 && !game.rules.riverTrade;
-  // A linha diz só a era (J3.5); a estação e o modo ficam na dica de contexto dela. Sem eras, a linha é o modo.
-  const eraLeft = showsEra && nextAt !== undefined ? ` Faltam ${(nextAt - b.score).toLocaleString('pt-BR')} pontos para a próxima era, que traz peças.` : '';
+  const showsLevel = hasLevels(R) && !R.riverTrade;
+  // A linha diz só o nível da vila (J3.5); a estação e o modo ficam na dica de contexto dela. Sem níveis, a linha é o modo.
+  const levelLeft = showsLevel && nextAt !== undefined ? ` Faltam ${(nextAt - b.score).toLocaleString('pt-BR')} pontos para o próximo nível da vila${opensEra(R, b.level + 1) && stackGrows(R) ? ', que traz peças' : ''}.` : '';
   hud.setEra(
-    showsEra ? `Era ${['I', 'II', 'III', 'IV', 'V', 'VI'][b.era] ?? b.era + 1} · ${eraName(b.era)}` : modeLabel(),
-    !showsEra || nextAt === undefined ? null : Math.min(1, (b.score - es[b.era]) / (nextAt - es[b.era])),
-    `${modeLabel()} · ${season}.${eraLeft}`,
+    showsLevel ? `Nível ${b.level + 1} · ${levelName(b.level)}` : modeLabel(),
+    !showsLevel || nextAt === undefined ? null : Math.min(1, (b.score - at) / (nextAt - at)),
+    `${modeLabel()} · ${season}.${levelLeft}`,
     modeLabel(),
   );
   hud.setBlessings(game.board.blessings.map((id) => blessingCard(id, theme, game.rules)));
@@ -1241,8 +1242,10 @@ function place(q: number, r: number) {
   refreshTradeMarks();
   minimap.add(res.placed);
   capture.take?.event({ kind: 'place', q, r, rot });
-  const tour = res.eraUp !== null && momentOn && !special && !game.over && capture.stage === 'play' && !capture.take;
-  if (tour) startMoment(res.eraUp!);
+  // O passeio da câmera é das eras e do último nível: nos outros a praça muda e o cartão conta, sem tirar a câmera de quem joga.
+  const levelUp = res.levelUp, turnsEra = levelUp !== null && res.eraUp !== null;
+  const tour = levelUp !== null && (turnsEra || isTopLevel(game.rules, levelUp)) && momentOn && !special && !game.over && capture.stage === 'play' && !capture.take;
+  if (tour) startMoment(levelUp);
   world.placeAnimated(res.placed);
   world.updateFrontier(game.board);
   world.follow(null);
@@ -1251,7 +1254,7 @@ function place(q: number, r: number) {
   hud.confirm.hidden = true;
   announce(res, fairConnected);
   // Na virada com cartas, o diálogo delas já conta o que mudou.
-  for (const m of milestones.next(milestoneState())) if (!m.key.startsWith('nivel:') || (!tour && !game.rules.blessings)) markCard(m.key);
+  for (const m of milestones.next(milestoneState())) if (!m.key.startsWith('nivel:') || (!tour && !(turnsEra && game.rules.blessings))) markCard(m.key);
   if (!special) {
     for (const k of progress.unlockLive(game.board, sessionId)) unlockedToast(k);
     const wonder = game.board.wonder;
@@ -1338,7 +1341,6 @@ function ensureTurns() {
 // O caderno de campo, as marcas e o Desafio do dia do fim de partida (src/ui/endNotes.ts).
 const { fieldNames, noteFieldbook, resetMarks, settleEnd, marksLine, dailyLogHtml, dailyBlock, dailyNote } = endNotes({
   store, hud, special, readBook, hasSecrets, foundSecrets,
-  eraNames: ERA_NAMES,
   get game() { return game; },
   get mode() { return mode; },
   get theme() { return theme; },
@@ -1476,7 +1478,7 @@ function refreshRoutePeek() {
 
 // Os avisos de uma jogada (src/ui/announce.ts): sons no pouso, textos e etiquetas, dicas e o rótulo das rotas.
 const { placeSounds, announce, routeLabel } = announcements({
-  hud, sfx, world, synTimers, buzz, screenOf, eraName, shownTheme, offerTip,
+  hud, sfx, world, synTimers, buzz, screenOf, eraName, levelName, shownTheme, offerTip,
   siteLabel: SITE_LABEL,
   get game() { return game; },
   get theme() { return theme; },
@@ -1496,7 +1498,6 @@ const { showAlmanac, tabsHtml } = almanac({
   get rulesTheme() { return rulesTheme; },
   get game() { return game; },
   get sessionId() { return sessionId; },
-  eraNames: ERA_NAMES,
   siteLabel: SITE_LABEL,
   bestKey, readBook, sceneOf, readScenes, hasSecrets, fieldNames, specialRule, foundSecrets, dailyLogHtml,
 });
@@ -1511,7 +1512,7 @@ const { showHelp } = help({
 
 // O placar final e o compartilhar do desafio (src/ui/gameOver.ts).
 const { showGameOver, shareResult } = gameOver({
-  hud, sfx, params, special, ensureTurns, noteBest, startRival, rivalText, eraName, modeLabel, shownTheme, marksLine, dailyBlock, specialsLine,
+  hud, sfx, params, special, ensureTurns, noteBest, startRival, rivalText, levelName, modeLabel, shownTheme, marksLine, dailyBlock, specialsLine,
   get game() { return game; },
   get mode() { return mode; },
   get theme() { return theme; },
@@ -1776,7 +1777,7 @@ async function saveQuadro() {
   // O placar fica clicável durante a foto: o que vai escrito sai já, antes de qualquer espera, para uma partida nova
   // ou outro tema aberto nesse meio-tempo não pôr a pontuação de uma na foto da outra.
   const b = game.board;
-  const info = { score: b.score, line: `${mode.name} · Era ${eraName(b.era)} · ${plural(game.placedCount, 'peça', 'peças')}` };
+  const info = { score: b.score, line: `${mode.name} · ${levelName(b.level)} · ${plural(game.placedCount, 'peça', 'peças')}` };
   const name = `retalhos-quadro-${theme.id}-${game.seed}.png`;
   hud.toast('Pintando o quadro…');
   let photo: ImageBitmap | null = null;
@@ -1821,18 +1822,18 @@ const capture = new Capture({
 // A virada de nível da vila (src/ui/levelMoment.ts): o passeio da câmera e a foto. `?momento=0` (ou `#momento=0`) volta à onda sozinha.
 const momentOn = params.get('momento') !== '0';
 /** A foto da última virada: o nível dela, o endereço da imagem e o arquivo. */
-let shot: { era: number; url: string; blob: Blob; name: string } | null = null;
-function startMoment(era: number) {
+let shot: { level: number; url: string; blob: Blob; name: string } | null = null;
+function startMoment(level: number) {
   dropShot();
-  moment.begin(levelInfo(era));
+  moment.begin(levelInfo(level));
 }
 function dropShot() {
   if (shot) URL.revokeObjectURL(shot.url);
   shot = null;
 }
-function levelInfo(era: number): LevelInfo {
+function levelInfo(level: number): LevelInfo {
   return {
-    title: `Nível ${era + 1} de ${game.rules.eraScores.length} · ${eraName(era)}`,
+    title: `Nível ${level + 1} de ${game.rules.levelScores.length} · ${levelName(level)}`,
     sub: `${plural(game.placedCount, 'peça encaixada', 'peças encaixadas')} · ${plural(game.board.score, 'ponto', 'pontos')}`,
     village: game.board.list.filter((p) => p.edges.includes(T.Village)),
   };
@@ -1845,20 +1846,23 @@ const moment = new LevelMoment({
   spec: (info) => ({ ...frameSpec(), title: info.title, sub: info.sub }),
   blocked: () => capture.stage !== 'play' || capture.take !== null || isOver(),
   done(photo) {
-    const era = game.board.era;
+    const level = game.board.level;
     if (photo) {
-      shot = { era, url: URL.createObjectURL(photo), blob: photo, name: `retalhos-${theme.id}-nivel-${era + 1}-${game.seed}.jpg` };
+      shot = { level, url: URL.createObjectURL(photo), blob: photo, name: `retalhos-${theme.id}-nivel-${level + 1}-${game.seed}.jpg` };
     }
     // No modo foto, ou com um diálogo na frente, as cartas esperam a próxima jogada, que as abre.
     if (game.offers.length) {
       // Passeio pulado: as cartas esperam um instante, para o segundo toque de um duplo clique não escolher uma.
       if (!hud.modalOpen && capture.stage === 'play') scheduleChoice(photo ? 0 : 350);
-    } else if (!isOver()) markCard(`nivel:${era}`);
+    } else if (!isOver()) markCard(`nivel:${level}`);
   },
 });
-/** O cartão-postal do nível, com o botão de guardar: entra nas cartas da era e no cartão do marco. */
-function levelPhoto(era: number) {
-  return shot?.era === era ? `<span class="postcard"><img src="${shot.url}" width="16" height="9" alt="Foto da ilha neste nível"><button type="button" class="secondary" data-act="level-photo">Guardar a foto</button></span>` : '';
+/**
+ * O cartão-postal do nível, com o botão de guardar: entra nas cartas da era e no cartão do marco. A jogada que cruza dois níveis tira uma
+ * foto só, a do maior, e as cartas da era que veio junto a aceitam (`orAbove`).
+ */
+function levelPhoto(level: number, orAbove = false) {
+  return shot && (shot.level === level || (orAbove && shot.level > level)) ? `<span class="postcard"><img src="${shot.url}" width="16" height="9" alt="Foto da ilha neste nível"><button type="button" class="secondary" data-act="level-photo">Guardar a foto</button></span>` : '';
 }
 function saveLevelPhoto() {
   if (shot) download(shot.blob, shot.name);

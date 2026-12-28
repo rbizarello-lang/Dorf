@@ -89,11 +89,22 @@ const dryWall = (P: Prims, r0: number, a0: number, a1: number, h: number, c: Col
   return parts;
 };
 
-/** Banco redondo em volta do tronco, com a boca aberta para a frente. */
-const ringBench = (r: number): SPart[] => [
-  { geo: wedge([[r, -0.004], [r, 0.016], [r + 0.026, 0.016], [r + 0.026, -0.004]], 16, 0.42, TAU - 0.42), color: '#7e5c3a', soft: 50, grad: [0.78, 1.1, 0, 0.02] },
-  { geo: wedge([[r + 0.003, -0.004], [r + 0.003, 0.01], [r + 0.023, 0.01], [r + 0.023, -0.004]], 16, 0.34, 0.5), color: '#7e5c3a' },
-];
+/**
+ * Banco em volta do tronco: cinco lances de duas tábuas, com o vão entre elas, sobre pés, e o sexto lado aberto para a frente. `r` é a
+ * distância do tronco ao meio do lance. Fino e na altura do joelho do aldeão, que se senta nele: largo e maciço, ele lia como um disco
+ * de madeira atravessado pelas raízes (o Roger não reconheceu o que era, 28/12/2026).
+ */
+const treeBench = (P: Prims, r: number): SPart[] => {
+  const parts: SPart[] = [], seat = 0.0095, side = Math.tan(Math.PI / 6);
+  for (let k = 1; k < 6; k++) {
+    const turn = (g: THREE.BufferGeometry) => g.rotateY((-k * TAU) / 6);
+    for (const [d, c] of [[-0.0027, '#8f6a42'], [0.0027, '#9c764c']] as const) {
+      parts.push({ geo: turn(P.box(0.0042, 0.0018, 2 * (r + d) * side - 0.002, r + d, seat)), color: c, grad: [0.9, 1.08, seat, seat + 0.0018] });
+    }
+    for (const z of [-0.72, 0.72]) parts.push({ geo: turn(P.box(0.0072, seat + 0.004, 0.0022, r, -0.004, z * r * side)), color: '#5f452c', grad: [0.7, 1, 0, seat] });
+  }
+  return parts;
+};
 
 /** Mesa de oferendas de pedra com uma jarra, à frente do tronco (o sicômoro de Hátor). */
 const offering = (P: Prims, x: number): SPart[] => [
@@ -126,10 +137,10 @@ const SPECS: Record<AnciaKit, AnciaSpec> = {
     seed: 11, bark: '#5d4a3b', dark: '#1f1712',
     trunk: { h: 0.15, r0: 0.04, r1: 0.031, flare: 0.5, wob: 0.003, rough: 0.0032 },
     hollow: true,
-    roots: { n: 6, reach: 0.045, r: 0.014 },
+    roots: { n: 6, reach: 0.026, r: 0.014 },
     limbs: { n: 8, len: 0.125, rise: 0.62, droop: 0.12, r: 0.0165, sub: 1, at: [0.9, 1], taper: 0 },
     crown: { R: 0.062, sy: 0.74, lift: 0.3, sat: 0.7, inner: 5, along: [0.7, 1], k: [0.84, 1.1] },
-    extras: (P) => [...ringBench(0.058), rockAt(P, 0.1, -0.075, 0.009, '#8d8b82', 2)],
+    extras: (P) => [...treeBench(P, 0.092), rockAt(P, 0.112, -0.075, 0.009, '#8d8b82', 2)],
   },
   // Egito: o sicômoro de Hátor (Ficus sycomorus): tronco curto e largo, raízes à vista, copa enorme e baixa. O tronco
   // fica alto o bastante para aparecer sob a copa: mais baixo, de longe a árvore virava um monte verde no chão.

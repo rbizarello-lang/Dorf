@@ -3,6 +3,8 @@
 // a casa sob o mouse, o giro) chega por `DebugCtx`, com leitura e escrita ao vivo.
 import * as THREE from 'three/webgpu';
 import type { Game } from './core/game';
+import { DEFAULT_RULES } from './core/board';
+import { levelOfEra } from './core/levels';
 import type { MoveRec } from './core/replay';
 import type { SpecialKind } from './core/specials';
 import { T, rotateEdges } from './core/tiles';
@@ -66,6 +68,7 @@ export interface DebugWindow {
   __tempo?: (s: number) => unknown;
   __plaza?: (zoom?: number) => string[];
   __era?: (era: number, age?: number, zoom?: number) => void;
+  __nivel?: (level: number, age?: number, zoom?: number) => void;
   __mark?: (zoom?: number) => boolean;
   __site?: (zoom?: number) => string | null;
   __relief?: (i?: number, zoom?: number, frente?: boolean) => string | null;
@@ -102,6 +105,7 @@ export interface DebugWindow {
   __oficio?: (what?: string, i?: number, zoom?: number) => { x: number; z: number; n: number } | null;
   __rebanho?: (i?: number, zoom?: number) => { x: number; z: number; heading: number; resting: boolean; fete: boolean; formed: boolean } | null;
   __elenco?: (seconds?: number) => { gente: number; rebanhos: number } | null;
+  __lanternas?: (seconds?: number, zoom?: number) => { x: number; z: number } | null;
   __rua?: (i?: number, zoom?: number, tilt?: number) => { x: number; z: number; n: number } | null;
   __feira?: (zoom?: number) => { x: number; z: number; gente: number } | null;
   __bando?: (i?: number, zoom?: number, alto?: boolean) => { x: number; y: number; z: number } | null;
@@ -528,7 +532,7 @@ export function installDebugHooks(ctx: DebugCtx) {
   dbg.__plaza = (zoom) => {
     const kinds = [...MONUMENT_KINDS];
     world.setMonuments(kinds);
-    world.showEra(Math.max(ctx.game.board.era, 0), -1);
+    world.holdLevel(ctx.game.board.level);
     world.rig.goal.set(0, 0, 0);
     world.rig.target.set(0, 0, 0);
     if (zoom) world.rig.dist = world.rig.goalDist = zoom;
@@ -536,7 +540,15 @@ export function installDebugHooks(ctx: DebugCtx) {
   };
 
   dbg.__era = (era, age, zoom) => {
-    world.showEra(era, age ?? -1);
+    world.holdLevel(levelOfEra(DEFAULT_RULES, era), age ?? -1);
+    world.rig.goal.set(0, 0, 0);
+    world.rig.target.set(0, 0, 0);
+    if (zoom) world.rig.dist = world.rig.goalDist = zoom;
+  };
+
+  // O mesmo, num nível da vila (1 a 10, `core/levels.ts`): a praça, as casas e o Centro daquele nível, só na imagem.
+  dbg.__nivel = (level, age, zoom) => {
+    world.holdLevel(THREE.MathUtils.clamp(Math.round(Number(level) || 1), 1, DEFAULT_RULES.levelScores.length) - 1, age ?? -1);
     world.rig.goal.set(0, 0, 0);
     world.rig.target.set(0, 0, 0);
     if (zoom) world.rig.dist = world.rig.goalDist = zoom;
@@ -822,6 +834,17 @@ export function installDebugHooks(ctx: DebugCtx) {
   // Centraliza a câmera no i-ésimo rebanho em marcha (o pastor).
   dbg.__rebanho = (i = 0, zoom) => {
     const f = world.life.herdPos(i);
+    if (!f) return null;
+    world.rig.goal.set(f.x, 0, f.z);
+    world.rig.target.set(f.x, 0, f.z);
+    if (zoom) world.rig.dist = world.rig.goalDist = zoom;
+    return f;
+  };
+  // A fila de lanternas dos segredos (`procissao`) já com `seconds` de caminho, com a câmera no meio dela.
+  dbg.__lanternas = (seconds = 20, zoom) => {
+    world.life.lanterns(world.rig.target.x, world.rig.target.z, new THREE.Color('#e8553a'));
+    dbg.__elenco!(seconds);
+    const f = world.life.lanternPos();
     if (!f) return null;
     world.rig.goal.set(f.x, 0, f.z);
     world.rig.target.set(f.x, 0, f.z);

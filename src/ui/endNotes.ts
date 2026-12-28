@@ -1,6 +1,8 @@
 // O caderno de campo, as marcas pessoais e o Desafio do dia anotados quando a partida acaba (e o que a tela mostra deles), tirados
 // do main.ts (ponto 7 da auditoria). O que eles leem da partida chega por `EndNotesHost`; o que muda a cada partida é lido na
 // hora, por getter.
+import { DEFAULT_RULES } from '../core/board';
+import { eraNameOf } from '../themes/progress';
 import type { Game } from '../core/game';
 import { MODES, dailySeed, type Mode } from '../core/modes';
 import { SYN_KINDS } from '../core/synergy';
@@ -24,7 +26,6 @@ export interface EndNotesHost {
   readonly theme: Theme;
   readonly rulesTheme: Theme;
   readonly hinted: boolean;
-  readonly eraNames: readonly string[];
   readBook(): Fieldbook;
   hasSecrets(t: Theme): boolean;
   foundSecrets(): Set<string>;
@@ -32,7 +33,7 @@ export interface EndNotesHost {
 
 /** Monta as anotações sobre o main.ts: devolve as funções que o resto do jogo chama. */
 export function endNotes(h: EndNotesHost) {
-  const { store, hud, special, eraNames: ERA_NAMES, readBook, hasSecrets, foundSecrets } = h;
+  const { store, hud, special, readBook, hasSecrets, foundSecrets } = h;
 
   /** O histórico de marcas do modo antes desta partida (J4.2, ver `settleEnd`); null enquanto ela não acabou. */
   let marksBefore: { prev: Marks | undefined } | null = null;
@@ -60,7 +61,7 @@ export function endNotes(h: EndNotesHost) {
       secret: secretCount(h.rulesTheme.id, h.rulesTheme.eggs, foundSecrets()).got > 0,
     };
   }
-  const fieldNames = (t: Theme) => ({ terrainNames: t.terrainNames, lastEra: (t.eras ?? ERA_NAMES)[ERA_NAMES.length - 1], wonder: t.wonder?.name });
+  const fieldNames = (t: Theme) => ({ terrainNames: t.terrainNames, lastEra: eraNameOf(t, DEFAULT_RULES.eraScores.length - 1), wonder: t.wonder?.name });
 
   /**
    * Anota no caderno os marcos que a partida alcançou (na paisagem das regras dela) e avisa: o marco num aviso comum,
