@@ -5,6 +5,7 @@ import { DIRS, opposite, unkey } from '../core/hex';
 import { T } from '../core/tiles';
 import type { Theme } from '../themes/types';
 import type { Warp } from './fluid';
+import { SHED_BODY } from './kits/anexos';
 import { BODY } from './lib';
 import type { Life } from './life';
 import type { Pool } from './pool';
@@ -108,24 +109,24 @@ export class AscentLayer {
     const v = this.h.board.get(q + DIRS[a.edge][0], r + DIRS[a.edge][1]);
     const sx = a.pts[0], sz = a.pts[2];
     // Plantas das casas da vila vizinha, lidas da matriz de cada instância (giro, era e Paisagem viva inclusos) com a folga de um
-    // montanhista: a saída é a casa mais perto da borda cujo caminho até a trilha não atravessa outra casa.
-    const homes: { x: number; z: number; ux: number; uz: number; vx: number; vz: number; hw: number; hd: number; d: number }[] = [];
+    // montanhista: a saída é a casa mais perto da borda cujo caminho até a trilha não atravessa outra casa nem o anexo de quintal (`shed`), de onde ninguém sai.
+    const homes: { x: number; z: number; ux: number; uz: number; vx: number; vz: number; hw: number; hd: number; d: number; home: boolean }[] = [];
     const rv = v && this.h.baked.get(v.key);
     rv?.decos.forEach((slot, k) => {
-      const kind = this.h.theme.houses[Number(rv.keys[k].slice(5))];
-      if (!slot || !rv.keys[k].startsWith('wall:') || !kind) return;
+      const home = rv.keys[k].startsWith('wall:'), body = home ? BODY[this.h.theme.houses[Number(rv.keys[k].slice(5))]?.body] : SHED_BODY;
+      if (!slot || !body || (!home && rv.keys[k] !== 'shed')) return;
       // Casa emprestada ao passeio na rua está zerada no lote do mapa: volta para ser lida, e o próximo quadro a empresta de novo.
       slot.pool.guard?.(slot.pool, slot.i);
-      const el = slot.pool.mesh.instanceMatrix.array as Float32Array, o = slot.i * 16, body = BODY[kind.body];
+      const el = slot.pool.mesh.instanceMatrix.array as Float32Array, o = slot.i * 16;
       const lu = Math.hypot(el[o], el[o + 2]) || 1, lv = Math.hypot(el[o + 8], el[o + 10]) || 1, x = el[o + 12], z = el[o + 14];
-      homes.push({ x, z, ux: el[o] / lu, uz: el[o + 2] / lu, vx: el[o + 8] / lv, vz: el[o + 10] / lv, hw: body.w * lu * FOOT_HALF + 0.025, hd: body.d * lv * FOOT_HALF + 0.025, d: Math.hypot(x - sx, z - sz) });
+      homes.push({ x, z, ux: el[o] / lu, uz: el[o + 2] / lu, vx: el[o + 8] / lv, vz: el[o + 10] / lv, hw: body.w * lu * FOOT_HALF + 0.025, hd: body.d * lv * FOOT_HALF + 0.025, d: Math.hypot(x - sx, z - sz), home });
     });
     const inside = (h: (typeof homes)[number], x: number, z: number) => Math.abs((x - h.x) * h.ux + (z - h.z) * h.uz) <= h.hw && Math.abs((x - h.x) * h.vx + (z - h.z) * h.vz) <= h.hd;
     let pts = a.pts;
     // Com água na vizinha e a vila do outro lado dela, a saída é a própria borda: ninguém atravessa o rio a pé.
     if (v && (v.edges[opposite(a.edge)] === T.Village || !v.edges.includes(T.Water))) {
       const base = this.h.heightOf(v.q, v.r);
-      for (const h of homes.filter((h) => h.d < 0.8).sort((p, q) => p.d - q.d)) {
+      for (const h of homes.filter((h) => h.home && h.d < 0.8).sort((p, q) => p.d - q.d)) {
         // Da porta (o primeiro passo fora da própria casa, para o lado da borda) até o começo da trilha, pelo chão da vila.
         const n = Math.max(1, Math.ceil(h.d / 0.015)), lead: number[] = [];
         let ok = true;

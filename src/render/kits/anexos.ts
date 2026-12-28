@@ -13,6 +13,8 @@ import type { Prims } from './inverno';
 const DOOR_H = 0.074;
 /** Paredes: largura e fundo, dentro do bloco de pedra do lote; e a altura, que deixa o beiral acima da cabeça de quem passa. */
 const W = 0.1, D = 0.09, H = 0.089;
+/** A planta, para quem desvia dele (`ascentLayer.ts`). */
+export const SHED_BODY = { w: W, d: D };
 
 type Shed = Theme['barn']['style'];
 interface Look {

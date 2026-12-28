@@ -25,18 +25,20 @@ function duasAguas(add: ReturnType<typeof maker>['add'], len: number, half: numb
 }
 
 /** Celeiros de barro do Nilo: três cúpulas de adobe num pátio murado, com a escada por onde se sobe para despejar o grão. */
-export function celeiroNilo(P: Prims, [wall, roof, det]: C3) {
+export function celeiroNilo(P: Prims, [wall, roof, det]: C3, far = false) {
   const { parts, add } = maker(), mud = shade(det, 1.15);
   add(P.box(0.114, 0.006, 0.072), mud);
   // O muro do pátio, com o vão de entrada na frente.
   for (const s of [-1, 1]) add(P.box(0.004, 0.018, 0.072, s * 0.055, 0.006, 0), roof), add(P.box(0.034, 0.018, 0.004, s * 0.038, 0.006, 0.034), roof);
   add(P.box(0.114, 0.024, 0.004, 0, 0.006, -0.034), roof);
   for (const [x, z, h, r] of [[-0.033, -0.009, 0.066, 0.0205], [0.004, -0.013, 0.076, 0.022], [0.037, -0.006, 0.058, 0.0175]] as const) {
-    add(lathe([[r, 0], [r, h * 0.42], [r * 0.9, h * 0.68], [r * 0.58, h * 0.89], [r * 0.2, h], [0, h]], 10).translate(x, 0.006, z), wall, { grad: [0.84, 1.1, 0, h] });
+    add(lathe([[r, 0], [r, h * 0.42], [r * 0.9, h * 0.68], [r * 0.58, h * 0.89], [r * 0.2, h], [0, h]], far ? 6 : 10).translate(x, 0.006, z), wall, { grad: [0.84, 1.1, 0, h] });
     // A boca de cima, com a tampa, e a portinhola de tirar o grão, com a corrediça de madeira.
-    add(P.cyl(r * 0.24, r * 0.3, 0.005, 8, x, h + 0.004, z), roof);
+    add(P.cyl(r * 0.24, r * 0.3, 0.005, far ? 4 : 8, x, h + 0.004, z), roof);
+    if (far) continue;
     add(P.box(0.013, 0.015, 0.004, x, 0.016, z + r - 0.001), roof), add(P.box(0.009, 0.011, 0.004, x, 0.018, z + r + 0.0006), '#734332');
   }
+  if (far) return P.kit(parts);
   // A escada de adobe entre a primeira e a segunda cúpula.
   for (let i = 0; i < 6; i++) add(P.box(0.013, 0.0088 * (i + 1), 0.0066, -0.0145, 0.006, 0.021 - i * 0.0066), i % 2 ? roof : wall);
   // Grão espalhado, cesto e talhas.
@@ -74,21 +76,26 @@ export function celeiroKura(P: Prims, [wall, roof, det]: C3) {
   return P.kit(parts);
 }
 
-/** Paiol de tábua: a tulha do milho sobre esteios com chapéu de pedra, de frestas largas, varandinha com escada e telha colonial. */
-export function celeiroPaiol(P: Prims, [wall, roof, det]: C3) {
+/** Paiol de tábua: a tulha do milho sobre esteios com chapéu de pedra, de frestas largas, varandinha com escada e telha colonial. De longe
+ *  (`far`), a parede é uma caixa só. */
+export function celeiroPaiol(P: Prims, [wall, roof, det]: C3, far = false) {
   const { parts, add } = maker(), W = 0.08, D = 0.05, y0 = 0.02, H = y0 + 0.052, z0 = -0.008, fz = z0 + D / 2;
-  for (const x of [-0.034, 0, 0.034]) for (const z of [z0 - 0.02, z0 + 0.02]) add(P.cyl(0.0034, 0.0044, y0 - 0.003, 6, x, 0, z), det), add(P.cyl(0.0068, 0.0068, 0.0026, 8, x, y0 - 0.0052, z), '#aaa191');
+  for (const x of [-0.034, 0, 0.034]) for (const z of [z0 - 0.02, z0 + 0.02]) {
+    add(P.cyl(0.0034, 0.0044, y0 - 0.003, far ? 3 : 6, x, 0, z), det);
+    if (!far) add(P.cyl(0.0068, 0.0068, 0.0026, 8, x, y0 - 0.0052, z), '#aaa191');
+  }
   // O estrado passa da parede e vira a varandinha da frente.
   add(P.box(W + 0.008, 0.0042, D + 0.02, 0, y0 - 0.0026, z0 + 0.008), det);
   // As espigas aparecem atrás das frestas.
-  add(P.box(W - 0.004, H - y0 - 0.001, D - 0.004, 0, y0 + 0.001, z0), '#c9973f', { grad: [0.6, 0.72, y0, H] });
+  if (far) add(P.box(W + 0.0034, H - y0, D + 0.0034, 0, y0, z0), shade(wall, 0.93));
+  else add(P.box(W - 0.004, H - y0 - 0.001, D - 0.004, 0, y0 + 0.001, z0), '#c9973f', { grad: [0.6, 0.72, y0, H] });
   const n = 11, w = W / n;
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < n && !far; i++) {
     const x = (i + 0.5) * w - W / 2, tone = shade(wall, 0.92 + ((i * 7) % 5) * 0.045);
     if (Math.abs(x + 0.0145) > 0.0115) add(P.box(w * 0.8, H - y0, 0.0034, x, y0, fz), tone);
     add(P.box(w * 0.8, H - y0, 0.0034, x, y0, z0 - D / 2), tone);
   }
-  for (const s of [-1, 1]) for (let i = 0; i < 7; i++) add(P.box(0.0034, H - y0, (D / 7) * 0.8, s * (W / 2), y0, z0 - D / 2 + (i + 0.5) * (D / 7)), shade(wall, 0.9 + ((i * 5) % 4) * 0.05));
+  for (const s of [-1, 1]) for (let i = 0; i < 7 && !far; i++) add(P.box(0.0034, H - y0, (D / 7) * 0.8, s * (W / 2), y0, z0 - D / 2 + (i + 0.5) * (D / 7)), shade(wall, 0.9 + ((i * 5) % 4) * 0.05));
   for (const x of [-W / 2, W / 2]) for (const z of [z0 - D / 2, fz]) add(P.box(0.0052, H - y0 + 0.002, 0.0052, x, y0 - 0.001, z), det);
   // Porta com travessas, no vão entre as tábuas.
   add(P.box(0.021, DOOR + 0.003, 0.0034, -0.0145, y0, fz + 0.0004), det), add(P.box(0.0172, DOOR, 0.0036, -0.0145, y0, fz + 0.0014), '#2f6fa8');
@@ -100,6 +107,7 @@ export function celeiroPaiol(P: Prims, [wall, roof, det]: C3) {
   add(agua(W + 0.02, z0, H + r, fz + 0.0225, H - 0.0225, 0.004), roof, { grad: [0.84, 1.06, H - 0.02, H + r] });
   add(P.box(W + 0.022, 0.004, 0.006, 0, H + r + 0.0012, z0), shade(roof, 0.8));
   for (const x of [-W / 2 + 0.002, W / 2 - 0.002]) add(P.box(0.0038, H - y0 - 0.019, 0.0038, x, y0, fz + 0.0165), det);
+  if (far) return P.kit(parts);
   // Escada e um balaio de milho.
   for (const s of [-1, 1]) add(P.strut([-0.0145 + s * 0.0068, 0, fz + 0.029], [-0.0145 + s * 0.0068, y0 + 0.001, fz + 0.0195], 0.0024), det);
   for (const t of [0.25, 0.55, 0.85]) add(P.box(0.0145, 0.0018, 0.0036, -0.0145, y0 * t, fz + 0.029 - 0.0095 * t), wall);
@@ -171,7 +179,7 @@ export function cartGeometry(P: Prims, c: FarmColors) {
     for (const x of [-0.05, -0.027, -0.004, 0.019, 0.038]) add(P.box(0.0028, 0.03, 0.0028, x, y, s * 0.0285), pale);
     add(P.box(0.096, 0.0024, 0.0018, -0.006, y + 0.019, s * 0.0285), w);
     // Roda maciça de três pranchas, com a cinta de ferro, as meias-luas vazadas e o cubo.
-    const disc = (r: number, t: number, z: number) => new THREE.CylinderGeometry(r, r, t, 16).rotateX(Math.PI / 2).translate(-0.008, R, s * z);
+    const disc = (r: number, t: number, z: number) => new THREE.CylinderGeometry(r, r, t, r > 0.01 ? 14 : 6).rotateX(Math.PI / 2).translate(-0.008, R, s * z);
     add(disc(R, 0.0052, 0.0375), '#4d4a47'), add(disc(R - 0.0022, 0.0062, 0.0377), '#7a5838'), add(disc(0.0052, 0.0095, 0.0385), w);
     for (const k of [-1, 1]) add(P.box(0.0016, R * 1.62, 0.0008, -0.008 + k * 0.0075, R * 0.19, s * 0.0411), w), add(new THREE.CircleGeometry(0.0034, 7).rotateY(s > 0 ? 0 : Math.PI).translate(-0.008 + k * 0.0135, R, s * 0.0412), '#241d19');
   }
@@ -180,7 +188,7 @@ export function cartGeometry(P: Prims, c: FarmColors) {
   add(P.box(0.0045, 0.0045, 0.052, 0.116, 0.0125, 0), pale);
   // Sacas de café, uma por cima das outras.
   for (const [x, h, z, a] of [[-0.034, 0, -0.011, 0.1], [-0.034, 0, 0.012, -0.12], [-0.008, 0, -0.011, 0], [-0.008, 0, 0.012, 0.14], [0.018, 0, 0.001, -0.3], [-0.021, 0.0105, 0, 0.5]] as const) {
-    add(P.jitter(P.ico(0.0098, 1), 0.0012, x * 90).scale(1.32, 0.68, 1).rotateY(a).translate(x, y + 0.0098 + h, z), h ? '#e2d3ae' : '#d3c19a');
+    add(P.jitter(P.ico(0.0104, 0), 0.0012, x * 90).scale(1.32, 0.68, 1).rotateY(a).translate(x, y + 0.0098 + h, z), h ? '#e2d3ae' : '#d3c19a');
   }
   return P.kit(parts);
 }

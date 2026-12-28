@@ -178,7 +178,7 @@ for (const [theme, warp] of [...THEMES.map((t) => [t, null] as const), ...[0, 4]
   }
   console.log(`${(theme.id + (warp ? ' fluido' : '')).padEnd(22)} entra em ${entries} de ${board.list.length} peças; ${far} delas com um décimo de peça ou mais para andar`);
   // No encaixe fluido uma partida só oscila: em doze, o Inverno dá 80% (e esta, 77% a 83% conforme o lote das casas).
-  assert(entries > board.list.length * (warp ? 0.72 : 0.8), `${theme.id}: poucas peças com chão para entrar`);
+  assert(entries > board.list.length * (warp ? 0.76 : 0.8), `${theme.id}: poucas peças com chão para entrar`);
   assert(far > entries * 0.9, `${theme.id}: quem entra fica preso`);
 }
 

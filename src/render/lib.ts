@@ -2435,11 +2435,11 @@ function barnGeometry({ style, colors: [wall, roof, detail] }: Theme['barn'], fa
         { geo: box(0.094, 0.004, 0.064), color: detail },
       ]);
     case 'silos':
-      return celeiroNilo(PRIMS, [wall, roof, detail]).scale(1.2, 1.35, 1.2);
+      return celeiroNilo(PRIMS, [wall, roof, detail], far).scale(1.2, 1.35, 1.2);
     case 'kura':
       return celeiroKura(PRIMS, [wall, roof, detail]);
     case 'paiol':
-      return celeiroPaiol(PRIMS, [wall, roof, detail]);
+      return celeiroPaiol(PRIMS, [wall, roof, detail], far);
     case 'stabbur':
       return celeiroStabbur(PRIMS, [wall, roof, detail]);
     case 'stolp':
@@ -4124,13 +4124,13 @@ export class Lib {
     if (theme.irrigation) set('shaduf', shadufGeometry());
     // A geometria segue o tema. A chave continua única em qualquer estágio.
     set('barn', barnGeometry(theme.barn));
-    if (theme.barn.style === 'stolp') this.farGeos.set('barn', barnGeometry(theme.barn, true));
+    if (theme.barn.style === 'stolp' || theme.barn.style === 'silos' || theme.barn.style === 'paiol') this.farGeos.set('barn', barnGeometry(theme.barn, true));
     set('shed', shedGeometry(PRIMS, theme.barn));
     this.farGeos.set('shed', shedGeometry(PRIMS, theme.barn, true));
     // Sítios de lavoura (`Theme.farmstead`): o celeiro e o curral são os kits de sempre; estes são os que só a fazenda usa.
     if (theme.farmstead) {
       const h0 = theme.houses[0], fc = { walls: h0.walls[0], roofs: h0.roofs[0], wood: theme.trunk, window: theme.window };
-      // O silo do sítio é o paiol da época, centrado e em escala menor que a do kit de fazenda (a peça o põe a 1,8).
+      // O silo do sítio é o paiol da época (tema com `farmstead` tem `store`: `tests/escala-casas.ts` cobra), centrado e em escala menor que a do kit de fazenda (a peça o põe a 1,8).
       if (theme.store) set('farm:silo', storeGeometry(PRIMS, theme.store, oficioColors(theme, fc.walls, fc.roofs)).translate(-0.02, 0, 0).scale(0.66, 0.66, 0.66));
       set('farm:tank', tankGeometry(PRIMS, fc));
       set('farm:cart', cartGeometry(PRIMS, fc));
