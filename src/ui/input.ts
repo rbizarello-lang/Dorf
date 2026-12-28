@@ -67,7 +67,7 @@ const CONTROL = 'button, a[href], summary, select, [role="button"], [role="menui
 export function bindInput(h: InputHost): Input {
   const { canvas, world, hud, sfx, capture } = h;
   const pointers = new Map<number, { x: number; y: number }>();
-  let drag: { button: number; x: number; y: number; moved: boolean; ground: THREE.Vector3 | null; touch: boolean } | null = null;
+  let drag: { button: number; x: number; y: number; moved: boolean; rolled?: boolean; ground: THREE.Vector3 | null; touch: boolean } | null = null;
   /** Dois dedos no mapa: o que eles pedem sai de `gesture.ts`. */
   let two: TwoFingers | null = null;
 
@@ -112,8 +112,9 @@ export function bindInput(h: InputHost): Input {
   canvas.addEventListener('pointerdown', (e) => {
     sfx.unlock();
     hud.closeThemeMenu();
-    if (e.pointerType === 'mouse' && e.button === 1) {
-      // Apertar a roda gira para a esquerda, o par do botão direito. Gira ao apertar: a roda não arrasta nada.
+    if (e.pointerType === 'mouse' && (e.button === 1 || (e.button === 0 && e.ctrlKey))) {
+      // Apertar a roda gira para a esquerda, o par do botão direito. Gira ao apertar: a roda não arrasta nada. O Ctrl+clique vai
+      // junto: programa de mouse que troca a roda apertada por "abrir em nova guia" pode mandá-lo, e ele poria a peça.
       if (capture.stage === 'play' && !hud.modalOpen) h.rotate(-1);
       return;
     }
@@ -132,6 +133,7 @@ export function bindInput(h: InputHost): Input {
   canvas.addEventListener('pointermove', (e) => {
     if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (two && pointers.size === 2) return; // `moveCamera`, uma vez por quadro
+    if (drag?.rolled) return; // o botão direito está girando a peça com a roda: a câmera fica
     if (drag) {
       if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > (drag.touch ? 10 : 5)) drag.moved = true;
       if (drag.moved) {
@@ -201,13 +203,21 @@ export function bindInput(h: InputHost): Input {
   canvas.addEventListener('mousedown', (e) => {
     if (e.button === 1) e.preventDefault();
   });
-  /** A roda lateral gira a peça; a de cima fica com o zoom. */
+  /** A roda lateral gira a peça; a de cima fica com o zoom, e com o botão direito seguro também gira. */
   const side = new SideWheel();
+  const top = new SideWheel();
   canvas.addEventListener(
     'wheel',
     (e) => {
       e.preventDefault();
       if (capture.stage === 'export') return;
+      // Quem já arrastava a câmera com o botão direito segue com o zoom.
+      if (e.deltaY && drag?.button === 2 && (drag.rolled || !drag.moved) && capture.stage === 'play') {
+        drag.moved = drag.rolled = true; // ao soltar, o clique do botão direito não gira de novo
+        const way = top.read(e.deltaY, 0, e.deltaMode, e.timeStamp);
+        if (way) h.rotate(way);
+        return;
+      }
       const turn = side.read(e.deltaX, e.deltaY, e.deltaMode, e.timeStamp);
       if (turn && capture.stage === 'play' && !hud.modalOpen) h.rotate(turn);
       if (e.deltaY) world.rig.zoom(Math.exp(e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015)));

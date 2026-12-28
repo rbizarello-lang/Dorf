@@ -116,7 +116,7 @@ Algumas construções aparecem sozinhas dentro das peças, sem pontuar: vila à 
 |---|---|---|
 | Colocar | clique, ou `Enter` com a peça na casa | toque no espaço, depois toque de novo ou ✓ |
 | Escolher a casa pelo teclado | setas: a peça vai para a casa vazia na direção da seta, na tela, e a câmera desliza se ela estiver fora da vista; o leitor de tela ouve se encaixa e quanto rende | (não tem) |
-| Girar peça | para a direita, `R`, Espaço ou botão direito; para a esquerda, `Shift+R`, `T` ou apertar a roda do mouse; a roda lateral do mouse gira para os dois lados, um giro por empurrão (no Logitech MX, o Logi Options+ usa essa roda para trocar de aba no Chrome e no Edge: escolha a rolagem horizontal para o navegador) | botões ⟲ ⟳ |
+| Girar peça | para a direita, `R`, Espaço ou botão direito; para a esquerda, `Shift+R`, `T` ou apertar a roda do mouse; para os dois lados, segurar o botão direito e rolar a roda; a roda lateral do mouse gira para os dois lados, um giro por empurrão (no Logitech MX, o Logi Options+ usa essa roda para trocar de aba no Chrome e no Edge: escolha a rolagem horizontal para o navegador) | botões ⟲ ⟳ |
 | Mover câmera | arrastar, `WASD`, ou setas com `Shift` (sem peça na mão, as setas sozinhas) | arrastar |
 | Botões e menus pelo teclado | `Tab` passa pelos botões e pelo tabuleiro; com o foco num botão, Espaço e `Enter` o apertam (não giram nem colocam a peça); nos menus as setas andam entre as opções e `Esc` fecha e devolve o foco ao botão; sem nada aberto, `Esc` devolve o teclado ao tabuleiro | (não tem) |
 | Zoom | roda do mouse, `+` / `-` | pinça |

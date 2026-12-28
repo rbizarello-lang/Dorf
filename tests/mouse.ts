@@ -1,4 +1,4 @@
-// O giro da peça pelo mouse, do evento ao pedido (src/ui/input.ts), com um tabuleiro de mentira: botão direito, roda apertada e roda lateral.
+// O giro da peça pelo mouse, do evento ao pedido (src/ui/input.ts), com um tabuleiro de mentira: botão direito, roda apertada, botão direito com a roda e roda lateral.
 import { bindInput } from '../src/ui/input';
 
 let fails = 0;
@@ -48,12 +48,31 @@ click(1);
 is('esquerda', 'apertar a roda: um giro para a esquerda, sem pôr a peça');
 click(1, 40);
 is('esquerda', 'a mão que escorrega com a roda apertada não move a câmera nem gira de novo');
+send('pointerdown', { button: 0, ctrlKey: true });
+send('pointerup', { button: 0, ctrlKey: true });
+is('esquerda', 'Ctrl+clique vale como a roda apertada e não põe a peça');
 ok(send('mousedown', { button: 1 }), 'a roda apertada não abre a rolagem automática do navegador');
 ok(!send('mousedown', { button: 0 }), 'o botão esquerdo segue com o navegador');
 send('wheel', { deltaX: 100 });
 is('direita', 'roda lateral: um giro, sem zoom');
 send('wheel', { deltaY: 100 });
 is('zoom', 'rolar a roda: só zoom');
+
+send('pointerdown', { button: 2 });
+send('wheel', { deltaY: 100 });
+is('direita', 'botão direito seguro e roda para baixo: gira para a direita, sem zoom');
+send('wheel', { deltaY: -100 });
+is('esquerda', 'e para cima: gira para a esquerda');
+send('pointermove', { button: -1, clientX: 160, movementX: 60, movementY: 0 });
+send('pointerup', { button: 2 });
+is('', 'depois de rolar, o mouse que anda não gira a câmera e soltar o botão não gira de novo');
+send('wheel', { deltaY: 100 });
+is('zoom', 'botão solto: a roda volta ao zoom');
+send('pointerdown', { button: 2 });
+send('pointermove', { button: -1, clientX: 160, movementX: 60, movementY: 0 });
+send('wheel', { deltaY: 100 });
+send('pointerup', { button: 2 });
+is('câmera zoom', 'quem já girava a câmera com o botão direito segue com o zoom na roda');
 
 console.log('O que já valia');
 click(0);
