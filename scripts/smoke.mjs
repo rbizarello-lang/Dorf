@@ -224,9 +224,11 @@ const BUDGET = {
   // E para 3370 e 1156: o cafeeiro e o papiro folha por folha (`kits/moitas.ts`), a corredeira e a luz que atravessa a pétala somam 3 e 1.
   // E para 3379 e 1160: os dez níveis da vila (`core/levels.ts`, `render/plaza.ts`) somam 8 e 4: os noventa nomes, o texto dos cartões e a arrumação da
   // praça do Centro, que usa só kits que já existiam.
+  // E para 1162 no comprimido: as linhas irregulares das estradas de terra (`roadLook.wander`, em `tileBuilder.ts`) somam 1,0, já sem a via regular à parte;
+  // com as casas no tamanho novo do #400, a 1.159,2, o pacote dá 1.160,2.
   pacote: {
     'pacote (KB)': [3368, 3379],
-    'pacote comprimido (KB)': [1157, 1160],
+    'pacote comprimido (KB)': [1160, 1162],
   },
 };
 // Zoom da câmera de perto nos orçamentos de 300 peças (o de jogo fica entre 9 e 12; 7 já põe árvores e enfeites no anel de perto).

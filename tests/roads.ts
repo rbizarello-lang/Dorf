@@ -4,6 +4,7 @@
 //   2. DIVISA: a seção do dique termina na linha da borda da peça, para casar com a da vizinha;
 //   3. BEIRA DE AREIA (Egito): onde ramos e largo se cobrem, o miolo da pista fica por cima, e a borda aberta continua legível;
 //   TIJOLO (`Theme.roadLook` klinker): a coordenada do desenho acompanha a malha;
+//   LINHAS IRREGULARES (`roadLook.wander`): na divisa o rastro volta à medida fixa, e dentro da peça a fita não se dobra;
 //   MARCA (as conferências 4 e 5, leito e sulcos, estão no laço): todo o piso leva a marca da estrada; sem ela a costura de cor o dissolvia na grama a cada divisa entre peças.
 import * as THREE from 'three/webgpu';
 import { DEFAULT_RULES, type Rules } from '../src/core/board';
@@ -142,6 +143,55 @@ for (const [what, edges] of [['reta', [5, 0, 0, 5, 0, 0]], ['cruzamento', [5, 0,
   }
   check(rim / area > 0.05 && rim / area < 0.35 && axis > 0, `klinker, ${what} ${seed}: a fiada de borda cobre ${(rim / area).toFixed(3)} do tijolo`);
 }
+// Linhas irregulares (`wander`): dentro da peça o rastro sai da régua, mas na divisa ele volta à medida fixa, com a mesma posição e a mesma cor
+// da via sem `wander`. É o que faz a estrada emendar com a vizinha, que sorteia o próprio balanço.
+// A via sem `wander` passa pelo mesmo código, então as posições também ficam escritas aqui: beira, sulco e crista de cada lado, em distância ao eixo.
+const SEAM = { via: [0.02, 0.036, 0.054, 0.07, 0.105], cruzamento: [0.02, 0.045, 0.05, 0.07, 0.105] };
+let seams = 0, flat = 0;
+for (const theme of THEMES.filter((t) => t.roadLook?.wander)) for (const edges of [[5, 0, 0, 5, 0, 0], [5, 0, 5, 1, 5, 0], [5, 0, 5, 0, 0, 0], [5, 0, 0, 0, 0, 0]]) for (let seed = 1; seed <= 12; seed++) {
+  const [free, ruled] = [theme, { ...theme, roadLook: { ...theme.roadLook!, wander: undefined } }].map((t) => {
+    const { pos: P, col: C, groundEnd } = buildTile([...edges] as T[], seed, t, { detail: 0.2, houses: [] });
+    const roads = edges.filter((e) => e === T.Rail).length, seam = new Set<string>();
+    edges.forEach((e, i) => {
+      if (e !== T.Rail) return;
+      const [mx, mz] = edgeMid(i), nx = mx / INR, nz = mz / INR;
+      for (let k = groundEnd; k < P.length; k += 3) {
+        const side = P[k + 2] * nx - P[k] * nz;
+        if (Math.abs(P[k] * nx + P[k + 2] * nz - INR) < 1e-4 && Math.abs(side) < 0.12) seam.add([i, side.toFixed(3), C[k].toFixed(2), C[k + 1].toFixed(2), C[k + 2].toFixed(2)].join(' '));
+      }
+    });
+    // Fio que cruza o vizinho dobra a fita: o mesmo ponto fica debaixo de dois triângulos dela (o desvio, que corre por cima, não conta).
+    let folds = 0;
+    const cover = new Map<number, number>(), CELL = 0.012;
+    if (roads === 2) for (let k = groundEnd; k < P.length; k += 9) {
+      const [ax, az, bx, bz, cx, cz] = [P[k], P[k + 2], P[k + 3], P[k + 5], P[k + 6], P[k + 8]], area = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
+      if (Math.max(P[k + 1], P[k + 4], P[k + 7]) > 0.0104 || Math.abs(area) < 1e-7) continue;
+      for (let i = Math.ceil((Math.min(ax, bx, cx) + 1) / CELL); i * CELL - 1 <= Math.max(ax, bx, cx); i++) for (let j = Math.ceil((Math.min(az, bz, cz) + 1) / CELL); j * CELL - 1 <= Math.max(az, bz, cz); j++) {
+        const x = i * CELL - 1, z = j * CELL - 1, u = ((bx - ax) * (z - az) - (x - ax) * (bz - az)) / area, v = ((x - ax) * (cz - az) - (cx - ax) * (z - az)) / area;
+        if (u < 0.02 || v < 0.02 || u + v > 0.98) continue;
+        const cell = i * 1000 + j, n = (cover.get(cell) ?? 0) + 1;
+        cover.set(cell, n);
+        if (n === 2) folds++;
+      }
+    }
+    return { seam, folds, cells: cover.size, all: Array.from(P.slice(groundEnd)).join() };
+  });
+  const odd = [...free.seam].filter((v) => !ruled.seam.has(v)).concat([...ruled.seam].filter((v) => !free.seam.has(v)));
+  seams += free.seam.size;
+  const want = SEAM[edges.filter((e) => e === T.Rail).length > 2 ? 'cruzamento' : 'via'].flatMap((d) => [-d, d]).sort((a, b) => a - b).join(' ');
+  edges.forEach((e, i) => {
+    if (e !== T.Rail) return;
+    const at = [...new Set([...free.seam].filter((v) => v.startsWith(`${i} `)).map((v) => Number(v.split(' ')[1])))].sort((a, b) => a - b).join(' ');
+    check(at === want, `linhas irregulares, ${theme.id} [${edges}] semente ${seed}: na divisa ${i} os fios saem em ${at}`);
+  });
+  check(free.seam.size > 0 && !odd.length, `linhas irregulares, ${theme.id} [${edges}] semente ${seed}: ${odd.length} pontos da divisa fora da medida fixa (${odd[0]})`);
+  // Onde a via regular já divide o lugar com outro piso (terreiro, trilha), a conta não diz nada.
+  if (!ruled.folds && free.cells) {
+    flat++;
+    check(!free.folds, `linhas irregulares, ${theme.id} [${edges}] semente ${seed}: ${free.folds} pontos da via com a fita dobrada`);
+  }
+  check(free.all !== ruled.all, `linhas irregulares, ${theme.id} [${edges}] semente ${seed}: a via saiu igual à regular`);
+}
 // Caminho de areia: ramos e largo do cruzamento se cobrem. Com a beira solta de um na altura da do outro e cores diferentes, a mistura saía
 // em lascas de contorno duro; vista de cima, a cor do piso tem de andar aos poucos. E a borda aberta (`lone`) esmaece sem sumir.
 const sandy = THEMES.find((t) => t.road === 'sand')!, bedC = new THREE.Color(sandy.roadBed), GRID = 90, JUMP = 0.1;
@@ -206,4 +256,4 @@ if (failed) {
   console.error(`${failed} falhas`);
   process.exit(1);
 }
-console.log(`vias: ${tiles} peças, ${seen} sulcos, pedras e seixos à vista, leito de ${low.toFixed(4)} a ${high.toFixed(4)} do chão, ${points} pontos sem grama por cima e ${ends} pontas de dique na linha da divisa`);
+console.log(`vias: ${tiles} peças, ${seen} sulcos, pedras e seixos à vista, leito de ${low.toFixed(4)} a ${high.toFixed(4)} do chão, ${points} pontos sem grama por cima e ${ends} pontas de dique na linha da divisa; ${seams} pontos de divisa das linhas irregulares na medida fixa; ${flat} vias sem dobra`);

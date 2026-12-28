@@ -14,6 +14,7 @@ import type { Theme } from './types';
 // A cor de antes da leva 6 do estudo visual, quando casa, chão da vila, falésia e deserto eram o mesmo rosa-bege;
 // `?tom=base` a devolve (`restoreTones`).
 const TOM_BEFORE: Partial<Theme> = {
+  roadLook: undefined,
   fieldRows: undefined,
   bg: '#ead8c4',
   voidFill: '#e2c8aa',
@@ -69,6 +70,7 @@ export const capadocia: Theme = {
   road: 'dirt',
   roadBed: '#d8bc98',
   roadDetail: '#a88a6a',
+  roadLook: { kind: 'terra', bed: '#e8b997', alt: '#f0d2b2', detail: '#a0604a', litter: ['#f6dcc0', '#c98662', '#a85a40'], stones: ['#f0cba8', '#d89a78'], wander: 1 },
   sleeper: '#5f4939',
   vehicle: 'oxcart',
   // A caravana da Rota da Seda, de um caravançarai seljúcida ao outro: camelos de carga atrás do jumento do guia.
