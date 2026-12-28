@@ -81,7 +81,7 @@ export type EggWhere = 'prado' | 'floresta' | 'campo' | 'margem' | 'beira';
 type EggEvent =
   /** Bando de pássaros dourados que sobe em espiral do lugar da peça. */
   | 'bando-dourado'
-  /** Fila de aldeões com lanterna cruzando a peça. */
+  /** Fila de aldeões com lanterna andando à noite por perto, por terra firme. */
   | 'procissao'
   /** Locomotiva a vapor atravessando a peça pelos trilhos, soltando fumaça. */
   | 'maria-fumaca'

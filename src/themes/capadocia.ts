@@ -258,7 +258,7 @@ export const capadocia: Theme = {
   music: { scale: [0, 1, 4, 5, 7, 8, 10], timbre: 'flute' },
   // Maravilha: o mosteiro-fortaleza escavado num pico de tufo, como o de Uçhisar.
   wonder: { name: 'Mosteiro de Uçhisar', core: 'uchisar', colors: ['#e2c4a2', '#8a5a44', '#2f4c8c'] },
-  eras: ['Celas de eremitas', 'Aldeia de tufo', 'Vila dos pombais', 'Cidade das igrejas'],
+  levels: ['Celas de eremitas', 'Refúgio escavado', 'Aldeia de tufo', 'Aldeia dos vinhedos', 'Vila dos pombais', 'Vila dos mosteiros', 'Cidade das igrejas', 'Cidade subterrânea', 'Cidade dos afrescos', 'Metrópole bizantina'],
   // Centro da vila: das celas escavadas nas chaminés de fada à cidade das igrejas, o dobro das casas.
   center: 'patio',
   centerScale: 2,

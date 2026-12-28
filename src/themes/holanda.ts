@@ -241,7 +241,7 @@ export const holanda: Theme = {
   music: { scale: [0, 2, 4, 5, 7, 9, 11], timbre: 'bell' },
   // A prefeitura de Amsterdã de Van Campen (H6): arenito amarelado, ardósia e bronze.
   wonder: { name: 'Paço Municipal', core: 'stadhuis', colors: ['#e6d6ae', '#4a4f5a', '#b8923f'] },
-  eras: ['Aldeia de pôlder', 'Vila mercante', 'Cidade das guildas', 'Século de Ouro'],
+  levels: ['Aldeia de pôlder', 'Aldeia do dique', 'Vila mercante', 'Vila do porto', 'Cidade das guildas', 'Cidade dos canais', 'Século de Ouro', 'Cidade das tulipas', 'Cidade dos armazéns', 'Veneza do Norte'],
   // Regras v15: o bônus por moinho (+5 por interação) baixava o placar do tema, porque a interação estraga o cerco (docs/propostas/regras/PLANO.md, D2).
   rules: { matchBonus: { [T.Field]: 3 } },
   // Easter eggs (src/core/eggs.ts): três saem da partida (kit na peça), dois do relógio (hora e data).

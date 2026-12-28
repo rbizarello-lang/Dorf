@@ -1357,8 +1357,8 @@ export interface Theme {
   /** Nomes das interações entre bordas neste tema. */
   synergy: { lumber: string; mill: string; pasture: string; apiary: string };
   rules?: Partial<Rules>;
-  /** Nomes das 4 eras da vila (padrão: Aldeia, Vila, Burgo, Cidade). */
-  eras?: [string, string, string, string];
+  /** Nomes dos dez níveis da vila (`core/levels.ts`). O 1º, o 3º, o 5º e o 7º abrem uma era e dão o nome dela. Sem isto, os de `levelNames`. */
+  levels?: readonly string[];
   /** Nomes próprios do tema para as cartas da virada de era (src/core/blessings.ts). */
   blessingNames?: Partial<Record<BlessingId, string>>;
   /**

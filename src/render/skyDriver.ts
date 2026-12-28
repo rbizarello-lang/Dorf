@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { Board } from '../core/board';
 import { phaseOfTod } from '../core/eggs';
 import { hkey, worldToHex } from '../core/hex';
-import { seasonAt } from '../core/seasons';
+import { seasonAt, seasonDrift } from '../core/seasons';
 import { HOUR_FADE, PASSAGE, PASSAGE_LINGER, PASSAGE_STOPS, fadeEase, passageAt, passageHour, newSeasonFade, stepSeason, type SeasonFade } from '../core/worldRhythm';
 import type { Theme } from '../themes/types';
 import { ARTE, ARTE_ON, ART_DEFAULT, arteBuild, setArteOn, type ArteOpt, type ThemeArtResolved } from './arte';
@@ -207,8 +207,8 @@ export class SkyDriver {
   seasonForce: 0 | 1 | 2 | 3 | null = null;
 
   /**
-   * Estação e hora em fusão (A4 da direção de arte; o `main.ts` liga por padrão, `?fusao=0` desliga): a estação caminha em
-   * `SEASON_FADE` s do mundo e a hora em `HOUR_FADE` s reais, com entrada e saída suaves (`core/worldRhythm.ts`). Desligada, as duas
+   * Estação e hora em fusão (A4 da direção de arte; o `main.ts` liga por padrão, `?fusao=0` desliga): a estação caminha ao
+   * longo de dez jogadas (`seasonDrift`), cada passo em `SEASON_FADE` s do mundo, e a hora em `HOUR_FADE` s reais, com entrada e saída suaves (`core/worldRhythm.ts`). Desligada, as duas
    * trocam como antes.
    */
   fade = false;
@@ -233,13 +233,15 @@ export class SkyDriver {
 
   /**
    * Estação visual: o tema pode travar (Inverno, Sakura); senão segue as jogadas, com o mesmo trinco da pontuação. Com `instant`
-   * (reconstrução, desfazer, outra partida) ela vai para o lugar sem animar; no `tick`, anima só na jogada que vira a estação.
+   * (reconstrução, outra partida) ela vai para o lugar sem animar; no `tick`, anima a cada peça perto da virada.
    */
   applySeason(instant = false, dt = 0) {
     const n = this.h.board?.list.length ?? 0;
     // A peça do centro não conta: a estação visível é a da última jogada.
     const forced = this.seasonForce ?? this.h.theme?.season;
-    const s = forced ?? seasonAt(Math.max(0, n - 2), this.h.board?.rules.seasonLock);
+    const at = Math.max(0, n - 2), lock = this.h.board?.rules.seasonLock;
+    // Com a fusão, dez jogadas levam de uma estação à outra; sem ela, a estação da regra troca de uma vez.
+    const s = forced ?? (this.fade ? seasonDrift(at, lock) : seasonAt(at, lock));
     const shown = this.seasonPin ?? stepSeason(this.seasonFade, s, n, dt, this.fade && !instant && forced === undefined);
     // Reconstruir (outro tema, outra partida) relê o tema mesmo com a estação igual.
     if (shown === this.seasonDrawn && !instant) return;

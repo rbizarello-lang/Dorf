@@ -32,6 +32,7 @@ import { BODY, CROP_LAYOUT, MURETA_LEN, STREET_LIGHT, type HouseMeta } from './l
 import { coreBase, HOUSE_HEIGHT_MAX, HOUSE_LOT_MAX, MARK_SPAN, rhythm, SAIL_HUB, type CoreMark } from './villageMark';
 import { CLIFF_DEPTH_MAX, ICE_SPLAT, PADDY_STAGE } from './groundMesh';
 import { bandCrop, NO_BAND, pieceBand, TULIP_AXIS_X, TULIP_AXIS_Z, TULIP_CLUSTER_PITCH, TULIP_PITCH, TULIP_ROW_PITCH, TULIP_ROWS, tulipBandColor } from './tulipFields';
+import { plazaItems, type PlazaSpec } from './plaza';
 import { TRACK, trackDist, towTrack, type TowTrack } from './towTrack';
 import { SPECIAL_TERMINUS, TERMINUS_RESERVE, TERMINUS_SCALE, TERMINUS_SIDE } from './kits/terminus';
 import { fruitBush } from './kits/flora';
@@ -460,6 +461,8 @@ export interface BuildOpts {
    * acrescenta detalhes aos da anterior. Sem isto (pilha, galeria), vale 0: a peça recém-chegada.
    */
   tier?: number;
+  /** Só na peça inicial: a praça do Centro no nível da vila (`plaza.ts`). */
+  plaza?: PlazaSpec;
   /**
    * Relevo suave: a água das vizinhas assentadas, para a margem valer dos dois lados da emenda. `reach` é a distância até a água dela
    * (`waterReach`) no ponto local da vizinha; o ponto local desta peça vai para lá por um giro de `turn` sextos de volta e o
@@ -7055,6 +7058,14 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       a.ry = center;
       a.herdArc = Math.max(0, (longest - 1) * step / 2);
     }
+  }
+
+  // --- A praça do Centro no nível da vila (`plaza.ts`). Sem sorteio e depois de tudo: o resto da peça não muda.
+  if (opts.plaza) {
+    const others = decos.filter((d) => !/^(wall|roof):/.test(d.key));
+    const open = (x: number, z: number, r: number) => clear(x, z) > r && homeRoom(x, z) > r + 0.02 && inHex(x, z, 0.06) &&
+      others.every((d) => Math.hypot(d.x - x, d.z - z) > r + (d.key.startsWith('tree:') ? 0.05 : 0.025));
+    for (const i of plazaItems(theme, opts.plaza, flagField(theme), open)) D(i.key, i.x, 0, i.z, i.ry, i.s, tc(i.color), i.who ? 'watch' : undefined);
   }
 
   // Morro e sopé da serra no próprio chão (`mound.ts`). A serra é posta pela cota do terreno sem o sopé, que cobre o pé dela.

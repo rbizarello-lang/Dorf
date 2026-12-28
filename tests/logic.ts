@@ -557,6 +557,7 @@ function simulate(seed: number, themeIdx: number, checkEvery: boolean, policy: P
   // Zen não acaba: a simulação para num teto de jogadas.
   const maxMoves = rules.infinite ? 70 : Infinity;
   let expectedEra = 0;
+  let expectedLevel = 0;
   let pendingMark: number | null = null;
   // Maravilha (oráculo): índice da peça do canteiro e etapa.
   let wonderAt: number | null = null;
@@ -1015,6 +1016,13 @@ function simulate(seed: number, themeIdx: number, checkEvery: boolean, policy: P
     }
     gained += eraUps * rules.eraTiles;
     if (eraUps) inc('eras');
+    // --- níveis: quantos limiares o placar já passou; os que não são também limiar de era dão `levelTiles`
+    const levelNow = rules.eraScores.length > 1 ? rules.levelScores.filter((s) => expectedScore >= s).length - 1 : 0;
+    const crossed = rules.levelScores.slice(expectedLevel + 1, levelNow + 1);
+    gained += crossed.filter((s) => !rules.eraScores.includes(s)).length * rules.levelTiles;
+    if (crossed.length) inc('niveis', crossed.length);
+    assert(b.level === levelNow && res.levelUp === (levelNow > expectedLevel ? levelNow : null), `seed ${seed}: nível ${b.level} (subiu para ${res.levelUp}) != oráculo ${levelNow}`);
+    expectedLevel = levelNow;
     if (expectedMark !== null) {
       pendingMark = null;
       inc('marcos_de_era');
@@ -1255,7 +1263,7 @@ function playFlags(g: number): PlayedLog {
   const seed = 1100000 + g * 7919;
   seedMathRandom(seed ^ 0xabcdef);
   // Um terço com a regra medida em BANDEIRAS.md, um terço com a peça de bandeira (H1) e um terço com a bandeira de era (H3).
-  const lg = simulate(seed, themeIdx, false, policy, MODES[0], [], { flags: true, flagTiles: 5, flagPoints: 10, questGrowth: 0, questChance: 0.6, flagPiece: g % 3 === 1, flagEras: g % 3 === 2 });
+  const lg = simulate(seed, themeIdx, false, policy, MODES[0], [], { flags: true, flagTiles: 5, flagPoints: 10, questGrowth: 0, questChance: 0.6, flagPiece: g % 3 === 1, flagEras: g % 3 === 2, levelTiles: g % 2 });
   (lg as GameLog & { policy?: string }).policy = policy;
   inc('partidas_com_bandeiras');
   return lg;
