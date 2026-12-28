@@ -23,7 +23,7 @@ As quatro eras ficam nas pontuações de sempre (níveis 1, 3, 5 e 7). Entram tr
 | 9 | 5.500 | 114 | 82% | a feira grande, com as mercadorias do lugar |
 | 10 | 7.000 | 140 | 48% | as bandeiras do tema e as bandeirolas, com o passeio da câmera e a foto |
 
-A coluna das jogadas e a das partidas são do laboratório de regras (`npm run regras`), Clássico, tema Holanda, jogador `economia` (o mais forte dos três), 80 partidas. Nas outras medidas, em porcentagem das partidas que chegam aos níveis 7, 8, 9 e 10:
+Cada um dos níveis 2, 4, 6, 8, 9 e 10 também põe 1 peça na pilha (abaixo). A coluna das jogadas e a das partidas foram medidas antes dessa peça, no laboratório de regras (`npm run regras`), Clássico, tema Holanda, jogador `economia` (o mais forte dos três), 80 partidas. Nas outras medidas, em porcentagem das partidas que chegam aos níveis 7, 8, 9 e 10:
 
 | Partidas | 7 | 8 | 9 | 10 |
 |---|---|---|---|---|
@@ -58,13 +58,28 @@ Tipos de casa cuja geometria muda ao chegar a cada nível, medidos em `tests/niv
 
 ## O que não muda
 
-- **O placar, a pilha e as partidas salvas.** O nível sai só da pontuação (`Board.level`, `Rules.levelScores`), nada vai no save e `SAVE_VERSION` segue 16. Peças, cartas, marco e maravilha continuam nas eras.
+- **As eras.** As 3 peças, as cartas, o marco e a maravilha continuam nelas. O nível sai só da pontuação (`Board.level`, `Rules.levelScores`) e não vai no save.
 - **As ajudas do "Onde encaixa".** Continuam uma por missão e uma por era. Uma por nível daria seis a mais por partida, e o pedido de 26/12 era facilitar menos.
 - **A implantação das vilas.** Nenhuma casa muda de lugar nem de frente. A praça são decorações a mais na peça inicial, postas depois de tudo (`src/render/plaza.ts`), e `tests/niveis.ts` confere que o resto da peça sai igual.
 
-## Os níveis dariam peças?
+## A peça de cada nível
 
-Medido com `levelTiles: 1` (+1 peça em cada um dos seis níveis novos), semente a semente contra a base: o placar sobe 11,2% ± 1,4 (`guloso`), 7,8% ± 0,7 (`pontos`) e 7,1% ± 1,0 (`economia`), e a partida passa de 152 para 163 peças no `economia`. Pediria `SAVE_VERSION` novo, o que derruba as partidas em andamento e deixa os recordes antigos mais fáceis de bater. Fica em 0; a regra já está escrita e testada (`Rules.levelTiles`) se o Roger quiser ligar, e faltaria só o aviso da jogada contar essa peça (`placeNotes.ts`).
+O Roger escolheu, no cartão de 28/12/2026, que cada um dos seis níveis que não abrem era dê **+1 peça** (`Rules.levelTiles: 1`). As eras seguem com +3. O Entrepostos fica em 0, porque a viagem é contada peça a peça, e no Zen e na Partida rápida a pilha não cresce.
+
+Medido no laboratório, semente a semente contra a mesma regra sem a peça (Holanda, `economia`, 40 partidas por modo):
+
+| Modo | Placar | Peças por partida | Chegam ao nível 10 |
+|---|---|---|---|
+| Clássico | +8,5% ± 2,0 | 152 → 163 | 42% → 52% |
+| Desafio do dia | +10,3% ± 2,9 | 153 → 166 | 55% → 68% |
+| Estrada Real | +11,8% ± 4,4 | 166 → 177 | 72% → 75% |
+| Relevo | +6,9% ± 3,5 | 170 → 178 | 78% → 82% |
+| Terra contínua | +12,4% ± 1,7 | 118 → 130 | 35% → 45% |
+| Exploradores | +9,1% ± 2,4 | 174 → 174 | 82% → 88% |
+
+No Clássico, em 80 partidas: +11,2% ± 1,4 com o `guloso`, +7,8% ± 0,7 com o `pontos` e +7,1% ± 1,0 com o `economia`. Nenhuma partida deixou de acabar.
+
+O replay muda, então `SAVE_VERSION` foi a 17: a partida em andamento é descartada com o aviso, e recordes e progresso ficam. O recorde de antes fica mais fácil de bater.
 
 ## Na tela
 
