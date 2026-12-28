@@ -161,7 +161,8 @@ export function stepSeason(f: SeasonFade, season: number, count: number, dt: num
   if (!animate || f.shown < 0) snapSeason(f, season);
   else if (season !== f.to) {
     if (seasonAnimates(f.count, f.to, count, season)) {
-      f.way = f.way * (1 - fadeEase(f.age / SEASON_FADE)) + seasonWay(f.to, season);
+      // Menos de uma volta de atraso: no filme de mil peças o que ficou para trás correria todo no fecho, com a neve piscando.
+      f.way = (f.way * (1 - fadeEase(f.age / SEASON_FADE)) + seasonWay(f.to, season)) % 4;
       f.from = f.shown;
       f.to = season;
       f.age = 0;

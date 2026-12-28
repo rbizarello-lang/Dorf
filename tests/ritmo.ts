@@ -205,18 +205,20 @@ for (const [k, v] of Object.entries(WIND_SPEED)) ok(v > 0 && v <= WIND_SPEED.gus
 ok(near(windSlide('gust'), 0.0275, 1e-12) && near(windSlide('gustFine'), 0.057, 1e-12), 'rajada do chão mudou de velocidade');
 ok(near(windSlide('mist'), 0.012, 1e-12), 'névoa mudou de velocidade');
 ok(near(WIND_FREQ.cloud * 42, 1), 'frequência das nuvens');
-// O filme de uma partida longa põe uma peça a cada 0,2 s: a estação desenhada fica para trás, mas só anda para a frente e chega.
-{
-  const f = newSeasonFade();
+// O filme de uma partida longa põe várias peças por segundo: a estação desenhada fica para trás, mas só anda para a frente, chega, e nunca
+// corre mais que uma volta por passagem, nem no fecho, com o mapa parado.
+for (const [pieces, gap] of [[700, 6], [1000, 4], [1500, 2]] as const) {
+  const f = newSeasonFade(), FPS = 30;
   let last = stepSeason(f, seasonDrift(0), 2, 0, true);
   const go = (n: number) => {
-    const s = stepSeason(f, seasonDrift(n), n + 2, 1 / 30, true), d = ((s - last + 6) % 4) - 2;
-    ok(d > -1e-9, `filme: a estação voltou ${(-d).toFixed(3)} na peça ${n}`);
+    const s = stepSeason(f, seasonDrift(n), n + 2, 1 / FPS, true), d = ((s - last + 6) % 4) - 2;
+    ok(d > -1e-9, `filme de ${pieces}: a estação voltou ${(-d).toFixed(3)} na peça ${n}`);
+    ok(d * FPS < (4 * 1.6) / SEASON_FADE, `filme de ${pieces}: a estação correu ${(d * FPS).toFixed(2)} por segundo na peça ${n}`);
     last = s;
   };
-  for (let n = 1; n <= 700; n++) for (let k = 0; k < 6; k++) go(n);
-  for (let k = 0; k < 200; k++) go(700);
-  ok(last === seasonDrift(700), 'filme: não chegou à estação do fim');
+  for (let n = 1; n <= pieces; n++) for (let k = 0; k < gap; k++) go(n);
+  for (let k = 0; k < 200; k++) go(pieces);
+  ok(last === seasonDrift(pieces), `filme de ${pieces}: não chegou à estação do fim`);
 }
 
 // A direção gira devagar e fica dentro da faixa de sempre, também depois de horas de mundo (não acelera com a sessão).
