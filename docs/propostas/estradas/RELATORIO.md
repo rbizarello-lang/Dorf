@@ -28,6 +28,16 @@ Armadilha: `select` do TSL vira um ramo. Com a cor do campo contínuo dentro del
 
 ## De fora
 
-- **Provença e Capadócia têm o mesmo defeito** (`outros-temas.jpg`): faixa lisa com duas listras. O `roadLook` de terra serve às duas. No Inverno as marcas quase somem na neve. Brasil, Alpes, Egito e Oriente se leem bem.
+- No Inverno as marcas da via quase somem na neve. Brasil, Alpes, Egito e Oriente se leem bem.
 - **Neve da estação cheia** (`?estacao=3`): ela cobre a estrada em todos os temas, e o tijolo e os sulcos quase somem. Já era assim com as vias antigas (na da Holanda sobrava um rosado). Neve pisada, mais rala na via, fica para depois.
 - Medida na RTX 3060.
+
+# Provença e Capadócia (28/12/2026)
+
+Escolha do Roger no cartão da primeira parte ("Publicar e refazer mais duas"): as duas tinham a mesma faixa lisa com duas listras (`outros-temas.jpg`).
+
+- **Provença** (`provenca.jpg`): a **estrada branca**, de pedra calcária britada, com o rastro das rodas em bege, lascas claras na beira e montinhos de pedra na margem.
+- **Capadócia** (`capadocia.jpg`): o **chão de tufo rosado** dos vales, com os sulcos do carro de boi puxando para o barro e pedras soltas de tufo.
+- As duas usam o `roadLook` de terra da Nova Inglaterra, sem código de material novo. O campo ganhou `stones`, a pedra solta da margem, com sorteio à parte. `?tom=base` volta às vias de antes.
+
+**Base histórica.** Provença: Archibald Marshall, a pé pela região antes da Primeira Guerra, fala das "white roads" nas encostas e da "dusty high road to Grasse" ([A Spring Walk in Provence](https://gutenberg.org/files/46035/46035-h/46035-h.htm)); em 1927 ainda se alcatroava a estrada do sul para assentar o pó ([Commercial Motor](https://archive.commercialmotor.com/article/21st-june-1927/68/tar-spraying-in-the-south-of-france)). Que a pedra era calcária é inferência pela geologia do lugar [C]. Capadócia: [C] os sulcos no tufo são de memória; as fontes procuradas não abriram.

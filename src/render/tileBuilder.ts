@@ -3201,6 +3201,16 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         // No cruzamento a margem de um ramo cai no piso batido de outro.
         if ((merged ? offRoad(x, z) > 1.05 : true) && inHex(x, z, 0.03)) D('grass', x, 0, z, turn, small, shade(tc(pick(sr, theme.grass)), 0.95));
       });
+      // Pedra solta na margem, em montinhos: a que o cantoneiro deixa para o conserto, a que o carro solta do tufo.
+      const rubble = look!.stones?.map(tc), hr = mulberry32((seed ^ 0x3c71 ^ (road.paths.indexOf(p) * 977)) >>> 0);
+      if (rubble) alongPath(p.pts, 0.16, 0.3, (cx, cz, tx, tz) => {
+        const o = (hr() < 0.5 ? -1 : 1) * p.hw * (1.35 + hr() * 0.2), n = 2 + Math.floor(hr() * 3);
+        for (let k = 0; k < n; k++) {
+          const a = k * 2.4 + hr(), far = k ? 0.016 + hr() * 0.01 : 0, x = cx - tz * o + Math.cos(a) * far, z = cz + tx * o + Math.sin(a) * far;
+          const turn = hr() * 6, size = randRange(hr, 0.3, 0.55), tone = shade(pick(hr, rubble), 0.92 + hr() * 0.14);
+          if (offRoad(x, z) > 1.15 && inHex(x, z, 0.05)) D('rock', x, 0, z, turn, size, tone);
+        }
+      });
       const litter = look!.litter?.map(tc);
       if (litter) alongPath(p.pts, 0.03, 0.03, (cx, cz) => {
         const a = sr() * 6.28, far = p.hw * (0.75 + sr() * 0.8), x = cx + Math.cos(a) * far, z = cz + Math.sin(a) * far, l = 0.005 + sr() * 0.005, t = sr() * 6.28;
