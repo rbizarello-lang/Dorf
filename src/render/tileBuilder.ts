@@ -3182,7 +3182,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           const way = track?.[k], rut = j > 1 && j < 10 ? way?.ruts[j < 6 ? 0 : 1] : undefined;
           if (way) {
             // `at` é a distância ao eixo, em meias larguras: a do sulco, com os quatro fios dele, ou a da beira.
-            const to = rut ? rut.at + (o - Math.sign(o) * 0.45) * rut.wide : o * (1 + (Math.abs(o) > 0.8 ? way.rim[o < 0 ? 0 : 1] : 0));
+            // O sulco nunca passa da beira do lado dele: os fios guardam a ordem, senão a fita se dobra.
+            const verge = 1.05 * (1 + way.rim[o < 0 ? 0 : 1]) - (1.05 - Math.abs(o)) * 0.3, free = rut ? rut.at + (o - Math.sign(o) * 0.45) * rut.wide : 0;
+            const to = rut ? (o < 0 ? Math.max(-verge, free) : Math.min(verge, free)) : o * (1 + (Math.abs(o) > 0.8 ? way.rim[o < 0 ? 0 : 1] : 0));
             const off = (rut && Math.abs(o) < 0.3 ? (o < 0 ? Math.min(-0.06, to) : Math.max(0.06, to)) : to) + way.sway;
             sx = cx + ((sx - cx) * off) / o; sz = cz + ((sz - cz) * off) / o;
           }
@@ -3243,8 +3245,10 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         else if (last > 14 && er() < 0.65) {
           const from = 3 + Math.floor(er() * (last - 12)), long = 7 + Math.floor(er() * 4), to = Math.min(last - 2, from + long), w = er() < 0.5 ? 0 : 1, far = 0.3 + er() * 0.2;
           rutLine(from, to, (k) => {
-            const u = Math.sin((Math.PI * (k - from)) / (to - from));
-            return { at: track[k].ruts[w].at + track[k].sway + (w ? far : -far) * u, wide: 0.75 * Math.sqrt(Math.max(0, u)), mark: track[k].ruts[w].mark * (1 - u) + 0.6 * u };
+            const u = Math.sin((Math.PI * (k - from)) / (to - from)), wide = 0.75 * Math.sqrt(Math.max(0, u));
+            // Ele fica no leito: a borda do rastro tem a cor do miolo e riscaria o chão se passasse da beira.
+            const at = Math.min(Math.abs(track[k].ruts[w].at) + far * u, 1.05 * (1 + track[k].rim[w]) * 0.95 - 0.25 * wide);
+            return { at: (w ? at : -at) + track[k].sway, wide, mark: track[k].ruts[w].mark * (1 - u) + 0.6 * u };
           });
         }
       } else if (merged) for (const sg of [-1, 1]) {
