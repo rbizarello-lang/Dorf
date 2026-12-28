@@ -33,6 +33,7 @@ import type { TowChain } from '../core/towpath';
 import { TowPath } from './tow';
 import { FETES } from './fete';
 import { BARQUE_BACK, FILE, PARADE, Procession } from './parade';
+import { RondaSearch, roundAt, type Trail } from './ronda';
 import { BEARER_SIDE } from './kits/cortejo';
 import { DROVE_PARTS, DROVES, type DrovePart } from './kits/tropa';
 import { planVoyage } from './traffic';
@@ -745,6 +746,8 @@ interface Passage {
   /** Solta fumaça da frente da fila (locomotiva), a cada `puff` segundo, a esta altura. */
   smokeY?: number;
   puff: number;
+  /** Em vez da reta, a trilha em terra (`ronda.ts`): a fila anda por ela na altura do chão e cresce com a câmera longe, como a gente da vila. */
+  trail?: Trail;
 }
 
 const smooth01 = (a: number, b: number, x: number) => {
@@ -1024,6 +1027,7 @@ export class Life {
     for (const p of this.pools.values()) p.commit(0);
     this.festEnd = 0;
     this.passages = [];
+    this.ronda = null;
     this.passageKeys.clear();
     this.ropes = [];
     this.ropeLive = false;
@@ -2997,6 +3001,29 @@ export class Life {
     this.passages.push({ key, n, x0: from[0], z0: from[1], dx: (to[0] - from[0]) / len, dz: (to[1] - from[1]) / len, len, speed, spacing, y, t: 0, color: color.clone(), bob, rise, smokeY, puff: 0 });
   }
 
+  /** A fila de lanternas que ainda procura por onde andar. */
+  private ronda: { search: RondaSearch; color: THREE.Color } | null = null;
+  /** Cinco aldeões de lanterna em fila perto de (x, z), só por terra (`ronda.ts`). Sem chão seco por perto, ninguém sai. */
+  lanterns(x: number, z: number, color: THREE.Color) {
+    if (!this.town || !this.board || !this.pool('egg:folk')) return;
+    this.ronda = { search: new RondaSearch(this.town, this.board, x, z), color: color.clone() };
+  }
+
+  /** O meio da fila de lanternas (captura de conferência), ou null. */
+  lanternPos(): { x: number; z: number } | null {
+    const p = this.passages.find((o) => o.trail);
+    if (!p?.trail) return null;
+    const { x, z } = roundAt(p.trail, p.t * p.speed - 2 * p.spacing);
+    return { x, z };
+  }
+
+  private stepRonda() {
+    const trail = this.ronda!.search.step();
+    if (trail === undefined) return;
+    if (trail) this.passages.push({ key: 'egg:folk', n: 5, x0: 0, z0: 0, dx: 1, dz: 0, len: trail.cum[trail.cum.length - 1], speed: 0.07, spacing: 0.085, y: 0, t: 0, color: this.ronda!.color, bob: 0.004, rise: 0, puff: 0, trail });
+    this.ronda = null;
+  }
+
   /**
    * Cordada (`Theme.ascent`): dois montanhistas presos a uma corda seguem a trilha `pts` (x, y, z do mundo, já na altura do chão ou
    * da face da serra), mais devagar onde ela sobe, param no fim (ao lado do marco) por um tempo e somem. Só visual (passa pelo `dt`).
@@ -3095,6 +3122,9 @@ export class Life {
   }
 
   private updatePassages(dt: number) {
+    if (this.ronda) this.stepRonda();
+    // Desfeita ou trocada uma peça do caminho, a fila sai de cena: andaria no ar.
+    this.passages = this.passages.filter((p) => !p.trail || p.trail.tiles.every((o) => this.board?.tiles.has(o.key)));
     if (!this.passages.length && !this.passageKeys.size) return;
     const idx = new Map<string, number>();
     for (const p of this.passages) {
@@ -3103,11 +3133,19 @@ export class Life {
       if (!pool) continue;
       this.passageKeys.add(p.key);
       const heading = Math.atan2(p.dz, p.dx);
+      const grow = p.trail ? this.grow(FOLK_GROW) : 1;
       for (let k = 0; k < p.n; k++) {
-        const d = p.t * p.speed - k * p.spacing;
+        const d = p.t * p.speed - k * p.spacing * grow;
         if (d < 0 || d > p.len) continue;
         const i = idx.get(p.key) ?? 0;
         idx.set(p.key, i + 1);
+        if (p.trail) {
+          const at = roundAt(p.trail, d), bob = Math.abs(Math.sin(this.time * 6 + k)) * p.bob;
+          q4.setFromAxisAngle(UP, -at.heading);
+          // Surge e some aos poucos nas pontas da trilha.
+          pool.set(i, m4.compose(v3.set(at.x, at.y + bob, at.z), q4, s3.setScalar(grow * smooth01(0, 0.12, Math.min(d, p.len - d)))), p.color);
+          continue;
+        }
         q4.setFromAxisAngle(UP, -heading);
         m4.compose(v3.set(p.x0 + p.dx * d, p.y + p.rise * d + Math.abs(Math.sin(this.time * 6 + k)) * p.bob, p.z0 + p.dz * d), q4, s3.setScalar(1));
         pool.set(i, m4, p.color);
@@ -3121,7 +3159,7 @@ export class Life {
         }
       }
     }
-    this.passages = this.passages.filter((p) => p.t * p.speed - (p.n - 1) * p.spacing <= p.len);
+    this.passages = this.passages.filter((p) => p.t * p.speed - (p.n - 1) * p.spacing * (p.trail ? this.grow(FOLK_GROW) : 1) <= p.len);
     for (const k of this.passageKeys) this.pools.get(k)?.commit(idx.get(k) ?? 0);
     if (!this.passages.length) this.passageKeys.clear();
   }

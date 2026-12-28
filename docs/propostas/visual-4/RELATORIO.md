@@ -561,3 +561,18 @@ Conferido e deixado como está: as "riscas" nos penhascos dos Alpes na Terra sã
 **Testes:** `tests/pe-de-arvore.ts` (a beira do pé de árvore contra a malha do topo interpolada; a corredeira sem laje, com pedras e espuma marcada). `tests/chao-lavoura.ts` usava `T.River`, que não existe: a peça com rio não era testada. Com o rio de verdade o sorteio muda, e a folga na encosta passou de 1 para 1,25 centésimo (a `main` falha nos mesmos 3 pontos quando o rio entra no teste). O mesmo nome inexistente saiu de `tests/epoca.ts`. `tests/foundations.ts` mede o decalque sem o morro, que sobe depois e o cobre: um pé de árvore debaixo do sopé contava como decalque em pé.
 
 **Sobras:** a ilhota no canto de três rios continua onde há corredeira; as plantas param na borda da peça.
+
+# Leva 32: quatro pontos do Roger jogando (28/12/2026)
+
+Pedidos dele: "tulipas maiores que pessoas"; "árvore com objeto circular não identificado"; "troca de estação deve ser gradual"; "pessoas caminhando sobre as águas". Prancha: `pontos-28-12.jpg`.
+
+- **Tulipas** (`kits/holanda.ts`): a planta tinha 0,076 de altura, e o aldeão, 0,068. Agora tem 0,040, na altura do joelho, com sete flores menores no lugar das de antes. A versão de longe tem os mesmos 18 triângulos em três copos largos, para o campo continuar cheio na vista de jogo. No passeio ela já nasce no tamanho certo e saiu de `NEAR_PLANT`.
+- **O disco na árvore** (`kits/ancias.ts`): era o banco em volta da tília da vila, um segredo da mata da Holanda. Era um anel maciço, atravessado pelas raízes. Agora é um banco de tábuas sobre pés, com um lado aberto, e as raízes ficam por dentro.
+- **Estação gradual** (`seasonDrift`, `core/seasons.ts`): a paisagem passa de uma estação para a outra ao longo de dez jogadas, e fica dez na estação cheia. A regra não mudou: o bônus vira na mesma jogada, no meio da passagem, e os saves são os mesmos. Desfazer também caminha para trás aos poucos. Parada no meio do caminho, a neve em véu lavava o mapa inteiro; agora ela pega em manchas que crescem e se juntam (`seasonSnow`, `materials.ts`). `?fusao=0` volta à troca de uma vez.
+- **Fila de lanternas** (`ronda.ts`): era o segredo da noite da Holanda, do Oriente, da Provença, da Capadócia e da Nova Inglaterra. Ela saía em linha reta do ponto que a câmera olhava, sem ver água, casa nem morro. Agora procura um caminho a pé por terra firme, na mesma grade dos aldeões, e anda na altura do chão. Sem caminho, ninguém sai. O Inverno não tem esse segredo.
+
+**Testes:** `tests/ronda.ts` (450 pedidos em cinco temas, 55 deles no meio da água: todo ponto do caminho em terra) e casos novos em `tests/ritmo.ts`.
+
+Conferido por software (WebGL2): tulipas de perto, de médio e de longe; a passagem na Holanda de dia, à noite e de perto no Ultra com a Maquete, nos Alpes, no Brasil e na Capadócia; a fila em quatro temas. Falta a RTX 3060.
+
+**Sobras:** a luz das lanternas da fila é fraca na Provença; o trigo (0,106) também é mais alto que as pessoas.

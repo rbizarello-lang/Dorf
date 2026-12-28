@@ -70,6 +70,7 @@ const ALL = [
   ['town-fete', 'provenca'],
   ['town-fete', 'novainglaterra'],
   ['town-gait'],
+  ['ronda'],
   ['street'],
   ['street-houses'],
   ['street-figures'],

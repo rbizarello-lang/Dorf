@@ -4065,7 +4065,7 @@ export class Lib {
     }
     for (const c of theme.crops) if (!this.geos.has(`crop:${c.style}`)) set(`crop:${c.style}`, cropGeometry(c.style));
     // Versão leve de longe das plantações (O6): só quando corta ao menos um quarto dos triângulos (o trigo de 15 fica com 9; a tulipa
-    // de 82, com 18). A lavanda das faixas é o mesmo kit da fileira, com as copas em octaedro. O gelo (`icefield`) fica de fora: é
+    // de 114, com 18). A lavanda das faixas é o mesmo kit da fileira, com as copas em octaedro. O gelo (`icefield`) fica de fora: é
     // chato, de discos, e a haste em cartão das primitivas de longe os poria de pé.
     for (const c of theme.crops) {
       const key = `crop:${c.style}`, full = this.geos.get(key);

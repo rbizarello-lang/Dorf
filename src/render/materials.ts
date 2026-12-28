@@ -1011,6 +1011,22 @@ const whenSnow = (base: N3, y: N, f: (base: N3, y: N, cap: N) => N3, cap: number
 })();
 
 /**
+ * Neve da estação neste ponto. Com a estação cheia é `U.snow`; na passagem, que dura jogadas, a neve pega em manchas que crescem e se
+ * juntam (e derrete do mesmo jeito): um véu igual em tudo deixava o mapa inteiro da cor de leite, sem campo nem mata. Só dentro do
+ * ramo de `whenSnow`; as leituras a mais ficam na passagem. O telhado segue com o véu: a mancha cortada na água dele lia como remendo.
+ */
+const seasonSnow = (): N => {
+  const k = U.snow.toVar();
+  If(U.snow.lessThan(0.999), () => {
+    const wide = texture(noiseTex, positionWorld.xz.mul(0.16).add(vec2(0.31, 0.47))).level(float(0)).g;
+    const fine = texture(noiseTex, positionWorld.xz.mul(0.83)).level(float(0)).r;
+    const late: N = smoothstep(0.3, 0.7, wide.mul(0.72).add(fine.mul(0.28)));
+    k.assign(smoothstep(late, late.add(0.22), U.snow.mul(1.22)));
+  });
+  return k;
+};
+
+/**
  * Neve do telhado. O véu igual em tudo soma branco à cor da telha, e no tema que vive no inverno a vila de longe virava uma mancha
  * cinza. Contida (`U.roofSnow`), cada casa guarda a cor dela e umas têm mais neve que outras, sem borda: em placas de borda dura o
  * telhado lia como camuflagem.
@@ -1028,7 +1044,7 @@ const roofSnowOn = (base: N3, cap: number): N3 => whenSnow(base, normalWorld.y, 
 const snowOn = (base: N3, cap: number | N, lo = 0.7): N3 => whenSnow(base, normalWorld.y, (b, y, most) => {
   const n = texture(noiseTex, positionWorld.xz.mul(0.7)).r.mul(0.35).add(0.65);
   const face = smoothstep(lo, lo + 0.2, y).mul(n).mul(most);
-  const snowed = mix(b, SNOW, face.mul(U.snow));
+  const snowed = mix(b, SNOW, face.mul(seasonSnow()));
   // A neve ou a areia que a frente deixa (`front.ts`) por cima da estação.
   return AR.has('frente') ? coated(snowed, positionWorld.xz, face) : snowed;
 }, cap);

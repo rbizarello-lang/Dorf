@@ -102,6 +102,7 @@ export interface DebugWindow {
   __oficio?: (what?: string, i?: number, zoom?: number) => { x: number; z: number; n: number } | null;
   __rebanho?: (i?: number, zoom?: number) => { x: number; z: number; heading: number; resting: boolean; fete: boolean; formed: boolean } | null;
   __elenco?: (seconds?: number) => { gente: number; rebanhos: number } | null;
+  __lanternas?: (seconds?: number, zoom?: number) => { x: number; z: number } | null;
   __rua?: (i?: number, zoom?: number, tilt?: number) => { x: number; z: number; n: number } | null;
   __feira?: (zoom?: number) => { x: number; z: number; gente: number } | null;
   __bando?: (i?: number, zoom?: number, alto?: boolean) => { x: number; y: number; z: number } | null;
@@ -822,6 +823,17 @@ export function installDebugHooks(ctx: DebugCtx) {
   // Centraliza a câmera no i-ésimo rebanho em marcha (o pastor).
   dbg.__rebanho = (i = 0, zoom) => {
     const f = world.life.herdPos(i);
+    if (!f) return null;
+    world.rig.goal.set(f.x, 0, f.z);
+    world.rig.target.set(f.x, 0, f.z);
+    if (zoom) world.rig.dist = world.rig.goalDist = zoom;
+    return f;
+  };
+  // A fila de lanternas dos segredos (`procissao`) já com `seconds` de caminho, com a câmera no meio dela.
+  dbg.__lanternas = (seconds = 20, zoom) => {
+    world.life.lanterns(world.rig.target.x, world.rig.target.z, new THREE.Color('#e8553a'));
+    dbg.__elenco!(seconds);
+    const f = world.life.lanternPos();
     if (!f) return null;
     world.rig.goal.set(f.x, 0, f.z);
     world.rig.target.set(f.x, 0, f.z);

@@ -324,6 +324,11 @@ export class Town {
     return this.grids.get(p.key) ?? null;
   }
 
+  /** A grade da peça, montada agora se ela já tem chão: para quem procura caminho um pouco por quadro (`ronda.ts`). */
+  ready(p: Placed): WalkGrid | null {
+    return this.need(p);
+  }
+
   /** Monta até `n` grades pedidas; devolve quantas faltam. */
   private build(n: number) {
     for (const key of this.wanted) {
