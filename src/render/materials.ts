@@ -272,11 +272,11 @@ export const U = {
   vilaTread: uniform(0),
   vilaTuft: uniform(0.55),
   vilaBeds: uniform(1),
-  /** Cor de cada terreno do tema [prado, mata, plantação, vila]: a cor do campo de terreno, para somar só a diferença à cor do vértice. */
   /** Via (`Theme.roadLook`): o segundo tom e a junta do tijolo; o alcance do cascalho na de terra (0 nas outras). */
   roadAlt: uniform(new THREE.Color()),
   roadJoint: uniform(new THREE.Color()),
   roadGrit: uniform(0),
+  /** Cor de cada terreno do tema [prado, mata, plantação, vila]: a cor do campo de terreno, para somar só a diferença à cor do vértice. */
   landCol: [uniform(new THREE.Color()), uniform(new THREE.Color()), uniform(new THREE.Color()), uniform(new THREE.Color())],
   /** Modo Relevo: 1 mostra a rocha das encostas íngremes no chão (0 nos outros modos e na pilha) e a cor dela (a rocha do tema). */
   rock: uniform(0),

@@ -3169,7 +3169,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       alongPath(p.pts, 0.05, 0.075, (cx, cz, tx, tz, k) => {
         const o = p.hw * (k % 3 ? (k % 3 === 1 ? 1 : -1) * (1.1 + sr() * 0.35) : (sr() - 0.5) * 0.25), x = cx - tz * o, z = cz + tx * o;
         const small = randRange(sr, 0.45, 0.8), turn = sr() * 6;
-        if ((k % 3 || !merged) && inHex(x, z, 0.03)) D('grass', x, 0, z, turn, small, shade(tc(pick(sr, theme.grass)), 0.95));
+        // No cruzamento a margem de um ramo cai no piso batido de outro.
+        if ((merged ? offRoad(x, z) > 1.05 : true) && inHex(x, z, 0.03)) D('grass', x, 0, z, turn, small, shade(tc(pick(sr, theme.grass)), 0.95));
       });
       const litter = look!.litter?.map(tc);
       if (litter) alongPath(p.pts, 0.03, 0.03, (cx, cz) => {
@@ -3200,7 +3201,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     // --- Tijolo assentado (`roadLook` klinker): a malha só leva a marca `laid`, e o material desenha a espinha de peixe. Com dois ramos o desenho
     // segue a curva; no cruzamento e no fim de linha ele e a fiada de borda saem só da posição na peça, iguais em todos os ramos que se cobrem.
     const BRICK_HW = ROAD_HW * 1.055, through = road.idx.length === 2;
-    const laidAt = (x: number, z: number, square = Infinity) => laid(x, z, Math.min((offRoad(x, z) * ROAD_HW) / BRICK_HW, Math.hypot(x, z) / square));
+    const laidAt = (x: number, z: number, square = Infinity) => laid(x, z, Math.min((offRoad(x, z) * ROAD_HW) / BRICK_HW, square === Infinity ? 1 : Math.hypot(x, z) / square));
     const brickQuad = (a: V3, b: V3, c: V3, d: V3, sa: Splat, sb: Splat, sc: Splat, sd: Splat) => {
       g.tri(a, b, c, bed, bed, bed, UP, sa, sb, sc);
       g.tri(a, c, d, bed, bed, bed, UP, sa, sc, sd);

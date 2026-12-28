@@ -124,6 +124,24 @@ for (const theme of THEMES) {
     }
   }
 }
+// A fiada de borda do tijolo (`near`, no peso da plantação) chega à beira também onde o desenho sai da posição na peça: no cruzamento e no fim de linha.
+const klinker = THEMES.find((t) => t.roadLook?.kind === 'klinker')!;
+for (const [what, edges] of [['reta', [5, 0, 0, 5, 0, 0]], ['cruzamento', [5, 0, 5, 1, 5, 0]], ['fim de linha', [5, 0, 0, 0, 0, 0]]] as const) for (let seed = 1; seed <= 6; seed++) {
+  const { pos: P, splat: S, groundEnd } = buildTile([...edges] as T[], seed, klinker, { detail: 0.2, houses: [] });
+  let rim = 0, axis = 0, area = 0;
+  for (let k = groundEnd; k < P.length; k += 9) {
+    const w = [0, 1, 2].map((c) => (k / 3 + c) * 4);
+    if (!w.every((v) => S[v + 1] === 1 && S[v + 2] >= 0.9 - 1e-6 && S[v] + S[v + 3] < 1.45)) continue;
+    const a = Math.abs((P[k + 3] - P[k]) * (P[k + 8] - P[k + 2]) - (P[k + 6] - P[k]) * (P[k + 5] - P[k + 2])), near = w.map((v) => (S[v + 2] - 0.9) * 10);
+    for (let i = 0; i < 10; i++) for (let j = 0; j < 10 - i; j++) {
+      const u = (i + 0.33) / 10, v = (j + 0.33) / 10, at = near[0] * (1 - u - v) + near[1] * u + near[2] * v;
+      area += a;
+      if (at > 0.83) rim += a;
+      if (at < 0.3) axis += a;
+    }
+  }
+  check(rim / area > 0.05 && rim / area < 0.35 && axis > 0, `klinker, ${what} ${seed}: a fiada de borda cobre ${(rim / area).toFixed(3)} do tijolo`);
+}
 // Caminho de areia: ramos e largo do cruzamento se cobrem. Com a beira solta de um na altura da do outro e cores diferentes, a mistura saía
 // em lascas de contorno duro; vista de cima, a cor do piso tem de andar aos poucos. E a borda aberta (`lone`) esmaece sem sumir.
 const sandy = THEMES.find((t) => t.road === 'sand')!, bedC = new THREE.Color(sandy.roadBed), GRID = 90, JUMP = 0.1;
