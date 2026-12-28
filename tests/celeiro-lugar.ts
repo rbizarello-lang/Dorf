@@ -53,6 +53,9 @@ const wet = (w: Float32Array, q: P[]) => {
   return n / 49;
 };
 
+/** O celeiro que a Paisagem viva pôs: lugar e tamanho. */
+const spotOf = (tile: ReturnType<typeof buildTile>, before: Set<Deco>) => tile.decos.filter((d) => d.key === 'barn' && !before.has(d)).map((d) => [d.x, d.z, d.sx].join(' ')).join();
+
 const sum = { viva: { all: 0, wall: 0, wet: 0, full: 0 }, sitio: { all: 0, wall: 0, wet: 0, full: 0 } };
 for (const theme of THEMES) {
   lib.applyTheme(theme);
@@ -62,6 +65,12 @@ for (const theme of THEMES) {
     if (!edges.includes(T.Field)) continue;
     const tile = buildTile(edges, seed * 7919, theme, { detail: 1, houses: lib.houseMeta }), before = new Set(tile.decos);
     developBuild(tile, edges, [3, 3, 3, 3, 3, 3], theme.barn.style);
+    // O mesmo celeiro com a vizinha pequena ou crescida: quem joga não o vê trocar de lado.
+    if (edges.includes(T.Village)) {
+      const young = buildTile(edges, seed * 7919, theme, { detail: 1, houses: lib.houseMeta }), old = new Set(young.decos);
+      developBuild(young, edges, [3, 3, 3, 0, 3, 3], theme.barn.style);
+      assert.equal(spotOf(young, old), spotOf(tile, before), `${theme.id} (${edges}, ${seed}): o celeiro mudou quando a vila cresceu`);
+    }
     const walls = tile.decos.filter((d) => /^(wall:|shed|landmark|mill$)/.test(d.key)).map((d) => corners(d, feet));
     for (const d of tile.decos) {
       if (!/^(barn|farm:)/.test(d.key)) continue;

@@ -1,4 +1,3 @@
-import { SHED_BODY } from './kits/anexos';
 import { flagField } from './kits/bandeiras';
 import { CHIM } from './chimneys';
 import { dairyHerd, epochPieces, figures, gardenStudy, lakeStudy } from './boardClarity';
@@ -3477,6 +3476,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       search: for ([size, r0] of sizes[h.kind]) for (const sec of order) {
         const [mx, mz] = edgeMid(sec);
         for (const [rf, da] of SLOTS) {
+          // Junto da borda só a de reserva: a sede grande passaria para a peça vizinha.
+          if (rf > 0.7 && size > sizes[h.kind].at(-1)![0]) continue;
           const a = Math.atan2(mz, mx) + da, r = INR * rf;
           const px = Math.cos(a) * r, pz = Math.sin(a) * r;
           const c = clear(px, pz);
@@ -7497,9 +7498,8 @@ function raiseSheds(decos: Deco[]) {
     };
     if (room(-1) > room(1) + 1e-6) d.ry += Math.PI;
     d.key = 'shed';
-    // Ocupa o bloco de pedra do lote, com uma beirada em volta.
-    d.sx = d.sz = Math.max(1, Math.min(1.16, (d.shed[0] * 0.97) / (SHED_BODY.w / 2), (d.shed[1] * 0.97) / (SHED_BODY.d / 2)));
-    d.sy = (0.97 + (d.sy - 0.75) * 0.4) * d.sx;
+    d.sx = d.sz = 1;
+    d.sy = 0.97 + (d.sy - 0.75) * 0.4;
     d.color = WHITE.clone();
   }
 }

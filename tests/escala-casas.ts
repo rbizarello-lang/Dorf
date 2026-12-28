@@ -67,7 +67,7 @@ for (const theme of THEMES) {
     for (const d of walls) low = Math.min(low, d.sy);
     for (const d of near) {
       assert(front(shed, PERSON / d.sy) >= 6, `${theme.id}: a frente do anexo não chega à altura de uma pessoa`);
-      assert(d.sx > 0.9 && d.sx < 1.17 && d.sz === d.sx, `${theme.id}, semente ${seed}: anexo em escala ${d.sx.toFixed(2)}`);
+      assert(d.sx > 0.9 && d.sx < 1.15 && d.sz === d.sx, `${theme.id}, semente ${seed}: anexo em escala ${d.sx.toFixed(2)}`);
       // A porta abre para o lado de fora da casa mais próxima.
       const from = (s: number) => Math.min(...decos.filter((o) => /^(wall:|landmark|mill|jardim)/.test(o.key)).map((w) => Math.hypot(w.x - d.x - Math.sin(d.ry) * s, w.z - d.z - Math.cos(d.ry) * s)));
       if (from(0.12) + 0.05 < from(-0.12)) back++;
@@ -97,6 +97,7 @@ for (const theme of THEMES.filter((t) => t.farmstead)) {
   for (const [key, list] of tall) {
     const h = list.sort((a, b) => a - b)[list.length >> 1];
     assert(h > 2.9, `${theme.id}: ${key} tem ${h.toFixed(1)} pessoas de altura na mediana`);
+    assert(list[0] > 2, `${theme.id}: uma ${key} tem ${list[0].toFixed(1)} pessoas de altura`);
   }
 }
 console.log('escala das casas: nenhuma casa com porta menor que uma pessoa, anexos no tamanho deles nos nove temas');

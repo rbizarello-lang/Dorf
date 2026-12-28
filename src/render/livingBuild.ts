@@ -42,10 +42,13 @@ const BARN_PASS = /^(animal|fauna:|folk:)/;
 
 /** O que tem parede: o celeiro não encosta nele. */
 const BARN_WALL = /^(wall:|shed|landmark|mill$|barn|farm:)/;
-/** A parede do vizinho entra no círculo `r` em volta de (x, z)? A casa vale pelo retângulo do kit mais largo (0,085 por 0,06), que os outros não passam. */
-const nearWall = (d: Deco, x: number, z: number, r: number) => {
+/** A parede do vizinho entra no círculo `r` em volta de (x, z)? A casa vale pelo retângulo do kit mais largo (0,085 por 0,06), que os outros não passam, e
+ * no estágio 3 da vila (`town` = o de agora): senão o celeiro trocaria de lugar quando a vizinha crescesse. */
+const nearWall = (d: Deco, x: number, z: number, r: number, town: number) => {
+  const now = houseGrowth(d.x, d.z, town), last = houseGrowth(d.x, d.z, 3), wall = d.key.startsWith('wall:');
+  const wx = d.sx * (wall ? last[1] / now[1] : 1), wz = d.sz * (wall ? last[2] / now[2] : 1);
   const c = Math.cos(d.ry), s = Math.sin(d.ry), dx = x - d.x, dz = z - d.z;
-  return Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - 0.085 * d.sx), Math.max(0, Math.abs(dx * s + dz * c) - 0.06 * d.sz)) < r;
+  return Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - 0.085 * wx), Math.max(0, Math.abs(dx * s + dz * c) - 0.06 * wz)) < r;
 };
 /** O ponto cai na malha de água da peça (triângulos soltos, 9 números cada)? */
 const onWater = (w: Float32Array, x: number, z: number) => {
@@ -161,7 +164,7 @@ export function developBuild(tile: TileBuild, edges: readonly T[], stages: Stage
         if (tile.towpath && trackDist(tile.towpath.pts, bx, bz) < barnR + 0.05) continue;
         const from = (d: Deco) => Math.hypot(d.x - bx, d.z - bz);
         if (tile.decos.some((d) => from(d) < barnR && !BARN_OVER.test(d.key) && !BARN_PASS.test(d.key))) continue;
-        if (strict && tile.decos.some((d) => BARN_WALL.test(d.key) && nearWall(d, bx, bz, r))) continue;
+        if (strict && tile.decos.some((d) => BARN_WALL.test(d.key) && nearWall(d, bx, bz, r, town))) continue;
         if (strict && MIDS.some(([x, z]) => onWater(tile.water, bx + x * r, bz + z * r) || onWater(tile.water, bx - z * r, bz + x * r))) continue;
         let base: Deco | null = null, bd = 0.08;
         for (const d of tile.decos) if ((d.key.startsWith('crop:') || d.key.startsWith('row:')) && from(d) < bd) (bd = from(d)), (base = d);
