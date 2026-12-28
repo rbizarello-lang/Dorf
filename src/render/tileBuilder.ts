@@ -320,6 +320,8 @@ export interface Deco {
   anchor?: readonly [number, number];
   /** Faz parte do jardim da casa especial: fica na cota dele e, na Terra contínua, anda inteiro com o meio da peça. */
   garden?: boolean;
+  /** Casa do jardim: cresce e se levanta com o chão como as outras da vila, mas no encaixe fluido anda com o meio da peça, como o jardim. */
+  yard?: boolean;
   /** Planta numa prateleira da serra: a cota dela é a da rocha, não a do sopé. */
   perch?: boolean;
 }
@@ -386,6 +388,8 @@ export interface TileBuild {
   railway?: boolean;
   /** Pontos de onde sai fumaça de chaminé, de `CHIM` em `CHIM`: x, y, z, o tipo de casa e quanto da altura é da casa (a era só muda essa parte: `Lib.chimTop`). */
   chimneys: number[];
+  /** Onde começam, em `chimneys`, as fumaças do jardim (a da casa e a da água quente), que andam com o meio da peça. */
+  yardSmoke?: number[];
   /**
    * Cachoeira (R3). `fall` = lâmina d'água vertical das quedas desta peça (opaca, posição, normal e `fdat` = [altura 0 a 1
    * do lábio ao nível da vizinha (passa de 1 na extensão até o chão), lado em unidades do mundo, semente, altura total] por vértice); `foam` = anel de espuma da bacia, na água desta peça
@@ -1761,8 +1765,11 @@ class PaddyBuf {
   }
 }
 
-/** Chão reservado em volta do meio da casa do jardim: ela passa um pouco do disco dele, para trás. */
-const HOUSE_PLOT = 0.25;
+/**
+ * Chão reservado em volta do meio da casa do jardim, que passa um pouco do disco dele, para trás. A folga é a do encaixe fluido: ela anda com
+ * o meio da peça e a vizinha com o ponto dela (com 0,25, até 4% das peças juntavam as duas).
+ */
+const HOUSE_PLOT = 0.31;
 /** Quanto o chão do jardim vai para as cores do chão da vila. */
 const GARDEN_BLEND = 0.55;
 
@@ -2101,7 +2108,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   let terraces: Buf | undefined;
   const terracePatches: TileBuild['terracePatches'] = opts.continuous ? [] : undefined;
     const decos: Deco[] = [];
-  const chimneys: number[] = [];
+  const chimneys: number[] = [], yardSmoke: number[] = [];
   // Cada peça desloca valor e matiz do prado pela semente (gerador à parte, para não mexer no resto da
   // peça): o prado grande ganha degraus de tom entre as peças, como no original.
   const tone = mulberry32((seed ^ 0x5bd1e995) >>> 0);
@@ -4707,9 +4714,11 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const { tipo: i, s } = garden.casa, [x, z] = gardenAt, kind = theme.houses[i], R = mulberry32((seed ^ 0x3c5a11) >>> 0);
     D(`wall:${i}`, x, 0, z, gardenTurn, [...s], vary(R, tc(pick(R, kind.walls)), 0.08));
     D(`roof:${i}`, x, 0, z, gardenTurn, [...s], vary(R, tc(pick(R, kind.roofs)), 0.06));
+    for (const d of decos.slice(-2)) d.yard = true;
     const smoke = opts.houses[i]?.chimney;
     if (smoke) {
       const c = Math.cos(gardenTurn), sn = Math.sin(gardenTurn), [cx, cy, cz] = [smoke[0] * s[0], smoke[1] * s[1], smoke[2] * s[2]];
+      yardSmoke.push(chimneys.length);
       chimneys.push(x + cx * c + cz * sn, cy, z - cx * sn + cz * c, i, cy);
       if (hill) chimneyHomes.push([x, z]);
     }
@@ -7391,6 +7400,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     for (const [d, y] of gardenDecos) d.y = d.anim === 'watch' ? 0 : gardenY + y * gardenS;
     for (let k = 0; k < (garden.fumaca?.length ?? 0); k++) {
       const [x, y, z] = garden.fumaca![k], [px, pz] = onTile(x, z);
+      yardSmoke.push(chimneys.length);
       chimneys.push(px, gardenY + y * gardenS, pz, 0, 0);
     }
     // Planta solta que o resto da peça semeou dentro do jardim sai; a chaminé de fada e o cupinzeiro, que são largos, também rente a ele.
@@ -7424,6 +7434,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     towpath,
     railway: !!opts.railway && !!theme.railway,
     chimneys,
+    yardSmoke: yardSmoke.length ? yardSmoke : undefined,
     fall: { pos: new Float32Array(fallPos), nrm: new Float32Array(fallNrm), dat: new Float32Array(fallDat) },
     foam: { pos: new Float32Array(foamPos), dat: new Float32Array(foamDat) },
     falls,

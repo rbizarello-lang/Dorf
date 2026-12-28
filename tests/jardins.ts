@@ -11,12 +11,14 @@ import { RAIO } from '../src/render/kits/jardins/oficina';
 import { BODY, Lib, PRIMS } from '../src/render/lib';
 import { CHIM } from '../src/render/chimneys';
 import { developBuild } from '../src/render/livingBuild';
+import { Warp, warpBuild } from '../src/render/fluid';
 import { buildTile } from '../src/render/tileBuilder';
 import { canHostCore } from '../src/render/villageMark';
 import { groundOf, WalkGrid } from '../src/render/walkGrid';
 import { THEMES } from '../src/themes/themes';
 
-let fails = 0;
+let fails = 0, andou = 0;
+const fluido = new Warp(7);
 const ok = (c: boolean, msg: string) => { if (!c) { fails++; console.error('FALHOU:', msg); } };
 
 /** Triângulos no máximo: de perto (dois ou três por ilha) e de longe. */
@@ -124,6 +126,18 @@ for (const theme of THEMES) {
     ok(b.decos.some((d) => d.key === `roof:${j.casa.tipo}` && d.x === solar.x && d.z === solar.z && d.sy === solar.sy), `${id}, semente ${seed}: a casa do jardim tem telhado`);
     ok(Math.sin(solar.ry) * -solar.x + Math.cos(solar.ry) * -solar.z > 0.2, `${id}, semente ${seed}: a casa olha para a água`);
     for (const d of b.decos) if (d.key.startsWith('wall:') && d !== solar) ok(Math.hypot(d.x - solar.x, d.z - solar.z) > 0.25, `${id}, semente ${seed}: a casa vizinha fica longe da do jardim`);
+    // No encaixe fluido (Relevo e Terra contínua) o jardim anda inteiro com o meio da peça: a casa, o telhado e a chaminé vão junto.
+    for (const [px, pz] of [[1.5, 2.6], [-3, 5.2], [4.5, -0.9]]) {
+      const w = warpBuild(b, new THREE.Matrix4().makeTranslation(px, 0, pz).elements, fluido), at = (k: string) => b.decos.findIndex((d) => d.key === k && (k === JARDIM_KEY || d.yard));
+      const passo = (i: number) => [w.decos[i].x - b.decos[i].x, w.decos[i].z - b.decos[i].z], [mx, mz] = passo(at(JARDIM_KEY));
+      if (Math.hypot(mx, mz) > 0.02) andou++;
+      for (const k of [`wall:${j.casa.tipo}`, `roof:${j.casa.tipo}`]) {
+        const [x, z] = passo(at(k));
+        ok(Math.hypot(x - mx, z - mz) < 1e-6, `${id}, semente ${seed}: ${k} do jardim anda com ele no encaixe fluido`);
+      }
+      ok((b.yardSmoke?.length ?? 0) === (lib.houseMeta[j.casa.tipo].chimney ? 1 : 0) + (j.fumaca?.length ?? 0), `${id}: as fumaças do jardim estão marcadas`);
+      for (const i of b.yardSmoke ?? []) ok(Math.hypot(w.chimneys[i] - b.chimneys[i] - mx, w.chimneys[i + 2] - b.chimneys[i + 2] - mz) < 1e-6, `${id}, semente ${seed}: a chaminé anda com a casa`);
+    }
     // Na vila que se desenvolve as casas crescem; a fumaça do jardim fica na altura da chaminé dele.
     const smoke = b.chimneys.slice(-CHIM * (j.fumaca?.length ?? 0) || b.chimneys.length);
     developBuild(again, edges, [3, 3, 3, 3, 3, 3]);
@@ -179,5 +193,6 @@ for (const theme of THEMES) {
   const N = seeds.length * 4;
   console.log(`${id}: ${tris(near)} / ${tris(far)} triângulos, plantas ${verdes.map(tris).join(' / ')}, altura ${h.toFixed(3)}; casas por peça ${(homes / N).toFixed(2)} (antes ${(before / N).toFixed(2)}), sem casa ${((bare / N) * 100).toFixed(0)}%`);
 }
+ok(andou > 100, `o encaixe fluido deslocou os jardins medidos (${andou})`);
 console.log(fails ? `jardins: ${fails} falhas` : 'jardins: tudo certo');
 if (fails) process.exit(1);
