@@ -324,6 +324,11 @@ export class Town {
     return this.grids.get(p.key) ?? null;
   }
 
+  /** A grade da peça, montada agora se ela já tem chão: para quem procura caminho um pouco por quadro (`ronda.ts`). */
+  ready(p: Placed): WalkGrid | null {
+    return this.need(p);
+  }
+
   /** Monta até `n` grades pedidas; devolve quantas faltam. */
   private build(n: number) {
     for (const key of this.wanted) {
@@ -1725,6 +1730,14 @@ export class Town {
     if (!g && this.grounds.has(s.p.key)) return null;
     // Na beira da peça a célula cai do lado de fora: vale a de dentro.
     return g?.open(s.at[0] * 0.96, s.at[1] * 0.96) ?? true;
+  }
+
+  /** Ainda dá para passar por aqui, a um passo da parede ou da água? null = a grade da peça foi pedida e ainda vem (a fila de lanternas). */
+  passable(x: number, z: number): boolean | null {
+    const s = this.spot(x, z), g = s && this.grid(s.p);
+    if (!s) return false;
+    if (!g) return this.grounds.has(s.p.key) ? null : false;
+    return !!g.free(s.at[0] * 0.96, s.at[1] * 0.96, 0, 0.09);
   }
 
   onMap(x: number, z: number) {
