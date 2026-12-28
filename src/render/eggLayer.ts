@@ -159,11 +159,8 @@ export class EggLayer {
           const a = Math.random() * Math.PI * 2, ux = Math.cos(a), uz = Math.sin(a);
           this.h.life.passage('egg:sled', 1, [x - ux * 5, z - uz * 5], [x + ux * 5, z + uz * 5], 0.5, 0.1, 1.5, WHITE, 0.03);
         }
-        else if (f.event === 'procissao') {
-          // Cinco aldeões com lanterna cruzam a peça numa direção qualquer (cosmético: o sorteio não é da semente).
-          const a = Math.random() * Math.PI * 2, ux = Math.cos(a), uz = Math.sin(a);
-          this.h.life.passage('egg:folk', 5, [x - ux * 1.2, z - uz * 1.2], [x + ux * 1.2, z + uz * 1.2], 0.07, 0.075, 0, tc(f.color ?? this.h.theme.ui.accent), 0.004);
-        }
+        // Cinco aldeões com lanterna em fila por perto, pelos caminhos das peças: nunca sobre a água (`ronda.ts`).
+        else if (f.event === 'procissao') this.h.life.lanterns(x, z, tc(f.color ?? this.h.theme.ui.accent));
       }
     }
     this.h.onEgg(egg, sounds, announce);

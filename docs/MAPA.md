@@ -114,6 +114,7 @@ src/render/
   preview.ts     a peça da vez sobre a pilha, com canvas e renderizador próprios; o tamanho da caixa é lido por `ResizeObserver`, não a cada quadro; a peça nova é montada dois quadros depois da jogada (`SWAP_DELAY`); pileFit.ts: a escala que faz a peça larga do Relevo e da Terra caber no quadro (puro, testado em tests/pile-fit.ts)
   town.ts        o elenco com destino e os rebanhos em marcha (tabuleiro vivo, leva 1): quem mora perto da câmera sai de casa, vai à lavoura, à feira, ao cais, à mata ou a outra casa e volta com a carga; `docs/SISTEMAS.md`
   townDay.ts     o dia da vila (tabuleiro vivo, leva 2): tabelas de destino, recolhida e feira por hora, estação e tempo
+  ronda.ts       a ronda das lanternas (segredo de relógio): procura à noite, um pouco por quadro, um caminho por terra firme e a pé na `WalkGrid` (`RondaSearch`, `roundAt`)
   walkGrid.ts    por onde se anda em cada peça: grade de 0,05 com casas, troncos, cercas, morros e água fechados, regiões ligadas e o caminho mais barato entre dois pontos
   traffic.ts     destino de barcos e veículos pela rede de rio ou de estrada
   trade.ts       ofícios em cadeia (tabuleiro vivo, leva 3): que trabalho rende que carga, para que oficina vai, e como o monte se empilha
