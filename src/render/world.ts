@@ -1095,6 +1095,11 @@ export class World {
       U.floodField.value = theme.floodplain.field ?? 1;
       U.floodColor.value.set(theme.floodplain.color);
     }
+    U.roadGrit.value = theme.roadLook?.kind === 'terra' ? 1 : 0;
+    if (theme.roadLook) {
+      U.roadAlt.value.set(theme.roadLook.alt);
+      U.roadJoint.value.set(theme.roadLook.detail);
+    }
     U.fieldSnow.value = theme.fieldSnow ?? 1;
     U.roofSnow.value = theme.roofSnow ?? 0;
     U.tulipField.value = theme.tulipFields ? 1 : 0;

@@ -3,6 +3,7 @@
 //      triângulo: a grama cobria a estrada inteira nas peças de morro e a borda de fora da curva abria em pente;
 //   2. DIVISA: a seção do dique termina na linha da borda da peça, para casar com a da vizinha;
 //   3. BEIRA DE AREIA (Egito): onde ramos e largo se cobrem, o miolo da pista fica por cima, e a borda aberta continua legível;
+//   TIJOLO (`Theme.roadLook` klinker): a coordenada do desenho acompanha a malha;
 //   MARCA (as conferências 4 e 5, leito e sulcos, estão no laço): todo o piso leva a marca da estrada; sem ela a costura de cor o dissolvia na grama a cada divisa entre peças.
 import * as THREE from 'three/webgpu';
 import { DEFAULT_RULES, type Rules } from '../src/core/board';
@@ -32,7 +33,7 @@ const heightOn = (P: ArrayLike<number>, o: number, x: number, z: number) => {
 };
 
 for (const theme of THEMES) {
-  const bed = new THREE.Color(theme.roadBed);
+  const bed = new THREE.Color(theme.roadLook?.bed ?? theme.roadBed);
   for (let seed = 1; seed <= N; seed++) {
     const rules: Rules = { ...DEFAULT_RULES, ...theme.rules, ...modeRules(modeById('classico'), seed) };
     const g = new Game(seed, rules, []);
@@ -56,10 +57,12 @@ for (const theme of THEMES) {
       const tb = buildTile(def.edges, def.seed, theme, { detail: 0.2, hill, houses: [] });
       const where = `${theme.id} semente ${seed} peça ${p.q},${p.r} ${def.edges.join('')}`;
       const { pos: P, splat: S, groundEnd } = tb;
-      const paved = (v: number) => Math.abs(S[v * 4 + 3] - 0.001) < 1e-6 && S[v * 4] + S[v * 4 + 1] + S[v * 4 + 2] === 0;
+      const laid = (v: number) => S[v * 4 + 1] === 1 && S[v * 4 + 2] >= 0.9 - 1e-6 && S[v * 4] + S[v * 4 + 3] < 1.45;
+      const paved = (v: number) => (theme.roadLook?.kind === 'klinker' ? laid(v) : Math.abs(S[v * 4 + 3] - 0.001) < 1e-6 && S[v * 4] + S[v * 4 + 1] + S[v * 4 + 2] === 0);
       // O leito pela cor: sulcos, pedras e meio-fio levam a mesma marca.
       const brick = (v: number) => paved(v) && Math.abs(tb.col[v * 3] - bed.r) + Math.abs(tb.col[v * 3 + 1] - bed.g) + Math.abs(tb.col[v * 3 + 2] - bed.b) < 1e-4;
-      const plain = (v: number) => S[v * 4] + S[v * 4 + 1] + S[v * 4 + 2] + S[v * 4 + 3] === 0;
+      // A grama do aterro: o talude, sem peso, e o chato, com o do prado.
+      const plain = (v: number) => S[v * 4 + 1] + S[v * 4 + 2] + S[v * 4 + 3] === 0;
       const tris: number[] = [], grass: number[] = [];
       for (let k = groundEnd; k < P.length; k += 9) (brick(k / 3) ? tris : grass).push(k);
       check(tris.length > 8, `${where}: a via não tem a marca do piso`);
@@ -97,6 +100,14 @@ for (const theme of THEMES) {
           // Placa, poste e outros enfeites altos ficam de fora: só conta o que está rente ao piso.
           check(over < 1e-4 || over > 0.1, `${where}: grama ${over.toFixed(4)} acima do tijolo em ${x.toFixed(2)},${z.toFixed(2)}`);
         }
+      }
+      // TIJOLO: a coordenada do desenho cabe na marca (sem corte nos 16 bits) e, com dois ramos, o tijolo tem o mesmo tamanho na malha e no desenho.
+      for (const k of tris) for (let c = 0; c < 3; c++) for (const w of [0, 3]) check(S[(k / 3 + c) * 4 + w] >= 0 && S[(k / 3 + c) * 4 + w] <= 0.7, `${where}: ponto do desenho fora da marca`);
+      const at2 = (v: number, w: number) => (S[v * 4 + w] / 0.7 - 0.5) * 2;
+      for (const k of tris) {
+        const a = k / 3, b = a + 1, real = Math.hypot(P[k + 3] - P[k], P[k + 5] - P[k + 2]), drawn = Math.hypot(at2(b, 0) - at2(a, 0), at2(b, 3) - at2(a, 3));
+        // Na curva a beira de dentro encurta e a de fora estica.
+        check(drawn > real * 0.6 - 0.005 && drawn < real * 1.6 + 0.005, `${where}: tijolo esticado (${real.toFixed(3)} na malha, ${drawn.toFixed(3)} no desenho)`);
       }
       // 2. Em cada borda de via, o piso chega à linha da divisa, nas duas quinas.
       def.edges.forEach((t, i) => {

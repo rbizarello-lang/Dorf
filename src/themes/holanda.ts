@@ -49,6 +49,8 @@ export const holanda: Theme = {
   road: 'dike',
   roadBed: '#b0644a',
   roadDetail: '#7a4636',
+  // O caminho do dique em klinker, o tijolo duro do Reno e do IJssel, do ocre ao arroxeado. Vermelho liso com riscos, não se lia de que era feito.
+  roadLook: { kind: 'klinker', bed: '#b28c62', alt: '#83584a', detail: '#5d4a3e' },
   sleeper: '#5a4a3e',
   vehicle: 'cart',
   terminus: 'dikeinn',
@@ -150,7 +152,7 @@ export const holanda: Theme = {
     // O sol de âmbar do tema pintava a neve de amarelo e ela lia como areia: no inverno a luz é clara e fria (Avercamp).
     3: { ...WINTER, fieldDrift: 0.75, light: { sun: '#f1efff', sunK: 0.8, key: 1.08, lut: 0.4 } },
   },
-  tomBefore: { seasonLook: { 3: WINTER } },
+  tomBefore: { roadLook: undefined, seasonLook: { 3: WINTER } },
   rock: '#8a847a',
   berry: '#c0283a',
   // Quintais de canal e feira das guildas: os gestos vêm primeiro; o miolo assentado ganha jardim e carga na margem.
