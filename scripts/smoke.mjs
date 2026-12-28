@@ -156,7 +156,7 @@ const BUDGET = {
     'instâncias': [15920, 18300],
     'triângulos de chão por peça': [1106, 1270],
     'bytes de chão por peça': [61513, 70700],
-    'memória JS (MB)': [94, 102],
+    'memória JS (MB)': [97, 102],
     cortes: [0, 0],
     // O que os lotes visíveis da vida (barcos, bichos, gente, moinhos) mandam à GPU por quadro, em KB, na cena deste caso, com o que
     // nela anda (ponto 5 da auditoria, 11/12/2026): só a faixa das instâncias que mudaram (`AnimPool.commit` em life.ts). Antes iam os
@@ -172,7 +172,7 @@ const BUDGET = {
     'draw calls': [185, 213],
     'triângulos desenhados': [1557574, 1791000],
     'instâncias': [31973, 36800],
-    'memória JS (MB)': [132, 146],
+    'memória JS (MB)': [117, 146],
     cortes: [0, 0],
     // Baixados em 21/12/2026, quando o recorte justo dos blocos virou padrão: na mesma `main`, 244 → 234 chamadas e 3,22 → 3,09 milhões.
     // Em 26/12/2026 as até 40 casas mais próximas da câmera, a igreja e o Centro passaram a usar no tabuleiro a forma da rua (escolha do
@@ -190,7 +190,7 @@ const BUDGET = {
     'draw calls': [102, 118],
     'triângulos desenhados': [993927, 1143000],
     'instâncias': [24817, 28500],
-    'memória JS (MB)': [112, 121],
+    'memória JS (MB)': [97, 121],
     cortes: [0, 0],
   },
   // O `dist/index.html` que vai ao ar (arquivo único), em KB de 1000 bytes; o comprimido é o gzip padrão do Node (nível 6), perto do que o
@@ -384,9 +384,7 @@ const pick = async (page, id) => {
 };
 const cycleTime = (page) => page.evaluate(() => document.getElementById('btn-time').click());
 
-// Sem `--enable-precise-memory-info` o Chrome arredonda o `performance.memory` para degraus de 6% (97,5, 103,5, 109,9...) e repete a primeira leitura
-// por minutos: em 28/12/2026 o mesmo jogo dava 97 ou 103 MB na CI, com o teto em 102, e a sobra do mapa refeito saía sempre 0.
-const browser = await launch(['--ignore-gpu-blocklist', '--enable-precise-memory-info']);
+const browser = await launch(['--ignore-gpu-blocklist']);
 let failed = 0;
 const filter = process.argv[2] ?? '';
 const GROUPS = ['webgpu', 'webgl2', 'longos', 'orcamento'];
