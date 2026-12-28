@@ -2,14 +2,12 @@ import * as THREE from 'three/webgpu';
 import { curve, lathe, loft, tube, type V3 } from '../escultura';
 import { elipse, margem, ret, type Jardim, type V2 } from './oficina';
 
-// Capadócia do século X: o pátio-jardim bizantino. A casa é de cantaria de tufo, com loggia de três arcos, andar de arcos cegos em
-// ferradura sobre pilastras (Çanlı Kilise, Selime) e fiadas de tijolo entre as de pedra; ao lado, o cone de tufo escavado. No meio, a
-// fíale: bacia de mármore de quatro lóbulos com o strobilion (a pinha de bronze) jorrando, quatro canais em cruz e quatro canteiros de
-// rosas, lírios e ervas, com mosaico em volta. Romãzeiras, ciprestes, parreira e o pavão dos mosaicos.
-const TUFO = '#f0d6a8', TUFO2 = '#e6c492', TIJOLO = '#b4583c', MARMORE = '#f1ebdf', TELHA = '#b86446', MADEIRA = '#7a5232', PEDRA = '#d2b68a', FOLHA = '#4f7a3a', BRONZE = '#8d7a3c';
+// Capadócia do século X: o pátio-jardim bizantino, diante da casa escavada do tema, com um cone de tufo ao lado. No meio, a fíale: bacia
+// de mármore de quatro lóbulos com o strobilion (a pinha de bronze) jorrando, quatro canais em cruz e quatro canteiros de rosas, lírios
+// e ervas, com mosaico em volta. Romãzeiras, ciprestes, parreira e o pavão dos mosaicos.
+const TUFO2 = '#e6c492', TIJOLO = '#b4583c', MARMORE = '#f1ebdf', MADEIRA = '#7a5232', PEDRA = '#d2b68a', FOLHA = '#4f7a3a', BRONZE = '#8d7a3c';
 /** Centro da fíale. */
 const CX = 0, CZ = 0.045;
-const HX = -0.035, HZ = -0.268, W = 0.3, D = 0.12, F = HZ + D / 2;
 
 /** Bacia de quatro lóbulos (nas diagonais; nos eixos saem os canais). */
 const bacia = (k: number, n: number): V2[] => Array.from({ length: n }, (_, i) => {
@@ -21,6 +19,7 @@ const CANAIS: [number, number, number][] = [[1, 0, 0.205], [-1, 0, 0.205], [0, 1
 const canal = (dx: number, dz: number, L: number) => ret(CX + dx * (0.058 + L) / 2, CZ + dz * (0.058 + L) / 2, dx ? L - 0.058 : 0.024, dz ? L - 0.058 : 0.024);
 
 export const capadocia: Jardim = {
+  casa: { tipo: 1, s: [1.4, 1.62, 1.5], frente: -0.19, x: -0.05 },
   chao: [
     { poly: margem([[-0.29, -0.31], [0, -0.35], [0.29, -0.31], [0.39, -0.12], [0.39, 0.08], [0.31, 0.24], [0.13, 0.37], [-0.13, 0.37], [-0.31, 0.24], [-0.39, 0.08], [-0.39, -0.12]], 36), color: '#d9bc90' },
     ...[[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([sx, sz]) => ({ poly: ([[0.03, 0.03], [0.185, 0.03], [0.185, 0.095], [0.13, 0.145], [0.03, sz > 0 ? 0.16 : 0.125]] as V2[]).map(([x, z]) => [CX + sx * x, CZ + sz * z] as V2), color: '#6f8a44', relva: true })),
@@ -30,67 +29,15 @@ export const capadocia: Jardim = {
     ...CANAIS.map(([dx, dz, L]) => ({ poly: canal(dx, dz, L), y: 0.007, fundo: '#3c7674', fundura: 0.022 })),
   ],
   plantas: [
-    ['tree:round', -0.262, -0.222, 0.56, '#8a9a5a'], ['tree:apricot', 0.325, -0.135, 0.55, '#eec6cc'],
+    ['tree:round', -0.265, -0.31, 0.56, '#8a9a5a'], ['tree:apricot', 0.325, -0.135, 0.55, '#eec6cc'],
     ['bush', -0.335, 0.16, 0.6, '#8a9a62'], ['bush', 0.34, 0.14, 0.55, '#8a9a62'],
     ['flower', -0.245, 0.215, 0.85, '#d8432e'], ['flower', 0.24, 0.225, 0.85, '#f4d35a'], ['flower', 0.25, -0.1, 0.8, '#f6f1e4'],
   ],
   gente: [['folk:plain', -0.105, -0.155, -1.2], ['folk:plain', 0.222, 0.1, 2.8]],
   kit: (o) => {
     const { P, far } = o;
-    const seg = far ? 4 : 7;
-    /** Arco em ferradura no plano da fachada: aduelas do raio `r` ao de fora (ou até a linha `topo`), de `z0` a `z1`; com `alt`, alternadas. */
-    const ferradura = (cx: number, cy: number, r: number, t: number, z0: number, z1: number, cor: string, alt?: string, topo?: number) => {
-      const a0 = Math.PI * 1.13, a1 = -Math.PI * 0.13;
-      const sec = (i: number): V3[] => {
-        const a = a0 + ((a1 - a0) * i) / seg, c = Math.cos(a), s = Math.sin(a), x = cx + c * r, y = cy + s * r;
-        const [X, Y] = topo === undefined ? [cx + c * (r + t), cy + s * (r + t)] : [x, topo];
-        return [[x, y, z0], [x, y, z1], [X, Y, z1], [X, Y, z0]];
-      };
-      if (alt && !far) for (let i = 0; i < seg; i++) o.add(loft([sec(i), sec(i + 1)], [false, false]), i % 2 ? alt : cor);
-      else o.add(loft(Array.from({ length: seg + 1 }, (_, i) => sec(i))), cor);
-    };
-
-    // A casa: térreo recuado atrás da loggia, andar de cima inteiro sobre ela e o telhado baixo de telha.
-    const back = F - 0.048, yu = 0.098, yt = 0.168;
-    o.parede(W - 0.006, yu, back - (HZ - D / 2), HX, 0, (back + HZ - D / 2) / 2, TUFO2);
-    for (const s of [1, -1]) o.parede(0.012, yu, F - back, HX + s * (W / 2 - 0.006), 0, (F + back) / 2, TUFO);
-    o.box(W, 0.008, F - back + 0.012, HX, 0, (F + back) / 2 + 0.004, PEDRA);
-    // Ao fundo da loggia, a porta em arco e duas janelas.
-    o.porta(HX, 0.006, back, 0.036, 0.066, TIJOLO, '#7a3628', true);
-    for (const s of [1, -1]) o.janela(HX + s * 0.092, 0.035, back, 0.022, 0.032, TIJOLO, '#ffd98a', undefined, true);
-    for (let k = 0; k < 3; k++) {
-      const x = HX + (k - 1) * 0.098;
-      ferradura(x, 0.05, 0.039, 0, F - 0.013, F, TUFO, undefined, yu);
-      if (!far) ferradura(x, 0.05, 0.0372, 0.0075, F - 0.002, F + 0.0025, MARMORE, TIJOLO);
-      for (const s of [1, -1]) o.box(0.0118, yu - 0.05, 0.013, x + s * 0.0435, 0.05, F - 0.0065, TUFO);
-    }
-    for (let k = 0; k < 4; k++) {
-      const x = HX + Math.max(-0.141, Math.min(0.141, (k - 1.5) * 0.098));
-      o.add(P.cyl(0.0058, 0.0072, 0.036, far ? 5 : 8, x, 0.006, F - 0.006), MARMORE, far ? {} : { soft: 60 });
-      o.box(0.019, 0.011, 0.017, x, 0.04, F - 0.006, MARMORE);
-      if (!far) o.box(0.017, 0.006, 0.017, x, 0.007, F - 0.006, MARMORE);
-    }
-    o.parede(W, yt - yu, D, HX, yu, HZ, TUFO);
-    // Fiadas de tijolo entre as de pedra, dando a volta na casa.
-    for (const [y, h] of [[yu - 0.001, 0.0065], [yu + 0.011, 0.0035], [yt - 0.007, 0.007]]) o.box(W + 0.004, h, D + 0.004, HX, y, HZ, TIJOLO);
-    // Arcos cegos em ferradura sobre pilastras; janelas no de centro e nos de fora.
-    for (let k = 0; k < 5; k++) {
-      const x = HX + (k - 2) * 0.057;
-      ferradura(x, 0.137, 0.018, 0.0062, F, F + 0.004, TUFO2, TIJOLO);
-      if (k % 2 === 0) o.janela(x, 0.118, F, 0.017, 0.031, MADEIRA, '#ffd98a', undefined, true);
-      else if (!far) o.arco(0.02, 0.033, x, 0.116, F + 0.0008, '#c9a474');
-    }
-    for (let k = 0; k < 6; k++) {
-      const x = HX + (k - 2.5) * 0.057;
-      o.box(0.0085, 0.019, 0.0045, x, 0.111, F + 0.0022, TUFO2);
-      if (!far) o.box(0.0125, 0.0042, 0.0062, x, 0.129, F + 0.0028, MARMORE);
-    }
-    if (!far) for (const s of [1, -1]) for (const z of [0]) o.em(HX + s * W / 2, HZ + z, s * Math.PI / 2, () => o.janela(0, 0.118, 0, 0.016, 0.028, TIJOLO, '#ffd98a', undefined, true));
-    o.duasAguas(W + 0.028, D + 0.032, yt + 0.004, 0.035, TELHA, { x: HX, z: HZ, fiadas: 11, cume: '#9a4c34', ponta: TUFO });
-    o.box(W + 0.012, 0.005, D + 0.012, HX, yt - 0.001, HZ, MARMORE);
-
     // O cone de tufo escavado: chapéu de basalto, porta e janelinhas.
-    const chx = 0.198, chz = -0.262, n = far ? 7 : 12;
+    const chx = 0.232, chz = -0.225, n = far ? 7 : 12;
     const cone = (perfil: V2[], cor: string, j: number) => o.add(P.jitter(lathe(perfil, n), j, 9).translate(chx, 0, chz), cor, { grad: [0.78, 1.08, 0, 0.22], ...(far ? {} : { soft: 38 }) });
     cone([[0.058, 0], [0.052, 0.03], [0.043, 0.08], [0.037, 0.13], [0.026, 0.18], [0.014, 0.212]], '#ecd0a2', 0.004);
     o.add(P.jitter(lathe([[0.012, 0.206], [0.028, 0.214], [0.02, 0.23], [0, 0.25]], far ? 6 : 9), 0.003, 4).translate(chx, 0, chz), '#5a463c');
@@ -98,8 +45,8 @@ export const capadocia: Jardim = {
       o.arco(w + 0.006, h + 0.004, 0, y - 0.002, 0.001, TIJOLO);
       o.arco(w, h, 0, y, 0.002, '#ffd98a', { glow: 1 });
     });
-    o.em(chx - 0.005, chz + 0.055, -0.08, () => o.porta(0, 0, 0, 0.022, 0.038, TIJOLO, '#5a2e22', true));
-    olho(0.12, 0.072, 0.047, 0.011, 0.018); olho(-0.35, 0.118, 0.041, 0.01, 0.016); olho(0.45, 0.138, 0.037, 0.008, 0.013); olho(0, 0.166, 0.032, 0.008, 0.012);
+    o.em(chx - 0.005, chz + 0.055, -0.08, () => o.porta(0, 0, 0, 0.032, 0.062, TIJOLO, '#5a2e22', true));
+    olho(0.12, 0.092, 0.045, 0.012, 0.02); olho(-0.35, 0.118, 0.041, 0.01, 0.016); olho(0.45, 0.138, 0.037, 0.008, 0.013); olho(0, 0.166, 0.032, 0.008, 0.012);
 
     // A fíale: parede de mármore, o mosaico, o pedestal e a pinha de bronze com os fios d'água.
     const borda = bacia(1.04, far ? 16 : 24);
@@ -158,7 +105,7 @@ export const capadocia: Jardim = {
       }
     }
     // Ciprestes esguios.
-    for (const [x, z, h] of [[-0.335, -0.11, 0.2], [-0.215, -0.3, 0.17], [0.29, -0.215, 0.19], [0.36, -0.045, 0.15]]) {
+    for (const [x, z, h] of [[-0.335, -0.11, 0.2], [-0.3, -0.225, 0.17], [0.335, -0.21, 0.19], [0.36, -0.045, 0.15]]) {
       o.galho([[x, 0, z], [x, 0.02, z]], 0.005, 0.004, '#6b4a34');
       o.torneado(x, z, [[0.006, 0.012], [0.021, 0.045], [0.024, h * 0.4], [0.017, h * 0.75], [0, h]], '#3c5e38', { solta: 0.4, folha: 1.25, cobre: 0.8 });
     }
@@ -195,7 +142,7 @@ export const capadocia: Jardim = {
     o.passos([[0.0, 0.26], [0.004, 0.298], [-0.003, 0.338]], 0.022, '#e4d4b0');
 
     // Muro baixo de pedra com pilares, no fundo e nos lados; a frente fica aberta.
-    const muros: V2[][] = [[[-0.33, 0.21], [-0.392, 0.07], [-0.39, -0.12], [-0.29, -0.3], [-0.13, -0.355]], [[-0.13, -0.355], [0.13, -0.355], [0.29, -0.3], [0.39, -0.12], [0.392, 0.07], [0.33, 0.21]], [[0.3, 0.245], [0.16, 0.35], [0.1, 0.362]], [[-0.1, 0.362], [-0.16, 0.35], [-0.3, 0.245]]];
+    const muros: V2[][] = [[[-0.33, 0.21], [-0.392, 0.07], [-0.39, -0.12], [-0.29, -0.3]], [[0.29, -0.3], [0.39, -0.12], [0.392, 0.07], [0.33, 0.21]], [[0.3, 0.245], [0.16, 0.35], [0.1, 0.362]], [[-0.1, 0.362], [-0.16, 0.35], [-0.3, 0.245]]];
     const feitos = new Set<string>();
     for (const m of muros) {
       o.muro(m, 0.016, far ? 0.035 : 0.028, PEDRA, far ? undefined : '#ead8b4');
@@ -207,7 +154,7 @@ export const capadocia: Jardim = {
       }
     }
     // Banco de pedra ao pé do cone.
-    o.em(0.19, -0.168, 0, () => {
+    o.em(0.2, -0.135, 0, () => {
       for (const s of [1, -1]) o.box(0.008, 0.014, 0.018, s * 0.024, 0, 0, PEDRA);
       o.laje(elipse(0, 0, 0.038, 0.012, far ? 6 : 10), 0.014, 0.02, MARMORE);
     });

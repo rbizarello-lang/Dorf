@@ -2,16 +2,15 @@ import * as THREE from 'three/webgpu';
 import { lathe, loft, tube, type V3 } from '../escultura';
 import { type Jardim, type V2 } from './oficina';
 
-// Egito do Império Novo (c. 1300 a.C.): o jardim de Nebamun (tanque retangular, lótus, tilápias, patos, fileiras de árvores) e as casas
-// de Amarna: adobe caiado em talude, cornija em gola (cavetto) pintada, pórtico de colunas em botão de papiro, terraço com malqaf (o
-// captador de vento virado ao norte) e toldo, parreira, canteiros em quadrículas de irrigação e muro baixo de ameias arredondadas.
+// Egito do Império Novo (c. 1300 a.C.): o jardim de Nebamun (tanque, lótus, tilápias, patos, fileiras de árvores) diante da casa de adobe
+// do tema, com parreira, canteiros em quadrículas de irrigação e muro baixo de ameias arredondadas, como em Amarna.
 const CAL = '#f4eedd', SOMBRA = '#e6dcc2', PEDRA = '#efe4c6', AZUL = '#2f5f9e', VERM = '#b4452f', OCRE = '#dca23e', VERDE = '#3f8a6a', MADEIRA = '#8a5a34', TERRA = '#8a6438', FOLHA = '#5f9440';
 
 /** O tanque em T: o braço junto à casa e o pé voltado para a rua. */
 const TANQUE: V2[] = [[-0.19, -0.085], [0.19, -0.085], [0.19, 0.055], [0.082, 0.055], [0.082, 0.168], [-0.082, 0.168], [-0.082, 0.055], [-0.19, 0.055]];
-const HZ = -0.268, W = 0.3, D = 0.11, H = 0.138, F = HZ + D / 2 - 0.006;
 
 export const egito: Jardim = {
+  casa: { tipo: 2, s: [1.85, 1.62, 1.7], frente: -0.19 },
   chao: [
     { poly: [[-0.29, -0.31], [0.29, -0.31], [0.385, -0.15], [0.395, 0.03], [0.36, 0.175], [0.25, 0.31], [0.1, 0.365], [-0.1, 0.365], [-0.25, 0.31], [-0.36, 0.175], [-0.395, 0.03], [-0.385, -0.15]], color: '#cdb07a' },
     { poly: [[-0.225, -0.2], [-0.3, -0.215], [-0.375, -0.12], [-0.385, 0.01], [-0.36, 0.13], [-0.33, 0.2], [-0.27, 0.19], [-0.215, 0.11], [-0.232, -0.04]], color: '#7d9a46', relva: true },
@@ -31,7 +30,7 @@ export const egito: Jardim = {
   gente: [['folk:plain', -0.105, -0.122, -1.4], ['folk:plain', 0.232, 0.052, 3.1]],
   kit: (o) => {
     const { P, far } = o;
-    const anel = (hw: number, hd: number, y: number, z = HZ): V3[] => [[hw, y, z - hd], [hw, y, z + hd], [-hw, y, z + hd], [-hw, y, z - hd]];
+    const anel = (hw: number, hd: number, y: number, z: number): V3[] => [[hw, y, z - hd], [hw, y, z + hd], [-hw, y, z + hd], [-hw, y, z - hd]];
     /** Cornija em gola: o toro roliço, a curva côncava que abre para fora e a laje; as folhas pintadas na face. */
     const cornija = (w: number, d: number, y: number, z: number, k = 1) => {
       const perfil: V2[] = far ? [[0, 0], [0.002, 0.012], [0.011, 0.021], [0.011, 0.025]] : [[0, 0], [0.004, 0.002], [0.004, 0.005], [0.001, 0.007], [0.002, 0.012], [0.005, 0.017], [0.011, 0.021], [0.011, 0.025]];
@@ -47,66 +46,6 @@ export const egito: Jardim = {
       }
       o.box(w + 0.008 * k, 0.0026, 0.0018, 0, y + 0.0022 * k, z + d / 2 + 0.0042 * k, OCRE);
     };
-
-    // A casa: estrado de pedra, paredes em talude, rodapé vermelho e a porta alta com a própria gola.
-    o.laje([[W / 2 + 0.022, HZ - D / 2 - 0.006], [W / 2 + 0.022, -0.14], [-W / 2 - 0.022, -0.14], [-W / 2 - 0.022, HZ - D / 2 - 0.006]], 0, 0.012, PEDRA);
-    o.add(loft([anel(W / 2 + 0.009, D / 2 + 0.002, 0.01), anel(W / 2 - 0.006, D / 2 - 0.006, H)]), CAL, { grad: [0.86, 1.04, 0, H] });
-    cornija(W - 0.012, D - 0.012, H, HZ);
-    const porta = (x: number) => {
-      o.box(0.05, 0.086, 0.006, x, 0.012, F + 0.006, OCRE);
-      o.box(0.032, 0.074, 0.002, x, 0.012, F + 0.01, '#9c3d28');
-      if (!far) {
-        o.box(0.0016, 0.072, 0.001, x, 0.012, F + 0.0115, '#5e2418');
-        for (let k = 0; k < 5; k++) for (const s of [1, -1]) o.box(0.0045, 0.006, 0.001, x + s * 0.0205, 0.022 + k * 0.013, F + 0.0095, [AZUL, VERM, VERDE][k % 3]);
-      }
-      cornija(0.046, 0.008, 0.098, F + 0.006, 0.55);
-    };
-    porta(0);
-    // Janelas altas e pequenas, com a grade de pedra.
-    for (const x of [-0.105, -0.064, 0.064, 0.105]) {
-      o.box(0.026, 0.027, 0.004, x, 0.074, F + 0.004, AZUL);
-      o.placa(0.019, 0.019, x, 0.078, F + 0.0068, '#ffd98a', { glow: 1 });
-      if (!far) for (const dx of [-0.0045, 0.0045]) o.box(0.0022, 0.019, 0.0012, x + dx, 0.078, F + 0.0076, PEDRA);
-    }
-    if (!far) for (const x of [-0.093, 0.093]) o.box(0.11, 0.008, 0.0016, x, 0.018, F + 0.0062, VERM);
-
-    // Pórtico: quatro colunas em feixe de papiro com o capitel em botão, pintadas em faixas; arquitrave e telhado próprio.
-    const coluna = (x: number, z: number) => {
-      const seg = far ? 5 : 10, y0 = 0.012;
-      const corpo = (perfil: V2[], cor: string, gomos = 0.13) => o.add(loft(perfil.map(([r, y]) => Array.from({ length: seg }, (_, i) => {
-        const a = (i / seg) * Math.PI * 2, q = r * (far || !gomos ? 1 : 1 - gomos + gomos * 1.6 * Math.abs(Math.sin(a * 2.5)));
-        return [x + Math.cos(a) * q, y0 + y, z + Math.sin(a) * q] as V3;
-      }))), cor);
-      corpo([[0.0145, 0], [0.0145, 0.004], [0.012, 0.006]], PEDRA, 0);
-      corpo([[0.0068, 0.005], [0.0092, 0.013], [0.0078, 0.056]], '#e8bc62');
-      corpo([[0.0088, 0.054], [0.0088, 0.0595]], AZUL, 0);
-      if (!far) corpo([[0.0087, 0.0593], [0.0087, 0.0645]], VERM, 0);
-      corpo([[0.0072, 0.064], [0.0125, 0.072], [0.0112, 0.08], [0.0064, 0.088]], VERDE);
-      o.box(0.0165, 0.006, 0.0165, x, y0 + 0.087, z, PEDRA);
-    };
-    for (const x of [-0.128, -0.05, 0.05, 0.128]) coluna(x, -0.158);
-    o.box(W - 0.014, 0.011, 0.015, 0, 0.105, -0.158, SOMBRA);
-    o.box(W - 0.022, 0.005, -0.158 - F, 0, 0.11, (F - 0.158) / 2, MADEIRA);
-    cornija(W - 0.014, 0.016, 0.115, -0.158, 0.6);
-    o.box(W - 0.016, 0.006, -0.158 - F - 0.006, 0, 0.122, (F - 0.158) / 2 - 0.003, CAL);
-
-    // O terraço: parapeito, o captador de vento e o toldo de linho listrado.
-    const topo = H + 0.025;
-    for (const [w, d, x, z] of [[W - 0.008, 0.008, 0, HZ - D / 2 + 0.006], [0.008, D - 0.01, W / 2 - 0.006, HZ], [0.008, D - 0.01, -W / 2 + 0.006, HZ]]) o.box(w, 0.012, d, x, topo - 0.002, z, CAL);
-    o.em(-0.08, HZ - 0.006, 0, () => {
-      const hw = 0.036, anelM = (y: number, zf: number): V3[] => [[hw, y, -0.032], [hw, y, zf], [-hw, y, zf], [-hw, y, -0.032]];
-      o.add(loft([anelM(topo - 0.002, 0.03), anelM(topo + 0.018, 0.028)]), CAL);
-      o.add(loft([[[hw, topo + 0.018, -0.032], [hw, topo + 0.018, 0.03], [hw, topo + 0.021, 0.03], [hw, topo + 0.058, -0.032]], [[-hw, topo + 0.018, -0.032], [-hw, topo + 0.018, 0.03], [-hw, topo + 0.021, 0.03], [-hw, topo + 0.058, -0.032]]]), SOMBRA);
-      // As bocas na água inclinada.
-      if (!far) for (const s of [-1, 1]) o.add(loft([0.001, 0.0022].map((e) => [[s * 0.016 - 0.011, topo + 0.0465 + e, -0.016], [s * 0.016 + 0.011, topo + 0.0465 + e, -0.016], [s * 0.016 + 0.011, topo + 0.028 + e, 0.015], [s * 0.016 - 0.011, topo + 0.028 + e, 0.015]] as V3[])), '#4a3424');
-    });
-    for (const x of [0.025, 0.13]) for (const [z, y] of [[HZ - 0.04, 0.056], [HZ + 0.04, 0.043]]) o.box(0.0042, y, 0.0042, x, topo - 0.002, z, MADEIRA);
-    const n = far ? 3 : 7;
-    for (let k = 0; k < n; k++) {
-      const x0 = 0.018 + (k * 0.119) / n, x1 = x0 + 0.119 / n;
-      const sec = (z: number, y: number): V3[] => [[x0, topo + y, z], [x1, topo + y, z], [x1, topo + y + 0.003, z], [x0, topo + y + 0.003, z]];
-      o.add(loft([sec(HZ - 0.046, 0.054), sec(HZ, 0.044), sec(HZ + 0.047, 0.04)]), k % 2 ? '#c2573c' : '#f2e6c4');
-    }
 
     // A guia do tanque em pedra clara e os degraus que descem para a água no pé do T.
     o.correr(TANQUE, o.seco(0.02, 0, 0.0175, 0.004), PEDRA, {}, true);
@@ -171,7 +110,7 @@ export const egito: Jardim = {
     });
 
     // Muro caiado baixo com ameias redondas, só nos lados e no fundo, e os dois cantos da frente.
-    const muros: V2[][] = [[[-0.355, 0.172], [-0.392, 0.02], [-0.382, -0.14], [-0.287, -0.307], [0.287, -0.307], [0.382, -0.14], [0.392, 0.02], [0.355, 0.172]], [[0.338, 0.205], [0.262, 0.298]], [[-0.262, 0.298], [-0.338, 0.205]]];
+    const muros: V2[][] = [[[-0.355, 0.172], [-0.392, 0.02], [-0.382, -0.14], [-0.287, -0.307], [-0.2, -0.307]], [[0.2, -0.307], [0.287, -0.307], [0.382, -0.14], [0.392, 0.02], [0.355, 0.172]], [[0.338, 0.205], [0.262, 0.298]], [[-0.262, 0.298], [-0.338, 0.205]]];
     for (const m of muros) {
       o.muro(m, 0.014, far ? 0.029 : 0.021, SOMBRA);
       for (let k = 0; !far && k + 1 < m.length; k++) {

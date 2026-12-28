@@ -178,7 +178,7 @@ export function warpBuild(b: TileBuild, e: ArrayLike<number>, w: Warp): TileBuil
   const decos: Deco[] = b.decos.map((o) => {
     if (crag && o.key === 'peak') return { ...o, ...onCrag(o.x, o.y, o.z, crag), sx: o.sx * crag.k, sy: o.sy * crag.k, sz: o.sz * crag.k };
     if (crag && o.anchor && !o.garden) return { ...o, ...onCrag(o.x, o.y, o.z, crag) };
-    const [sx, sz] = shift(o.anchor?.[0] ?? o.x, o.anchor?.[1] ?? o.z);
+    const [sx, sz] = o.yard ? shift(0, 0) : shift(o.anchor?.[0] ?? o.x, o.anchor?.[1] ?? o.z);
     return { ...o, x: o.x + sx, z: o.z + sz };
   });
   const ascents = b.ascents?.map((a) => {
@@ -191,7 +191,7 @@ export function warpBuild(b: TileBuild, e: ArrayLike<number>, w: Warp): TileBuil
   });
   const chimneys = b.chimneys.slice();
   for (let i = 0; i < chimneys.length; i += CHIM) {
-    const [sx, sz] = shift(chimneys[i], chimneys[i + 2]);
+    const [sx, sz] = b.yardSmoke?.includes(i) ? shift(0, 0) : shift(chimneys[i], chimneys[i + 2]);
     chimneys[i] += sx;
     chimneys[i + 2] += sz;
   }

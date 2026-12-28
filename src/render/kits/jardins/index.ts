@@ -18,7 +18,7 @@ export const JARDINS: Record<GardenKit, Jardim> = { oriente, holanda, egito, bra
 export const jardimGeometry = (P: Prims, kit: GardenKit, far = false): THREE.BufferGeometry => montar(P, JARDINS[kit], far);
 /** As plantas do jardim, em três níveis como as árvores de miniatura. */
 export const jardimVerde = (P: Prims, kit: GardenKit, lod: Lod): THREE.BufferGeometry => montarVerde(P, JARDINS[kit], lod);
-/** Escala do kit na peça: a casa do jardim é a maior dela, com as outras em volta. */
+/** Escala do kit na peça. A da casa é à parte (`Jardim.casa`). */
 export const jardimEscala = (j: Jardim) => j.escala ?? 1.1;
 /** Raio de chão que ele toma na peça. */
 export const jardimRaio = (j: Jardim) => RAIO * jardimEscala(j);
