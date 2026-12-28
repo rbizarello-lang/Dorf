@@ -53,8 +53,9 @@ const topAt = (p: Float32Array, x: number, z: number) => {
 };
 
 let lost = 0, plants = 0, lakes = 0, drop = 0;
-const pick = mulberry32(23);
 for (const theme of THEMES) {
+  // Uma amostra por tema: com um sorteio só, uma planta a menos num tema troca as plantas conferidas em todos os seguintes.
+  const pick = mulberry32(23);
   let before = 0, after = 0;
   for (const edges of layouts)
     for (let seed = 1; seed <= SEEDS; seed++) {

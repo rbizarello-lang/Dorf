@@ -105,6 +105,7 @@ const ALL = [
   ['water-seams'],
   ['agua-continua'],
   ['celeiro-fruta'],
+  ['celeiro-lugar'],
   ['escala-casas'],
   ['cordada'],
   // Em partes que não dependem uma da outra: inteiro ele levava 3 min.

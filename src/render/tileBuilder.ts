@@ -3441,6 +3441,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const sizes: Record<FarmsteadKind, [number, number][]> = {
       barn: [[2.6, 0.21], [2, 0.17]], tank: [[2.3, 0.16], [1.8, 0.13]], pen: [[1.2, 0.17]], silo: [[2.4, 0.15], [1.8, 0.12]], cart: [[1.9, 0.12]], house: [[2.6, 0.24], [1.8, 0.18]],
     };
+    /** Meia largura da casa que vem depois: ela só confere o próprio centro. */
+    const HOME = 0.07;
     for (const [ki, h] of farm.entries()) {
       // Procura um lugar firme (fora da água, da via e das reservas), primeiro no setor sorteado e depois nos outros de plantação.
       const order = [h.sector, ...[1, 5, 2, 4, 3].map((d) => (h.sector + d) % 6).filter((s) => edges[s] === T.Field)];
@@ -3453,7 +3455,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           const px = Math.cos(a) * r, pz = Math.sin(a) * r;
           const c = clear(px, pz);
           if (!best || c > best[2]) best = [px, pz, c];
-          if (c > Math.max(WET_MIN, r0 * 0.75) && free(px, pz, r0)) { x = px; z = pz; best = null; break search; }
+          if (c > Math.max(WET_MIN, r0 * 0.9) && free(px, pz, r0)) { x = px; z = pz; best = null; break search; }
         }
       }
       // Nenhum lugar firme nos setores: o centro da peça, só se for seco; senão a construção fica de fora (nunca dentro da água).
@@ -3475,12 +3477,12 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       };
       switch (h.kind) {
         case 'barn':
-          reserved.push([x, z, 0.15 * grown]);
+          reserved.push([x, z, 0.15 * grown + HOME]);
           D('barn', x, 0, z, face, size, WHITE);
           folk('folk:hoe', 0.12, 0.05);
           break;
         case 'tank':
-          reserved.push([x, z, 0.11 * grown]);
+          reserved.push([x, z, 0.11 * grown + HOME]);
           D('farm:tank', x, 0, z, face, size, WHITE);
           folk('folk:sack', 0.1, -0.04);
           break;
@@ -3495,7 +3497,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           break;
         }
         case 'silo':
-          reserved.push([x, z, 0.1 * grown]);
+          reserved.push([x, z, 0.1 * grown + HOME]);
           D('farm:silo', x, 0, z, face, size, WHITE);
           folk('folk:sack', 0.09, 0.05);
           break;
@@ -3507,7 +3509,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           break;
         }
         case 'house':
-          reserved.push([x, z, 0.16 * grown]);
+          reserved.push([x, z, 0.16 * grown + HOME]);
           D('farm:house', x, 0, z, face, gardenStudy ? [size * 1.08, size * 1.33, size * 1.08] : size, WHITE);
           folk('folk:hoe', 0.14, 0.06);
           break;
