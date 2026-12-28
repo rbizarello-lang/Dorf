@@ -1,14 +1,15 @@
 import { curve, loft, tube, type V3 } from '../escultura';
 import { elipse, margem, type Jardim, type V2 } from './oficina';
 
-// Holanda, século XVII: o jardim de uma buitenplaats do Vecht no gosto barroco de Het Loo. A casa de campo clássica de tijolo com
-// cunhais claros, telhado alto de ardósia e frontão curvo; o espelho d'água de cantos recortados com repuxo e cisne; os parterres
-// simétricos de buxo cheios de tulipas por cor, as laranjeiras em caixas brancas, teixos em cone e a theekoepel num canto.
-const TIJOLO = '#b45f4a', CLARO = '#f1e6d2', ARDOSIA = '#55657c', VERDE = '#2f5c46', BUXO = '#3f6b35', TEIXO = '#2c5237', PEDRA = '#d9d2bf', CHUMBO = '#3e4756';
+// Holanda, século XVII: o jardim de uma buitenplaats do Vecht no gosto barroco de Het Loo, diante da casa de campo do tema. O espelho
+// d'água de cantos recortados com repuxo e cisne; os parterres simétricos de buxo cheios de tulipas por cor, as laranjeiras em caixas
+// brancas, teixos em cone e a theekoepel num canto.
+const TIJOLO = '#b45f4a', CLARO = '#f1e6d2', VERDE = '#2f5c46', BUXO = '#3f6b35', TEIXO = '#2c5237', PEDRA = '#d9d2bf', CHUMBO = '#3e4756';
 
 const LAGO: V2[] = [[-0.085, -0.09], [0.085, -0.09], [0.085, -0.065], [0.11, -0.065], [0.11, 0.135], [0.085, 0.135], [0.085, 0.16], [-0.085, 0.16], [-0.085, 0.135], [-0.11, 0.135], [-0.11, -0.065], [-0.085, -0.065]];
 
 export const holanda: Jardim = {
+  casa: { tipo: 3, s: [1.78, 1.62, 1.62], frente: -0.195 },
   chao: [
     { poly: margem([[0.42, 0.03], [0.37, 0.19], [0.27, 0.31], [0.1, 0.4], [-0.1, 0.4], [-0.28, 0.31], [-0.38, 0.18], [-0.42, 0.0], [-0.38, -0.17], [-0.26, -0.33], [-0.08, -0.4], [0.1, -0.4], [0.27, -0.32], [0.38, -0.17]], 34), color: '#77a04a', relva: true },
     // Saibro de conchas em volta da água e até a rua.
@@ -17,78 +18,12 @@ export const holanda: Jardim = {
   agua: [{ poly: LAGO, y: 0.007, fundo: '#3c6a62', fundura: 0.026 }],
   plantas: [
     ['tree:round', -0.335, -0.17, 0.75, '#5f9a4a'], ['tree:round', 0.34, -0.06, 0.62, '#5f9a4a'], ['tree:apple', -0.35, 0.09, 0.6, '#6f9e48'],
-    ['tree:pollard', 0.35, 0.09, 0.6, '#8fa878'], ['tree:alder', -0.14, -0.375, 0.6, '#3a7a4e'], ['tree:alder', 0.05, -0.385, 0.55, '#2f6e48'],
+    ['tree:pollard', 0.35, 0.09, 0.6, '#8fa878'], ['tree:alder', 0.24, -0.335, 0.6, '#3a7a4e'],
     ['lily', -0.07, 0.125, 0.5, '#5f8a42', 0.002], ['lily', 0.072, -0.052, 0.45, '#6a9448', 0.002],
   ],
   gente: [['folk:plain', -0.148, 0.19, 2.4], ['folk:plain', 0.146, 0.205, -2.5]],
   kit: (o) => {
     const { P, far } = o;
-    // --- A casa: soco de pedra, dois andares de cinco vãos, cunhais alternados e cornija.
-    const HZ = -0.25, W = 0.29, D = 0.11, piso = 0.022, H = 0.108, F = HZ + D / 2, topo = piso + H;
-    o.box(W + 0.012, piso, D + 0.012, 0, 0, HZ, '#a9a394', { grad: [0.8, 1.05, 0, piso] });
-    o.parede(W, H, D, 0, piso, HZ, TIJOLO);
-    o.parede(0.075, H, 0.012, 0, piso, F, '#bd6852');
-    if (!far) for (const s of [1, -1]) for (let k = 0; k < 7; k++) {
-      const w = k % 2 ? 0.012 : 0.019, y = piso + 0.002 + k * 0.0152;
-      o.box(w, 0.012, 0.004, s * (W / 2 - w / 2 + 0.002), y, F, CLARO);
-      o.box(0.004, 0.012, w, s * W / 2, y, F - w / 2 + 0.002, CLARO);
-    }
-    o.box(W + 0.008, 0.004, D + 0.008, 0, piso + 0.053, HZ, CLARO);
-    o.box(W + 0.012, 0.006, D + 0.012, 0, topo - 0.004, HZ, CLARO);
-    o.box(W + 0.022, 0.005, D + 0.022, 0, topo + 0.002, HZ, '#fbf5e8');
-    const caixilho = (x: number, y: number, z: number, h: number) => {
-      // Só algumas acesas à noite: a fachada inteira estourava.
-      const de = o.parts.length, acesa = o.jit(x * 900 + y * 400) > 0.66;
-      o.janela(x, y, z, 0.019, h, '#fdfaf0', acesa ? '#ffd98a' : '#64788c', VERDE);
-      if (!acesa) o.parts[de + 1].glow = 0;
-      if (!far) for (const f of [0.78]) o.box(0.019, 0.0014, 0.0014, x, y + h * f, z + 0.0021, '#fdfaf0');
-    };
-    for (const k of [-2, -1, 1, 2]) { caixilho(k * 0.059, piso + 0.012, F, 0.036); caixilho(k * 0.059, piso + 0.064, F, 0.034); }
-    caixilho(0, piso + 0.064, F + 0.006, 0.034);
-    if (!far) for (const s of [1, -1]) for (const z of [HZ - 0.025, HZ + 0.025]) for (const y of [piso + 0.012, piso + 0.064]) o.em(s * W / 2, z, s * Math.PI / 2, () => { o.placa(0.026, 0.041, 0, y - 0.0035, 0.0008, '#fdfaf0'); o.placa(0.019, 0.034, 0, y, 0.0016, '#64788c'); });
-    // Porta com bandeira em arco, verga de pedra, escadinha e os balaústres dela.
-    o.porta(0, piso, F + 0.006, 0.024, 0.046, CLARO, '#27463a', true);
-    o.box(0.036, 0.004, 0.006, 0, piso + 0.05, F + 0.008, CLARO);
-    o.degraus(0, F + 0.006, piso, 0.054, 3, PEDRA);
-    if (!far) for (const s of [1, -1]) {
-      o.ripa([s * 0.033, piso + 0.018, F + 0.008], [s * 0.033, 0.018, F + 0.04], 0.0022, CHUMBO);
-      o.box(0.0026, 0.02, 0.0026, s * 0.033, 0, F + 0.04, CHUMBO);
-    }
-    // Telhado de quatro águas, alto, com as fiadas de ardósia.
-    const ye = topo + 0.008, rise = 0.064, cume = 0.17, rw = W + 0.03, rd = D + 0.034;
-    o.quatroAguas(rw, rd, ye, rise, cume, ARDOSIA, { z: HZ });
-    if (!far) for (let i = 1; i < 6; i++) {
-      const k = i / 6, hw = rw / 2 + (cume / 2 - rw / 2) * k, hd = rd / 2 + (0.003 - rd / 2) * k, y = ye + rise * k + 0.0007;
-      for (const s of [1, -1]) {
-        o.ripa([-hw, y, HZ + s * hd], [hw, y, HZ + s * hd], 0.0017, '#48566c');
-        o.ripa([s * hw, y, HZ - hd], [s * hw, y, HZ + hd], 0.0017, '#48566c');
-      }
-    }
-    o.add(tube([[-cume / 2 - 0.004, ye + rise + 0.001, HZ], [cume / 2 + 0.004, ye + rise + 0.001, HZ]], 0.0046, 0.0046, far ? 4 : 6), CHUMBO);
-    for (const s of [1, -1]) {
-      const x = s * cume / 2;
-      o.box(0.022, 0.05, 0.022, x, ye + rise - 0.022, HZ, TIJOLO);
-      o.box(0.028, 0.006, 0.028, x, ye + rise + 0.028, HZ, CLARO);
-      for (const dx of [-0.006, 0.006]) o.add(P.cyl(0.0032, 0.0042, 0.012, far ? 4 : 6, x + dx, ye + rise + 0.034, HZ), '#8c4a38');
-      if (!far) o.add(P.oct(0.005).scale(1, 1.8, 1).translate(x * 1.12, ye + rise + 0.008, HZ), CHUMBO);
-      // Lucarnas.
-      const lz = HZ + rd / 2 - 0.02;
-      o.parede(0.022, 0.024, 0.024, s * 0.085, ye + 0.008, lz - 0.01, CLARO);
-      o.placa(0.012, 0.015, s * 0.085, ye + 0.012, lz + 0.0028, '#ffd98a', { glow: 1 });
-      o.duasAguas(0.03, 0.032, 0, 0.012, CHUMBO);
-      const p = o.parts[o.parts.length - 1];
-      p.geo.rotateY(Math.PI / 2).translate(s * 0.085, ye + 0.033, lz - 0.01);
-      p.grad = undefined;
-    }
-    // Frontão curvo central, baixo, com o óculo e a moldura que acompanha a curva.
-    const borda: V2[] = [[-0.047, ye - 0.002], [-0.043, ye + 0.012], [-0.032, ye + 0.017], [-0.027, ye + 0.031], [-0.014, ye + 0.043], [0, ye + 0.047], [0.014, ye + 0.043], [0.027, ye + 0.031], [0.032, ye + 0.017], [0.043, ye + 0.012], [0.047, ye - 0.002]];
-    const fz = F + 0.015;
-    o.add(loft([borda.map(([x, y]) => [x, y, fz - 0.026] as V3), borda.map(([x, y]) => [x, y, fz] as V3)]), TIJOLO);
-    o.add(tube(borda.map(([x, y]) => [x, y, fz] as V3), 0.0042, 0.0042, far ? 3 : 5), CLARO);
-    o.add(P.cyl(0.011, 0.011, 0.004, far ? 6 : 10).rotateX(Math.PI / 2).translate(0, ye + 0.02, fz), CLARO);
-    o.add(P.cyl(0.007, 0.007, 0.004, far ? 6 : 10).rotateX(Math.PI / 2).translate(0, ye + 0.02, fz + 0.0015), '#ffd98a', { glow: 1 });
-    o.add(P.oct(0.0065).scale(1, 1.4, 1).translate(0, ye + 0.056, fz), CLARO);
-
     // --- O espelho d'água: a guia de pedra clara, o repuxo baixo e o cisne.
     o.correr(LAGO, o.seco(0.016, 0, 0.014, 0.003), PEDRA, { grad: [0.84, 1.05, 0, 0.014] }, true);
     o.add(P.cyl(0.011, 0.016, 0.016, far ? 6 : 8, 0, -0.004, 0.035), PEDRA);
@@ -150,11 +85,11 @@ export const holanda: Jardim = {
       o.torneado(x, z, [[r * 0.86, 0], [r, h * 0.08], [r * 0.5, h * 0.54], [0, h * 1.02]], TEIXO, { semente: Math.round(Math.abs(x * 50 + z * 90)) });
       o.moita(x, z, r * 0.26, BUXO, undefined, r * 0.28, h - r * 0.12, 3);
     };
-    for (const s of [1, -1]) { teixo(s * 0.178, -0.16, 0.022, 0.085); teixo(s * 0.285, 0.2, 0.019, 0.055); teixo(s * 0.3, -0.115, 0.022, 0.078); }
+    for (const s of [1, -1]) { teixo(s * 0.205, -0.15, 0.022, 0.085); teixo(s * 0.285, 0.2, 0.019, 0.055); teixo(s * 0.3, -0.115, 0.022, 0.078); }
     // Sebe alta podada ao fundo, com nichos de bolas, e a cerca baixa da frente com os pilares do portão.
-    const fundo: V2[] = curve([[-0.3, 0, -0.22], [-0.22, 0, -0.32], [-0.1, 0, -0.355], [0.1, 0, -0.355], [0.2, 0, -0.335]], far ? 8 : 16).map(([x, , z]) => [x, z]);
-    o.sebe(fundo, 0.03, 0.076, TEIXO);
-    fundo.forEach(([x, z], k) => { if (k % (far ? 2 : 5) === 0) o.moita(x, z, 0.017, TEIXO, undefined, 0.018, 0.068, k); });
+    const fundo: V2[] = curve([[-0.35, 0, -0.13], [-0.3, 0, -0.23], [-0.235, 0, -0.32]], far ? 5 : 11).map(([x, , z]) => [x, z]);
+    o.sebe(fundo, 0.024, 0.052, TEIXO);
+    fundo.forEach(([x, z], k) => { if (k % (far ? 2 : 5) === 0) o.moita(x, z, 0.017, TEIXO, undefined, 0.018, 0.045, k); });
     for (const s of [1, -1]) {
       o.sebe([[s * 0.072, 0.362], [s * 0.15, 0.338], [s * 0.225, 0.295]], 0.016, 0.022, BUXO);
       o.box(0.018, 0.044, 0.018, s * 0.056, 0, 0.365, TIJOLO);
