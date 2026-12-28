@@ -218,9 +218,10 @@ const BUDGET = {
   // E para 3325 (o comprimido fica): as plantas desses jardins, folha por folha (`kits/jardins/folhagem.ts`), somam 18 e 5 com o replantio dos nove temas.
   // E para 3365 e 1153: troncos com casca, pontes e poços da rua (`kits/casca.ts`, `kits/obrasDaRua.ts`) somam 36 e 14: sete poços e quatro pontes, com a
   // alvenaria, a viga e o telhado em comum; as 45 árvores usam a receita que já existia, com a casca ligada.
+  // E para 3370 e 1156: o cafeeiro e o papiro folha por folha (`kits/moitas.ts`), a corredeira e a luz que atravessa a pétala somam 3 e 1.
   pacote: {
-    'pacote (KB)': [3354, 3365],
-    'pacote comprimido (KB)': [1149, 1153],
+    'pacote (KB)': [3359, 3370],
+    'pacote comprimido (KB)': [1154, 1156],
   },
 };
 // Zoom da câmera de perto nos orçamentos de 300 peças (o de jogo fica entre 9 e 12; 7 já põe árvores e enfeites no anel de perto).

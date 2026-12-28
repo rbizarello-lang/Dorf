@@ -1093,6 +1093,8 @@ const plantTurn = () => {
 
 /** Parte do brilho de seda que fica na pétala da tulipa: um toque de cera, sem acender a faixa. */
 const PETAL_SILK = 0.1;
+/** Luz do sol que atravessa a pétala na face à sombra: sem ela a tulipa branca contra o sol lê como pedra cinza sobre o tapete claro. */
+const PETAL_THROUGH = 0.3;
 
 /** Material dos kits instanciados: cor por vértice × cor da instância (onde tint = 1), janelas acesas à noite. */
 function decoMaterial(o: DecoOpts) {
@@ -1421,6 +1423,10 @@ function decoMaterial(o: DecoOpts) {
     // Na rua o talo enche a tela, e o fio de luz que se lia de cima viraria uma lâmina acesa.
     const lit = kk.mul(wave).mul(silk).mul(mix(float(1), float(0.4), STREET_REAL));
     emissive = emissive.add(U.sun.mul(base).mul(lit.div(lit.mul(U.silkKnee).add(1))).mul(smoothstep(0, 0.012, positionGeometry.y)).mul(float(1).sub(U.night)).mul(float(1).sub(U.snow.mul(0.7))));
+  }
+  if (o.petals) {
+    const shaded = float(1).sub(smoothstep(-0.2, 0.7, dot(normalWorld, U.sunDir)));
+    emissive = emissive.add(U.sun.mul(base).mul(shaded.mul(PETAL_THROUGH).mul(tint).mul(U.tulipMatte)).mul(float(1).sub(U.night)).mul(float(1).sub(U.snow.mul(0.6))));
   }
   if (o.rimSun) {
     const v = toCam.div(camDist);

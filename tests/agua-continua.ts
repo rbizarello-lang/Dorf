@@ -5,7 +5,7 @@
 //      triangular de margem no meio do rio), e as três têm lâmina d'água ali;
 //   3. SIRGA: o caminho do cavalo da barca não passa pela margem que ficou debaixo d'água.
 //   4. MODOS: o canto fecha em todo modo, com ou sem a Paisagem viva, assim que chega a terceira peça; no Relevo, só com as Encostas e
-//      entre peças da mesma altura: onde há corredeira, a margem do canto segura as lajes dela.
+//      entre peças da mesma altura: onde há corredeira, a margem do canto segura as pedras dela.
 // Cada parte confere também o desenho antigo (`?rio=base`), para o teste não passar por medir a coisa errada.
 import type { Board, Placed } from '../src/core/board';
 import { DIRS, hexToWorld, hkey, INR, opposite } from '../src/core/hex';
