@@ -1,12 +1,12 @@
 import * as THREE from 'three/webgpu';
-import { Fn, abs, atan, attribute, clamp, cos, dot, exp, float, fract, length, max, mix, normalize, positionGeometry, positionPrevious, sin, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { Fn, abs, atan, attribute, clamp, cos, dot, exp, float, fract, length, max, mix, normalize, positionGeometry, positionPrevious, sin, smoothstep, step, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
 import type { Board } from '../core/board';
 import { hexToWorld } from '../core/hex';
 import { T } from '../core/tiles';
 import type { Theme, WeatherKind } from '../themes/types';
 import { AR, rainAt } from './front';
 import { FALL, U, noiseTex } from './materials';
-import { FALL_D } from './relief';
+import { FALL_D, RAPID_MARK } from './relief';
 import { atmosphereStudy } from './boardClarity';
 
 // Efeitos de partículas, todos em "sprites" voltados para a câmera:
@@ -211,7 +211,17 @@ export function makeFoamMaterial() {
   const n = texture(noiseTex, q).b.mul(0.6).add(texture(noiseTex, q.mul(1.9).add(vec2(0.4, t.mul(-0.2)))).b.mul(0.4));
   const lace = smoothstep(0.34, 0.6, n);
   const side = float(1).sub(smoothstep(0.72, 1, across));
-  m.opacityNode = clamp(hit.mul(0.55).add(hit.mul(lace).mul(0.45)).add(wake.mul(lace)), 0, 1).mul(side).mul(0.92);
+  const fall = clamp(hit.mul(0.55).add(hit.mul(lace).mul(0.45)).add(wake.mul(lace)), 0, 1).mul(side).mul(0.92);
+  // Corredeira (semente acima de `RAPID_MARK`): línguas compridas entre as pedras. O começo e o fim de cada uma ondulam ao longo da borda,
+  // então não sobra linha reta atravessando o rio; `b` negativo é rio acima.
+  const wob = texture(noiseTex, vec2(s.mul(0.9).add(d.w.mul(7)), 0.31)).g.sub(0.5);
+  const run = b.add(wob.mul(0.22));
+  const streak = texture(noiseTex, vec2(s.mul(1.5).add(d.w.mul(5)), b.mul(0.7).sub(t.mul(0.12)))).b;
+  const fleck = texture(noiseTex, vec2(s.mul(3.3).add(d.w.mul(11)), b.mul(2.1).sub(t.mul(0.2)))).b;
+  const tongue = smoothstep(0.4, 0.66, streak.mul(0.6).add(fleck.mul(0.4)));
+  // A malha começa em b = -0,1 (`RAPID_UP`): a espuma apaga antes dela, sem beira reta.
+  const rapid = smoothstep(-0.1, -0.05, b).mul(smoothstep(-0.07, 0.02, run)).mul(float(1).sub(smoothstep(0.04, 0.34, run))).mul(tongue).mul(float(1).sub(smoothstep(0.8, 1, across)));
+  m.opacityNode = mix(fall, rapid.mul(0.85), step(RAPID_MARK, d.w));
   m.colorNode = (FALL.foam as N).mul(FX.ambient);
   return m;
 }

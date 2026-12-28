@@ -24,7 +24,7 @@ export interface RewardsHost {
   readonly theme: Theme;
   eraName(i: number): string;
   /** O cartão-postal do nível `level` (HTML), ou vazio se não há foto dele. */
-  levelPhoto(level: number): string;
+  levelPhoto(level: number, orAbove?: boolean): string;
   /** O tema como está na tela (a alta contraste troca as cores dos terrenos). */
   shownTheme(): Theme;
   refreshHud(): void;
@@ -50,7 +50,7 @@ export function rewards(h: RewardsHost) {
     clearTimeout(choiceTimer);
     // A era da carta: a atual menos as escolhas que ainda vêm depois desta.
     const era = h.game.board.era - h.game.offers.length + 1;
-    hud.showModal(choiceHtml(offer, `Era ${eraName(era)}`, h.theme, h.game.rules, levelText({ rules: h.game.rules, theme: h.theme, placed: h.game.placedCount }, levelOfEra(h.game.rules, era)), h.levelPhoto(levelOfEra(h.game.rules, era))));
+    hud.showModal(choiceHtml(offer, `Era ${eraName(era)}`, h.theme, h.game.rules, levelText({ rules: h.game.rules, theme: h.theme, placed: h.game.placedCount }, levelOfEra(h.game.rules, era)), h.levelPhoto(levelOfEra(h.game.rules, era), true)));
   }
 
   /** Escolhe a carta 0 ou 1; a escolha fica gravada junto da última jogada (replay e desfazer). */

@@ -1857,10 +1857,12 @@ const moment = new LevelMoment({
     } else if (!isOver()) markCard(`nivel:${level}`);
   },
 });
-/** O cartão-postal do nível, com o botão de guardar: entra nas cartas da era e no cartão do marco. */
-function levelPhoto(level: number) {
-  // A jogada que cruza dois níveis tira uma foto só, a do maior: ela serve às cartas da era que veio junto.
-  return shot && shot.level >= level ? `<span class="postcard"><img src="${shot.url}" width="16" height="9" alt="Foto da ilha neste nível"><button type="button" class="secondary" data-act="level-photo">Guardar a foto</button></span>` : '';
+/**
+ * O cartão-postal do nível, com o botão de guardar: entra nas cartas da era e no cartão do marco. A jogada que cruza dois níveis tira uma
+ * foto só, a do maior, e as cartas da era que veio junto a aceitam (`orAbove`).
+ */
+function levelPhoto(level: number, orAbove = false) {
+  return shot && (shot.level === level || (orAbove && shot.level > level)) ? `<span class="postcard"><img src="${shot.url}" width="16" height="9" alt="Foto da ilha neste nível"><button type="button" class="secondary" data-act="level-photo">Guardar a foto</button></span>` : '';
 }
 function saveLevelPhoto() {
   if (shot) download(shot.blob, shot.name);

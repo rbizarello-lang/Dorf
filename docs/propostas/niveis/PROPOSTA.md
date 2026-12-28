@@ -64,7 +64,7 @@ Tipos de casa cuja geometria muda ao chegar a cada nível, medidos em `tests/niv
 
 ## Os níveis dariam peças?
 
-Medido com `levelTiles: 1` (+1 peça em cada um dos seis níveis novos), semente a semente contra a base: o placar sobe 11,2% ± 1,4 (`guloso`), 7,8% ± 0,7 (`pontos`) e 7,1% ± 1,0 (`economia`), e a partida passa de 152 para 163 peças no `economia`. Pediria `SAVE_VERSION` novo, o que derruba as partidas em andamento e deixa os recordes antigos mais fáceis de bater. Fica em 0; a regra já está escrita e testada (`Rules.levelTiles`) se o Roger quiser ligar.
+Medido com `levelTiles: 1` (+1 peça em cada um dos seis níveis novos), semente a semente contra a base: o placar sobe 11,2% ± 1,4 (`guloso`), 7,8% ± 0,7 (`pontos`) e 7,1% ± 1,0 (`economia`), e a partida passa de 152 para 163 peças no `economia`. Pediria `SAVE_VERSION` novo, o que derruba as partidas em andamento e deixa os recordes antigos mais fáceis de bater. Fica em 0; a regra já está escrita e testada (`Rules.levelTiles`) se o Roger quiser ligar, e faltaria só o aviso da jogada contar essa peça (`placeNotes.ts`).
 
 ## Na tela
 

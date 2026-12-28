@@ -21,6 +21,7 @@ import { heronGeometry, niwakiGeometry } from './kits/oriental';
 import * as rice from './kits/arrozal';
 import { millWheelGeometry, waterMillGeometry } from './kits/moinho';
 import { anteaterGeometry, coffeeBloomGeometry, colonialRoof, engenhoGeometry, macawGeometry, manedWolfGeometry, muleGeometry, oxcartGeometry, porteiraGeometry, rheaGeometry, termiteMoundGeometry, zebuGeometry, type KitTools } from './kits/brasil';
+import { coffeeBloomParts, coffeeParts, papyrusParts } from './kits/moitas';
 import { makeFoamMaterial } from './fx';
 import { flapTint } from './flap';
 import type { Foot } from './walkGrid';
@@ -1914,24 +1915,26 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
         { geo: oct(0.007).translate(-0.014, 0.032, -0.012), color: '#5a2a5a' },
       ]);
     case 'papyrus': {
+      if (!farCrop) return kit(papyrusParts());
       const parts: Part[] = [];
       for (const [x, z, h] of [
         [0, 0, 0.13],
         [0.012, -0.008, 0.11],
         [-0.01, 0.01, 0.12],
       ]) {
-        parts.push({ geo: cyl(0.0025, 0.0035, h, 3, x, 0, z), color: '#fff', tint: 1, grad: [0.7, 1, 0, h] });
-        parts.push({ geo: cone(0.02, 0.025, 6, x, h - 0.012, z).rotateX(Math.PI).translate(0, 2 * h - 0.012 + 0.013, 0), color: '#fff', tint: 1 });
+        parts.push({ geo: cyl(0.0018, 0.0025, h, 3, x, 0, z), color: '#fff', tint: 1, grad: [0.85, 1.25, 0, h] });
+        parts.push({ geo: cone(0.0235, 0.012, 6, x, h - 0.006, z).rotateX(Math.PI).translate(0, 2 * h + 0.002, 0), color: '#fff', tint: 1, grad: [1.06, 1.12, 0, h] });
       }
       return kit(parts);
     }
     case 'tea':
       return kit([{ geo: jitter(ico(0.032, 0), 0.005, 14).scale(1.2, 0.7, 1).translate(0, 0.02, 0), color: '#fff', tint: 1, grad: [0.75, 1.1, 0, 0.04] }]);
     case 'coffeebloom':
-      return coffeeBloomGeometry(TOOLS, farCrop);
+      return farCrop ? coffeeBloomGeometry(TOOLS) : kit(coffeeBloomParts());
     case 'coffee':
+      if (!farCrop) return kit(coffeeParts());
       return kit([
-        { geo: jitter(ico(0.028, 0), 0.006, 15).scale(1, 1.3, 1).translate(0, 0.035, 0), color: '#fff', tint: 1, grad: [0.7, 1.05, 0, 0.07] },
+        { geo: jitter(ico(0.028, 0), 0.006, 15).scale(1.17, 1.24, 1.17).translate(0, 0.036, 0), color: '#fff', tint: 1, grad: [0.74, 1.12, 0, 0.065] },
         { geo: oct(0.006).translate(0.02, 0.035, 0.01), color: '#c0282a' },
         { geo: oct(0.006).translate(-0.018, 0.04, -0.012), color: '#c0282a' },
         { geo: oct(0.006).translate(0.004, 0.05, 0.022), color: '#c0282a' },
@@ -3915,8 +3918,9 @@ export class Lib {
   /** Era das casas nos pools e, por tipo de casa, a altura da chaminé dela sobre a do tema (fumaça). */
   era = 0;
   private chimScale: number[] = [];
-  /** Por era e tipo de casa: a parede e o telhado de sempre (com o acabamento de perto) e a casa leve de longe (A8). */
+  /** O tema das casas de `eraGeos`. */
   private eraTheme: Theme | null = null;
+  /** Por era e tipo de casa: a parede e o telhado de sempre (com o acabamento de perto) e a casa leve de longe (A8). */
   private eraGeos: { wall: THREE.BufferGeometry; roof: THREE.BufferGeometry; farWall: THREE.BufferGeometry; farRoof: THREE.BufferGeometry; chimY: number }[][] = [];
   /** A casa leve da era atual, por chave (`wall:i`, `roof:i`): `lodGeo(k, 2)` a entrega junto com as árvores leves (`CloseTrees.setFarTrees`). */
   private houseFar = new Map<string, THREE.BufferGeometry>();
