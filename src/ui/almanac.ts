@@ -12,6 +12,7 @@ import { REWARD_IDS, REWARD_NAME, marcoText, marcosGot, marcosOf, rewardNeed, ty
 import { EMBLEM_NAME } from './frames';
 import type { Hud } from './hud';
 import { MARK_IDS, MARK_MIN, cleanMarks, markText } from './marks';
+import { levelNames } from '../themes/progress';
 import { MONUMENT_KINDS, MONUMENT_NAME, SPECIAL_NAME, type Progress } from './progress';
 import { parseBest } from './record';
 import { secretCount, secretRows } from './secrets';
@@ -29,7 +30,6 @@ export interface AlmanacHost {
   readonly rulesTheme: Theme;
   readonly game: Game;
   readonly sessionId: string;
-  readonly eraNames: readonly string[];
   readonly siteLabel: Record<SiteKind, { name: string; icon: string }>;
   bestKey(id: ModeId, themeId: string, voyage?: Voyage): string;
   readBook(): Fieldbook;
@@ -45,7 +45,7 @@ export interface AlmanacHost {
 
 /** Monta o Almanaque sobre o main.ts: devolve as funções que o resto do jogo chama. */
 export function almanac(h: AlmanacHost) {
-  const { store, hud, world, progress, special, eraNames: ERA_NAMES, siteLabel: SITE_LABEL, bestKey, readBook, sceneOf, readScenes, hasSecrets, fieldNames, specialRule, foundSecrets, dailyLogHtml } = h;
+  const { store, hud, world, progress, special, siteLabel: SITE_LABEL, bestKey, readBook, sceneOf, readScenes, hasSecrets, fieldNames, specialRule, foundSecrets, dailyLogHtml } = h;
 
   /** O maior recorde de um modo num tema (o Entrepostos guarda um por carta e frete: vale o maior). */
   function modeBest(id: ModeId, themeId: string) {
@@ -105,7 +105,7 @@ export function almanac(h: AlmanacHost) {
 
   const fmt = (v: number) => v.toLocaleString('pt-BR');
 
-  /** Aba "Paisagens": os totais e, por tema, as partidas, a maior era e o recorde. */
+  /** Aba "Paisagens": os totais e, por tema, as partidas, o maior nível da vila e o recorde. */
   function almanacThemes() {
     const d = progress.data;
     const t = d.totals;
@@ -114,14 +114,14 @@ export function almanac(h: AlmanacHost) {
       const r = d.themes[th.id];
       const top = themeBest(th.id);
       if (!r && !top) return `<tr class="locked"><td>${th.name}</td><td colspan="3" class="none">ainda não jogado</td></tr>`;
-      const era = (th.eras ?? ERA_NAMES)[r?.era ?? 0] ?? ERA_NAMES[0];
+      const level = r?.level ?? 0;
       const wonder = r?.wonder ? ` · ${th.wonder?.name ?? 'maravilha'}` : '';
-      return `<tr><td>${th.name}</td><td>${fmt(r?.games ?? 0)}</td><td>${era}${wonder}</td><td>${top ? fmt(top) : '–'}</td></tr>`;
+      return `<tr><td>${th.name}</td><td>${fmt(r?.games ?? 0)}</td><td>${level + 1} · ${levelNames(th)[level]}${wonder}</td><td>${top ? fmt(top) : '–'}</td></tr>`;
     }).join('');
     return `<p class="muted">Tudo o que você já fez, somado entre as partidas (a atual entra quando acaba).</p>
     <div class="final small">${cell(t.games, 'partidas')}${cell(t.tiles, 'peças')}${cell(t.quests, 'missões')}${cell(t.synergies, 'interações')}${cell(t.perfects, 'perfeitos')}${cell(t.wonders, 'maravilhas')}</div>
     <h3>Temas</h3>
-    <table class="almanac"><thead><tr><th>Tema</th><th>Partidas</th><th>Maior era</th><th>Recorde</th></tr></thead><tbody>${rows}</tbody></table>`;
+    <table class="almanac"><thead><tr><th>Tema</th><th>Partidas</th><th>Maior nível</th><th>Recorde</th></tr></thead><tbody>${rows}</tbody></table>`;
   }
 
   /** Aba "Caderno": o que as partidas já liberaram (peças especiais, monumentos) e os sítios achados, por tipo. */

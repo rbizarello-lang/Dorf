@@ -175,7 +175,7 @@ export class StreetHouses {
   /** Casa e Centro são de uma era; marco e moinho são os mesmos em todas. */
   private idOf(key: string) {
     const kind = kindOf(key);
-    return kind === 'mark' || kind === 'mill' ? key : `${this.h.lib.era}:${key}`;
+    return kind === 'mark' || kind === 'mill' ? key : `${this.h.lib.eraOf(key)}:${key}`;
   }
   private form(key: string) {
     return this.forms.get(this.idOf(key));
@@ -187,7 +187,7 @@ export class StreetHouses {
   }
   /** Solta as formas: todas, ou só as de outras eras (a vila não volta de era, e um Centro ocupa alguns megabytes). */
   private forget(all: boolean) {
-    for (const [id, g] of this.forms) if (all || (/^\d/.test(id) && !id.startsWith(`${this.h.lib.era}:`))) {
+    for (const [id, g] of this.forms) if (all || (/^\d/.test(id) && this.idOf(id.slice(2).replace(/\+$/, '')) !== id.replace(/\+$/, ''))) {
       g?.dispose();
       this.forms.delete(id);
     }
@@ -208,7 +208,7 @@ export class StreetHouses {
     const lib = this.h.lib, kind = key === 'center' ? key : kindOf(key), id = this.idOf(key);
     if (kind === 'mark' || kind === 'mill' || kind === 'center') {
       const scale = kind === 'mark' ? markScale(theme) : kind === 'center' ? (theme.centerScale ?? 1) : 1;
-      const { body, cloth } = yield* acabamentoJob(lib.geo(kind === 'center' ? `center:${lib.era}` : key)!, ACABAMENTOS[theme.streetHouses!], scale, GRAIN[kind]);
+      const { body, cloth } = yield* acabamentoJob(lib.geo(kind === 'center' ? `center:${lib.eraOf(key)}` : key)!, ACABAMENTOS[theme.streetHouses!], scale, GRAIN[kind]);
       yield* packKit(body);
       if (cloth) yield* packKit(cloth);
       this.keep(id, body);

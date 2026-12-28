@@ -2,7 +2,9 @@
 // e o que falta para o próximo passo, no mesmo cartão das dicas e no ritmo delas. Olha o estado, não a jogada: o que já valia ao abrir
 // a partida (save, desfazer) não volta a ser anunciado. Puro, testado em tests/clareza.ts.
 import type { Rules } from '../core/board';
+import { eraOfLevel, houseStage, isTopLevel, opensEra, PLAZA_AT } from '../core/levels';
 import { T } from '../core/tiles';
+import { housesChange } from '../themes/progress';
 import type { Theme } from '../themes/types';
 import { hasEras, hasQuests } from './hintStock';
 import { stackGrows } from './placeNotes';
@@ -20,8 +22,9 @@ export interface MilestoneState {
   theme: Theme;
   placed: number;
   score: number;
-  era: number;
-  eraName(i: number): string;
+  /** O nível da vila, contado de 0 (`Board.level`). */
+  level: number;
+  levelName(i: number): string;
   /** O maior grupo de cada terreno (`Board.largestGroups`). */
   groups: readonly number[];
   /** A produção das construções (`Board.production`): cada interação soma 1, e a carta de construção soma mais. */
@@ -37,18 +40,36 @@ const PATCH = [10, 25, 50];
 const num = (n: number) => n.toLocaleString('pt-BR');
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** O que a vila ganhou ao chegar ao nível `era`, com o que a trouxe: abre as cartas da era e, sem elas, é o cartão do marco. */
-export function levelText(s: Pick<MilestoneState, 'rules' | 'placed'>, era: number) {
-  const R = s.rules;
-  const gains = [stackGrows(R) && R.eraTiles > 0 ? `+${plural(R.eraTiles, 'peça', 'peças')} na pilha` : '', '+1 ajuda no Onde encaixa', 'casas novas'].filter(Boolean);
-  return `Você encaixou ${plural(s.placed, 'peça', 'peças')} e passou de ${num(R.eraScores[era])} pontos: a vila chegou ao <b>nível ${era + 1} de ${R.eraScores.length}</b>. Ela ganhou ${gains.slice(0, -1).join(', ')} e ${gains[gains.length - 1]}.`;
+/** O que cada nível põe na praça do Centro. */
+const PLAZA_GAIN: Record<number, string> = {
+  [PLAZA_AT.fair]: 'uma feira na praça', [PLAZA_AT.trees]: 'árvores e flores na praça', [PLAZA_AT.lamps]: 'luz de rua na praça',
+  [PLAZA_AT.market]: 'uma feira maior', [PLAZA_AT.flags]: 'bandeiras na praça',
+};
+
+/** O que a vila ganhou ao chegar ao nível `level`, com o que a trouxe: abre as cartas da era e, sem elas, é o cartão do marco. */
+export function levelText(s: Pick<MilestoneState, 'rules' | 'theme' | 'placed'>, level: number) {
+  const R = s.rules, era = opensEra(R, level);
+  const houses = level > 0 && housesChange(s.theme, houseStage(R, level - 1), houseStage(R, level));
+  const gains = [
+    era && stackGrows(R) && R.eraTiles > 0 ? `+${plural(R.eraTiles, 'peça', 'peças')} na pilha` : '', era ? '+1 ajuda no Onde encaixa' : '',
+    PLAZA_GAIN[level] ?? '', era ? 'um Centro novo' : '', houses ? 'casas renovadas' : '',
+  ].filter(Boolean);
+  const list = gains.length > 1 ? `${gains.slice(0, -1).join(', ')} e ${gains[gains.length - 1]}` : gains[0];
+  return `Você encaixou ${plural(s.placed, 'peça', 'peças')} e passou de ${num(R.levelScores[level])} pontos: a vila chegou ao <b>nível ${level + 1} de ${R.levelScores.length}</b>. Ela ganhou ${list}.`;
+}
+
+/** O que vem depois de chegar ao nível: o marco da era, a obra do próximo Centro ou o fim da escada. */
+function levelAfter(R: Rules, level: number) {
+  if (opensEra(R, level)) return ' A próxima peça com vila ergue o marco da era.';
+  if (houseStage(R, level) > eraOfLevel(R, level)) return ' A obra do próximo Centro já começou.';
+  return isTopLevel(R, level) ? ' É o último nível.' : '';
 }
 
 /** Quanto falta para o próximo nível da vila. */
 function nextLevel(s: MilestoneState) {
-  const R = s.rules, at = R.eraScores[s.era + 1];
-  if (at === undefined) return `A vila já está no último nível, <b>${esc(s.eraName(s.era))}</b>.`;
-  return `A vila está no nível ${s.era + 1} de ${R.eraScores.length}. Faltam <b>${num(Math.max(0, at - s.score))} pontos</b> para o próximo, ${esc(s.eraName(s.era + 1))}${stackGrows(R) && R.eraTiles > 0 ? `, que traz +${plural(R.eraTiles, 'peça', 'peças')}` : ''}.`;
+  const R = s.rules, at = R.levelScores[s.level + 1];
+  if (at === undefined) return `A vila já está no último nível, <b>${esc(s.levelName(s.level))}</b>.`;
+  return `A vila está no nível ${s.level + 1} de ${R.levelScores.length}. Faltam <b>${num(Math.max(0, at - s.score))} pontos</b> para o próximo, ${esc(s.levelName(s.level + 1))}${opensEra(R, s.level + 1) && stackGrows(R) && R.eraTiles > 0 ? `, que traz +${plural(R.eraTiles, 'peça', 'peças')}` : ''}.`;
 }
 
 /** Tudo o que a partida já alcançou, do mais importante ao menos. Só o maior de cada escada vira cartão. */
@@ -57,7 +78,7 @@ function reached(s: MilestoneState): Milestone[] {
   // A viagem do Entrepostos é contada pelas entregas, e tem o painel dela.
   if (R.riverTrade) return out;
   const eras = hasEras(R);
-  if (eras) for (let i = s.era; i > 0; i--) out.push({ key: `nivel:${i}`, title: `Nível ${i + 1} da vila: ${s.eraName(i)}`, html: `${levelText(s, i)} A próxima peça com vila ergue o marco da era.` });
+  if (eras) for (let i = s.level; i > 0; i--) out.push({ key: `nivel:${i}`, title: `Nível ${i + 1} da vila: ${s.levelName(i)}`, html: levelText(s, i) + levelAfter(R, i) });
   for (let n = Math.floor(s.placed / PIECES_STEP) * PIECES_STEP; n > PIECES[PIECES.length - 1]; n -= PIECES_STEP) out.push(pieces(n));
   for (const n of [...PIECES].reverse()) if (s.placed >= n) out.push(pieces(n));
   const every = stackGrows(R) ? R.synergyTilesEvery : 0;
