@@ -29,4 +29,5 @@ Armadilha: `select` do TSL vira um ramo. Com a cor do campo contínuo dentro del
 ## De fora
 
 - **Provença e Capadócia têm o mesmo defeito** (`outros-temas.jpg`): faixa lisa com duas listras. O `roadLook` de terra serve às duas. No Inverno as marcas quase somem na neve. Brasil, Alpes, Egito e Oriente se leem bem.
+- **Neve da estação cheia** (`?estacao=3`): ela cobre a estrada em todos os temas, e o tijolo e os sulcos quase somem. Já era assim com as vias antigas (na da Holanda sobrava um rosado). Neve pisada, mais rala na via, fica para depois.
 - Medida na RTX 3060.
