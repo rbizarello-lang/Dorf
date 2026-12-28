@@ -23,7 +23,7 @@ As quatro eras ficam nas pontuações de sempre (níveis 1, 3, 5 e 7). Entram tr
 | 9 | 5.500 | 114 | 82% | a feira grande, com as mercadorias do lugar |
 | 10 | 7.000 | 140 | 48% | as bandeiras do tema e as bandeirolas, com o passeio da câmera e a foto |
 
-Cada um dos níveis 2, 4, 6, 8, 9 e 10 também põe 1 peça na pilha (abaixo). A coluna das jogadas e a das partidas foram medidas antes dessa peça, no laboratório de regras (`npm run regras`), Clássico, tema Holanda, jogador `economia` (o mais forte dos três), 80 partidas. Nas outras medidas, em porcentagem das partidas que chegam aos níveis 7, 8, 9 e 10:
+Cada um dos níveis 2, 4, 6, 8, 9 e 10 também põe 1 peça na pilha (abaixo). As jogadas e as porcentagens desta tabela e da seguinte foram medidas antes dessa peça, no laboratório de regras (`npm run regras`), Clássico, tema Holanda, jogador `economia` (o mais forte dos três), 80 partidas. Nas outras medidas, em porcentagem das partidas que chegam aos níveis 7, 8, 9 e 10:
 
 | Partidas | 7 | 8 | 9 | 10 |
 |---|---|---|---|---|

@@ -9,7 +9,7 @@ import type { Hud } from './hud';
 import { cleanHintLog } from './hintStock';
 import { cleanMarks } from './marks';
 import { cleanProgress } from './progress';
-import { importableSave } from './save';
+import { importableSave, parseSave } from './save';
 import { exportKeys, importKeys } from './storage';
 import { parseVolumes, volumeText } from './volume';
 
@@ -65,9 +65,11 @@ export function backup(h: BackupHost) {
         : v;
       const dry = importKeys(json, 'retalhos.', check, fake);
       if (!dry.ok) return hud.toast(dry.error);
+      // A partida de versão anterior entra e cai no carregamento: quem importa fica sabendo antes de trocar a dele por ela.
+      const stale = parseSave(mem.get('retalhos.save') ?? null).old ? ' A partida do arquivo é de uma versão anterior do jogo e <b>não vai abrir</b>: vêm só os recordes, o progresso e as preferências.' : '';
       hud.showModal(`
       <h2 id="modal-title">Importar progresso</h2>
-      <p>O arquivo tem ${dry.count} itens. Importar <b>substitui</b> a partida salva e o progresso deste navegador por eles. Não dá para desfazer.</p>
+      <p>O arquivo tem ${dry.count} itens. Importar <b>substitui</b> a partida salva e o progresso deste navegador por eles.${stale} Não dá para desfazer.</p>
       <div class="row"><button class="primary" type="button" data-act="import-go">Importar e recarregar</button><button class="secondary" type="button" data-act="close">Cancelar</button></div>`);
       pendingImport = () => {
         const r = importKeys(json, 'retalhos.', check);
