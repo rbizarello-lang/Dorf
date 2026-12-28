@@ -140,6 +140,8 @@ const ALL = [
   ['phone'],
   ['bench-veredito'],
   ['gesture'],
+  ['side-wheel'],
+  ['mouse'],
   ['audio-graph'],
   ['fontes'],
   ['inks'],

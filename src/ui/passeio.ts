@@ -111,7 +111,7 @@ export function bindPasseio(h: PasseioHost) {
     const c = world.pickHex(e.clientX, e.clientY);
     return c && world.hasTile(c[0], c[1]) ? `${c[0]},${c[1]}` : null;
   };
-  canvas.addEventListener('mousedown', (e) => { if (e.detail === 1) first = e.button === 0 && capture.stage === 'play' ? tileAt(e) : null; });
+  canvas.addEventListener('mousedown', (e) => { if (e.detail === 1) first = e.button === 0 && !e.ctrlKey && capture.stage === 'play' ? tileAt(e) : null; });
   canvas.addEventListener('dblclick', (e) => {
     if (!first || tileAt(e) !== first || capture.stage !== 'play') return;
     const [q, r] = first.split(',').map(Number), p = world.groundPoint(e.clientX, e.clientY);
