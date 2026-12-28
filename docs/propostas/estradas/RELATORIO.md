@@ -24,7 +24,7 @@ Armadilha: `select` do TSL vira um ramo. Com a cor do campo contínuo dentro del
 - Capturas por software (WebGL2, Alta): reta, curva, cruzamento, fim de linha, dia e noite, de perto e na vista de jogo; Relevo e Terra.
 - `tests/roads.ts` cobre a marca do tijolo e a escala do desenho; `tests/railway.ts` sabe que o capim é da estrada de terra.
 - 61 peças: 424.738 triângulos (teto 432.000) e 861 de chão por peça. 300 peças: 1.733.102 (teto 1.791.000) e, de perto, 4.299.125 (teto 4.690.000).
-- Pacote depois de juntar a `main` (#398): 3.377,2 KB e 1.160,5 comprimido, 4 e 2 a mais que a `main`; o teto sobe para 3.382 e 1.162.
+- Pacote depois de juntar a `main` (#397): 3.354,8 KB (teto 3.379) e 1.152,5 comprimido (teto 1.160).
 
 ## De fora
 
