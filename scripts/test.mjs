@@ -85,6 +85,7 @@ const ALL = [
   ['kit-keys'],
   ['crop-far'],
   ['chao-lavoura'],
+  ['pe-de-arvore'],
   ['camera-rest'],
   ['landing'],
   ['upscale'],

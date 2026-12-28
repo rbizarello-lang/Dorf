@@ -655,7 +655,7 @@ export class TileContext {
   /**
    * Canto alagado (entre as bordas `s` e `s + 1` do mundo): três peças de rio em volta dele, com água nas três divisas e no mesmo nível. As
    * três chegam à mesma conclusão. No Relevo e na Terra a altura é a da peça. Entre alturas diferentes a água desce: com as Encostas
-   * (`flatDraw`) há uma corredeira na divisa (`rapids`, a mesma conta de nível), e é na margem do canto que as lajes dela se apoiam.
+   * (`flatDraw`) há uma corredeira na divisa (`rapids`, a mesma conta de nível), e é na margem do canto que as pedras dela se apoiam.
    */
   private drowned(q: number, r: number, s: number, at: (q: number, r: number) => { edges: readonly T[]; heights?: readonly number[] } | undefined) {
     const relief = this.h.pieceRelief;
