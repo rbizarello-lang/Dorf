@@ -91,3 +91,9 @@ export function restoreGame(s: Save, each?: (res: PlaceResult, game: Game) => vo
   const game = new Game(s.seed, gameRules(themeById(s.rulesId), s.seed, modeById(s.mode), s.voyage ?? DEFAULT_VOYAGE), s.specials);
   return replayGame(game, s.moves, each) === s.moves.length && game.board.score === s.score ? game : null;
 }
+
+/** O que o backup aceita na chave da partida: o save que vale e o de versão anterior, que o carregamento descarta com o aviso (recusá-lo barrava também os recordes e o progresso do arquivo). */
+export function importableSave(text: string) {
+  const { save, old } = parseSave(text);
+  return save !== null || old;
+}

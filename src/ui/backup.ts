@@ -9,7 +9,7 @@ import type { Hud } from './hud';
 import { cleanHintLog } from './hintStock';
 import { cleanMarks } from './marks';
 import { cleanProgress } from './progress';
-import { validSave } from './save';
+import { importableSave } from './save';
 import { exportKeys, importKeys } from './storage';
 import { parseVolumes, volumeText } from './volume';
 
@@ -36,13 +36,6 @@ export function backup(h: BackupHost) {
   }
 
   let pendingImport: (() => void) | null = null;
-  function safeParse(v: string): unknown {
-    try {
-      return JSON.parse(v);
-    } catch {
-      return null;
-    }
-  }
 
   /** Lê o arquivo escolhido, confere campo a campo e, se tudo estiver certo, pergunta, grava e recarrega. */
   function importProgress(file: File) {
@@ -61,7 +54,7 @@ export function backup(h: BackupHost) {
       const modeIds = MODES.map((m) => m.id);
       // Marcas e dias do desafio: o que não tiver o formato sai, e o resto é gravado limpo.
       const check = (k: string, v: string) =>
-        k === 'save' ? (validSave(safeParse(v), true) ? v : null)
+        k === 'save' ? (importableSave(v) ? v : null)
         : k === 'progress' ? cleanProgress(v, themeIds)
         : k === 'marks' ? JSON.stringify(cleanMarks(v, modeIds))
         : k === 'daily' ? JSON.stringify(cleanDaily(v))
