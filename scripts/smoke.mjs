@@ -228,7 +228,7 @@ const BUDGET = {
   // com as casas no tamanho novo do #400, a 1.159,2, o pacote dá 1.160,2.
   pacote: {
     'pacote (KB)': [3368, 3379],
-    'pacote comprimido (KB)': [1159, 1162],
+    'pacote comprimido (KB)': [1160, 1162],
   },
 };
 // Zoom da câmera de perto nos orçamentos de 300 peças (o de jogo fica entre 9 e 12; 7 já põe árvores e enfeites no anel de perto).

@@ -145,6 +145,8 @@ for (const [what, edges] of [['reta', [5, 0, 0, 5, 0, 0]], ['cruzamento', [5, 0,
 }
 // Linhas irregulares (`wander`): dentro da peça o rastro sai da régua, mas na divisa ele volta à medida fixa, com a mesma posição e a mesma cor
 // da via sem `wander`. É o que faz a estrada emendar com a vizinha, que sorteia o próprio balanço.
+// A via sem `wander` passa pelo mesmo código, então as posições também ficam escritas aqui: beira, sulco e crista de cada lado, em distância ao eixo.
+const SEAM = { via: [0.02, 0.036, 0.054, 0.07, 0.105], cruzamento: [0.02, 0.045, 0.05, 0.07, 0.105] };
 let seams = 0, flat = 0;
 for (const theme of THEMES.filter((t) => t.roadLook?.wander)) for (const edges of [[5, 0, 0, 5, 0, 0], [5, 0, 5, 1, 5, 0], [5, 0, 5, 0, 0, 0], [5, 0, 0, 0, 0, 0]]) for (let seed = 1; seed <= 12; seed++) {
   const [free, ruled] = [theme, { ...theme, roadLook: { ...theme.roadLook!, wander: undefined } }].map((t) => {
@@ -176,6 +178,12 @@ for (const theme of THEMES.filter((t) => t.roadLook?.wander)) for (const edges o
   });
   const odd = [...free.seam].filter((v) => !ruled.seam.has(v)).concat([...ruled.seam].filter((v) => !free.seam.has(v)));
   seams += free.seam.size;
+  const want = SEAM[edges.filter((e) => e === T.Rail).length > 2 ? 'cruzamento' : 'via'].flatMap((d) => [-d, d]).sort((a, b) => a - b).join(' ');
+  edges.forEach((e, i) => {
+    if (e !== T.Rail) return;
+    const at = [...new Set([...free.seam].filter((v) => v.startsWith(`${i} `)).map((v) => Number(v.split(' ')[1])))].sort((a, b) => a - b).join(' ');
+    check(at === want, `linhas irregulares, ${theme.id} [${edges}] semente ${seed}: na divisa ${i} os fios saem em ${at}`);
+  });
   check(free.seam.size > 0 && !odd.length, `linhas irregulares, ${theme.id} [${edges}] semente ${seed}: ${odd.length} pontos da divisa fora da medida fixa (${odd[0]})`);
   // Onde a via regular já divide o lugar com outro piso (terreiro, trilha), a conta não diz nada.
   if (!ruled.folds && free.cells) {
