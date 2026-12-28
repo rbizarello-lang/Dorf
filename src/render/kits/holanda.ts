@@ -88,56 +88,69 @@ export function poplarParts(trunk: THREE.ColorRepresentation, far: boolean): Par
 
 // ---------------------------------------------------------------- plantação
 
+/** As corolas do pé de tulipa: lugar, altura da haste, inclinação, rumo e tamanho. O pé se alonga em x, no sentido da fileira. */
+const BLOOMS: readonly [x: number, z: number, stem: number, tilt: number, yaw: number, scale: number][] = [
+  [0.002, -0.001, 0.0215, -0.05, 0.03, 1.12],
+  [-0.017, -0.012, 0.0185, 0.14, 0.5, 1],
+  [0.02, -0.013, 0.0195, -0.12, -0.5, 1.04],
+  [-0.021, 0.009, 0.0205, 0.1, 1.1, 1.06],
+  [0.016, 0.013, 0.018, -0.14, -1.2, 0.98],
+  [-0.036, -0.003, 0.0175, 0.18, 2.2, 0.94],
+  [0.037, 0.002, 0.0185, -0.16, 2.7, 0.96],
+];
+/** De longe, três copos largos no lugar das sete corolas: cobrem a mesma área vista de cima. */
+const BLOOMS_FAR: typeof BLOOMS = [
+  [0.002, -0.007, 0.014, -0.06, 0.03, 1.2],
+  [-0.026, 0.004, 0.012, 0.12, 0.5, 1.08],
+  [0.027, 0.005, 0.013, -0.12, -0.5, 1.12],
+];
+
 /**
- * Três tulipas em alturas diferentes, cercadas por folhas lanceoladas. A cor da fileira tinge só as corolas. `far` é a versão leve
- * do zoom aberto (18 triângulos em vez de 79): três folhas largas de 2 triângulos e cada corola num copo de 4 lados, sem haste nem miolo.
+ * Um pé de tulipas: sete corolas em alturas diferentes entre folhas lanceoladas, na altura do joelho à cintura do aldeão (0,038 para os
+ * 0,07 dele; até 28/12/2026 eram três, mais altas que ele, e o Roger estranhou). A cor da fileira tinge só as corolas. `far` é a versão
+ * leve do zoom aberto: três folhas largas de 2 triângulos e três copos de 4 lados, sem haste nem miolo.
  */
 export function tulipParts(shoot = false, far = false): Part[] {
   const geo = (positions: number[]) => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   const leaves: [x: number, z: number, angle: number, size: number, color: string][] = [
-    [0.012, 0.001, 0.22, 1.05, '#62874a'],
-    [-0.011, 0.003, 2.73, 0.98, '#6e9152'],
-    [0.004, -0.004, 1.72, 0.77, '#557a47'],
-    [-0.002, 0.004, -1.6, 0.81, '#7c9a5c'],
+    [0.012, 0.003, 0.32, 1.05, '#62874a'],
+    [-0.012, 0.002, 2.83, 1, '#6e9152'],
+    [0.006, -0.004, 1.52, 0.72, '#557a47'],
+    [-0.004, 0.004, -1.5, 0.76, '#7c9a5c'],
   ];
   const parts: Part[] = leaves.slice(0, shoot || far ? 3 : 4).map(([x, z, angle, size, color]) => {
-    const foot: V3 = [0, 0.006, 0], tip: V3 = [0.025, 0.036, 0];
-    const mid: V3 = [0.011, 0.025, 0], left: V3 = [0.009, 0.018, -0.010], right: V3 = [0.009, 0.018, 0.010];
+    const foot: V3 = [0, 0.002, 0], tip: V3 = [0.026, 0.021, 0];
+    const mid: V3 = [0.011, 0.014, 0], left: V3 = [0.009, 0.01, -0.009], right: V3 = [0.009, 0.01, 0.009];
     // De longe, metade das folhas, cada uma num losango duas vezes mais largo: cobrem o mesmo chão.
-    const blade = far ? geo([...foot, ...[0.009, 0.018, 0.015], ...tip, ...foot, ...tip, ...[0.009, 0.018, -0.015]]) : geo([...foot, ...right, ...mid, ...mid, ...right, ...tip, ...foot, ...mid, ...left, ...mid, ...tip, ...left]);
-    return { geo: blade.scale(size, size * (shoot ? 0.78 : 1), size).rotateY(angle).translate(x, 0, z), color, grad: [0.65, 1.08, 0.004, 0.036] };
+    const blade = far ? geo([...foot, ...[0.009, 0.01, 0.014], ...tip, ...foot, ...tip, ...[0.009, 0.01, -0.014]]) : geo([...foot, ...right, ...mid, ...mid, ...right, ...tip, ...foot, ...mid, ...left, ...mid, ...tip, ...left]);
+    return { geo: blade.scale(size, size * (shoot ? 0.85 : 1), size).rotateY(angle).translate(x, 0, z), color, grad: [0.65, 1.08, 0.002, 0.021] };
   });
   if (shoot) return parts;
-  const blooms: [x: number, z: number, stem: number, tilt: number, yaw: number, scale: number][] = [
-    [0, -0.006, 0.034, -0.06, 0.03, 1.25],
-    [-0.017, 0.005, 0.029, 0.16, 0.5, 1.0],
-    [0.016, 0.006, 0.032, -0.14, -0.5, 1.1],
-  ];
-  for (const [x, z, stem, tilt, yaw, scale] of blooms) {
-    // Seis pétalas num copo só: três de fora e três de dentro, por isso a boca alterna pontas altas e vales. O bojo largo embaixo e
-    // a normal suave dão a barriga da tulipa. De longe sobra o copo de 4 lados, um pouco mais largo: cobre o que a boca cobria.
-    const sides = far ? 4 : 6;
-    const ring = (r: number, h: number, tip = 0): V3[] => Array.from({ length: sides }, (_, i) => {
-      const a = (i / sides) * Math.PI * 2, k = far || i % 2 ? 1 : 0.86;
-      return [r * k * scale * Math.cos(a), stem + (h + (i % 2 ? 0 : tip)) * scale, r * k * scale * Math.sin(a)];
-    });
-    const rim = far ? ring(0.0155, 0.0285) : ring(0.0112, 0.026, 0.0075);
-    const belly = ring(0.0142, 0.0095);
-    const base: V3 = [0, stem, 0], inside: V3 = [0, stem + 0.007 * scale, 0];
-    const outer: number[] = [], inner: number[] = [];
-    for (let i = 0; i < sides; i++) {
-      const j = (i + 1) % sides;
-      if (far) outer.push(...base, ...rim[i], ...rim[j]);
-      else {
-        // O fundo do copo não se vê de cima e fica aberto; a boca escura só liga os três vales, por baixo das pontas.
-        outer.push(...belly[i], ...rim[i], ...rim[j], ...belly[i], ...rim[j], ...belly[j]);
-        if (i % 2) inner.push(...rim[i], ...inside, ...rim[(i + 2) % sides]);
-      }
-    }
+  for (const [x, z, stem, tilt, yaw, scale] of far ? BLOOMS_FAR : BLOOMS) {
     const pose = (g: THREE.BufferGeometry) => g.rotateZ(tilt).rotateY(yaw).translate(x, 0, z);
-    if (!far) parts.push({ geo: pose(new THREE.CylinderGeometry(0.0015, 0.0025, stem + 0.001, 3, 1, true).translate(0, stem / 2, 0)), color: '#547444' });
-    parts.push({ geo: pose(geo(outer)), color: '#fff', tint: 1, round: !far, grad: [far ? 0.75 : 0.74, far ? 1.13 : 1.14, stem, stem + 0.032 * scale] });
-    if (!far) parts.push({ geo: pose(geo(inner)), color: '#e4e4e4', tint: 1, round: true, grad: [0.6, 1.1, stem + 0.005 * scale, stem + 0.032 * scale] });
+    const base: V3 = [0, stem, 0];
+    if (far) {
+      const rim = Array.from({ length: 4 }, (_, i): V3 => [0.0165 * scale * Math.cos((i * Math.PI) / 2), stem + 0.0165 * scale, 0.0165 * scale * Math.sin((i * Math.PI) / 2)]);
+      parts.push({ geo: pose(geo(rim.flatMap((v, i) => [...base, ...v, ...rim[(i + 1) % 4]]))), color: '#fff', tint: 1, grad: [0.75, 1.13, stem, stem + 0.0165 * scale] });
+      continue;
+    }
+    // Cinco pétalas num copo só: a barriga larga embaixo e uma ponta entre cada dois pontos dela, então a boca alterna pontas e vales, e a
+    // normal suave dá o bojo. O fundo do copo não se vê de cima e fica aberto; o miolo escuro fecha a boca por baixo das pontas.
+    const ring = (r: number, h: number, turn: number): V3[] => Array.from({ length: 5 }, (_, i) => {
+      const a = ((i + turn) / 5) * Math.PI * 2;
+      return [r * scale * Math.cos(a), stem + h * scale, r * scale * Math.sin(a)];
+    });
+    const belly = ring(0.0098, 0.0045, 0), tips = ring(0.0078, 0.0165, 0.5), heart: V3 = [0, stem + 0.004 * scale, 0];
+    const outer: number[] = [], inner: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      const j = (i + 1) % 5;
+      outer.push(...belly[i], ...tips[i], ...belly[j], ...belly[j], ...tips[i], ...tips[j]);
+      if (i % 2 === 0) inner.push(...tips[i], ...heart, ...tips[(i + 2) % 5]);
+    }
+    // A haste é uma lâmina só, virada de lado: sob a corola, só se vê de muito perto.
+    parts.push({ geo: pose(geo([-0.0014, 0, 0.0008, 0.0014, 0, -0.0008, 0, stem + 0.005 * scale, 0])), color: '#547444' });
+    parts.push({ geo: pose(geo(outer)), color: '#fff', tint: 1, round: true, grad: [0.74, 1.14, stem + 0.002, stem + 0.0165 * scale] });
+    parts.push({ geo: pose(geo(inner)), color: '#e4e4e4', tint: 1, round: true, grad: [0.6, 1.1, stem + 0.004 * scale, stem + 0.0165 * scale] });
   }
   return parts;
 }
