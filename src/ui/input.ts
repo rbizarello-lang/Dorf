@@ -205,21 +205,23 @@ export function bindInput(h: InputHost): Input {
   });
   /** A roda lateral gira a peça; a de cima fica com o zoom, e com o botão direito seguro também gira. */
   const side = new SideWheel();
-  const top = new SideWheel();
+  const top = new SideWheel(90, 30);
   canvas.addEventListener(
     'wheel',
     (e) => {
       e.preventDefault();
       if (capture.stage === 'export') return;
-      // Quem já arrastava a câmera com o botão direito segue com o zoom.
-      if (e.deltaY && drag?.button === 2 && (drag.rolled || !drag.moved) && capture.stage === 'play') {
-        drag.moved = drag.rolled = true; // ao soltar, o clique do botão direito não gira de novo
-        const way = top.read(e.deltaY, 0, e.deltaMode, e.timeStamp);
-        if (way) h.rotate(way);
-        return;
+      // Com o botão direito seguro a roda gira a peça; quem já arrastava a câmera com ele segue com o zoom.
+      const grip = capture.stage === 'play' && drag?.button === 2 && (drag.rolled || !drag.moved) ? drag : null;
+      const rolling = !!grip && !!e.deltaY;
+      // O zoom também passa por `top`: a roda que ainda corre solta dele não gira a peça de quem aperta o botão direito.
+      const way = top.read(rolling ? e.deltaY : 0, rolling ? 0 : e.deltaY, e.deltaMode, e.timeStamp);
+      const turn = rolling ? way : side.read(e.deltaX, e.deltaY, e.deltaMode, e.timeStamp);
+      if (turn && capture.stage === 'play' && !hud.modalOpen) {
+        h.rotate(turn);
+        if (grip) grip.moved = grip.rolled = true; // ao soltar, o clique do botão direito não gira de novo
       }
-      const turn = side.read(e.deltaX, e.deltaY, e.deltaMode, e.timeStamp);
-      if (turn && capture.stage === 'play' && !hud.modalOpen) h.rotate(turn);
+      if (rolling) return;
       if (e.deltaY) world.rig.zoom(Math.exp(e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015)));
     },
     { passive: false },

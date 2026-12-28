@@ -23,9 +23,11 @@ bindInput({
   rotate: (d: number) => seen.push(d > 0 ? 'direita' : 'esquerda'),
 } as unknown as Parameters<typeof bindInput>[0]);
 
+let now = 1000;
 /** Manda um evento ao tabuleiro e devolve se o jogo segurou o gesto do navegador. */
 function send(type: string, o: Record<string, unknown> = {}) {
   const e = Object.assign(new Event(type, { cancelable: true }), { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 100, clientY: 100, deltaX: 0, deltaY: 0, deltaMode: 0, ...o });
+  Object.defineProperty(e, 'timeStamp', { value: now });
   canvas.dispatchEvent(e);
   return e.defaultPrevented;
 }
@@ -58,16 +60,39 @@ is('direita', 'roda lateral: um giro, sem zoom');
 send('wheel', { deltaY: 100 });
 is('zoom', 'rolar a roda: só zoom');
 
+now += 1000;
 send('pointerdown', { button: 2 });
 send('wheel', { deltaY: 100 });
 is('direita', 'botão direito seguro e roda para baixo: gira para a direita, sem zoom');
 send('wheel', { deltaY: -100 });
 is('esquerda', 'e para cima: gira para a esquerda');
+for (let i = 0; i < 4; i++) {
+  now += 100;
+  send('wheel', { deltaY: -67 });
+}
+is('esquerda esquerda esquerda esquerda', 'dentes seguidos, um a cada 0,1 s (tela em 150%): um giro por dente');
 send('pointermove', { button: -1, clientX: 160, movementX: 60, movementY: 0 });
 send('pointerup', { button: 2 });
 is('', 'depois de rolar, o mouse que anda não gira a câmera e soltar o botão não gira de novo');
 send('wheel', { deltaY: 100 });
 is('zoom', 'botão solto: a roda volta ao zoom');
+now += 50;
+send('pointerdown', { button: 2 });
+send('wheel', { deltaY: 100 });
+is('', 'a roda que ainda corre do zoom não gira a peça');
+send('pointerup', { button: 2 });
+is('direita', 'e o clique do botão direito continua valendo');
+now += 1000;
+send('pointerdown', { button: 2 });
+send('wheel', { deltaY: 4 });
+send('pointerup', { button: 2 });
+is('direita', 'um esbarrão na roda não engole o clique');
+now += 1000;
+send('pointerdown', { button: 2 });
+send('wheel', { deltaX: -100 });
+send('pointerup', { button: 2 });
+is('esquerda', 'roda lateral com o botão direito seguro: soltar não gira de novo');
+now += 1000;
 send('pointerdown', { button: 2 });
 send('pointermove', { button: -1, clientX: 160, movementX: 60, movementY: 0 });
 send('wheel', { deltaY: 100 });
