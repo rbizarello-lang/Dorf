@@ -971,6 +971,7 @@ export class Life {
   refit(key?: number) {
     this.town?.refit(key);
     this.parade?.touch(key);
+    for (const p of this.passages) if (p.trail && (key === undefined || p.trail.tiles.some((o) => o.key === key))) p.check = true;
   }
 
   /** O que o tema dá ao elenco: as camisas, o bicho que o pastor leva e as cores dele. */

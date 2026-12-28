@@ -128,6 +128,8 @@ export interface SeasonFade {
   /** Estação desenhada agora, contínua em [0, 4): 3,5 é metade do caminho do inverno para a primavera; -1 = ainda nada. */
   shown: number;
   from: number;
+  /** Quanto falta andar de `from` a `to`, com sinal: soma os passos, então quem fica muito para trás (o filme de uma partida longa) não volta. */
+  way: number;
   /** Aonde vai: a estação da jogada, também contínua (`seasonDrift`). */
   to: number;
   /** Segundos do mundo desde o começo do passo (`SEASON_FADE` ou mais = parada). */
@@ -136,7 +138,7 @@ export interface SeasonFade {
   count: number;
 }
 
-export const newSeasonFade = (): SeasonFade => ({ shown: -1, from: 0, to: 0, age: SEASON_FADE, count: -1 });
+export const newSeasonFade = (): SeasonFade => ({ shown: -1, from: 0, way: 0, to: 0, age: SEASON_FADE, count: -1 });
 
 /** A estação está andando (a economia de quadros desenha a taxa cheia enquanto isso). */
 export const seasonFading = (f: SeasonFade) => f.shown >= 0 && f.age < SEASON_FADE;
@@ -159,6 +161,7 @@ export function stepSeason(f: SeasonFade, season: number, count: number, dt: num
   if (!animate || f.shown < 0) snapSeason(f, season);
   else if (season !== f.to) {
     if (seasonAnimates(f.count, f.to, count, season)) {
+      f.way = f.way * (1 - fadeEase(f.age / SEASON_FADE)) + seasonWay(f.to, season);
       f.from = f.shown;
       f.to = season;
       f.age = 0;
@@ -171,7 +174,7 @@ export function stepSeason(f: SeasonFade, season: number, count: number, dt: num
     if (f.age >= SEASON_FADE - 1e-6) {
       f.age = SEASON_FADE;
       f.shown = f.to;
-    } else f.shown = (f.from + seasonWay(f.from, f.to) * fadeEase(f.age / SEASON_FADE) + 4) % 4;
+    } else f.shown = (((f.from + f.way * fadeEase(f.age / SEASON_FADE)) % 4) + 4) % 4;
   }
   return f.shown;
 }
@@ -179,6 +182,7 @@ export function stepSeason(f: SeasonFade, season: number, count: number, dt: num
 function snapSeason(f: SeasonFade, season: number) {
   f.shown = season;
   f.from = season;
+  f.way = 0;
   f.to = season;
   f.age = SEASON_FADE;
 }
