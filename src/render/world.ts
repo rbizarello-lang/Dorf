@@ -2135,7 +2135,7 @@ export class World {
 
   /**
    * A vila subiu de nível. O que abre uma era: o Centro afunda, volta na forma nova (com poeira), e uma onda dourada corre pelo mapa a
-   * partir dele. Os outros: a praça e metade das casas mudam na hora, com uma onda mais fraca.
+   * partir dele. Os outros: a praça e parte das casas mudam na hora, com uma onda mais fraca.
    */
   levelUp(level: number) {
     this.nextLevel = level;
@@ -2154,9 +2154,10 @@ export class World {
   /** A virada de `levelUp` acontece agora, com a onda na força `wave`. */
   private turnLevel(wave: number) {
     const level = this.nextLevel;
-    this.centerAnim = 0;
-    if (Math.floor(this.stageOf(level)) === this.centerEra) {
-      this.centerAnim = -1;
+    if (Math.floor(this.stageOf(level)) !== this.centerEra) this.centerAnim = 0;
+    else {
+      // O Centro que ainda sobe da era que acabou de abrir termina de subir.
+      if (this.centerAnim === -2) this.centerAnim = -1;
       this.showLevel(level, true);
       this.burst(0, 0, 'dust', 14, 0, this.centerLift);
       this.burst(0, 0, 'sparkle', 24, 0.12, this.centerLift);

@@ -13,11 +13,11 @@ As quatro eras ficam nas pontuações de sempre (níveis 1, 3, 5 e 7). Entram tr
 | Nível | Pontos | Jogada (mediana) | Partidas que chegam | O que a vila ganha |
 |---|---|---|---|---|
 | 1 | 0 | começo | 100% | a primeira era |
-| 2 | 200 | 8 | 100% | metade dos tipos de casa já com a forma da era II; a obra do próximo Centro na praça |
+| 2 | 200 | 8 | 100% | até metade dos tipos de casa já com a forma da era II; a obra do próximo Centro na praça |
 | 3 | 500 | 17 | 100% | **era II**: Centro novo, casas, carta, +3 peças, marco, +1 ajuda, passeio e foto |
-| 4 | 900 | 26 | 100% | a feira na praça; casas a caminho da era III; a obra do próximo Centro |
+| 4 | 900 | 26 | 100% | a feira na praça; casas a caminho da era III (Holanda e Inverno); a obra do próximo Centro |
 | 5 | 1.500 | 39 | 100% | **era III** |
-| 6 | 2.200 | 54 | 100% | árvores e flores na praça; casas a caminho da era IV; a obra do próximo Centro |
+| 6 | 2.200 | 54 | 100% | árvores e flores na praça; casas a caminho da era IV (Holanda, Inverno, Alpes e Provença); a obra do próximo Centro |
 | 7 | 3.000 | 71 | 98% | **era IV** e, na peça de vila seguinte, a maravilha |
 | 8 | 4.000 | 86 | 95% | a luz de rua na praça, que acende à noite |
 | 9 | 5.500 | 114 | 82% | a feira grande, com as mercadorias do lugar |
@@ -38,7 +38,23 @@ A coluna das jogadas e a das partidas são do laboratório de regras (`npm run r
 | Terra contínua | 97 | 93 | 67 | 40 |
 | Exploradores | 100 | 100 | 98 | 88 |
 
-A Partida rápida (30 peças) acaba no nível 4. O Entrepostos não tem níveis: a viagem é contada pelas entregas.
+A Partida rápida (30 peças) acaba no nível 4. No Entrepostos a vila sobe pelos mesmos pontos, com o aviso, o Centro e a praça, mas o placar e os cartões de marco falam da viagem, que é contada pelas entregas.
+
+## Quantas casas mudam
+
+Tipos de casa cuja geometria muda ao chegar a cada nível, medidos em `tests/niveis.ts`. Quando um tipo só muda entre duas eras, ele muda na virada da era. O cartão do nível fala em "casas renovadas" só onde alguma muda.
+
+| Tema | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|
+| Holanda Dourada | 3 | 3 | 1 | 2 | 2 | 3 |
+| Egito do Nilo | 2 | 3 | 0 | 1 | 0 | 0 |
+| Terraços do Oriente | 3 | 3 | 0 | 1 | 0 | 0 |
+| Brasil Dourado | 3 | 3 | 0 | 1 | 0 | 0 |
+| Inverno Nórdico | 2 | 3 | 1 | 2 | 1 | 1 |
+| Alpes | 2 | 2 | 0 | 1 | 1 | 2 |
+| Provença | 3 | 3 | 0 | 1 | 2 | 2 |
+| Nova Inglaterra | 2 | 3 | 0 | 1 | 0 | 0 |
+| Capadócia | 2 | 2 | 0 | 0 | 0 | 0 |
 
 ## O que não muda
 

@@ -10,6 +10,8 @@ import { ROOMS } from '../src/render/plaza';
 import { buildTile, type Deco } from '../src/render/tileBuilder';
 import { housesAtEra, kindEras } from '../src/themes/progress';
 import { THEMES } from '../src/themes/themes';
+import { levelText } from '../src/ui/milestones';
+import type { BufferGeometry } from 'three/webgpu';
 
 // --- A curva: dez níveis, e as quatro eras continuam nas pontuações delas.
 const R = DEFAULT_RULES, L = R.levelScores;
@@ -29,7 +31,7 @@ for (const t of THEMES) for (const low of [0, 1, 2]) {
   const js = (e: number) => housesAtEra(t, e).map((k) => JSON.stringify(k));
   const a = js(low), b = js(low + 1), mid = js(low + 0.5), changes = a.filter((k, i) => k !== b[i]).length, turned = mid.filter((k, i) => k !== a[i]).length;
   assert(mid.every((k, i) => k === a[i] || k === b[i]), `${t.id}: casa que não é de nenhuma das duas eras`);
-  assert.equal(turned, Math.ceil(changes / 2), `${t.id}: metade dos tipos que mudam da era ${low} para a seguinte`);
+  assert(turned <= changes / 2, `${t.id}: mais da metade dos tipos mudou antes da era ${low + 1}`);
   assert.deepEqual(kindEras(t, low), t.houses.map(() => low));
 }
 
@@ -41,7 +43,7 @@ for (const theme of THEMES) {
   lib.applyTheme(theme);
   const start = new Game(4, { ...R, ...theme.rules }).board.list[0].def, rng = mulberry32(theme.id.length * 31);
   for (let n = 0; n < 6; n++) {
-    // A peça inicial é a mesma em toda partida, e as vizinhas mudam o que há em volta: aqui, a semente e a camada dos detalhes.
+    // A peça inicial tem as mesmas bordas em toda partida e outra semente em cada uma: aqui variam a semente e a camada dos detalhes.
     const seed = n ? Math.floor(rng() * 1e9) : start.seed, tier = n % 4;
     for (let level = 0; level < L.length; level++) {
       const stage = houseStage(R, level), era = Math.floor(stage), room = lib.centerRoom(era), who = `${theme.id}, nível ${level + 1}, semente ${seed}`;
@@ -71,4 +73,34 @@ for (const theme of THEMES) {
     }
   }
 }
+
+// --- O cartão só promete casa nova quando a geometria de alguma casa muda de fato, e a mudança única de uma era fica para a virada dela.
+const posOf = (g: BufferGeometry) => Array.from(g.getAttribute('position').array as Float32Array, (v) => v.toFixed(4)).join();
+const newHouses: string[] = [];
+for (const theme of THEMES) {
+  lib.applyTheme(theme);
+  const looks = L.map((_, level) => {
+    lib.setEra(houseStage(R, level));
+    return theme.houses.map((_, i) => posOf(lib.geo(`wall:${i}`)!) + posOf(lib.geo(`roof:${i}`)!));
+  });
+  const turned = L.map((_, n) => (n ? looks[n].filter((g, i) => g !== looks[n - 1][i]).length : 0));
+  for (let n = 1; n < L.length; n++)
+    assert.equal(/casas renovadas/.test(levelText({ rules: R, theme, placed: 30 }, n)), turned[n] > 0, `${theme.id}, nível ${n + 1}: o cartão e as casas discordam (${turned[n]} tipos mudaram)`);
+  for (const n of [2, 4, 6]) assert(turned[n] >= turned[n - 1], `${theme.id}: mais casas mudam no nível ${n} do que na era, no nível ${n + 1}`);
+  newHouses.push(`${theme.id} ${turned.slice(1, 7).join('/')}`);
+
+  // A peça inicial tem outra semente a cada partida: em 40 delas, a obra e as bandeiras prometidas acham lugar.
+  for (const level of [3, 5, PLAZA_AT.flags]) {
+    const stage = houseStage(R, level), era = Math.floor(stage), room = lib.centerRoom(era);
+    lib.setEra(stage);
+    for (let seed = 1; seed <= 40; seed++) {
+      const start = new Game(seed, { ...R, ...theme.rules }).board.list[0].def, who = `${theme.id}, nível ${level + 1}, partida ${seed}`;
+      const decos = buildTile(start.edges, start.seed, theme, { detail: 1, tier: 3, houses: lib.houseMeta, center: true, plaza: { level, works: stage > era, room } }).decos;
+      if (stage > era) assert(count(decos, 'scaffold') === 1, `${who}: sem o andaime`);
+      if (level >= PLAZA_AT.flags) assert(count(decos, 'pennant') >= 4, `${who}: ${count(decos, 'pennant')} bandeiras`);
+      assert(count(decos, 'prop:banca') >= (level >= PLAZA_AT.market ? 5 : 3), `${who}: ${count(decos, 'prop:banca')} bancas`);
+    }
+  }
+}
+console.log(`Tipos de casa que mudam ao chegar aos níveis 2 a 7: ${newHouses.join(', ')}.`);
 console.log(`Níveis da vila: ${L.length} níveis, ${THEMES.length} temas, ${items} coisas postas na praça do Centro, nada fora do lugar.`);

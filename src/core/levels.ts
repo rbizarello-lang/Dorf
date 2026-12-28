@@ -24,7 +24,7 @@ export const opensEra = (R: LevelRules, level: number) => level > 0 && eraOfLeve
 export const isTopLevel = (R: LevelRules, level: number) => level >= R.levelScores.length - 1;
 
 /**
- * A era das casas no nível `level`, com meio passo: 0,5 = entre a primeira e a segunda era, metade dos tipos de casa já trocou de forma
+ * A era das casas no nível `level`, com meio passo: 0,5 = entre a primeira e a segunda era, até metade dos tipos de casa que mudam já trocou de forma
  * (`housesAtEra`). A vila se renova por etapas até a era seguinte; depois da última não há mais o que trocar.
  */
 export function houseStage(R: LevelRules, level: number) {

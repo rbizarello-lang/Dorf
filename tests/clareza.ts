@@ -90,7 +90,7 @@ const classic = rulesOf('classico'), quick = rulesOf('rapida'), voyage = rulesOf
   assert.deepEqual(v.next({ ...base, rules: voyage, placed: 100, level: 4 }), [], 'a viagem tem o painel dela');
   // Onde a pilha não cresce, nenhum texto promete peça para a pilha.
   for (const rules of [zen, quick]) {
-    assert(!/na pilha/.test(levelText({ rules, placed: 20 }, 2)));
+    assert(!/na pilha/.test(levelText({ rules, theme: THEMES[0], placed: 20 }, 2)));
     const z = new Milestones().next({ ...base, rules, placed: 25, score: 620, level: 2, production: 40 });
     assert(!z.some((x) => x.key === 'producao' || /traz \+/.test(x.html)), 'pilha que não cresce: peça prometida');
   }

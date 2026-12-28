@@ -121,7 +121,7 @@ export function plazaItems(theme: Theme, spec: PlazaSpec, flag: string, open: (x
   if (level >= PLAZA_AT.flags) {
     // Dois mastros guardam a frente; os outros vão em volta, com os fios de bandeirolas entre eles.
     for (const deg of [16, 344, 110, 250]) {
-      const at = spot(deg, 0.014, 7, 0.15);
+      const at = spot(deg, 0.014, 14, 0.15);
       if (at) put('pennant', at, 1.6, flag, -at[2]);
     }
     if (det?.bunting?.length) for (const [i, deg] of [60, 300, 155, 215].entries()) {
@@ -130,17 +130,18 @@ export function plazaItems(theme: Theme, spec: PlazaSpec, flag: string, open: (x
     }
   }
   if (spec.works) {
-    const up = spot(72, 0.065, 14, 0.4);
+    // Na praça apertada (rua e casa dos dois lados), o andaime menor.
+    const wide = spot(72, 0.065, 24, 0.4), up = wide ?? spot(72, 0.045, 24, 0.4);
     if (up) {
       const a = up[2] + 0.12;
-      put('scaffold', up, [0.85, 0.2, 0.55], '#ffffff', 0.12);
+      put('scaffold', up, wide ? [0.85, 0.2, 0.55] : [0.6, 0.2, 0.42], '#ffffff', 0.12);
       // O alicerce de pedra já marca o lugar, debaixo do andaime.
       for (let k = 0; k < 6; k++) {
         const u = ((k % 3) - 1) * 0.034, v = k < 3 ? -0.016 : 0.016;
         put('rock', [up[0] + Math.cos(a) * u + Math.sin(a) * v, up[1] - Math.sin(a) * u + Math.cos(a) * v, k * 1.7], [0.62, 1.1, 0.5], theme.rock);
       }
     }
-    const wood = spot(292, 0.045, 14, 0.4);
+    const wood = spot(292, 0.045, 24, 0.4);
     if (wood) put('woodpile', wood, 1.45, '#ffffff', Math.PI / 2);
   }
   return out;

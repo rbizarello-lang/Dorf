@@ -50,7 +50,7 @@ export function rewards(h: RewardsHost) {
     clearTimeout(choiceTimer);
     // A era da carta: a atual menos as escolhas que ainda vêm depois desta.
     const era = h.game.board.era - h.game.offers.length + 1;
-    hud.showModal(choiceHtml(offer, `Era ${eraName(era)}`, h.theme, h.game.rules, levelText({ rules: h.game.rules, placed: h.game.placedCount }, levelOfEra(h.game.rules, era)), h.levelPhoto(levelOfEra(h.game.rules, era))));
+    hud.showModal(choiceHtml(offer, `Era ${eraName(era)}`, h.theme, h.game.rules, levelText({ rules: h.game.rules, theme: h.theme, placed: h.game.placedCount }, levelOfEra(h.game.rules, era)), h.levelPhoto(levelOfEra(h.game.rules, era))));
   }
 
   /** Escolhe a carta 0 ou 1; a escolha fica gravada junto da última jogada (replay e desfazer). */

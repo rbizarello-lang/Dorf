@@ -36,22 +36,33 @@ function risingKind(houses: HouseKind[]) {
   return best;
 }
 
+/** A forma de um tipo de casa, para comparar duas eras: a janela que só acende mais não conta, nem o acabamento de quem não tem moldura. */
+const shape = (k: HouseKind) =>
+  JSON.stringify(Object.entries({ ...k, bright: undefined, trimStyle: k.trim ? k.trimStyle ?? 'enxaimel' : undefined }).filter(([, v]) => v !== undefined && v !== false).sort(([a], [b]) => (a < b ? -1 : 1)));
+
 /**
  * De que era é a forma de cada tipo de casa na era `era`. No meio passo entre duas eras (0,5; 1,5; 2,5: os níveis entre elas,
- * `houseStage`), um sim e um não dos tipos que mudam já têm a forma da era seguinte: a vila se renova por etapas.
+ * `houseStage`), um não e um sim dos tipos que mudam já têm a forma da era seguinte: a vila se renova por etapas. O primeiro fica para a
+ * era: quando um tipo só muda, é na virada dela que ele muda.
  */
 export function kindEras(theme: Theme, era: number): number[] {
   const low = Math.floor(era);
   if (low === era) return theme.houses.map(() => era);
   const now = wholeEra(theme, low), next = wholeEra(theme, low + 1);
   let n = 0;
-  return now.map((k, i) => (JSON.stringify(k) !== JSON.stringify(next[i]) && n++ % 2 === 0 ? low + 1 : low));
+  return now.map((k, i) => (shape(k) !== shape(next[i]) && n++ % 2 === 1 ? low + 1 : low));
 }
 
 /** As casas do tema numa era (0 a 3), ou no meio passo entre duas (`kindEras`). */
 export function housesAtEra(theme: Theme, era: number): HouseKind[] {
   if (Number.isInteger(era)) return wholeEra(theme, era);
   return kindEras(theme, era).map((e, i) => wholeEra(theme, e)[i]);
+}
+
+/** Alguma casa muda de forma ao passar da era `from` para a `to` (as duas podem ser meio passo)? O cartão do nível só promete casa nova quando sim. */
+export function housesChange(theme: Theme, from: number, to: number) {
+  const a = housesAtEra(theme, from);
+  return housesAtEra(theme, to).some((k, i) => shape(k) !== shape(a[i]));
 }
 
 function wholeEra(theme: Theme, era: number): HouseKind[] {

@@ -4,6 +4,7 @@
 import type { Rules } from '../core/board';
 import { eraOfLevel, houseStage, isTopLevel, opensEra, PLAZA_AT } from '../core/levels';
 import { T } from '../core/tiles';
+import { housesChange } from '../themes/progress';
 import type { Theme } from '../themes/types';
 import { hasEras, hasQuests } from './hintStock';
 import { stackGrows } from './placeNotes';
@@ -46,11 +47,12 @@ const PLAZA_GAIN: Record<number, string> = {
 };
 
 /** O que a vila ganhou ao chegar ao nível `level`, com o que a trouxe: abre as cartas da era e, sem elas, é o cartão do marco. */
-export function levelText(s: Pick<MilestoneState, 'rules' | 'placed'>, level: number) {
-  const R = s.rules, era = opensEra(R, level), works = houseStage(R, level) > eraOfLevel(R, level);
+export function levelText(s: Pick<MilestoneState, 'rules' | 'theme' | 'placed'>, level: number) {
+  const R = s.rules, era = opensEra(R, level);
+  const houses = level > 0 && housesChange(s.theme, houseStage(R, level - 1), houseStage(R, level));
   const gains = [
     era && stackGrows(R) && R.eraTiles > 0 ? `+${plural(R.eraTiles, 'peça', 'peças')} na pilha` : '', era ? '+1 ajuda no Onde encaixa' : '',
-    PLAZA_GAIN[level] ?? '', era ? 'um Centro novo e casas novas' : works ? 'casas novas' : '',
+    PLAZA_GAIN[level] ?? '', era ? 'um Centro novo' : '', houses ? 'casas renovadas' : '',
   ].filter(Boolean);
   const list = gains.length > 1 ? `${gains.slice(0, -1).join(', ')} e ${gains[gains.length - 1]}` : gains[0];
   return `Você encaixou ${plural(s.placed, 'peça', 'peças')} e passou de ${num(R.levelScores[level])} pontos: a vila chegou ao <b>nível ${level + 1} de ${R.levelScores.length}</b>. Ela ganhou ${list}.`;
