@@ -36,6 +36,7 @@ import { terminusGeometry } from './kits/terminus';
 import * as seg from './kits/segredos';
 import * as ach from './kits/achados';
 import * as anc from './kits/ancias';
+import { shedGeometry } from './kits/anexos';
 import * as cid from './kits/cidade';
 import { VIA, viaductGeometry, viaductTrain, type ViaductDeck, type ViaductGeo } from './kits/viaduto';
 import type { ViaductPlan, WallPlan } from '../core/wonderSpan';
@@ -69,7 +70,7 @@ import { CARVED_ROOFS, carvedParts, carvedTop, type CarvedRoof } from './kits/es
 import * as portais from './kits/portais';
 import * as aves from './kits/aves';
 import { bandCrop } from './tulipFields';
-import { cartGeometry, farmhouseGeometry, siloGeometry, tankGeometry } from './kits/fazenda';
+import { cartGeometry, celeiroKura, celeiroNilo, celeiroPaiol, celeiroStabbur, farmhouseGeometry, tankGeometry } from './kits/celeiros';
 import { dogGeometry, henGeometry, propGeometry, scarecrowGeometry } from './kits/vila';
 import { streetLightGeometry } from './kits/luzes';
 import { measureCoreMark, type CoreMark } from './villageMark';
@@ -2419,13 +2420,11 @@ function stiltGeometry(walls: Col, roofs: Col, wood: Col) {
 }
 
 /** Celeiros do cultivo: cabem na clareira aberta por developBuild, com a frente voltada para +z. */
-function barnGeometry({ style, colors: [wall, roof, detail] }: Theme['barn']) {
+function barnGeometry({ style, colors: [wall, roof, detail] }: Theme['barn'], far = false) {
   const gable = (w: number, h: number, d: number, y: number) => new THREE.CylinderGeometry(1, 1, 1, 3)
     .rotateX(-Math.PI / 2).scale(w / Math.sqrt(3), h / 1.5, d).translate(0, y + h / 3, 0);
   const door = (w: number, h: number, z: number, y = 0): Part =>
     ({ geo: box(w, h, 0.003, 0, y, z), color: detail });
-  const posts = (x: number, z: number, h: number): Part[] =>
-    [-x, x].flatMap((a) => [-z, z].map((b) => ({ geo: box(0.009, h, 0.009, a, 0, b), color: detail })));
 
   switch (style) {
     case 'schuur':
@@ -2437,51 +2436,25 @@ function barnGeometry({ style, colors: [wall, roof, detail] }: Theme['barn']) {
         { geo: box(0.094, 0.004, 0.064), color: detail },
       ]);
     case 'silos':
-      // Silos abobadados de adobe sobre um único embasamento.
-      return kit([
-        { geo: box(0.112, 0.012, 0.068), color: detail },
-        ...[-0.028, 0.028].flatMap((x) => [
-          { geo: cyl(0.023, 0.025, 0.043, 8, x, 0.012), color: wall },
-          { geo: cyl(0.012, 0.023, 0.014, 8, x, 0.055), color: roof },
-          { geo: box(0.014, 0.015, 0.004, x, 0.024, 0.024), color: detail },
-        ]),
-      ]);
+      return celeiroNilo(PRIMS, [wall, roof, detail], far).scale(1.2, 1.35, 1.2);
     case 'kura':
-      return kit([
-        { geo: box(0.066, 0.053, 0.057), color: wall },
-        { geo: gable(0.097, 0.031, 0.089, 0.053), color: roof },
-        { geo: box(0.042, 0.006, 0.028, 0, 0.033, 0.035), color: roof },
-        { geo: box(0.068, 0.013, 0.059), color: roof },
-        door(0.024, 0.028, 0.030, 0.011),
-      ]);
+      return celeiroKura(PRIMS, [wall, roof, detail]);
     case 'paiol':
-      return kit([
-        ...posts(0.033, 0.023, 0.023),
-        { geo: box(0.082, 0.036, 0.057, 0, 0.023), color: wall },
-        { geo: gable(0.103, 0.033, 0.077, 0.059), color: roof },
-        door(0.016, 0.027, 0.03, 0.023),
-        { geo: box(0.085, 0.005, 0.06, 0, 0.025), color: detail },
-      ]);
+      return celeiroPaiol(PRIMS, [wall, roof, detail], far);
     case 'stabbur':
-      // Celeiro elevado, com o pavimento superior em balanço e neve no telhado.
-      return kit([
-        ...posts(0.021, 0.02, 0.026),
-        { geo: box(0.056, 0.021, 0.054, 0, 0.026), color: wall },
-        { geo: box(0.081, 0.024, 0.071, 0, 0.047), color: wall },
-        { geo: gable(0.093, 0.037, 0.083, 0.071), color: detail },
-        { geo: gable(0.096, 0.037, 0.085, 0.075), color: roof },
-        door(0.016, 0.016, 0.029, 0.026),
-      ]);
+      return celeiroStabbur(PRIMS, [wall, roof, detail]);
     case 'stolp':
-      return cid.stolpGeometry(PRIMS, [wall, roof, detail], '#2f4a38', '#f6d8a0');
+      return cid.stolpGeometry(PRIMS, [wall, roof, detail], '#2f4a38', '#f6d8a0', far);
+    // Estes quatro foram desenhados com a porta mais baixa que uma pessoa: sobem até ela passar. O celeiro vermelho, maior que a casa na Nova
+    // Inglaterra, também alarga (a folga em volta está em `livingBuild.ts`).
     case 'fenil':
-      return fenilGeometry(PRIMS, [wall, roof, detail]);
+      return fenilGeometry(PRIMS, [wall, roof, detail]).scale(1, 1.36, 1);
     case 'bergerie':
-      return prov.bergerieGeometry(PRIMS, [wall, roof, detail]);
+      return prov.bergerieGeometry(PRIMS, [wall, roof, detail]).scale(1, 1.36, 1);
     case 'gambrel':
-      return ni.gambrelGeometry(PRIMS, [wall, roof, detail]);
+      return ni.gambrelGeometry(PRIMS, [wall, roof, detail]).scale(1.2, 1.32, 1.2);
     case 'ahir':
-      return cap.ahirGeometry(PRIMS, [wall, roof, detail]);
+      return cap.ahirGeometry(PRIMS, [wall, roof, detail]).scale(1, 1.4, 1);
   }
 }
 
@@ -4173,15 +4146,17 @@ export class Lib {
     if (theme.irrigation) set('shaduf', shadufGeometry());
     // A geometria segue o tema. A chave continua única em qualquer estágio.
     set('barn', barnGeometry(theme.barn));
+    if (theme.barn.style === 'stolp' || theme.barn.style === 'silos' || theme.barn.style === 'paiol') this.farGeos.set('barn', barnGeometry(theme.barn, true));
+    set('shed', shedGeometry(PRIMS, theme.barn));
+    this.farGeos.set('shed', shedGeometry(PRIMS, theme.barn, true));
     // Sítios de lavoura (`Theme.farmstead`): o celeiro e o curral são os kits de sempre; estes são os que só a fazenda usa.
     if (theme.farmstead) {
-      const h0 = theme.houses[0];
-      const fc = { walls: h0.walls[0], roofs: h0.roofs[0], wood: theme.trunk, window: theme.window, barn: theme.barn.colors as [string, string, string] };
-      // O silo do sítio também é o paiol da época, centrado e em escala menor que a do kit de fazenda (a peça o põe a 1,8).
-      set('farm:silo', theme.store ? storeGeometry(PRIMS, theme.store, oficioColors(theme, fc.walls, fc.roofs)).translate(-0.02, 0, 0).scale(0.66, 0.66, 0.66) : siloGeometry(TOOLS, fc));
-      set('farm:tank', tankGeometry(TOOLS, fc));
-      set('farm:cart', cartGeometry(TOOLS, fc));
-      set('farm:house', farmhouseGeometry(TOOLS, fc));
+      const h0 = theme.houses[0], fc = { walls: h0.walls[0], roofs: h0.roofs[0], wood: theme.trunk, window: theme.window };
+      // O silo do sítio é o paiol da época (tema com `farmstead` tem `store`: `tests/escala-casas.ts` cobra), centrado e em escala menor que a do kit de fazenda (a peça o põe a 1,8).
+      if (theme.store) set('farm:silo', storeGeometry(PRIMS, theme.store, oficioColors(theme, fc.walls, fc.roofs)).translate(-0.02, 0, 0).scale(0.66, 0.66, 0.66));
+      set('farm:tank', tankGeometry(PRIMS, fc));
+      set('farm:cart', cartGeometry(PRIMS, fc));
+      set('farm:house', farmhouseGeometry(PRIMS, fc));
     }
     set('flower', kit(flowerParts(ug?.flower)));
     this.farGeos.set('flower', kit(flowerParts(ug?.flower, true)));

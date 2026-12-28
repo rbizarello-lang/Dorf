@@ -58,9 +58,10 @@ for (let seed = 1; seed <= N; seed++) {
         const tile = buildTile(p.def.edges, p.def.seed, theme, { detail: 0.65, hill, hand, houses: [] });
         const surface = tile.hill!;
         // O bloco de pedra de qualquer casa da peça: todos os vértices do triângulo dentro do retângulo da fundação e sobre a borda dele.
-        const blocks = tile.decos.filter((o) => o.key.startsWith('wall:')).map((o) => {
-          const b = BODY[theme.houses[Number(o.key.slice(5))].body];
-          return { o, hw: b.w * o.sx * FOOT_HALF, hd: b.d * o.sz * FOOT_HALF, cs: Math.cos(o.ry), sn: Math.sin(o.ry) };
+        const blocks = tile.decos.filter((o) => o.shed || o.key.startsWith('wall:')).map((o) => {
+          const b = o.shed ? undefined : BODY[theme.houses[Number(o.key.slice(5))].body];
+          const [hw, hd] = o.shed ?? [b!.w * o.sx * FOOT_HALF, b!.d * o.sz * FOOT_HALF];
+          return { o, hw, hd, cs: Math.cos(o.ry), sn: Math.sin(o.ry) };
         });
         const isBlock = (v: number[][]) => blocks.some(({ o, hw, hd, cs, sn }) => v.every(([x, , z]) => {
           const u = Math.abs((x - o.x) * cs - (z - o.z) * sn), w = Math.abs((x - o.x) * sn + (z - o.z) * cs);
