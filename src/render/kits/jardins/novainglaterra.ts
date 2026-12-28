@@ -2,87 +2,28 @@ import * as THREE from 'three/webgpu';
 import { curve, lathe, loft, secY, tube, type V3 } from '../escultura';
 import { margem, type Jardim, type V2 } from './oficina';
 
-// Nova Inglaterra no outono (séculos XVIII e XIX): a casa georgiana de tábuas brancas (clapboard), cinco vãos de guilhotina com
-// venezianas verdes, porta de sobreporta em leque sob um pequeno frontão, o alpendre lateral de esteios quadrados, o telhado de
-// ripas cinza e a grossa chaminé central de tijolo. O lago natural com taboas e ninfeias, a ponte branca, o píer com o barco a
-// remo, os patos, a cerca de estacas com o arco de roseira, hortênsias, malvas-rosa, ásteres e as abóboras da colheita.
-const BRANCO = '#f4f1e8', SOMBRA = '#d3cec0', VERDE = '#2f4a3a', RIPA = '#8b847a', TIJOLO = '#9a4a36', MADEIRA = '#7a5c42', VIDRO = '#ffd98a', PEDRA = '#9a978e', FOLHA = '#4f7a38';
+// Nova Inglaterra no outono (séculos XVIII e XIX), diante da casa federal do tema: o lago natural com taboas e ninfeias, a ponte branca,
+// o píer com o barco a remo, os patos, a cerca de estacas com o arco de roseira, hortênsias, malvas-rosa, ásteres e as abóboras da colheita.
+const BRANCO = '#f4f1e8', VIDRO = '#ffd98a', PEDRA = '#9a978e', FOLHA = '#4f7a38';
 
 const LAGO = margem([[0.04, -0.062], [0.14, -0.048], [0.2, 0.012], [0.19, 0.085], [0.125, 0.145], [0.035, 0.158], [-0.04, 0.17], [-0.13, 0.142], [-0.185, 0.075], [-0.165, 0.002], [-0.095, -0.046], [-0.03, -0.048]], 34);
 /** Caminho de tijolo: do portão, na frente à esquerda, pela margem até a porta. */
 const TRILHA: V2[] = [[-0.268, 0.3], [-0.25, 0.245], [-0.235, 0.15], [-0.228, 0.04], [-0.2, -0.06], [-0.11, -0.105], [0, -0.122], [0, -0.16]];
 
 export const novainglaterra: Jardim = {
+  casa: { tipo: 3, s: [1.8, 1.7, 1.65], frente: -0.19, x: -0.02 },
   chao: [
     { poly: margem([[0.41, 0.03], [0.385, 0.18], [0.28, 0.31], [0.1, 0.39], [-0.08, 0.39], [-0.27, 0.36], [-0.36, 0.24], [-0.41, 0.06], [-0.39, -0.14], [-0.28, -0.3], [-0.1, -0.39], [0.12, -0.39], [0.28, -0.31], [0.39, -0.14]], 34), color: '#8a9444', relva: true },
   ],
   agua: [{ poly: LAGO, y: 0.007, fundo: '#3a5a5c', fundura: 0.026 }],
   plantas: [
-    ['tree:sugarmaple', -0.335, -0.12, 0.95, '#c4561f'], ['tree:sugarmaple', 0.215, -0.33, 0.8, '#b3321f'], ['tree:whitepine', -0.19, -0.345, 0.8, '#2f4a3a'], ['tree:birch', 0.345, -0.155, 0.7, '#d4b450'],
+    ['tree:sugarmaple', -0.335, -0.12, 0.95, '#c4561f'], ['tree:sugarmaple', 0.225, -0.335, 0.8, '#b3321f'], ['tree:whitepine', -0.25, -0.315, 0.8, '#2f4a3a'], ['tree:birch', 0.345, -0.155, 0.7, '#d4b450'],
     ['lily', -0.12, 0.075, 0.8, '#6f9a55', 0.002], ['lily', -0.095, 0.11, 0.58, '#7aa35c', 0.002], ['lily', 0.11, 0.0, 0.7, '#6f9a55', 0.002],
     ['bush', 0.355, 0.09, 0.7, '#b3421f'], ['bush', -0.37, 0.1, 0.65, '#c98a3a'],
   ],
   gente: [['folk:plain', 0.235, 0.025, -1.45]],
-  fumaca: [[0, 0.262, -0.252]],
   kit: (o) => {
     const { P, far } = o;
-    // A casa: dois pavimentos de tábuas sobre o embasamento de pedra.
-    const HX = -0.028, HZ = -0.252, W = 0.265, D = 0.108, F = HZ + D / 2, piso = 0.018, H = 0.128, ye = piso + H;
-    o.box(W + 0.008, piso, D + 0.008, HX, 0, HZ, PEDRA);
-    o.parede(W, H, D, HX, piso, HZ, BRANCO);
-    if (!far) for (let y = piso + 0.012; y < ye - 0.006; y += 0.0115) {
-      o.placa(W, 0.0016, HX, y, F + 0.0004, SOMBRA);
-      for (const s of [1, -1]) o.em(HX + s * W / 2, HZ, s * Math.PI / 2, () => o.placa(D, 0.0016, 0, y, 0.0004, SOMBRA));
-    }
-    for (const sx of [1, -1]) for (const sz of [1, -1]) o.box(0.009, H, 0.009, HX + sx * (W / 2 - 0.002), piso, HZ + sz * (D / 2 - 0.002), BRANCO);
-    o.box(W + 0.014, 0.01, D + 0.014, HX, ye - 0.01, HZ, BRANCO);
-    for (const i of [-2, -1, 0, 1, 2]) {
-      const x = HX + i * 0.05;
-      o.janela(x, piso + 0.08, F, 0.021, 0.031, BRANCO, VIDRO, VERDE);
-      if (i) o.janela(x, piso + 0.022, F, 0.021, 0.034, BRANCO, VIDRO, VERDE);
-    }
-    for (const s of [1, -1]) o.em(HX + s * W / 2, HZ, s * Math.PI / 2, () => { for (const y of [0.022, 0.08]) o.janela(0, piso + y, 0, 0.022, 0.032, BRANCO, VIDRO, VERDE); });
-
-    // Porta com a sobreporta em leque e o pórtico: dois esteios quadrados e o frontão.
-    o.porta(HX, piso, F, 0.026, 0.046, BRANCO, VERDE);
-    o.arco(0.032, 0.016, HX, piso + 0.049, F + 0.0022, VIDRO, { glow: 1 }, far ? 3 : 6);
-    if (!far) for (const a of [-0.8, 0, 0.8]) o.ripa([HX, piso + 0.049, F + 0.003], [HX + Math.sin(a) * 0.015, piso + 0.049 + Math.cos(a) * 0.015, F + 0.003], 0.0012, BRANCO);
-    for (const s of [1, -1]) { o.box(0.0075, 0.066, 0.0075, HX + s * 0.028, piso, F + 0.033, BRANCO); if (!far) o.box(0.011, 0.005, 0.011, HX + s * 0.028, piso + 0.061, F + 0.033, BRANCO); }
-    const fy = piso + 0.066;
-    const frontao = (z0: number, z1: number, w: number, y: number, h: number, cor: string) => o.add(loft([z0, z1].map((z) => [[HX - w, y, z], [HX + w, y, z], [HX, y + h, z]] as V3[])), cor);
-    frontao(F, F + 0.043, 0.038, fy, 0.021, BRANCO);
-    for (const s of [1, -1]) o.ripa([HX + s * 0.044, fy + 0.001, F + 0.022], [HX, fy + 0.026, F + 0.022], 0.0022, RIPA);
-    for (const s of [1, -1]) o.add(loft([F, F + 0.047].map((z) => [[HX + s * 0.045, fy, z], [HX, fy + 0.025, z], [HX, fy + 0.029, z], [HX + s * 0.048, fy + 0.002, z]] as V3[])), RIPA);
-    o.box(0.072, piso * 0.7, 0.046, HX, 0, F + 0.024, MADEIRA);
-    o.box(0.05, piso * 0.35, 0.016, HX, 0, F + 0.054, PEDRA);
-
-    // Telhado de duas águas de ripas, com as fiadas deitadas, os oitões de tábua e a chaminé central.
-    const TW = W + 0.03, TD = D + 0.04, rise = 0.062;
-    o.duasAguas(TW, TD, ye + 0.004, rise, RIPA, { x: HX, z: HZ, t: 0.008, ponta: BRANCO });
-    if (!far) for (let k = 1; k < 6; k++) for (const s of [1, -1]) {
-      const t = k / 6;
-      o.box(TW + 0.002, 0.0022, 0.004, HX, ye + 0.0035 + rise * t, HZ + s * (TD / 2) * (1 - t), k % 2 ? '#736c63' : '#7e776d');
-    }
-    o.box(TW + 0.006, 0.006, 0.009, HX, ye + rise + 0.002, HZ, '#6a645c');
-    o.box(0.042, 0.085, 0.032, HX + 0.028, ye + 0.025, HZ, TIJOLO);
-    o.box(0.05, 0.008, 0.04, HX + 0.028, ye + 0.101, HZ, '#7e3a2b');
-    for (const s of [1, -1]) o.box(0.011, 0.01, 0.014, HX + 0.028 + s * 0.011, ye + 0.109, HZ, '#4a2c22');
-    if (!far) for (const y of [0.064, 0.078, 0.092]) o.box(0.0428, 0.0014, 0.0328, HX + 0.028, ye + y, HZ, '#c8a590');
-
-    // O alpendre lateral: assoalho, esteios quadrados, guarda-corpo e o telheiro de uma água.
-    const ax = HX + W / 2, al = 0.062;
-    o.box(al, piso, 0.1, ax + al / 2, 0, HZ + 0.006, MADEIRA);
-    for (const z of [HZ - 0.04, HZ + 0.052]) { o.box(0.0075, 0.066, 0.0075, ax + al - 0.006, piso, z, BRANCO); }
-    o.add(loft([HZ - 0.052, HZ + 0.066].map((z) => [[ax, piso + 0.082, z], [ax + al + 0.008, piso + 0.062, z], [ax + al + 0.008, piso + 0.069, z], [ax, piso + 0.09, z]] as V3[])), RIPA, { grad: [0.85, 1.1, 0.08, 0.11] });
-    o.box(0.004, 0.004, 0.092, ax + al - 0.006, piso + 0.026, HZ + 0.006, BRANCO);
-    if (!far) for (let k = 0; k < 7; k++) o.box(0.0028, 0.026, 0.0028, ax + al - 0.006, piso, HZ - 0.028 + k * 0.012, BRANCO);
-    // A cadeira de balanço no alpendre.
-    if (!far) o.em(ax + 0.024, HZ + 0.02, -0.3, () => {
-      o.box(0.018, 0.003, 0.018, 0, piso + 0.013, 0, VERDE);
-      o.box(0.018, 0.026, 0.003, 0, piso + 0.015, -0.009, VERDE);
-      for (const s of [1, -1]) o.add(tube([[s * 0.008, piso + 0.008, -0.016], [s * 0.008, piso + 0.001, 0], [s * 0.008, piso + 0.006, 0.016]], 0.0016, 0.0016, 3), MADEIRA), o.box(0.002, 0.013, 0.012, s * 0.008, piso + 0.002, 0, MADEIRA);
-    });
-
     // Margem de terra, pedras soltas e as folhas caídas na água.
     o.correr(far ? LAGO.filter((_, k) => !(k % 2)) : LAGO, [[-0.007, 0], [0.014, 0], [0.008, 0.01], [-0.004, 0.01]], '#6f6a3c', { grad: [0.7, 1.1, 0, 0.01] }, true);
     o.beira(LAGO.map(([x, z]) => [x * 1.04, 0.05 + (z - 0.05) * 1.05] as V2), 0.012, PEDRA, (x, z) => (x > 0.13 && z > -0.01 && z < 0.09) || Math.abs(x + 0.075) < 0.04 || o.jit(x * 90 + z * 31) < 0.45);
@@ -164,16 +105,16 @@ export const novainglaterra: Jardim = {
         o.bola(x + Math.cos(a) * r * u * 1.02, r * (0.52 + c * 0.98), z + Math.sin(a) * r * u * 1.02, r * 0.34, k % 4 === 2 ? '#a9b6ee' : cor, s + k);
       }
     };
-    hortensia(-0.138, -0.163, 0.027, '#6f83d8', 1);
-    hortensia(-0.09, -0.166, 0.022, '#eef0f4', 2);
-    hortensia(0.068, -0.166, 0.024, '#eef0f4', 3);
-    hortensia(0.12, -0.16, 0.028, '#6f83d8', 4);
+    hortensia(-0.138, -0.153, 0.027, '#6f83d8', 1);
+    hortensia(-0.092, -0.156, 0.022, '#eef0f4', 2);
+    hortensia(0.052, -0.156, 0.024, '#eef0f4', 3);
+    hortensia(0.104, -0.152, 0.028, '#6f83d8', 4);
     hortensia(-0.29, 0.14, 0.035, '#7a8ee0', 5);
     hortensia(-0.305, 0.072, 0.027, '#eef0f4', 6);
     hortensia(0.27, -0.17, 0.028, '#6f83d8', 7);
 
     // Malvas-rosa: hastes altas, de flores que diminuem para o alto, encostadas na casa.
-    for (const [x, z, h, c] of [[-0.19, -0.19, 0.084, '#c8385e'], [-0.206, -0.214, 0.105, '#e88aa6'], [-0.188, -0.243, 0.09, '#8e2a4e'], [-0.202, -0.27, 0.075, '#f4d6dc'], [0.178, -0.16, 0.07, '#e88aa6'], [0.2, -0.178, 0.086, '#c8385e']] as const) {
+    for (const [x, z, h, c] of [[-0.196, -0.19, 0.084, '#c8385e'], [-0.21, -0.214, 0.105, '#e88aa6'], [-0.198, -0.243, 0.09, '#8e2a4e'], [-0.206, -0.27, 0.075, '#f4d6dc'], [0.178, -0.16, 0.07, '#e88aa6'], [0.2, -0.178, 0.086, '#c8385e']] as const) {
       o.galho([[x, 0, z], [x + 0.001, h, z]], 0.0015, 0.001, '#5d8a3e');
       for (let k = 0; k < (far ? 3 : 7); k++) {
         const t = k / (far ? 3 : 7), a = k * 2.2 + x * 40;
