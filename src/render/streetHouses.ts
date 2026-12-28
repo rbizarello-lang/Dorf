@@ -12,7 +12,7 @@ import { Pool, poolKey } from './pool';
 import { retire } from './retire';
 import type { Slices } from './slices';
 import { NEAR_LOT, wallCode } from './streetDetail';
-import { GROW } from './livingBuild';
+import { barnSize, FARM_SIZE } from './livingBuild';
 import { FOOT_HALF } from './tileBuilder';
 import { markScale } from './villageMark';
 
@@ -208,7 +208,7 @@ export class StreetHouses {
     }
     const lib = this.h.lib, kind = key === 'center' ? key : kindOf(key), id = this.idOf(key);
     if (kind && kind !== 'wall' && kind !== 'roof') {
-      const scale = kind === 'mark' ? markScale(theme) : kind === 'center' ? (theme.centerScale ?? 1) : kind === 'farm' && key !== 'shed' ? GROW.barn : 1;
+      const scale = kind === 'mark' ? markScale(theme) : kind === 'center' ? (theme.centerScale ?? 1) : kind === 'farm' && key !== 'shed' ? (key === 'barn' ? barnSize(theme.barn.style) : FARM_SIZE) : 1;
       const { body, cloth } = yield* acabamentoJob(lib.geo(kind === 'center' ? `center:${lib.eraOf(key)}` : key)!, ACABAMENTOS[theme.streetHouses!], scale, GRAIN[kind]);
       yield* packKit(body);
       if (cloth) yield* packKit(cloth);

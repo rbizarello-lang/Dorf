@@ -1,3 +1,4 @@
+import { SHED_BODY } from './kits/anexos';
 import { flagField } from './kits/bandeiras';
 import { CHIM } from './chimneys';
 import { dairyHerd, epochPieces, figures, gardenStudy, lakeStudy } from './boardClarity';
@@ -3436,14 +3437,16 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const SLOTS: [number, number][] = [[0.42, 0], [0.7, -0.2], [0.7, 0.2], [0.3, 0.55], [0.3, -0.55], [0.86, 0], [0.55, 0.4], [0.55, -0.4], [0.2, 0]];
     /** Distância mínima até a água ou a via para pôr uma construção. */
     const WET_MIN = 0.12;
-    const need: Record<FarmsteadKind, number> = { barn: 0.17, tank: 0.13, pen: 0.17, silo: 0.12, cart: 0.12, house: 0.18 };
+    /** Escala e folga de cada construção: a primeira que couber (a de reserva era a única até 28/12/2026, e a sede ficava menor que uma casa da vila). */
+    const sizes: Record<FarmsteadKind, [number, number][]> = {
+      barn: [[2.6, 0.21], [2, 0.17]], tank: [[2.3, 0.16], [1.8, 0.13]], pen: [[1.2, 0.17]], silo: [[2.4, 0.15], [1.8, 0.12]], cart: [[1.9, 0.12]], house: [[2.6, 0.24], [1.8, 0.18]],
+    };
     for (const [ki, h] of farm.entries()) {
-      const r0 = need[h.kind];
       // Procura um lugar firme (fora da água, da via e das reservas), primeiro no setor sorteado e depois nos outros de plantação.
       const order = [h.sector, ...[1, 5, 2, 4, 3].map((d) => (h.sector + d) % 6).filter((s) => edges[s] === T.Field)];
       let best: [number, number, number] | null = null;
-      let x = 0, z = 0, k = 0;
-      search: for (const sec of order) {
+      let x = 0, z = 0, k = 0, size = 1, r0 = 0;
+      search: for ([size, r0] of sizes[h.kind]) for (const sec of order) {
         const [mx, mz] = edgeMid(sec);
         for (const [rf, da] of SLOTS) {
           const a = Math.atan2(mz, mx) + da, r = INR * rf;
@@ -3459,23 +3462,26 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         else continue;
       }
       k = ki;
+      /** Quanto a construção cresceu diante da de reserva: a folga e o lugar do aldeão vão junto. */
+      const grown = size / sizes[h.kind].at(-1)![0];
       const r = Math.max(0.2, Math.hypot(x, z));
       const face = Math.atan2(-x, -z); // +z local (porta) voltado para o centro da peça
       // Aldeão do ofício entre a construção e o centro, e um pouco ao lado.
       const folk = (kind: 'folk:hoe' | 'folk:sack', dist: number, side: number) => {
         const ux = x / r, uz = z / r;
+        dist *= grown;
         const fx = x - ux * dist - uz * side, fz = z - uz * dist + ux * side;
         D(kind, fx, 0, fz, yawTo(x - fx, z - fz), 1, shirt(h.sector + k), kind === 'folk:hoe' ? 'tend' : 'carry');
       };
       switch (h.kind) {
         case 'barn':
-          reserved.push([x, z, 0.15]);
-          D('barn', x, 0, z, face, 2.0, WHITE);
+          reserved.push([x, z, 0.15 * grown]);
+          D('barn', x, 0, z, face, size, WHITE);
           folk('folk:hoe', 0.12, 0.05);
           break;
         case 'tank':
-          reserved.push([x, z, 0.11]);
-          D('farm:tank', x, 0, z, face, 1.8, WHITE);
+          reserved.push([x, z, 0.11 * grown]);
+          D('farm:tank', x, 0, z, face, size, WHITE);
           folk('folk:sack', 0.1, -0.04);
           break;
         case 'pen': {
@@ -3489,8 +3495,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           break;
         }
         case 'silo':
-          reserved.push([x, z, 0.1]);
-          D('farm:silo', x, 0, z, face, 1.8, WHITE);
+          reserved.push([x, z, 0.1 * grown]);
+          D('farm:silo', x, 0, z, face, size, WHITE);
           folk('folk:sack', 0.09, 0.05);
           break;
         case 'cart': {
@@ -3501,8 +3507,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           break;
         }
         case 'house':
-          reserved.push([x, z, 0.16]);
-          D('farm:house', x, 0, z, face, gardenStudy ? [1.95, 2.4, 1.95] : 1.8, WHITE);
+          reserved.push([x, z, 0.16 * grown]);
+          D('farm:house', x, 0, z, face, gardenStudy ? [size * 1.08, size * 1.33, size * 1.08] : size, WHITE);
           folk('folk:hoe', 0.14, 0.06);
           break;
       }
@@ -7439,8 +7445,9 @@ function raiseSheds(decos: Deco[]) {
     };
     if (room(-1) > room(1) + 1e-6) d.ry += Math.PI;
     d.key = 'shed';
-    d.sx = d.sz = 1;
-    d.sy = 0.97 + (d.sy - 0.75) * 0.4;
+    // Ocupa o bloco de pedra do lote, com uma beirada em volta.
+    d.sx = d.sz = Math.max(1, Math.min(1.16, (d.shed[0] * 0.97) / (SHED_BODY.w / 2), (d.shed[1] * 0.97) / (SHED_BODY.d / 2)));
+    d.sy = (0.97 + (d.sy - 0.75) * 0.4) * d.sx;
     d.color = WHITE.clone();
   }
 }

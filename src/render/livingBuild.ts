@@ -18,16 +18,23 @@ import { trackDist } from './towTrack';
  * chega a `houseWide` e NUNCA passa dele: a fundação da D47 supõe no máximo +15% no estágio 3, `FOOT_HALF`), das copas e altura das plantas; tamanho do celeiro
  * no estágio 2 (`barn`) e o que ele ganha no 3 (`barnUp`).
  * Antes (D53) a casa subia 0,22 por estágio (+66% no 3) e alargava 5%: virava torre estreita, todas iguais. O celeiro saía a 0,55 a 0,75
- * do kit (o paiol ficava com 5 cm de largura, menor que um pé de café e um terço de uma casa); agora fica do porte de uma casa pequena (1,7 a 1,9; o stolp, de uma casa grande),
- * abaixo do celeiro do sítio de lavoura (`Theme.farmstead`, 2,0). */
+ * do kit (o paiol ficava com 5 cm de largura, menor que um pé de café e um terço de uma casa); depois, a 1,7 a 1,9, ainda era menor que a
+ * casa mediana da vila e metade de um celeiro de verdade. Agora fica do porte de uma casa grande (`BARN_SIZE`); `barn` é o tamanho de reserva,
+ * para a peça em que o grande não cabe. */
 export const GROW = { house: 0.075, houseTall: 0.06, houseWide: 0.05, treeH: 0.18, treeW: 0.08, cropH: 0.12, barn: 1.7, barnUp: 0.2 } as const;
+
+/** Tamanho do celeiro no estágio 2, pelo desenho: os kits não têm a mesma planta. Também é a escala da forma detalhada dele. */
+const BARN_SIZE: Record<string, number> = { stolp: 2.4, silos: 2.3, kura: 2.5, paiol: 2.5, stabbur: 2.4, fenil: 2.5, bergerie: 2.4, gambrel: 2.1, ahir: 2.4 };
+/** Escala média das construções do sítio de lavoura (`farm:*`, postas pelo `buildTile`), para a forma detalhada. */
+export const FARM_SIZE = 2.3;
+export const barnSize = (style?: string) => BARN_SIZE[style ?? ''] ?? GROW.barn;
 
 /** Onde o celeiro fica: no eixo de um setor de plantação, a esta fração do meio da borda (longe das vias e da água dos outros setores). */
 const BARN_AT = 0.58;
-/** Raio do que impede o celeiro (casa, árvore, enfeite alto, caminho de sirga), no tamanho do estágio 3. O stolp, o celeiro vermelho e os silos são maiores. */
+/** Raio do que impede o celeiro (casa, árvore, enfeite alto, caminho de sirga), no tamanho de reserva do estágio 3 (1,9); cresce com ele. O stolp, o celeiro vermelho e os silos são maiores. */
 const barnClear = (style?: string) => (style === 'stolp' ? 0.165 : style === 'gambrel' || style === 'silos' ? 0.15 : gardenStudy ? 0.16 : 0.13);
 /** Raio em que as plantas somem: até o canto mais longe da parede de cada celeiro (`tests/celeiro-fruta.ts`). */
-const BARN_ROOM: Record<string, number> = { stolp: 0.168, fenil: 0.166, bergerie: 0.181, ahir: 0.183, gambrel: 0.178, silos: 0.166 };
+const BARN_ROOM: Record<string, number> = { stolp: 0.176, fenil: 0.166, bergerie: 0.181, ahir: 0.183, gambrel: 0.178, silos: 0.166 };
 /** O que o celeiro pode cobrir: plantas, capim, flores, pedras e arbustos somem debaixo dele. */
 const BARN_OVER = /^(crop:|row:|grass|flower|rock|bush|stump)/;
 /** O que anda e não impede o celeiro (o bicho passeia em volta). */
@@ -68,7 +75,6 @@ const copy = (d: Deco, over: Partial<Deco>): Deco => ({ ...d, color: d.color.clo
  * nessa orientação; `stages` é por terreno e não depende do giro. Estágios todos 0 não mexem em nada.
  */
 export function developBuild(tile: TileBuild, edges: readonly T[], stages: Stages, barn?: string) {
-  const barnR = barnClear(barn), room = Math.max(barnR, BARN_ROOM[barn ?? ''] ?? 0);
   const town = stages[T.Village], forest = stages[T.Forest], field = stages[T.Field], grass = stages[T.Grass];
   if (!town && !forest && !field && !grass) return;
   const add: Deco[] = [];
@@ -129,7 +135,11 @@ export function developBuild(tile: TileBuild, edges: readonly T[], stages: Stage
   // Celeiro (estágios 2 e 3) no eixo do primeiro setor de plantação com o chão livre: as plantas sob ele cedem lugar, e ele olha
   // para o centro da peça. A cota é a da planta mais próxima (já assentada na encosta). Sem setor livre, a peça fica sem celeiro.
   if (field >= 2) {
-    for (let i = 0; i < 6; i++) {
+    const up = GROW.barnUp * (field - 2), most = GROW.barn + GROW.barnUp;
+    // Primeiro o tamanho dele em todos os setores; só depois o de reserva.
+    for (let n = 0; n < 12; n++) {
+      const i = n % 6, size = n < 6 ? barnSize(barn) : GROW.barn, grown = (size + GROW.barnUp) / most;
+      const barnR = barnClear(barn) * grown, room = Math.max(barnR, (BARN_ROOM[barn ?? ''] ?? 0) * grown);
       if (edges[i] !== T.Field) continue;
       const bx = MIDS[i][0] * BARN_AT, bz = MIDS[i][1] * BARN_AT;
       if (tile.towpath && trackDist(tile.towpath.pts, bx, bz) < barnR + 0.05) continue;
@@ -144,7 +154,7 @@ export function developBuild(tile: TileBuild, edges: readonly T[], stages: Stage
       const b = base as Deco;
       tile.decos = tile.decos.filter((d) => !(under(d) && BARN_OVER.test(d.key)));
       for (let j = add.length - 1; j >= 0; j--) if (under(add[j]) && BARN_OVER.test(add[j].key)) add.splice(j, 1);
-      const s = GROW.barn + GROW.barnUp * (field - 2);
+      const s = size + up;
       // A planta fornece a cota de referência. Desconta o desnível até o centro real do celeiro.
       const y = gardenStudy && tile.hill ? b.y + tile.hill.at(bx, bz) - tile.hill.at(b.x, b.z) : b.y;
       add.push({ ...b, key: 'barn', x: bx, y, z: bz, color: b.color.clone().set('#ffffff'), ry: Math.atan2(bx, bz) + Math.PI, sx: s, sy: s, sz: s });
