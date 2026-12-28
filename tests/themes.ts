@@ -47,7 +47,7 @@ for (const t of THEMES) {
   ok(t.houses.length >= 3 && t.houses.length <= 6, `${t.id}: 3 a 6 tipos de casa`);
   ok(t.houses.every((h) => h.walls.length > 0 && h.roofs.length > 0 && h.weight > 0), `${t.id}: casas com cores e peso`);
   ok(Math.abs(t.forest.reduce((s, f) => s + f.weight, 0) - 1) < 0.05, `${t.id}: pesos das árvores somam ~1`);
-  ok(!!t.eras && t.eras.length === 4 && !!t.wonder && !!t.music && !!t.folk, `${t.id}: eras, maravilha, música e aldeões`);
+  ok(!!t.levels && t.levels.length === 10 && new Set(t.levels).size === 10 && t.levels.every((n) => n.length <= 22) && !!t.wonder && !!t.music && !!t.folk, `${t.id}: dez nomes de nível, maravilha, música e aldeões`);
   // Pacote de arte (`Theme.art`, A1 da direção de arte): multiplicadores e forças em faixas que não apagam nem estouram o entorno.
   const art = t.art;
   if (art) {

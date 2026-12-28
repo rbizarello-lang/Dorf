@@ -259,7 +259,7 @@ export const egito: Theme = {
   folk: { skin: '#a8714a', hat: 'scarf', hatColor: '#f2ead6', dress: 'nilo' },
   music: { scale: [0, 1, 4, 5, 7, 8, 10], timbre: 'flute' },
   wonder: { name: 'Pilone de Karnak', core: 'pylon', colors: ['#e8d3a0', '#c9b088', '#3a5a8a'] },
-  eras: ['Pré-dinástico', 'Antigo Império', 'Médio Império', 'Novo Império'],
+  levels: ['Pré-dinástico', 'Primeiras Dinastias', 'Antigo Império', 'Nomos do Nilo', 'Médio Império', 'Celeiros do Faium', 'Novo Império', 'Cidade dos templos', 'Cidade dos obeliscos', 'Tebas das cem portas'],
   // O centro da vila é o templo, não um castelo: do santuário de junco ao templo de pilone.
   center: 'templo',
   centerScale: 2,

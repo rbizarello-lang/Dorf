@@ -255,7 +255,7 @@ export const inverno: Theme = {
   folk: { skin: '#e8c4a8', hat: 'hood', hatColor: '#a83a2e', dress: 'nordico' },
   music: { scale: [0, 2, 3, 5, 7, 8, 10], timbre: 'pluck' },
   wonder: { name: 'Stavkirke de Heddal', core: 'heddal', colors: ['#4a3226', '#3d4652', '#c9a24a'] },
-  eras: ['Sítio', 'Vilarejo', 'Entreposto', 'Burgo'],
+  levels: ['Sítio', 'Casario', 'Vilarejo', 'Aldeia do fiorde', 'Entreposto', 'Porto mercante', 'Burgo', 'Burgo do bispo', 'Burgo do rei', 'Capital do Norte'],
   center: 'tun',
   centerScale: 2,
   // Regras v15: saem as 55 peças, a chance menor de missão e o +3 por serraria (bônus de interação baixa o placar); com a

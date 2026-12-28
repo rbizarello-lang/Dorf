@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { housesAtEra } from '../themes/progress';
+import { centerRoom, ROOMS } from './plaza';
+import { housesAtEra, kindEras } from '../themes/progress';
 import type { SiteKind } from '../core/sites';
 import { hillGeometry, peakGeometry, reliefBase } from './relief';
 import { paintCover } from './serra';
@@ -3915,6 +3916,7 @@ export class Lib {
   era = 0;
   private chimScale: number[] = [];
   /** Por era e tipo de casa: a parede e o telhado de sempre (com o acabamento de perto) e a casa leve de longe (A8). */
+  private eraTheme: Theme | null = null;
   private eraGeos: { wall: THREE.BufferGeometry; roof: THREE.BufferGeometry; farWall: THREE.BufferGeometry; farRoof: THREE.BufferGeometry; chimY: number }[][] = [];
   /** A casa leve da era atual, por chave (`wall:i`, `roof:i`): `lodGeo(k, 2)` a entrega junto com as árvores leves (`CloseTrees.setFarTrees`). */
   private houseFar = new Map<string, THREE.BufferGeometry>();
@@ -3924,11 +3926,28 @@ export class Lib {
     return list[i + 1] + list[i + 4] * ((this.chimScale[list[i + 3]] ?? 1) - 1);
   }
 
-  /** Casas na era `era`: troca as geometrias `wall:i` e `roof:i` e devolve as chaves trocadas. */
+  private readonly centerRooms: (readonly number[])[] = [];
+  /** O que o Centro da era `era` ocupa no chão da praça, em volta: a distância do meio até onde ele chega em cada uma das `ROOMS` direções. */
+  centerRoom(era: number): readonly number[] {
+    const geo = this.geo(`center:${era}`);
+    return (this.centerRooms[era] ??= geo ? centerRoom(geo, this.eraTheme?.centerScale ?? 1) : new Array<number>(ROOMS).fill(0));
+  }
+
+  /** De que era é a forma de cada tipo de casa agora (`kindEras`: no meio passo entre duas eras, metade já trocou). */
+  private kindEra: number[] = [];
+  /** A era da forma que o kit `key` tem agora: a do tipo de casa, ou a do Centro. */
+  eraOf(key: string) {
+    return /^(wall|roof):/.test(key) ? this.kindEra[+key.slice(5)] ?? this.era : Math.floor(this.era);
+  }
+
+  /** Casas na era `era` (de 0 a 3, com meio passo): troca as geometrias `wall:i` e `roof:i` e devolve as chaves trocadas. */
   setEra(era: number) {
     this.era = era = Math.max(0, Math.min(3, era));
     const keys: string[] = [];
-    this.eraGeos[era]?.forEach((g, i) => {
+    this.kindEra = this.eraTheme ? kindEras(this.eraTheme, era) : [];
+    this.kindEra.forEach((e, i) => {
+      const g = this.eraGeos[e]?.[i];
+      if (!g) return;
       for (const [k, geo, far] of [[`wall:${i}`, g.wall, g.farWall], [`roof:${i}`, g.roof, g.farRoof]] as const) {
         if (this.geos.get(k) === geo) continue;
         this.geos.set(k, geo);
@@ -3994,6 +4013,8 @@ export class Lib {
     });
     for (const g of this.eraGeos.flat()) g.wall.dispose(), g.roof.dispose(), g.farWall.dispose(), g.farRoof.dispose();
     this.houseFar.clear();
+    this.centerRooms.length = 0;
+    this.eraTheme = theme;
     this.eraGeos = [0, 1, 2, 3].map((e) =>
       housesAtEra(theme, e).map((k) => {
         const r = houseRoof(k);

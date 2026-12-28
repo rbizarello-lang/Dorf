@@ -4,6 +4,8 @@
 // o número de tipos de casa e os pesos ficam, então cada peça continua com as casas nos mesmos
 // lugares e com as mesmas cores sorteadas (invariante 3), e a troca não reconstrói o mapa.
 
+import { DEFAULT_RULES } from '../core/board';
+import { levelOfEra } from '../core/levels';
 import type { BodyStyle, HouseKind, RoofStyle, Theme, TrimStyle } from './types';
 
 /** Telhados trabalhados que, na primeira era, ainda são de palha (ou o `early.roof` do tema). Os outros já são do lugar. */
@@ -34,8 +36,25 @@ function risingKind(houses: HouseKind[]) {
   return best;
 }
 
-/** As casas do tema numa era (0 a 3). */
+/**
+ * De que era é a forma de cada tipo de casa na era `era`. No meio passo entre duas eras (0,5; 1,5; 2,5: os níveis entre elas,
+ * `houseStage`), um sim e um não dos tipos que mudam já têm a forma da era seguinte: a vila se renova por etapas.
+ */
+export function kindEras(theme: Theme, era: number): number[] {
+  const low = Math.floor(era);
+  if (low === era) return theme.houses.map(() => era);
+  const now = wholeEra(theme, low), next = wholeEra(theme, low + 1);
+  let n = 0;
+  return now.map((k, i) => (JSON.stringify(k) !== JSON.stringify(next[i]) && n++ % 2 === 0 ? low + 1 : low));
+}
+
+/** As casas do tema numa era (0 a 3), ou no meio passo entre duas (`kindEras`). */
 export function housesAtEra(theme: Theme, era: number): HouseKind[] {
+  if (Number.isInteger(era)) return wholeEra(theme, era);
+  return kindEras(theme, era).map((e, i) => wholeEra(theme, e)[i]);
+}
+
+function wholeEra(theme: Theme, era: number): HouseKind[] {
   // Sem eras de casa, a vila só cresce em número; com `early`, a primeira era ainda é a do tema (a cabana do começo).
   if (theme.eraHouses === false && (era > 0 || !theme.early)) return theme.houses;
   // O telhado do tipo na era: o dele, ou o de antes de ele existir (`roofAt`, a empena pela época).
@@ -76,3 +95,11 @@ export function housesAtEra(theme: Theme, era: number): HouseKind[] {
     return out;
   });
 }
+
+/** Os nomes dos dez níveis de um tema que não traz os dele. */
+const LEVELS = ['Aldeia', 'Aldeia nova', 'Vila', 'Vila da feira', 'Burgo', 'Burgo da praça', 'Cidade', 'Cidade das luzes', 'Cidade das feiras', 'Capital'] as const;
+
+/** Os nomes dos dez níveis da vila neste tema. */
+export const levelNames = (theme: Pick<Theme, 'levels'>): readonly string[] => theme.levels ?? LEVELS;
+/** O nome da era `era`: o do nível que a abre. */
+export const eraNameOf = (theme: Pick<Theme, 'levels'>, era: number) => levelNames(theme)[levelOfEra(DEFAULT_RULES, era)];

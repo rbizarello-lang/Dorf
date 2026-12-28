@@ -20,6 +20,7 @@ import { earlyRails, ironRoads, townTrade } from './boardClarity';
 import { MAGRA } from './magra';
 import { flowBase } from './pieceSig';
 import type { Quality } from './post';
+import type { PlazaSpec } from './plaza';
 import { bandMargins } from './tulipFields';
 import { LEVEL_STEP, RIO, joinsCrops, tileCrop, resolveFlow, waterReach, waterShape, riceField, type BuildOpts, type NbWater } from './tileBuilder';
 import { trackOf, type TowTrack } from './towTrack';
@@ -86,6 +87,9 @@ export interface TileContextHost {
   readonly widths: ReadonlyMap<number, number[]>;
   /** Os encaixes previstos para o fantasma que anda (`GhostLayer`). */
   readonly nbWant: GhostLayer['nbWant'];
+  /** O nível da vila que o mundo mostra, de 0 a 9 (`core/levels.ts`), e a era das casas nele, com meio passo (`houseStage`). */
+  readonly shownLevel: number;
+  readonly shownStage: number;
   /** A parte do viaduto de paisagem na assinatura do chão (`WonderLayer`). */
   spanSig(at: At): string;
 }
@@ -485,13 +489,18 @@ export class TileContext {
   }
   /**
    * Assinatura do que muda só a decoração da peça: o estágio da Paisagem viva (vazio com ela desligada) e a camada dos detalhes
-   * vivos (`tierOf`). Quando muda, a peça é refeita sem mexer no chão (`rebakeHill`).
+   * vivos (`tierOf`); na peça inicial, também o nível da vila (a praça). Quando muda, a peça é refeita sem mexer no chão (`rebakeHill`).
    */
-  vsigOf(stages: Stages | null, core: number, tier: number) {
-    return `${stages ? stageSig(stages) : ''}|${core}|${tier}`;
+  vsigOf(stages: Stages | null, core: number, tier: number, at?: { q: number; r: number }) {
+    return `${stages ? stageSig(stages) : ''}|${core}|${tier}${at && !at.q && !at.r ? `n${this.h.shownLevel}` : ''}`;
+  }
+  /** A praça do Centro, na peça inicial (`BuildOpts.plaza`). */
+  plazaSpec(): PlazaSpec {
+    const era = Math.floor(this.h.shownStage);
+    return { level: this.h.shownLevel, works: this.h.shownStage > era, room: this.h.lib.centerRoom(era) };
   }
   vivaSig(def: TileDef, at?: CoreAt) {
-    return this.vsigOf(this.h.vivaOn ? this.stagesAt(def, at) : null, this.coreAt(def, at), at ? this.tierOf(at.q, at.r) : 0);
+    return this.vsigOf(this.h.vivaOn ? this.stagesAt(def, at) : null, this.coreAt(def, at), at ? this.tierOf(at.q, at.r) : 0, at);
   }
   /**
    * Vila com centro (A6): peça de cada vila grande que leva o marco do miolo → tamanho da vila (`core/villageCore.ts`). Função do tabuleiro

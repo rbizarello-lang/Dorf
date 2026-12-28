@@ -1,4 +1,5 @@
-import type { Board } from '../core/board';
+import { DEFAULT_RULES, type Board } from '../core/board';
+import { levelOfEra } from '../core/levels';
 import type { SiteKind } from '../core/sites';
 import { SPECIAL_KINDS, type SpecialKind } from '../core/specials';
 import type { Theme } from '../themes/types';
@@ -58,6 +59,8 @@ interface ThemeRecord {
   games: number;
   /** Maior era alcançada (0 a 3). */
   era: number;
+  /** Maior nível da vila alcançado (0 a 9). O registro de antes dos dez níveis só tem a era: vale o nível que a abre. */
+  level: number;
   wonder: boolean;
 }
 
@@ -105,7 +108,10 @@ function readCounts(raw: Partial<Counts>): Counts {
 function sanitize(raw: unknown, themeIds: readonly string[]): ProgressData {
   const r = (raw ?? {}) as Partial<ProgressData>;
   const d: ProgressData = { ...readCounts(r), themes: {}, unlocked: [], monuments: [], sessions: {} };
-  const rec = (t: Partial<ThemeRecord>): ThemeRecord => ({ games: nat(t.games), era: Math.min(3, nat(t.era)), wonder: t.wonder === true });
+  const rec = (t: Partial<ThemeRecord>): ThemeRecord => {
+    const era = Math.min(3, nat(t.era));
+    return { games: nat(t.games), era, level: Math.min(DEFAULT_RULES.levelScores.length - 1, Math.max(levelOfEra(DEFAULT_RULES, era), nat(t.level))), wonder: t.wonder === true };
+  };
   for (const id of themeIds) {
     const t = r.themes?.[id] as Partial<ThemeRecord> | undefined;
     if (t && typeof t === 'object') d.themes[id] = rec(t);
@@ -285,12 +291,13 @@ export class Progress {
     for (const k of TOTAL_KEYS) this.data.totals[k] += c.totals[k] - (prev?.totals[k] ?? 0);
     for (const k of SITE_KINDS) this.data.siteKinds[k] += c.siteKinds[k] - (prev?.siteKinds[k] ?? 0);
     for (const k of SPECIAL_KINDS) this.data.specialsPlaced[k] += c.specialsPlaced[k] - (prev?.specialsPlaced[k] ?? 0);
-    const t = (this.data.themes[themeId] ??= { games: 0, era: 0, wonder: false });
+    const t = (this.data.themes[themeId] ??= { games: 0, era: 0, level: 0, wonder: false });
     if (prev?.themeId !== themeId) {
       t.games++;
       if (prev) this.data.themes[prev.themeId].games--;
     }
     t.era = Math.max(t.era, b.era);
+    t.level = Math.max(t.level, b.level);
     t.wonder ||= wonderDone;
     if (sessionId) {
       // Reencerrar substitui a contribuição, preservando a ordem de entrada da sessão.
