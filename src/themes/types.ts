@@ -557,16 +557,16 @@ type MillStyle =
 /** Construção do fim de linha (peça com uma só borda de estrada ou trilho): `dikeinn` estalagem de dique, `khan` caravançarai de adobe, `chaya` casa de chá do Tokaido, `venda` venda de beira de estrada, `sleighshed` abrigo de trenó, `chalet` estação de chalé, `relais` posto de muda de pedra, `store` armazém geral, `seljukhan` han seljúcida. */
 export type TerminusStyle = 'dikeinn' | 'khan' | 'chaya' | 'venda' | 'sleighshed' | 'chalet' | 'relais' | 'store' | 'seljukhan';
 
-/** Jardim da casa especial (`Theme.jardim`), um por paisagem: `kits/jardins/`. */
+/** Jardim da casa especial (`Theme.jardim`), um por paisagem: `kits/jardins/`. A casa é uma das do tema (`Jardim.casa`). */
 export type GardenKit =
-  | 'oriente' // casa shoin aberta para o lago, ponte em arco, corredor coberto e carpas
+  | 'oriente' // lago de carpas, ponte em arco, corredor coberto e pavilhão
   | 'holanda' // lago de espelho, parterre de buxo e tulipas, casa de chá e laranjeiras em caixa (Het Loo)
-  | 'egito' // vila branca com colunas de lótus, tanque de lótus e tilápias, tamareiras, sicômoros e parreira (Nebamun)
-  | 'brasil' // solar setecentista de varanda, chafariz de pedra-sabão, jabuticabeira, bananeiras e primavera
-  | 'inverno' // casa de turfa e a poça de água quente em anel de pedra, fumegando na neve (Snorralaug)
-  | 'alpes' // chalé e Bauerngarten: canteiros em cruz, tronco escavado com bica e gerânios
-  | 'provenca' // bastide de venezianas azuis, tanque com carranca, lavanda, buxo em bola e ciprestes
-  | 'novainglaterra' // casa de tábuas brancas com alpendre, lago de ninfeias, cerca de estacas e hortênsias
+  | 'egito' // tanque em T de lótus e tilápias, tamareiras, sicômoros e parreira (Nebamun)
+  | 'brasil' // chafariz de pedra-sabão, jabuticabeira, bananeiras e primavera
+  | 'inverno' // poça de água quente em anel de pedra, fumegando na neve (Snorralaug), e horto de angélica
+  | 'alpes' // Bauerngarten: canteiros em cruz e tronco escavado com bica
+  | 'provenca' // tanque com carranca, lavanda, buxo em bola e ciprestes
+  | 'novainglaterra' // lago de ninfeias com ponte e píer, cerca de estacas e hortênsias
   | 'capadocia'; // pátio bizantino murado com a fíale de pinha, quatro canais, romãzeiras e rosas
 
 /** O que era igual em todos os temas e pode ter o desenho do lugar (`Theme.epoch`). */

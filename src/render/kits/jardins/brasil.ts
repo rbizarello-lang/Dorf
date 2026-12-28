@@ -2,50 +2,28 @@ import * as THREE from 'three/webgpu';
 import { curve, lathe, loft, tube, type V3 } from '../escultura';
 import { type Jardim, type Oficina, type V2 } from './oficina';
 
-// Minas, século XVIII: solar assobradado, caiado, com cunhais e barra azul, varanda de esteios, janelas de guilhotina de verga em
-// arco abatido e telhado de quatro águas de telha canal com beiral em cachorros. No meio, o tanque mistilíneo de pedra-sabão com o
-// chafariz de espaldar (volutas, carranca, pinhas e cruz), como os chafarizes de Ouro Preto e Tiradentes. Jabuticabeira, bananeiras,
-// samambaias, helicônias, buganvília no caramanchão, canteiros de mureta e o pé de moleque. Sem palmeira-imperial (é do XIX).
-const CAL = '#f8f3e6', AZUL = '#2f6fa8', OCRE = '#d8a437', MADEIRA = '#6a4a34', TELHA = '#b5542f', SABAO = '#93a199', SABAO_C = '#aab7ad', PEDRA = '#a39a8a', FOLHA = '#4e8a36', VIDRO = '#ffd98a';
+// Minas, século XVIII, na frente do sobrado do tema: o tanque mistilíneo de pedra-sabão com o chafariz de espaldar (volutas, carranca,
+// pinhas e cruz), como os chafarizes de Ouro Preto e Tiradentes. Jabuticabeira, bananeiras, samambaias, helicônias, buganvília no
+// caramanchão, canteiros de mureta e o pé de moleque. Sem palmeira-imperial (é do XIX).
+const CAL = '#f8f3e6', OCRE = '#d8a437', MADEIRA = '#6a4a34', TELHA = '#b5542f', SABAO = '#93a199', SABAO_C = '#aab7ad', PEDRA = '#a39a8a', FOLHA = '#4e8a36';
 
 /** Metade direita do tanque (do fundo à frente); a esquerda é o espelho. */
 const MEIO: V2[] = [[0.06, -0.045], [0.072, -0.026], [0.092, -0.016], [0.122, -0.016], [0.15, 0.004], [0.167, 0.038], [0.168, 0.078], [0.155, 0.11], [0.127, 0.128], [0.1, 0.128], [0.085, 0.138], [0.078, 0.158], [0.057, 0.178], [0.03, 0.19]];
 const TANQUE: V2[] = [...MEIO, [0, 0.194], ...MEIO.map(([x, z]) => [-x, z] as V2).reverse()];
 const dentro = (k: number): V2[] => TANQUE.map(([x, z]) => [x * k, 0.075 + (z - 0.075) * k]);
 
-/** Contorno de um vão com verga em arco abatido, base em `y`. */
-function vao(o: Oficina, w: number, h: number, x: number, y: number, z: number, color: string, glow = 0) {
-  const pts: V2[] = [[-w / 2, 0], [w / 2, 0]], n = o.far ? 2 : 4;
-  for (let k = 0; k <= n; k++) { const t = 1 - (2 * k) / n; pts.push([(w / 2) * t, h - w * 0.2 * t * t]); }
-  const v: number[] = [];
-  for (let k = 1; k + 1 < pts.length; k++) for (const [a, b] of [pts[0], pts[k], pts[k + 1]]) v.push(x + a, y + b, z);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3));
-  o.add(g, color, glow ? { glow } : {});
-}
-
-/** Janela de guilhotina (ou porta): moldura colorida, caixilho de vidraças e a verga saliente. */
-function janela(o: Oficina, x: number, y: number, z: number, w: number, h: number, porta = false) {
-  vao(o, w + 0.008, h + 0.005, x, y - 0.0025, z + 0.0008, AZUL);
-  vao(o, w, h, x, y, z + 0.0016, porta ? '#2d6b50' : VIDRO, porta ? 0 : 1);
-  if (o.far) return;
-  o.box(0.0016, h - 0.002, 0.001, x, y, z + 0.0021, porta ? '#1f4c38' : CAL);
-  if (!porta) for (const f of [0.34, 0.66]) o.box(w, 0.0016, 0.001, x, y + h * f, z + 0.0021, CAL);
-  o.add(tube([[x - w / 2 - 0.006, y + h - w * 0.18, z + 0.003], [x, y + h + 0.007, z + 0.003], [x + w / 2 + 0.006, y + h - w * 0.18, z + 0.003]], 0.0028, 0.0028, 4), OCRE);
-  o.box(w + 0.014, 0.0034, 0.007, x, y - 0.0056, z + 0.002, SABAO_C);
-}
-
 /** Moita solta com a base em `y`, com as flores ou os frutos salpicados. */
 const tufo = (o: Oficina, x: number, y: number, z: number, r: number, cor: string, flor?: string, s = 1) => o.arbusto(x, y - r * 0.7, z, r, cor, { corFlor: flor ?? null, s: Math.round(s), n: 3, flores: 15, tam: 0.24 });
 
 export const brasil: Jardim = {
+  casa: { tipo: 0, s: [1.72, 1.62, 1.62], frente: -0.195 },
   chao: [
     { poly: [[0.42, 0.03], [0.39, 0.19], [0.29, 0.31], [0.14, 0.4], [-0.05, 0.39], [-0.19, 0.37], [-0.32, 0.27], [-0.41, 0.09], [-0.4, -0.12], [-0.31, -0.28], [-0.17, -0.38], [0.02, -0.4], [0.2, -0.36], [0.34, -0.26], [0.41, -0.11]], color: '#86a04a', relva: true },
     { poly: [[0.2, -0.16], [0.215, 0.06], [0.19, 0.19], [0.075, 0.25], [0.055, 0.395], [-0.055, 0.395], [-0.07, 0.25], [-0.19, 0.2], [-0.22, 0.05], [-0.2, -0.16], [0, -0.19]], color: '#b39a76' },
   ],
   agua: [{ poly: dentro(0.95), y: 0.01, fundo: '#3f6e66', fundura: 0.026 }],
   plantas: [
-    ['tree:buriti', 0.2, -0.355, 0.7, '#5f9a40'], ['tree:palm', -0.215, -0.355, 0.85, '#4f8a3a'], ['tree:mango', 0.02, -0.375, 0.6, '#35683c'],
+    ['tree:buriti', 0.235, -0.335, 0.7, '#5f9a40'], ['tree:palm', -0.235, -0.335, 0.85, '#4f8a3a'],
     ['tree:orange', -0.31, 0.175, 0.66, '#2f6a34'], ['tree:orange', 0.355, -0.1, 0.58, '#3a7a3c'],
     ['lily', -0.095, 0.11, 0.85, '#6f9a55', 0.011], ['lily', -0.065, 0.14, 0.6, '#7aa35c', 0.011], ['lily', 0.105, 0.07, 0.75, '#6f9a55', 0.011], ['lily', 0.085, 0.035, 0.55, '#7aa35c', 0.011],
     ['flower', -0.15, 0.27, 0.8, '#f2c12e'], ['flower', 0.15, 0.28, 0.8, '#ffffff'], ['flower', 0.27, 0.225, 0.8, '#c58ad0'],
@@ -54,60 +32,6 @@ export const brasil: Jardim = {
   gente: [['folk:plain', -0.2, 0.055, 1.6]],
   kit: (o) => {
     const { P, far } = o;
-    const HX = 0, HZ = -0.252, W = 0.29, D = 0.105, F = HZ + D / 2, piso = 0.056, H = 0.094, ye = piso + H;
-
-    // Porão de pedra caiada com a barra azul, e o pavimento nobre.
-    o.parede(W, piso, D, HX, 0, HZ, '#e9e2d0');
-    o.box(W + 0.006, 0.017, D + 0.006, HX, 0, HZ, AZUL);
-    for (const x of [0.04, 0.11]) { vao(o, 0.024, 0.028, x, 0.019, F + 0.0012, SABAO); vao(o, 0.016, 0.022, x, 0.021, F + 0.0022, '#3a3028'); }
-    o.parede(W, H, D, HX, piso, HZ, CAL);
-    for (const sx of [1, -1]) for (const sz of [1, -1]) o.box(0.013, H, 0.013, HX + sx * (W / 2 - 0.004), piso, HZ + sz * (D / 2 - 0.004), AZUL);
-    o.box(W + 0.01, 0.009, D + 0.01, HX, ye - 0.009, HZ, OCRE);
-    janela(o, HX, piso + 0.001, F, 0.03, 0.066, true);
-    for (const x of [-0.108, -0.056, 0.056, 0.108]) janela(o, x, piso + 0.024, F, 0.026, 0.047);
-    for (const s of [1, -1]) o.em(s * (W / 2), HZ, s * Math.PI / 2, () => janela(o, 0, piso + 0.024, 0, 0.028, 0.047));
-
-    // Varanda: assoalho, esteios sobre pedra, frechal e o guarda-corpo, aberto na escada.
-    const VZ = F + 0.043, ESC = -0.098;
-    o.box(W + 0.03, 0.009, 0.048, HX, piso - 0.009, F + 0.024, MADEIRA);
-    for (const x of [-0.148, -0.13, -0.066, -0.02, 0.02, 0.075, 0.148]) {
-      o.box(0.0075, ye - 0.006, 0.0075, x, 0, VZ, MADEIRA);
-      if (!far) { o.box(0.012, 0.01, 0.012, x, 0, VZ, PEDRA); o.box(0.017, 0.006, 0.009, x, ye - 0.016, VZ, AZUL); }
-    }
-    o.box(W + 0.03, 0.008, 0.008, HX, ye - 0.008, VZ, MADEIRA);
-    const trecho = (a: number, b: number) => {
-      o.box(b - a, 0.004, 0.006, (a + b) / 2, piso + 0.026, VZ, AZUL);
-      for (let k = 0, n = Math.round((b - a) / 0.014); !far && k < n; k++) o.box(0.0032, 0.026, 0.0032, a + (k + 0.5) * ((b - a) / n), piso, VZ, CAL);
-    };
-    trecho(-0.066, 0.148); trecho(-0.148, -0.13);
-
-    // Escada de pedra com os dois guardas e as pinhas.
-    o.degraus(ESC, VZ + 0.003, piso, 0.056, 5, PEDRA);
-    for (const s of [1, -1]) {
-      const x = ESC + s * 0.034;
-      o.add(loft([[x - 0.006, x + 0.006].flatMap((X) => [[X, 0, VZ], [X, piso + 0.012, VZ]] as V3[]), [x - 0.006, x + 0.006].flatMap((X) => [[X, 0, VZ + 0.06], [X, 0.016, VZ + 0.06]] as V3[])].map(([a, b, c, d]) => [a, c, d, b])), SABAO_C);
-      o.add(P.ico(0.0085, 0).translate(x, 0.022, VZ + 0.064), SABAO);
-    }
-
-    // Telhado de telha canal: galbo no beiral, fiadas, espigões claros, pontas arrebitadas e os cachorros.
-    const TW = W + 0.075, TD = D + 0.108, TZ = HZ + 0.02, rise = 0.07, cume = 0.15, bojo = -0.09, hw = TW / 2, hd = TD / 2, tw = cume / 2;
-    o.quatroAguas(TW, TD, ye + 0.002, rise, cume, TELHA, { z: TZ, bojo, canto: 0.01 });
-    const alt = (k: number) => ye + 0.002 + rise * (k + bojo * 4 * k * (1 - k));
-    if (!far) {
-      for (let i = 0; i < 15; i++) for (const s of [1, -1]) {
-        const x = (i - 7) * 0.0236, fim = Math.abs(x) <= tw ? 1 : (hw - Math.abs(x)) / (hw - tw);
-        if (fim < 0.15) continue;
-        o.add(tube([0, 0.45, 1].map((t) => { const k = t * fim; return [x, alt(k) + 0.001, TZ + s * (hd + (0.003 - hd) * k)] as V3; }), 0.0042, 0.0042, 3, [false, false]), i % 2 ? '#c4623a' : '#a84a2a');
-      }
-      for (let i = 0; i < 9; i++) o.box(0.007, 0.007, 0.03, (i - 4) * 0.037, ye - 0.006, TZ + hd - 0.024, MADEIRA);
-    }
-    for (const sx of [1, -1]) for (const sz of [1, -1]) {
-      o.add(tube([0, 0.3, 0.65, 1].map((k) => [sx * (hw + (tw - hw) * k), alt(k) + 0.003 + 0.01 * Math.max(0, 1 - k * 3.3), TZ + sz * (hd + (0.003 - hd) * k)] as V3), 0.0048, 0.0048, 4), '#e2cdb0');
-      o.add(tube([[sx * hw, ye + 0.012, TZ + sz * hd], [sx * (hw + 0.009), ye + 0.015, TZ + sz * (hd + 0.008)], [sx * (hw + 0.015), ye + 0.028, TZ + sz * (hd + 0.014)]], 0.0045, 0.0008, 4), TELHA);
-    }
-    o.add(tube([[-tw - 0.002, ye + rise + 0.004, TZ], [tw + 0.002, ye + rise + 0.004, TZ]], 0.0062, 0.0062, far ? 4 : 6), '#c96a42');
-    for (const s of [1, -1]) o.add(lathe([[0.008, ye + rise + 0.004], [0.004, ye + rise + 0.012], [0.009, ye + rise + 0.019], [0, ye + rise + 0.033]], far ? 4 : 6, s * tw, TZ), SABAO_C);
-
     // Tanque mistilíneo de pedra-sabão, com o rodapé e a borda moldurada.
     o.correr(dentro(1.02).filter((_, k) => !far || k % 2 === 0), far ? o.seco(0.023, 0, 0.025) : [[-0.011, 0], [0.01, 0], [0.008, 0.016], [0.013, 0.019], [0.013, 0.025], [-0.011, 0.025], [-0.008, 0.015]], SABAO, { grad: [0.72, 1.12, 0, 0.025] }, true);
 
@@ -168,7 +92,7 @@ export const brasil: Jardim = {
     });
 
     // Bananeiras aos lados do solar.
-    for (const [x, z, h, s] of [[-0.25, -0.188, 0.09, 1], [-0.222, -0.258, 0.13, 2], [0.238, -0.232, 0.12, 3], [0.276, -0.18, 0.07, 4]] as const) {
+    for (const [x, z, h, s] of [[-0.25, -0.188, 0.09, 1], [-0.248, -0.243, 0.13, 2], [0.246, -0.232, 0.12, 3], [0.276, -0.18, 0.07, 4]] as const) {
       o.add(tube([[x, 0, z], [x + 0.004, h * 0.55, z], [x + 0.002, h, z]], 0.0105, 0.006, far ? 4 : 6), '#8fa35a', { grad: [0.6, 1.1, 0, h] });
       for (let k = 0; k < (far ? 4 : 5); k++) o.folhao([x, h - 0.008 - (k % 3) * 0.008, z], s + k * 1.26, 0.08 + (k % 2) * 0.016, 0.021, k % 2 ? '#62a03c' : FOLHA, k % 3 === 0 ? 0.95 : 0.55);
       if (s === 2 && !far) {
@@ -188,10 +112,10 @@ export const brasil: Jardim = {
     }
 
     // Samambaias em tufos, ao pé da casa e do tanque.
-    for (const [x, z, r, s] of [[-0.18, -0.152, 0.044, 1], [0.175, -0.155, 0.046, 2], [0.198, 0.145, 0.036, 3], [-0.2, 0.135, 0.038, 4], [-0.095, -0.075, 0.032, 5]] as const)
+    for (const [x, z, r, s] of [[-0.215, -0.145, 0.044, 1], [0.215, -0.145, 0.046, 2], [0.198, 0.145, 0.036, 3], [-0.2, 0.135, 0.038, 4], [-0.095, -0.075, 0.032, 5]] as const)
       o.feto(x, z, r * 1.05, s % 2 ? '#5f9e3e' : '#47853a', { y: 0.003, s, n: 9 });
     // Costela-de-adão, agapantos azuis, manacá e a forração que cobre a terra entre as pedras.
-    for (const [x, z, r, s] of [[-0.265, 0.075, 0.034, 1], [0.232, 0.09, 0.03, 2], [0.205, -0.115, 0.027, 3], [-0.155, -0.165, 0.024, 4]] as const) o.roseta(x, z, r, s % 2 ? '#2f7a40' : '#3f8a44', { s, n: 11, fecha: 0.75, cor2: '#5aa04a' });
+    for (const [x, z, r, s] of [[-0.265, 0.075, 0.034, 1], [0.232, 0.09, 0.03, 2], [0.205, -0.115, 0.027, 3], [-0.18, -0.115, 0.024, 4]] as const) o.roseta(x, z, r, s % 2 ? '#2f7a40' : '#3f8a44', { s, n: 11, fecha: 0.75, cor2: '#5aa04a' });
     for (const [x, z, h, s] of [[-0.225, 0.2, 0.04, 1], [-0.24, 0.22, 0.036, 2], [0.232, 0.2, 0.038, 3], [-0.275, 0.225, 0.034, 4]] as const) { o.touceira(x, z, h * 0.8, 9, '#4f8f3e', { w: 0.003, alto: 0.6, s }); o.galho([[x, 0, z], [x + 0.002, h, z + 0.002]], 0.0012, 0.001, '#5a9a44'); o.bola(x + 0.002, h, z + 0.002, 0.0085, s % 2 ? '#5a74d8' : '#eef0fa', s); }
     o.arbusto(-0.345, 0, -0.09, 0.034, '#3f7a38', { corFlor: '#9a6ad0', s: 5, flores: 26, tam: 0.2 });
     o.arbusto(0.325, 0, 0.215, 0.028, '#4a8238', { corFlor: '#f2f0fa', s: 6, flores: 20, tam: 0.22 });
