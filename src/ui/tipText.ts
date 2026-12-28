@@ -69,7 +69,7 @@ export function tipText(id: TipId, theme: Theme, R: Rules, ev: TipEvent = {}): T
     case 'maravilha':
       return { title: 'Maravilha', html: `Uma peça de vila virou o canteiro da maravilha. Cada peça colocada depois avança uma etapa; pronta, rende +${R.wonderPoints} pontos e +${R.wonderTiles} peças.` };
     case 'pilha':
-      return { title: 'Pilha acabando', html: 'Missões, peças cercadas, sítios e eras devolvem peças à pilha. Vale mirar a missão mais perto de terminar.' };
+      return { title: 'Pilha acabando', html: 'Missões, peças cercadas, sítios e níveis da vila devolvem peças à pilha. Vale mirar a missão mais perto de terminar.' };
     case 'especial':
       return {
         title: 'Peça especial',
