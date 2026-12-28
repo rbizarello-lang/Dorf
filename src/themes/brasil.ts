@@ -321,7 +321,7 @@ export const brasil: Theme = {
   folk: { skin: '#a8714a', hat: 'straw', hatColor: '#d8c9a0', dress: 'sertao' },
   music: { scale: [0, 2, 4, 5, 7, 9, 10], timbre: 'pluck' },
   wonder: { name: 'Santuário do Bom Jesus', core: 'matosinhos', colors: ['#fbf7ee', '#a44a2c', '#d9b44a'] },
-  eras: ['Pouso', 'Arraial', 'Vila Rica', 'Cidade'],
+  levels: ['Pouso', 'Capela', 'Arraial', 'Freguesia', 'Vila Rica', 'Vila dos sobrados', 'Cidade', 'Cidade das ladeiras', 'Cidade das igrejas', 'Imperial Cidade'],
   rules: { perfectBonus: 23 },
   // Easter eggs: a festa de São João (data), a maria-fumaça, os Doze Profetas, a onça na vereda e a revoada de araras.
   eggs: [

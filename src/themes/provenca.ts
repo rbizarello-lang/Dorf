@@ -259,7 +259,7 @@ export const provenca: Theme = {
   folk: { skin: '#dcb896', hat: 'straw', hatColor: '#d8c088', dress: 'provencal' },
   music: { scale: [0, 2, 4, 5, 7, 9, 10], timbre: 'reed' },
   wonder: { name: 'Palácio dos Papas', core: 'papas', colors: ['#dccfb2', '#8a7a62', '#b5643c'] },
-  eras: ['Mas', 'Aldeia', 'Burgo do mercado', 'Cidade das fontes'],
+  levels: ['Mas', 'Lugarejo', 'Aldeia', 'Aldeia do campanário', 'Burgo do mercado', 'Burgo das oliveiras', 'Cidade das fontes', 'Cidade dos plátanos', 'Cidade das feiras', 'Capital da Provença'],
   // Centro da vila: a praça dos plátanos, da fonte entre cabanons à prefeitura com a torre do relógio (kits/provenca.ts).
   center: 'praca',
   centerScale: 2,

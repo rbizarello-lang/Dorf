@@ -1,5 +1,5 @@
 // As ajudas do "Onde encaixa" (pedido do Roger, 26/12/2026: o alvo à mão o tempo todo facilitava demais). A partida começa com
-// `HINT_START`, cada missão cumprida e cada nível da vila trazem mais uma, e cada peça em que se pede ajuda gasta uma: pedir de novo
+// `HINT_START`, cada missão cumprida e cada era nova da vila trazem mais uma, e cada peça em que se pede ajuda gasta uma: pedir de novo
 // na mesma peça não gasta outra. O que foi gasto fica fora do save, em `retalhos.ajudas`, pela identidade da partida (recarregar e
 // desfazer não devolvem ajuda). Não muda ponto nem peça. Puro, testado em tests/clareza.ts.
 import type { Rules } from '../core/board';
@@ -14,7 +14,7 @@ type StockRules = Pick<Rules, 'maxQuests' | 'questChance' | 'eraScores' | 'river
 
 /** O modo tem missões que se cumprem. */
 export const hasQuests = (R: StockRules) => R.maxQuests > 0 && R.questChance > 0;
-/** O modo mostra os níveis (eras) da vila. */
+/** O modo mostra as eras e os níveis da vila. */
 export const hasEras = (R: StockRules) => R.eraScores.length > 1 && !R.riverTrade;
 
 /** Quantas ajudas a partida já deu, com as do começo. */
@@ -23,8 +23,8 @@ export const hintsEarned = (R: StockRules, b: { questsCompleted: number; era: nu
 /** De onde vem a próxima ajuda, com ponto final ("Cada missão cumprida traz mais uma."); vazio se este modo não dá outra. */
 export function hintSource(R: StockRules, era: number) {
   const quests = hasQuests(R), eras = hasEras(R) && era + 1 < R.eraScores.length;
-  if (quests && eras) return 'Cada missão cumprida e cada nível da vila trazem mais uma.';
-  return quests ? 'Cada missão cumprida traz mais uma.' : eras ? 'Cada nível da vila traz mais uma.' : '';
+  if (quests && eras) return 'Cada missão cumprida e cada era nova da vila trazem mais uma.';
+  return quests ? 'Cada missão cumprida traz mais uma.' : eras ? 'Cada era nova da vila traz mais uma.' : '';
 }
 
 /** O rótulo do botão; sem ajudas, diz de onde vem mais. */

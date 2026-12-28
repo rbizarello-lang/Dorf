@@ -371,7 +371,7 @@ ok(guideWanted(null, false, true) && !guideWanted('1', false, true) && !guideWan
   }
   // O texto usa os nomes do tema e cabe numa linha, em todos os temas.
   for (const th of THEMES) {
-    const names = { terrainNames: th.terrainNames, lastEra: (th.eras ?? ['Aldeia', 'Vila', 'Burgo', 'Cidade'])[3], wonder: th.wonder?.name };
+    const names = { terrainNames: th.terrainNames, lastEra: th.levels![6], wonder: th.wonder?.name };
     const texts = marcosOf(!!th.eggs?.length).map((id) => marcoText(id, names));
     ok(new Set(texts).size === texts.length && texts.every((x) => x.length >= 12 && x.length <= 64 && !x.includes('undefined')), `${th.id}: um texto curto por marco (${texts.find((x) => x.length > 64 || x.includes('undefined')) ?? ''})`);
     ok(texts.some((x) => x.startsWith(th.terrainNames[1])) && texts.some((x) => x.includes(names.lastEra)), `${th.id}: os marcos dizem a mata e a última era como o tema as chama`);

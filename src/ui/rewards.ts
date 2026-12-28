@@ -9,6 +9,7 @@ import type { Capture } from './capture';
 import { blessingName, blessingRule, choiceHtml } from './eraChoice';
 import type { Hud } from './hud';
 import { levelText } from './milestones';
+import { levelOfEra } from '../core/levels';
 import { MONUMENT_NAME, SPECIAL_NAME, type MonumentKind, type Progress } from './progress';
 
 /** O que as cartas e os avisos usam do main.ts. */
@@ -22,8 +23,8 @@ export interface RewardsHost {
   readonly moves: number[][];
   readonly theme: Theme;
   eraName(i: number): string;
-  /** O cartão-postal do nível `era` (HTML), ou vazio se não há foto dele. */
-  levelPhoto(era: number): string;
+  /** O cartão-postal do nível `level` (HTML), ou vazio se não há foto dele. */
+  levelPhoto(level: number, orAbove?: boolean): string;
   /** O tema como está na tela (a alta contraste troca as cores dos terrenos). */
   shownTheme(): Theme;
   refreshHud(): void;
@@ -49,7 +50,7 @@ export function rewards(h: RewardsHost) {
     clearTimeout(choiceTimer);
     // A era da carta: a atual menos as escolhas que ainda vêm depois desta.
     const era = h.game.board.era - h.game.offers.length + 1;
-    hud.showModal(choiceHtml(offer, `Era ${eraName(era)}`, h.theme, h.game.rules, levelText({ rules: h.game.rules, placed: h.game.placedCount }, era), h.levelPhoto(era)));
+    hud.showModal(choiceHtml(offer, `Era ${eraName(era)}`, h.theme, h.game.rules, levelText({ rules: h.game.rules, theme: h.theme, placed: h.game.placedCount }, levelOfEra(h.game.rules, era)), h.levelPhoto(levelOfEra(h.game.rules, era), true)));
   }
 
   /** Escolhe a carta 0 ou 1; a escolha fica gravada junto da última jogada (replay e desfazer). */

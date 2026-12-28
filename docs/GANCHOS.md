@@ -141,6 +141,7 @@
 | `window.__crescer(0\|1)`, `window.__cresce(idade)` | liga e desliga a onda ao vivo; `__cresce` congela o mundo e o leva a `idade` s depois do último contato (só para a frente) e devolve `grows` (instâncias crescendo), `reg`, `same` e `out` (que entraram, que ficaram iguais ou só mudaram de altura, que saíram) e `bakes` (peças refeitas: `g` = na onda). `__drop()` solta o mundo |
 | `window.__celebrate()` | anel dourado e bando de pássaros no foco da câmera (efeitos de nova era) |
 | `window.__era(era, idade?, zoom?)` | centraliza no Centro da vila e o mostra na era (0 a 3); com `idade`, a onda dourada já com essa idade em segundos |
+| `window.__nivel(nivel, idade?, zoom?)` | o mesmo, num nível da vila (1 a 10): a praça, as casas e o Centro daquele nível, só na imagem |
 | `window.__plaza(zoom?)` | mostra os três monumentos na praça do Centro (só a imagem) |
 | `window.__mark(zoom?)` | centraliza a câmera no último marco de era erguido |
 | `window.__river(zoom?, lago?)` | põe fora do mapa um rio reto de 7 peças e cinco peças de lago e centraliza no rio (ou na peça de lago `lago`, 0 a 4): confere meandros, emendas, enseadas e ilhotas |
