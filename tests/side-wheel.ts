@@ -24,6 +24,7 @@ ok(is(roll(new SideWheel(), [[1, 0, 1]], 0), [1]), 'evento em linhas (Firefox): 
 ok(is(roll(new SideWheel(), times(3, [6]), 16), []), 'esbarrão de 18 px não gira');
 
 ok(is(roll(new SideWheel(), [[100], [700]], 220), [1]), 'quadro lento, com o resto do empurrão junto num evento 0,22 s depois: um giro só');
+ok(is(roll(new SideWheel(), [[30], [30], [-1], [30], [30], [-2], [30]], 16), [1]), 'tremor de um ou dois pixels para trás no meio do empurrão: um giro só');
 
 console.log('Vários giros');
 ok(is(roll(new SideWheel(), times(4, [100]), 400), [1, 1, 1, 1]), 'dente a dente, com pausa: um giro por dente');

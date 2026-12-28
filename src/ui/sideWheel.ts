@@ -16,36 +16,44 @@ const UNIT = [1, 33, 400];
  */
 export class SideWheel {
   private last = -Infinity;
-  private turnedAt = -Infinity;
-  private sum = 0;
   private zooming = false;
+  /** O último giro deste movimento (0 = ainda nenhum) e quando foi. */
+  private dir: 1 | 0 | -1 = 0;
+  private turnedAt = 0;
+  /** Quanto a roda andou desde o último giro, e quanto voltou, sem parar, contra ele (px). */
+  private sum = 0;
+  private back = 0;
 
   /** Lê um evento `wheel` (`now` em ms) e devolve o giro que ele pede: 1 = para a direita, como o `R`; -1 = para a esquerda. */
   read(dx: number, dy: number, mode: number, now: number): 1 | 0 | -1 {
     if (now - this.last > PAUSE_MS) {
-      this.restart();
       this.zooming = false;
+      this.dir = 0;
+      this.sum = this.back = 0;
     }
     this.last = now;
     if (dy) this.zooming = true;
     if (this.zooming || !dx) return 0;
-    // Voltou para o outro lado: é outro movimento, sem descanso a cumprir.
-    if (this.sum * dx < 0) this.restart();
-    const going = this.turnedAt > -Infinity;
-    // O que anda durante o descanso é do empurrão que já girou; fica só o sinal, para notar a volta.
-    if (going && now - this.turnedAt < REST_MS) {
-      this.sum = Math.sign(dx);
-      return 0;
+    const px = dx * (UNIT[mode] ?? 1);
+    if (!this.dir) {
+      this.sum += px;
+      return Math.abs(this.sum) < START ? 0 : this.turn(px, now);
     }
-    this.sum += dx * (UNIT[mode] ?? 1);
-    if (Math.abs(this.sum) < (going ? NEXT : START)) return 0;
-    this.turnedAt = now;
-    this.sum = Math.sign(dx);
-    return dx > 0 ? 1 : -1;
+    if (px * this.dir < 0) {
+      // A volta de verdade gira na hora, sem descanso a cumprir; o tremor de um ou outro pixel, não.
+      this.back += Math.abs(px);
+      return this.back < START ? 0 : this.turn(px, now);
+    }
+    this.back = 0;
+    // O que anda durante o descanso é do empurrão que já girou.
+    if (now - this.turnedAt < REST_MS) return 0;
+    this.sum += Math.abs(px);
+    return this.sum < NEXT ? 0 : this.turn(px, now);
   }
 
-  private restart() {
-    this.sum = 0;
-    this.turnedAt = -Infinity;
+  private turn(px: number, now: number): 1 | -1 {
+    this.turnedAt = now;
+    this.sum = this.back = 0;
+    return (this.dir = px > 0 ? 1 : -1);
   }
 }
