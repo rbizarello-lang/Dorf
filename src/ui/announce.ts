@@ -57,11 +57,11 @@ export function announcements(h: AnnounceHost) {
     if (res.perfect) sfx.perfect(res.neighbors);
     if (res.deliveries.length) sfx.quest();
     if (res.synergies.length || res.placed.eraMark !== undefined) sfx.hammer(0.3);
-    // Peça ganha (produção e cercos): o som de peças empilhando, uma batida por peça. Na pilha fixa (Partida rápida) e na
+    // Peça ganha (produção, cercos e nível da vila): o som de peças empilhando, uma batida por peça. Na pilha fixa (Partida rápida) e na
     // sem fim (Zen) a pilha não muda: o `Board` ainda conta o que o cerco devolveria, mas o `Game` não o põe na pilha.
     const grows = stackGrows(h.game.rules);
     const every = grows ? h.game.rules.synergyTilesEvery : 0;
-    const gained = grows ? (every > 0 ? res.produced : 0) + res.closedBack.reduce((a, n) => a + n, 0) : 0;
+    const gained = grows ? (every > 0 ? res.produced : 0) + res.closedBack.reduce((a, n) => a + n, 0) + res.levelTiles : 0;
     if (gained > 0) sfx.tileGain(gained);
     for (let i = 0; i < res.questsDone.length; i++) sfx.quest();
     for (let i = 0; i < res.questsFailed.length; i++) sfx.fail();

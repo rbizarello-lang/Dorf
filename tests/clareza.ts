@@ -82,15 +82,15 @@ const classic = rulesOf('classico'), quick = rulesOf('rapida'), voyage = rulesOf
   const top = resumed.next({ ...base, placed: 300, level: 9, score: 9000 });
   assert.deepEqual(top.map((x) => x.key), ['pecas:300']);
   assert(top[0].html.includes('último nível'));
-  // O nível entre duas eras diz o que a praça ganhou e não promete peça nem ajuda; o último diz que é o último.
+  // O nível entre duas eras diz a peça que trouxe e o que a praça ganhou, e não promete ajuda; o último diz que é o último.
   const mid = new Milestones().next({ ...base, placed: 28, level: 3, score: 950 })[0], end = new Milestones().next({ ...base, placed: 150, level: 9, score: 7200 })[0];
-  assert(mid.key === 'nivel:3' && mid.title.endsWith(THEMES[0].levels![3]) && /feira na praça/.test(mid.html) && /obra do próximo Centro/.test(mid.html) && !/na pilha|ajuda/.test(mid.html), mid.html);
+  assert(mid.key === 'nivel:3' && mid.title.endsWith(THEMES[0].levels![3]) && /feira na praça/.test(mid.html) && /obra do próximo Centro/.test(mid.html) && /ganhou \+1 peça na pilha/.test(mid.html) && !/ajuda/.test(mid.html), mid.html);
   assert(end.key === 'nivel:9' && /bandeiras/.test(end.html) && /É o último nível/.test(end.html), end.html);
   const v = new Milestones();
   assert.deepEqual(v.next({ ...base, rules: voyage, placed: 100, level: 4 }), [], 'a viagem tem o painel dela');
   // Onde a pilha não cresce, nenhum texto promete peça para a pilha.
   for (const rules of [zen, quick]) {
-    assert(!/na pilha/.test(levelText({ rules, theme: THEMES[0], placed: 20 }, 2)));
+    for (const level of [1, 2, 3, 9]) assert(!/na pilha/.test(levelText({ rules, theme: THEMES[0], placed: 20 }, level)));
     const z = new Milestones().next({ ...base, rules, placed: 25, score: 620, level: 2, production: 40 });
     assert(!z.some((x) => x.key === 'producao' || /traz \+/.test(x.html)), 'pilha que não cresce: peça prometida');
   }

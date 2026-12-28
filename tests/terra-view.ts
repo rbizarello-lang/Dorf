@@ -43,15 +43,26 @@ for (let seed = 1; seed <= N && fails.length < 30; seed++) {
           const p = c.placeRaw(q, r, g.current!, rot);
           const a = patchField(c, rules.terraBackMin, rules.terraCloseCap), z = c.patches!.read(rules.terraBackMin, rules.terraCloseCap);
           if (JSON.stringify(a) !== JSON.stringify(z)) fail(`seed ${seed}: candidata ${q},${r},${rot}: cache ${JSON.stringify(z)} x refeito ${JSON.stringify(a)}`);
-          for (const v of patchViews(c, c.patches!, p, { w: b, cache: b.patches! }, 80)) {
+          const vs = patchViews(c, c.patches!, p, { w: b, cache: b.patches! }, 80);
+          // Toda mancha que a jogada fecha aparece, também a da vizinha de outro terreno em que a peça só tapa o último vazio.
+          const shut = vs.filter((v) => v.closes).length;
+          if (shut !== a.closedN - full.closedN) fail(`seed ${seed}: candidata ${q},${r},${rot}: a vista fecha ${shut}, a regra ${a.closedN - full.closedN}`);
+          for (const v of vs) {
             views++;
             // A peça pode ter duas manchas do mesmo terreno (setores separados): a vista tem de bater com alguma das componentes da busca em largura.
             const openSegs = v.segs.filter((s) => s.open && !s.ray).length;
             let hit = false;
-            for (let first = 0; first < 6 && !hit; first++) {
-              if (p.edges[first] !== v.terrain) continue;
+            // Partida: os setores da peça e, para a mancha que ela só cerca, os da vizinha encostada.
+            const from: number[] = [];
+            for (let s = 0; s < 6; s++) {
+              if (p.edges[s] === v.terrain) from.push(p.index * 6 + s);
+              const nb = c.get(p.q + DIRS[s][0], p.r + DIRS[s][1]);
+              if (nb && nb.edges[opposite(s)] === v.terrain) from.push(nb.index * 6 + opposite(s));
+            }
+            for (const first of from) {
+              if (hit) break;
               const seen = new Set<number>();
-              const stack = [p.index * 6 + first];
+              const stack = [first];
               let open = 0;
               while (stack.length) {
                 const id = stack.pop()!;

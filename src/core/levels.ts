@@ -1,5 +1,5 @@
 // Os dez níveis da vila (pedido do Roger, 28/12/2026: "mais níveis: sugiro 10"). As quatro eras seguem nas pontuações de sempre
-// (`Rules.eraScores`: Centro novo, carta e peças), e os outros seis níveis caem entre elas e depois da última, que antes chegava na metade da
+// (`Rules.eraScores`: Centro novo, carta e 3 peças), e os outros seis níveis, que dão 1 peça cada (`Rules.levelTiles`), caem entre elas e depois da última, que antes chegava na metade da
 // partida. O nível sai só da pontuação: nada vai no save. Curva e medidas em docs/propostas/niveis/PROPOSTA.md.
 import type { Rules } from './board';
 
