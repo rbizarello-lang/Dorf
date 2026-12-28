@@ -112,6 +112,11 @@ export function bindInput(h: InputHost): Input {
   canvas.addEventListener('pointerdown', (e) => {
     sfx.unlock();
     hud.closeThemeMenu();
+    if (e.pointerType === 'mouse' && e.button === 1) {
+      // Apertar a roda gira para a esquerda, o par do botão direito. Gira ao apertar: a roda não arrasta nada.
+      if (capture.stage === 'play' && !hud.modalOpen) h.rotate(-1);
+      return;
+    }
     if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 2) return;
     // Um evento sintético não tem ponteiro ativo; no dedo de verdade a captura funciona.
     try { canvas.setPointerCapture(e.pointerId); } catch { /* segue o gesto mesmo assim */ }
@@ -192,6 +197,10 @@ export function bindInput(h: InputHost): Input {
     if (e.pointerType === 'mouse' && !drag) h.setHover(null);
   });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  // Sem isto o navegador pode abrir a rolagem automática ao apertar a roda.
+  canvas.addEventListener('mousedown', (e) => {
+    if (e.button === 1) e.preventDefault();
+  });
   /** A roda lateral gira a peça; a de cima fica com o zoom. */
   const side = new SideWheel();
   canvas.addEventListener(

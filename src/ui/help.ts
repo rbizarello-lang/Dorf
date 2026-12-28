@@ -91,7 +91,7 @@ export function help(h: HelpHost) {
         'controles',
         'Controles',
         `<ul>
-        <li>Mouse: clique coloca, botão direito ou <kbd>R</kbd> gira a peça, arrastar move, roda dá zoom, roda lateral (nos mouses que têm) gira a peça para os dois lados, <kbd>Q</kbd>/<kbd>E</kbd> giram a câmera, <kbd>C</kbd> enquadra a ilha inteira.</li>
+        <li>Mouse: clique coloca, botão direito ou <kbd>R</kbd> gira a peça para a direita, apertar a roda gira para a esquerda, arrastar move, rolar a roda dá zoom, roda lateral (nos mouses que têm) gira a peça para os dois lados, <kbd>Q</kbd>/<kbd>E</kbd> giram a câmera, <kbd>C</kbd> enquadra a ilha inteira.</li>
         <li>Clique ou toque em alguém, num rebanho, barco ou carroça: a câmera o acompanha. Arrastar o mapa solta.</li>
         <li>Só o teclado: as setas levam a peça de casa em casa, <kbd>Enter</kbd> a coloca e <kbd>R</kbd> ou <kbd>Espaço</kbd> giram; <kbd>WASD</kbd> (ou <kbd>Shift</kbd> com as setas) move a câmera. Com <kbd>Tab</kbd> o foco passa pelos botões, e aí <kbd>Espaço</kbd> e <kbd>Enter</kbd> os apertam; <kbd>Esc</kbd> devolve o teclado ao tabuleiro.</li>
         <li>Passear na rua: <kbd>G</kbd>, o botão com a figura andando ou dois cliques numa peça. <kbd>WASD</kbd> ou um clique no chão anda, arrastar olha em volta, <kbd>Shift</kbd> corre e <kbd>Esc</kbd> volta ao tabuleiro. Pede a qualidade Alta.</li>

@@ -141,6 +141,7 @@ const ALL = [
   ['bench-veredito'],
   ['gesture'],
   ['side-wheel'],
+  ['mouse'],
   ['audio-graph'],
   ['fontes'],
   ['inks'],
