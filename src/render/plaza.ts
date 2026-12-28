@@ -15,6 +15,8 @@ const LOW = 0.02, HIGH = 0.17;
 const RIM = 0.64;
 /** Folga entre o Centro e o que se põe em volta dele, e entre dois vizinhos. */
 const GAP = 0.014;
+/** Distância mínima entre duas luzes: mais perto, as poças somam e o chão claro da praça estoura à noite. */
+const LAMP_GAP = 0.3;
 
 /** O que a peça inicial precisa saber para arrumar a praça. */
 export interface PlazaSpec {
@@ -61,8 +63,8 @@ interface PlazaItem {
  */
 export function plazaItems(theme: Theme, spec: PlazaSpec, flag: string, open: (x: number, z: number, r: number) => boolean): PlazaItem[] {
   const out: PlazaItem[] = [], used: [number, number, number][] = [], { level, room } = spec, det = theme.details;
-  /** Lugar para algo de raio `r` perto da direção `deg` (0 = a frente, 90 = +x), ou nada. */
-  const spot = (deg: number, r: number, reach = 7, front = 0): [number, number, number] | null => {
+  /** Lugar para algo de raio `r` perto da direção `deg` (0 = a frente, 90 = +x), a `LAMP_GAP` ou mais das luzes `lights`, ou nada. */
+  const spot = (deg: number, r: number, reach = 7, front = 0, lights: { x: number; z: number }[] = []): [number, number, number] | null => {
     const k0 = Math.round((deg * Math.PI) / 180 / STEP);
     for (let n = 0; n <= reach * 2; n++) {
       const k = k0 + (n % 2 ? 1 : -1) * Math.ceil(n / 2), a = k * STEP, off = Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
@@ -74,7 +76,7 @@ export function plazaItems(theme: Theme, spec: PlazaSpec, flag: string, open: (x
       // Os monumentos conquistados ficam entre as cabanas (`World.monumentSpots`), a 60°, 180° e 300°: o lugar deles é guardado sempre.
       if (Math.min(...[1.047, Math.PI, 5.236].map((m) => Math.abs(Math.atan2(Math.sin(a - m), Math.cos(a - m))))) < 0.24 + r) far = Math.max(far, 0.23 * (theme.centerScale ?? 1) + 0.05);
       const d = far + GAP + r, x = Math.sin(a) * d, z = Math.cos(a) * d;
-      if (d + r * 0.6 > RIM || used.some(([ux, uz, ur]) => Math.hypot(ux - x, uz - z) < ur + r + GAP) || !open(x, z, r)) continue;
+      if (d + r * 0.6 > RIM || used.some(([ux, uz, ur]) => Math.hypot(ux - x, uz - z) < ur + r + GAP) || lights.some((o) => Math.hypot(o.x - x, o.z - z) < LAMP_GAP) || !open(x, z, r)) continue;
       used.push([x, z, r]);
       return [x, z, a];
     }
@@ -105,9 +107,9 @@ export function plazaItems(theme: Theme, spec: PlazaSpec, flag: string, open: (x
       }
     }
   }
-  if (level >= PLAZA_AT.lamps && theme.streetLight) for (const deg of [20, 340, 72, 300, 180]) {
-    const at = spot(deg, 0.016, 6, 0.2);
-    if (at) put('prop:luz', at, 1.25, theme.streetLight.color);
+  if (level >= PLAZA_AT.lamps && theme.streetLight) for (const deg of [20, 320, 80, 260, 170]) {
+    const at = spot(deg, 0.016, 8, 0.2, out.filter((o) => o.key === 'prop:luz'));
+    if (at) put('prop:luz', at, 1.1, theme.streetLight.color);
   }
   if (level >= PLAZA_AT.market) for (const [i, deg] of [262, 170, 215].entries()) stall(deg, i + 3);
   if (level >= PLAZA_AT.market) {

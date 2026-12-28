@@ -98,6 +98,10 @@ for (const theme of THEMES) {
       const decos = buildTile(start.edges, start.seed, theme, { detail: 1, tier: 3, houses: lib.houseMeta, center: true, plaza: { level, works: stage > era, room } }).decos;
       if (stage > era) assert(count(decos, 'scaffold') === 1, `${who}: sem o andaime`);
       if (level >= PLAZA_AT.flags) assert(count(decos, 'pennant') >= 4, `${who}: ${count(decos, 'pennant')} bandeiras`);
+      // As luzes da praça ficam longe umas das outras: juntas, estouravam o chão claro da Provença à noite.
+      const lamps = decos.filter((d) => d.key === 'prop:luz' && d.sy > 1);
+      if (level >= PLAZA_AT.lamps) assert(lamps.length >= 3, `${who}: ${lamps.length} luzes`);
+      for (const [i, d] of lamps.entries()) for (const o of lamps.slice(0, i)) assert(Math.hypot(d.x - o.x, d.z - o.z) >= 0.299, `${who}: luzes juntas`);
       assert(count(decos, 'prop:banca') >= (level >= PLAZA_AT.market ? 5 : 3), `${who}: ${count(decos, 'prop:banca')} bancas`);
     }
   }
