@@ -19,7 +19,7 @@ assert.equal(L.length, 10);
 assert(L[0] === 0 && L.every((v, i) => !i || v > L[i - 1]), 'os níveis sobem');
 assert(L.every((v, i) => i < 2 || v - L[i - 1] >= L[i - 1] - L[i - 2] || i === 9), 'cada passo é igual ou maior que o anterior, menos o último');
 assert(R.eraScores.every((s) => L.includes(s)), 'toda era abre junto de um nível');
-assert.equal(R.levelTiles, 0, 'o nível não dá peça: o placar e as partidas salvas são os de antes');
+assert.equal(R.levelTiles, 1, 'cada nível fora das eras dá uma peça (escolha do Roger, 28/12/2026)');
 assert.deepEqual(L.map((_, i) => eraOfLevel(R, i)), [0, 0, 1, 1, 2, 2, 3, 3, 3, 3]);
 assert.deepEqual([0, 1, 2, 3].map((e) => levelOfEra(R, e)), [0, 2, 4, 6]);
 assert.deepEqual(L.flatMap((_, i) => (opensEra(R, i) ? [i] : [])), [2, 4, 6]);

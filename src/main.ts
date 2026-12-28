@@ -4,7 +4,7 @@ import { Sfx } from './audio';
 import { ambience } from './ambience';
 import { SEASON_NAME, seasonAt } from './core/seasons';
 import { type PlaceResult, type Rules } from './core/board';
-import { hasLevels, isTopLevel, opensEra } from './core/levels';
+import { hasLevels, isTopLevel } from './core/levels';
 import { eraNameOf, levelNames } from './themes/progress';
 import { Game } from './core/game';
 import { MODES, dailyRule, dailySeed, modeById, type Mode, type ModeId } from './core/modes';
@@ -69,7 +69,7 @@ import { blessingCard } from './ui/eraChoice';
 import { rewards } from './ui/rewards';
 import { hintJobs } from './ui/hintJobs';
 import { HintStock, hintLabel, hintsEarned, hintSource } from './ui/hintStock';
-import { Milestones, type MilestoneState } from './ui/milestones';
+import { Milestones, levelTiles, type MilestoneState } from './ui/milestones';
 import { cropName } from './ui/cropNames';
 import { tileCrop } from './render/tileBuilder';
 import { coach } from './ui/coach';
@@ -1138,7 +1138,8 @@ function refreshHud(instant = false) {
   const season = theme.seasonLook?.[seasonNow]?.name ?? SEASON_NAME[seasonNow];
   const showsLevel = hasLevels(R) && !R.riverTrade;
   // A linha diz só o nível da vila (J3.5); a estação e o modo ficam na dica de contexto dela. Sem níveis, a linha é o modo.
-  const levelLeft = showsLevel && nextAt !== undefined ? ` Faltam ${(nextAt - b.score).toLocaleString('pt-BR')} pontos para o próximo nível da vila${opensEra(R, b.level + 1) && stackGrows(R) ? ', que traz peças' : ''}.` : '';
+  const nextTiles = levelTiles(R, b.level + 1);
+  const levelLeft = showsLevel && nextAt !== undefined ? ` Faltam ${(nextAt - b.score).toLocaleString('pt-BR')} pontos para o próximo nível da vila${nextTiles && `, que traz ${nextTiles}`}.` : '';
   hud.setEra(
     showsLevel ? `Nível ${b.level + 1} · ${levelName(b.level)}` : modeLabel(),
     !showsLevel || nextAt === undefined ? null : Math.min(1, (b.score - at) / (nextAt - at)),
