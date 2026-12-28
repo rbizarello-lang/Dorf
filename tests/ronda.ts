@@ -1,6 +1,6 @@
 // A fila de lanternas dos segredos (`procissao`: a Ronda Noturna, a noite de São João, o Obon), em Node, sem GPU: chamada com a câmera em
 // qualquer lugar do mapa, inclusive no meio da água, ela anda por terra (com a água medida por este teste, não pela grade), dentro do
-// tabuleiro e na altura do chão; sem chão seco por perto não sai ninguém; e acaba no fim da trilha.
+// tabuleiro; acaba no fim da trilha; e a peça refeita com o caminho aberto não a tira de cena, com ele fechado, sim.
 import assert from 'node:assert/strict';
 import * as THREE from 'three/webgpu';
 import { DEFAULT_RULES } from '../src/core/board';
@@ -70,15 +70,26 @@ for (const theme of themes) {
         for (let i = 0; i < 1000; i++) inner.updatePassages(0.1);
         assert.ok(!inner.passages.length && drawn() === 0, 'a fila acaba');
       }
+      // Refeita uma peça da trilha (encosta, casa nova): com o caminho aberto a fila segue; fechado, ela se apaga.
+      if (walks === 1) {
+        const [mx, , mz] = trail.pts[trail.pts.length >> 1], key = shore(mx, mz)!.p.key, step = () => { for (let i = 0; i < 40; i++) inner.updatePassages(0.1); };
+        life.setGround(key, inner.town.grounds.get(key));
+        step();
+        assert.equal(inner.passages.length, 1, 'peça refeita com o caminho aberto: a fila segue');
+        const ground = inner.town.grounds.get(key);
+        life.setGround(key, null);
+        step();
+        assert.equal(inner.passages.length, 0, 'caminho fechado: a fila se apaga');
+        life.setGround(key, ground);
+      }
       walks++;
       const long = trail.cum[trail.cum.length - 1];
       assert.ok(long >= RONDA.least * 0.9 && long <= RONDA.long + 0.1, `${theme.id} ${seed}: trilha de ${long.toFixed(2)}`);
       trail.pts.forEach(([x, , z], i) => {
         points++;
-        // Na emenda o ponto cai do lado de fora por um fio: mede um pouco para dentro da trilha.
-        const s = shore(x, z), road = s && s.p.edges.includes(T.Rail);
+        const s = shore(x, z);
         assert.ok(s, `${theme.id} ${seed}: fora do tabuleiro em ${x.toFixed(2)}, ${z.toFixed(2)}`);
-        assert.ok(s.d > 0.02 || road, `${theme.id} ${seed}: sobre a água (${s.d.toFixed(3)}) na peça ${s.p.q},${s.p.r}`);
+        assert.ok(s.d > 0, `${theme.id} ${seed}: sobre a água (${s.d.toFixed(3)}) na peça ${s.p.q},${s.p.r}`);
         if (i) assert.ok(Math.hypot(x - trail.pts[i - 1][0], z - trail.pts[i - 1][2]) < 0.16, `${theme.id} ${seed}: salto na trilha`);
       });
     }

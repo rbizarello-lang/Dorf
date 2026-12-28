@@ -1885,7 +1885,8 @@ export class World {
         groundMap.contact(...shade);
       }
     }
-    this.skyDriver.applySeason(true);
+    // Sem pôr no lugar: uma peça a menos volta a estação aos poucos, como a jogada a levou.
+    this.skyDriver.applySeason();
     this.syncedEra = board.era;
     // Antes da troca de era a matriz já pode estar encolhida, mesmo na cota original.
     const interrupted = this.centerAnim >= 0;

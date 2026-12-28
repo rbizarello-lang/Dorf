@@ -748,6 +748,10 @@ interface Passage {
   puff: number;
   /** Em vez da reta, a trilha em terra (`ronda.ts`): a fila anda por ela na altura do chão e cresce com a câmera longe, como a gente da vila. */
   trail?: Trail;
+  /** Uma peça da trilha foi refeita (encosta, rio mais largo, casa nova): conferir se ainda dá para passar. */
+  check?: boolean;
+  /** Fechou o caminho: a fila apaga aos poucos. De 1 a 0. */
+  fade?: number;
 }
 
 const smooth01 = (a: number, b: number, x: number) => {
@@ -960,6 +964,7 @@ export class Life {
     this.town?.setGround(key, g);
     this.tow?.touch();
     this.parade?.touch(key);
+    for (const p of this.passages) if (p.trail?.tiles.some((o) => o.key === key)) p.check = true;
   }
 
   /** O que barra o caminho numa peça (ou em todas) mudou de forma sem ela ser refeita: virada de era, monumento, maravilha. */
@@ -3123,8 +3128,15 @@ export class Life {
 
   private updatePassages(dt: number) {
     if (this.ronda) this.stepRonda();
-    // Desfeita ou trocada uma peça do caminho, a fila sai de cena: andaria no ar.
-    this.passages = this.passages.filter((p) => !p.trail || p.trail.tiles.every((o) => this.board?.tiles.has(o.key)));
+    // Tirada uma peça do caminho, a fila sai de cena na hora (andaria no ar); refeita uma e fechado o caminho, ela se apaga.
+    this.passages = this.passages.filter((p) => !p.trail || (p.fade !== 0 && p.trail.tiles.every((o) => this.board?.tiles.has(o.key))));
+    for (const p of this.passages) {
+      if (p.fade !== undefined) p.fade = Math.max(0, p.fade - dt / 1.5);
+      if (!p.check || !this.town) continue;
+      const open = p.trail!.pts.map(([x, , z]) => this.town!.passable(x, z));
+      p.check = open.includes(null);
+      if (open.includes(false)) p.fade ??= 1;
+    }
     if (!this.passages.length && !this.passageKeys.size) return;
     const idx = new Map<string, number>();
     for (const p of this.passages) {
@@ -3142,8 +3154,8 @@ export class Life {
         if (p.trail) {
           const at = roundAt(p.trail, d), bob = Math.abs(Math.sin(this.time * 6 + k)) * p.bob;
           q4.setFromAxisAngle(UP, -at.heading);
-          // Surge e some aos poucos nas pontas da trilha.
-          pool.set(i, m4.compose(v3.set(at.x, at.y + bob, at.z), q4, s3.setScalar(grow * smooth01(0, 0.12, Math.min(d, p.len - d)))), p.color);
+          // Surge e some aos poucos nas pontas da trilha; a altura é a do chão de agora, que a encosta pode ter refeito.
+          pool.set(i, m4.compose(v3.set(at.x, (this.town?.footY(at.x, at.z) ?? at.y) + bob, at.z), q4, s3.setScalar(grow * (p.fade ?? 1) * smooth01(0, 0.12, Math.min(d, p.len - d)))), p.color);
           continue;
         }
         q4.setFromAxisAngle(UP, -heading);

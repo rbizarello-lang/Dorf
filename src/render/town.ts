@@ -1732,6 +1732,14 @@ export class Town {
     return g?.open(s.at[0] * 0.96, s.at[1] * 0.96) ?? true;
   }
 
+  /** Ainda dá para passar por aqui, a um passo da parede ou da água? null = a grade da peça foi pedida e ainda vem (a fila de lanternas). */
+  passable(x: number, z: number): boolean | null {
+    const s = this.spot(x, z), g = s && this.grid(s.p);
+    if (!s) return false;
+    if (!g) return this.grounds.has(s.p.key) ? null : false;
+    return !!g.free(s.at[0] * 0.96, s.at[1] * 0.96, 0, 0.09);
+  }
+
   onMap(x: number, z: number) {
     return !!this.spot(x, z);
   }

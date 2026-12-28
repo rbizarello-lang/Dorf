@@ -165,7 +165,7 @@
 | `?specials=all` / `window.__special(i?, zoom?)` | põe as peças especiais na partida sem liberá-las; centraliza na i-ésima colocada e devolve qual |
 | `window.__wonder(etapa?, zoom?)` | centraliza no canteiro da maravilha (na de paisagem, no meio do vão); com `etapa` (0 a 6), mostra a obra nessa etapa |
 | `?nuvens=base` / `#nuvens=base` | volta às nuvens volumétricas (raio marchado numa laje) de antes das esculpidas em geometria, para capturas antes e depois com o mesmo build |
-| `?vida=base` / `#vida=base` | o movimento de antes do tabuleiro vivo (leva 1): moradores que passeiam sem destino, barcos e veículos que sorteiam a borda, sem rebanho em marcha e com as figuras menores de longe |
+| `?vida=base` / `#vida=base` | o movimento de antes do tabuleiro vivo (leva 1): moradores que passeiam sem destino, barcos e veículos que sorteiam a borda, sem rebanho em marcha, sem a fila de lanternas dos segredos e com as figuras menores de longe |
 | `?vida=leva1` / `#vida=leva1` | só a leva 1 do tabuleiro vivo: sem a rotina por hora, estação e chuva, sem feira nem lanternas, sem reação à peça que pousa e sem seguir figura com a câmera |
 | `?vida=leva2` / `#vida=leva2` | as levas 1 e 2 do tabuleiro vivo, sem os ofícios em cadeia, sem a barca puxada a cavalo com o caminho dela na margem, sem o cortejo do Egito e sem as filas de cada lugar (mulas no Brasil, camelos na Capadócia, daimiô no Oriente, renas no Inverno) nem as vacas enfeitadas dos Alpes |
 | `?vida=leva3` / `#vida=leva3` | o tabuleiro vivo sem o passo natural (`easyGait`): gente que parte e para de uma vez e se atravessa, sem balanço do corpo; rebanhos que podem se cruzar; sem poeira nas rodas, com a esteira e as figuras menores de longe |

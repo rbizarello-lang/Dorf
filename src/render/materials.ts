@@ -1013,7 +1013,7 @@ const whenSnow = (base: N3, y: N, f: (base: N3, y: N, cap: N) => N3, cap: number
 /**
  * Neve da estação neste ponto. Com a estação cheia é `U.snow`; na passagem, que dura jogadas, a neve pega em manchas que crescem e se
  * juntam (e derrete do mesmo jeito): um véu igual em tudo deixava o mapa inteiro da cor de leite, sem campo nem mata. Só dentro do
- * ramo de `whenSnow`; as leituras a mais ficam na passagem. O telhado segue com o véu: a mancha cortada na água dele lia como remendo.
+ * ramo de `whenSnow`; as leituras a mais só acontecem na passagem ou com uma frente no mapa. O telhado segue com o véu: a mancha cortada na água dele lia como remendo.
  */
 const seasonSnow = (): N => {
   const k = U.snow.toVar();
@@ -1147,8 +1147,9 @@ function decoMaterial(o: DecoOpts) {
     sheenV = sheen;
     // Cada planta tem a sua vez de afundar (some sem pipocar); 0,2 cabe na espessura da peça.
     const sink = o.fade ? float(1).sub(smoothstep(0, 0.25, U.fine.mul(1.25).sub(plantTurn()))).mul(0.2) : null;
-    // O canteiro coberto de palha não tem flor: as plantas descem para dentro da peça (0,2 cabe na espessura dela).
-    const rest = o.rest ? U.bandRest.w.mul(0.2) : null;
+    // O canteiro coberto de palha não tem flor: as plantas descem para dentro da peça (0,2 cabe na espessura dela), cada uma na sua vez,
+    // porque a passagem para o inverno dura jogadas: descendo todas juntas, a flor baixa sumia do campo inteiro na segunda.
+    const rest = o.rest ? smoothstep(0, 0.25, U.bandRest.w.mul(1.25).sub(plantTurn())).mul(0.2) : null;
     const near = plantScale();
     m.positionNode = displaced((p, t, now, pw) => {
       const b = cropBend(p, hgt, t, now);
