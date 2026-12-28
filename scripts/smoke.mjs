@@ -141,6 +141,9 @@ const BUDGET = {
   // esculpidas (docs/propostas/figuras/RELATORIO.md) guardam três níveis cada uma e somam 4,4 MB de arrays na Holanda. O teto foi a 96.
   // Em 26/12/2026 as casas de jardim (docs/propostas/jardins/RELATORIO.md) somaram 22 mil triângulos (+6%) e 5 MB nesta cena: a casa, o lago, os muros
   // e as plantas podadas são uma forma só de até 7.500 triângulos, com a de longe ao lado. Os tetos foram a 418 mil e a 102 MB.
+  // Em 28/12/2026 a medida passou a ser a exata (`--enable-precise-memory-info`, scripts/browser.mjs). Até ali o Chrome arredondava para o
+  // degrau de cima, de ~6% cada: com o mesmo jogo a CI dava 97 ou 103 conforme a rodada, e 103 estourava o teto. A oscilação de 4 MB
+  // anotada em 21/12 era isso. Exata, a mesma cena dá 95, 132 (300 peças na Alta) e 112 (na Baixa); os tetos ficaram.
   base: {
     // 59 desde o ponto 4 da auditoria (11/12/2026): os 4 programas do que só aparece de perto (metade fina das plantas, enfeites e a
     // sombra deles) compilam no aquecimento (`World.warmNear`), não no primeiro zoom. Não são programas a mais na sessão.
@@ -156,7 +159,7 @@ const BUDGET = {
     'instâncias': [15920, 18300],
     'triângulos de chão por peça': [1106, 1270],
     'bytes de chão por peça': [61513, 70700],
-    'memória JS (MB)': [97, 102],
+    'memória JS (MB)': [95, 102],
     cortes: [0, 0],
     // O que os lotes visíveis da vida (barcos, bichos, gente, moinhos) mandam à GPU por quadro, em KB, na cena deste caso, com o que
     // nela anda (ponto 5 da auditoria, 11/12/2026): só a faixa das instâncias que mudaram (`AnimPool.commit` em life.ts). Antes iam os
@@ -172,7 +175,7 @@ const BUDGET = {
     'draw calls': [185, 213],
     'triângulos desenhados': [1557574, 1791000],
     'instâncias': [31973, 36800],
-    'memória JS (MB)': [117, 146],
+    'memória JS (MB)': [132, 146],
     cortes: [0, 0],
     // Baixados em 21/12/2026, quando o recorte justo dos blocos virou padrão: na mesma `main`, 244 → 234 chamadas e 3,22 → 3,09 milhões.
     // Em 26/12/2026 as até 40 casas mais próximas da câmera, a igreja e o Centro passaram a usar no tabuleiro a forma da rua (escolha do
@@ -190,7 +193,7 @@ const BUDGET = {
     'draw calls': [102, 118],
     'triângulos desenhados': [993927, 1143000],
     'instâncias': [24817, 28500],
-    'memória JS (MB)': [97, 121],
+    'memória JS (MB)': [112, 121],
     cortes: [0, 0],
   },
   // O `dist/index.html` que vai ao ar (arquivo único), em KB de 1000 bytes; o comprimido é o gzip padrão do Node (nível 6), perto do que o
