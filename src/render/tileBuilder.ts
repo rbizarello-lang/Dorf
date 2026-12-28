@@ -569,6 +569,13 @@ const NO_SPLAT: Splat = [0, 0, 0, 0];
  * terreno do Relevo e da Terra continua a ignorar a estrada (`hasLand`, `groundMap.ts`); com o das ruas (0,99) ela virava chão de vila ali.
  */
 const PAVED: Splat = [0, 0, 0, 0.001];
+/**
+ * Marca do piso de tijolo (`Theme.roadLook`): mata e plantação cheias ao mesmo tempo, que no chão nunca acontece. O prado e a vila levam o ponto no desenho
+ * (através e ao longo da via, de -1 a 1), sem passar de 1,4 somados (a falésia soma 2); a plantação, de 0,9 a 1, a distância do eixo à fiada de borda.
+ */
+const laid = (u: number, v: number, near: number): Splat => [(u / 2 + 0.5) * 0.7, 1, 0.9 + 0.1 * Math.min(1, near), (v / 2 + 0.5) * 0.7];
+/** Pesos do prado inteiro. */
+const TURF: Splat = [1, 0, 0, 0];
 
 /** Vetor de números que cresce (Float64Array): muito mais barato que `number[]` com `push` nas centenas de milhares de triângulos do chão. */
 class Vec {
@@ -3041,8 +3048,12 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   if (road.idx.length) {
     // A ferrovia que chegou (`Theme.railway`): o trilho no lugar da estrada, no mesmo traçado.
     const iron = opts.railway ? theme.railway : undefined, via = iron ? 'rail' : theme.road;
-    const bed = tc(iron?.bed ?? theme.roadBed);
-    const det = tc(iron?.rail ?? theme.roadDetail);
+    const look = iron ? undefined : theme.roadLook, brick = look?.kind === 'klinker', earth = look?.kind === 'terra';
+    /** Via cuja beira se desfaz no chão: a areia e a terra batida. */
+    const soft = via === 'sand' || earth;
+    const bed = tc(iron?.bed ?? look?.bed ?? theme.roadBed);
+    const det = tc(iron?.rail ?? look?.detail ?? theme.roadDetail);
+    const ridge = earth ? tc(look!.alt) : bed;
     const sleeper = tc(iron?.sleeper ?? theme.sleeper);
     const sr = mulberry32((seed ^ 0x57e95) >>> 0);
     /** O caminho deslocado de `off` para o lado. */
@@ -3071,7 +3082,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     type SandV = { p: V3; c: THREE.Color; s: Splat };
     const openEnds = road.idx.filter((i) => opts.lone?.[i] || opts.skirt?.[i]).map(edgeMid);
     /** 1 no caminho pisado, menos a caminho de uma borda aberta. Não chega a 0: quem joga lê ali que a borda é de estrada. */
-    const trod = (x: number, z: number) => openEnds.reduce((f, [mx, mz]) => Math.min(f, 0.62 + 0.38 * smooth(0, 0.4, INR - (x * mx + z * mz) / INR)), 1);
+    const open = earth ? 0.88 : 0.62;
+    const trod = (x: number, z: number) => openEnds.reduce((f, [mx, mz]) => Math.min(f, open + (1 - open) * smooth(0, 0.4, INR - (x * mx + z * mz) / INR)), 1);
     /** Cor e pesos do chão no ponto, para a beira se juntar a ele sem degrau. */
     const soil = (x: number, z: number) => {
       const i = Math.floor((((Math.atan2(z, x) - Math.atan2(corner(0)[1], corner(0)[0])) / (Math.PI / 3)) % 6 + 6) % 6);
@@ -3083,25 +3095,31 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       }
     };
     /** Vértice a `loose` de areia solta (0 = miolo batido, 1 = chão), com `f` do caminho ainda pisado. */
-    const sandAt = (x: number, z: number, y: number, loose: number, f: number): SandV => {
+    const sandAt = (x: number, z: number, y: number, loose: number, f: number, tone = bed): SandV => {
       const k = 1 - (1 - loose) * f;
-      if (k <= 0) return { p: [x, y, z], c: bed, s: PAVED };
+      if (k <= 0) return { p: [x, y, z], c: tone, s: PAVED };
       const ground = soil(x, z);
       // Os pesos vão junto com a cor: um vértice cor de chão sem o peso dele ficava liso e desenhava o contorno da fita.
-      return { p: [x, y, z], c: bed.clone().lerp(ground.c, k), s: PAVED.map((w, j) => w + (ground.s[j] - w) * k * k) as unknown as Splat };
+      return { p: [x, y, z], c: tone.clone().lerp(ground.c, k), s: PAVED.map((w, j) => w + (ground.s[j] - w) * k * k) as unknown as Splat };
     };
     /**
      * Cruzamento: ramos e largo se cobrem, e com um recorte de beira para cada um a mistura saía em lascas. Ali o quanto de areia solta há (0
      * a 1) sai só do ponto, igual para todos: a distância ao ramo mais perto ou ao meio do largo, com a beira comida aqui e ali.
      */
     const merged = road.idx.length > 2, ph = (seed % 997) * 0.37;
-    const looseAt = (x: number, z: number) => {
-      let near = Infinity, room = 1;
+    /** Distância do ponto ao ramo mais perto, em meias larguras. */
+    const offRoad = (x: number, z: number) => {
+      let near = Infinity;
       for (const q of road.paths) for (let k = 1; k < q.pts.length; k++) {
         const [ax, az] = q.pts[k - 1], dx = q.pts[k][0] - ax, dz = q.pts[k][1] - az;
         const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
         near = Math.min(near, Math.hypot(x - ax - dx * t, z - az - dz * t) / q.hw);
       }
+      return near;
+    };
+    const looseAt = (x: number, z: number) => {
+      const near = offRoad(x, z);
+      let room = 1;
       for (let e = 0; e < 6; e++) room = Math.min(room, INR - (x * edgeMid(e)[0] + z * edgeMid(e)[1]) / INR);
       const bite = 0.5 + 0.25 * (Math.sin(x * 31 + ph) + Math.sin(z * 27 + ph * 1.7 + 2 * Math.sin(x * 17)));
       const eat = 1 - 0.3 * bite * smooth(0.02, 0.2, room);
@@ -3121,7 +3139,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       }
       const jr = mulberry32((seed ^ 0x5a4d ^ (n * 977)) >>> 0);
       // Seis fios, de fora para fora: chão, areia solta, miolo | miolo, areia solta, chão.
-      const lanes = [-1.6, -1.05, -0.5, 0.5, 1.05, 1.6];
+      // Na terra, entre os dois do miolo vão os sulcos das rodas e a crista de capim. No cruzamento os sulcos vão por cima de todos os ramos.
+      const ruts = earth && !merged;
+      const lanes = ruts ? [-1.45, -1.05, -0.7, -0.54, -0.36, -0.2, 0.2, 0.36, 0.54, 0.7, 1.05, 1.45] : [-1.6, -1.05, -0.5, 0.5, 1.05, 1.6], last = lanes.length - 1;
       const sides = lanes.map((o) => side(pts, o * p.hw));
       const wob = [0, 0];
       let prev: SandV[] = [];
@@ -3133,17 +3153,18 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const past = Math.max(0, k - (p.pts.length - 1)) / (tail || 1);
         const f = trod(cx, cz) * (1 - smooth(0, 1, past));
         const row = lanes.map((o, j) => {
-          const loose = Math.abs(o) > 1.3 ? 1 : Math.abs(o) > 0.8 ? 0.45 : 0;
+          const loose = Math.abs(o) > 1.3 ? 1 : Math.abs(o) > 0.8 ? (earth ? 0.2 : 0.45) : 0;
           const jag = merged ? 1 : 1 + wob[o < 0 ? 0 : 1] * smooth(0.02, 0.2, room) * (loose === 1 ? 0.55 : loose ? 0.35 : 0.2);
           const grow = jag * (0.3 + 0.7 * f);
           const [sx, sz] = sides[j][k];
           const x = cx + (sx - cx) * grow, z = cz + (sz - cz) * grow, lie = merged ? looseAt(x, z) : loose;
-          return sandAt(x, z, sandY(lie), lie, f);
+          const at = Math.abs(o), tone = !ruts || at > 0.6 ? bed : at > 0.3 ? bed.clone().lerp(det, 0.75 + jr() * 0.25) : bed.clone().lerp(ridge, 0.25 + jr() * 0.75);
+          return sandAt(x, z, sandY(lie), lie, f, tone);
         });
         // Cada quadrilátero começa num vértice de dentro, menos os de fora, que começam no chão (`tests/roads.ts` lê o primeiro).
-        if (k) for (let j = 0; j < 5; j++) {
+        if (k) for (let j = 0; j < last; j++) {
           if (j === 0) sandQuad(prev[0], prev[1], row[1], row[0]);
-          else if (j === 4) sandQuad(prev[5], row[5], row[4], prev[4]);
+          else if (j === last - 1) sandQuad(prev[last], row[last], row[j], prev[j]);
           else if (j === 1) sandQuad(prev[2], row[2], row[1], prev[1]);
           else sandQuad(prev[j], prev[j + 1], row[j + 1], row[j]);
         }
@@ -3168,6 +3189,29 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         if (trod(cx, cz) > 0.6 && inHex(x, z, 0.03)) mark(x, z, tx - tz * turn, tz + tx * turn, size * 1.5, size * 0.7, BED_Y + 0.0075, bed.clone().lerp(det, pr() * 0.2));
       });
     }
+    /** Terra: os sulcos do cruzamento (da cor do leito nas duas beiras deles), o capim da crista e da margem e as folhas que o vento junta na beira. */
+    function earthMarks(p: Path) {
+      const lift = BED_Y + 0.0065 + road.paths.indexOf(p) * 0.0003;
+      if (merged) for (const sg of [-1, 1]) {
+        const [a, b, c] = [0.2, 0.45, 0.7].map((o) => side(p.pts, o * sg * p.hw).map(([x, z]) => [x, lift, z] as V3));
+        for (let k = 0; k < a.length - 1; k++) {
+          g.quad(b[k], a[k], a[k + 1], b[k + 1], det, bed, bed, det, UP, PAVED);
+          g.quad(b[k], c[k], c[k + 1], b[k + 1], det, bed, bed, det, UP, PAVED);
+        }
+      }
+      alongPath(p.pts, 0.05, 0.075, (cx, cz, tx, tz, k) => {
+        const o = p.hw * (k % 3 ? (k % 3 === 1 ? 1 : -1) * (1.1 + sr() * 0.35) : (sr() - 0.5) * 0.25), x = cx - tz * o, z = cz + tx * o;
+        const small = randRange(sr, 0.45, 0.8), turn = sr() * 6;
+        // No cruzamento a margem de um ramo cai no piso batido de outro.
+        if ((merged ? offRoad(x, z) > 1.05 : true) && inHex(x, z, 0.03)) D('grass', x, 0, z, turn, small, shade(tc(pick(sr, theme.grass)), 0.95));
+      });
+      const litter = look!.litter?.map(tc);
+      if (litter) alongPath(p.pts, 0.03, 0.03, (cx, cz) => {
+        const a = sr() * 6.28, far = p.hw * (0.75 + sr() * 0.8), x = cx + Math.cos(a) * far, z = cz + Math.sin(a) * far, l = 0.005 + sr() * 0.005, t = sr() * 6.28;
+        const c = shade(pick(sr, litter), 0.8 + sr() * 0.4), ux = Math.cos(t) * l, uz = Math.sin(t) * l, near = offRoad(x, z);
+        if (near > 0.7 && near < 1.6 && inHex(x, z, 0.02)) g.quad([x - ux, lift, z - uz], [x - uz * 0.6, lift, z + ux * 0.6], [x + ux, lift, z + uz], [x + uz * 0.6, lift, z - ux * 0.6], c, c, c, c, UP, PAVED);
+      });
+    }
     /** O largo batido do cruzamento, com a mesma beira solta. */
     function sandPlaza() {
       const jr = mulberry32((seed ^ 0x91a2a) >>> 0), seg = 18;
@@ -3187,9 +3231,45 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         sandQuad(rings[2][k], rings[2][j], rings[1][j], rings[1][k]);
       }
     }
+    // --- Tijolo assentado (`roadLook` klinker): a malha só leva a marca `laid`, e o material desenha a espinha de peixe. Com dois ramos o desenho
+    // segue a curva; no cruzamento e no fim de linha ele e a fiada de borda saem só da posição na peça, iguais em todos os ramos que se cobrem.
+    const BRICK_HW = ROAD_HW * 1.055, through = road.idx.length === 2;
+    const laidAt = (x: number, z: number, square = Infinity) => laid(x, z, Math.min((offRoad(x, z) * ROAD_HW) / BRICK_HW, square === Infinity ? 1 : Math.hypot(x, z) / square));
+    const brickQuad = (a: V3, b: V3, c: V3, d: V3, sa: Splat, sb: Splat, sc: Splat, sd: Splat) => {
+      g.tri(a, b, c, bed, bed, bed, UP, sa, sb, sc);
+      g.tri(a, c, d, bed, bed, bed, UP, sa, sc, sd);
+    };
+    function brickRibbon(p: Path) {
+      const lanes = (through ? [-1, 0, 1] : [-1, -0.5, 0, 0.5, 1]).map((o) => ({ o, pts: side(p.pts, o * BRICK_HW) }));
+      let run = 0;
+      const rows = p.pts.map(([x, z], k) => {
+        if (k) run += Math.hypot(x - p.pts[k - 1][0], z - p.pts[k - 1][1]);
+        return lanes.map(({ o, pts }) => {
+          const [px, pz] = pts[k];
+          return [[px, DIKE_TOP, pz] as V3, through ? laid(o * BRICK_HW, run - 0.9, Math.abs(o)) : laidAt(px, pz)] as const;
+        });
+      });
+      for (let k = 1; k < rows.length; k++) for (let j = 1; j < lanes.length; j++) {
+        const [a, sa] = rows[k - 1][j - 1], [b, sb] = rows[k - 1][j], [c, sc] = rows[k][j], [d, sd] = rows[k][j - 1];
+        brickQuad(a, b, c, d, sa, sb, sc, sd);
+      }
+    }
+    /** A pracinha do cruzamento ou do fim de linha: a fiada de borda contorna o disco e se abre onde entra um ramo. */
+    function brickSquare(r: number) {
+      const seg = 24, rings = [0, 0.45, 0.8, 1].map((f) => Array.from({ length: seg + 1 }, (_, k): readonly [V3, Splat] => {
+        const a = ((k % seg) / seg) * Math.PI * 2, x = Math.cos(a) * r * f, z = Math.sin(a) * r * f;
+        return [[x, DIKE_TOP + 0.001, z], laidAt(x, z, r)];
+      }));
+      for (let n = 1; n < rings.length; n++) for (let k = 0; k < seg; k++) {
+        const [a, sa] = rings[n][k], [b, sb] = rings[n][k + 1], [c, sc] = rings[n - 1][k + 1], [d, sd] = rings[n - 1][k];
+        if (n === 1) g.tri(a, b, c, bed, bed, bed, UP, sa, sb, sc);
+        else brickQuad(a, b, c, d, sa, sb, sc, sd);
+      }
+    }
     for (const p of road.paths) {
       const bedStart = g.pos.length;
-      if (via === 'dirt' && road.paths.length > 1) {
+      if (soft) sandRibbon(p, road.paths.indexOf(p));
+      else if (via === 'dirt' && road.paths.length > 1) {
         // Cruzamento: os ramos se sobrepõem, então os sulcos passam por cima de todos os leitos.
         strip(g, p.pts, p.hw, BED_Y, bed);
         for (const off of [-0.04, 0.04]) strip(g, side(p.pts, off), 0.013, BED_Y + 0.0065, det);
@@ -3200,8 +3280,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           const l = cuts[c], q = cuts[c + 1], tone = c % 2 ? det : bed;
           for (let k = 0; k < l.length - 1; k++) g.quad(l[k], q[k], q[k + 1], l[k + 1], tone, tone, tone, tone, UP);
         }
-      } else if (via === 'sand') sandRibbon(p, road.paths.indexOf(p));
-      else if (via !== 'dike') strip(g, p.pts, p.hw, BED_Y, bed);
+      } else if (via !== 'dike') strip(g, p.pts, p.hw, BED_Y, bed);
       bedSpans.push([bedStart, g.pos.length]);
       if (via === 'rail') {
         // A bitola é a do trem esculpido: as rodas pousam no topo do trilho.
@@ -3239,7 +3318,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         // Dique: aterro gramado em dois degraus (talude), caminho de tijolo no topo e estacas na base. A seção é a mesma
         // em toda borda de via, então a emenda com a vizinha casa; o miolo da junção ganha um montículo.
         const gr = tc(theme.ground[0]);
-        const slope = gr.clone().multiplyScalar(1.12), foot = gr.clone().multiplyScalar(0.7);
+        // Com o tijolo assentado, o chato do aterro é o prado do tema, com as manchas dele: chapado, o verde mais claro lia como plástico.
+        const slope = gr.clone().multiplyScalar(brick ? 1 : 1.12), flat = brick ? TURF : NO_SPLAT, foot = gr.clone().multiplyScalar(0.7);
         const dikeStart = g.pos.length;
         // A seção inteira corre pela curva numa faixa só, com as quinas de um trecho servindo ao seguinte: em caixas soltas, uma por trecho, a borda de
         // fora da curva abria em pente, e a coroa larga, reta de lado a lado, passava por cima do tijolo onde o morro ergue a via.
@@ -3255,14 +3335,15 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           const base = lineAt(2.3 * sg, 0), step = lineAt(2.3 * sg, H1), wall = lineAt(1.75 * sg, H1), crown = lineAt(1.75 * sg, DIKE_H);
           const kerbOut = lineAt(1.055 * sg, DIKE_H), kerbIn = lineAt(0.945 * sg, DIKE_TOP);
           band(step, base, slope, foot, sg);
-          band(step, wall, slope, slope);
+          band(step, wall, slope, slope, 0, flat);
           band(crown, wall, slope, low, sg);
-          band(crown, kerbOut, slope, slope);
-          band(kerbOut, kerbIn, curb, curb, 0, PAVED);
+          band(crown, kerbOut, slope, slope, 0, flat);
+          if (!brick) band(kerbOut, kerbIn, curb, curb, 0, PAVED);
         }
-        band(lineAt(0.945, DIKE_TOP), lineAt(-0.945, DIKE_TOP), bed, bed, 0, PAVED);
+        if (brick) brickRibbon(p);
+        else band(lineAt(0.945, DIKE_TOP), lineAt(-0.945, DIKE_TOP), bed, bed, 0, PAVED);
         // Juntas de argamassa a cada passo (retângulos chatos, sem sorteio).
-        alongPath(p.pts, 0.03, 0.07, (cx, cz, tx, tz) => {
+        if (!brick) alongPath(p.pts, 0.03, 0.07, (cx, cz, tx, tz) => {
           const hw = p.hw * 0.9, d = 0.0035;
           g.quad([cx - tz * hw - tx * d, DIKE_TOP + 0.002, cz + tx * hw - tz * d], [cx - tz * hw + tx * d, DIKE_TOP + 0.002, cz + tx * hw + tz * d], [cx + tz * hw + tx * d, DIKE_TOP + 0.002, cz - tx * hw + tz * d], [cx + tz * hw - tx * d, DIKE_TOP + 0.002, cz - tx * hw - tz * d], det, det, det, det, UP, PAVED);
         });
@@ -3278,7 +3359,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         // Os seixos redondos de antes gastavam um sorteio da peça cada: gasta igual, para o resto dela não mudar.
         alongPath(p.pts, 0.02, 0.028, () => void rng());
         sandPrints(p);
-      } else if (via === 'maglev') {
+      } else if (earth) earthMarks(p);
+      else if (via === 'maglev') {
         // Maglev: viga elevada sobre pilares.
         const beamC = det;
         for (let k = 0; k < p.pts.length - 1; k++) beam(g, p.pts[k], p.pts[k + 1], 0.024, 0.05, 0.062, beamC, shade(beamC, 0.7));
@@ -3296,24 +3378,26 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         // Montículo do dique na junção ou no fim da linha: um tronco de cone baixo, com a pracinha de tijolo no topo.
         const gr = tc(theme.ground[0]);
         const r0 = road.idx.length > 2 ? 0.34 : ROAD_HW * 2.3, seg = 16;
-        const dikeStart = g.pos.length, top = gr.clone().multiplyScalar(1.02);
+        const dikeStart = g.pos.length, top = gr.clone().multiplyScalar(brick ? 1 : 1.02), turf = brick ? TURF : NO_SPLAT;
         // Um fio abaixo da coroa dos ramos, e em dois anéis, para acompanhar o morro sem passar por cima do tijolo.
-        disc(g, 0, 0, r0 * 0.4, DIKE_H - 0.003, top, seg);
+        disc(g, 0, 0, r0 * 0.4, DIKE_H - 0.003, top, seg, turf);
         for (let k = 0; k < seg; k++) {
           const a0 = (k / seg) * Math.PI * 2, a1 = ((k + 1) / seg) * Math.PI * 2;
           const p0: V2 = [Math.cos(a0) * r0 * 0.78, Math.sin(a0) * r0 * 0.78], p1: V2 = [Math.cos(a1) * r0 * 0.78, Math.sin(a1) * r0 * 0.78];
           const q0: V3 = [Math.cos(a0) * r0, 0, Math.sin(a0) * r0], q1: V3 = [Math.cos(a1) * r0, 0, Math.sin(a1) * r0];
           const nrm: V3 = [Math.cos((a0 + a1) / 2), 0.7, Math.sin((a0 + a1) / 2)];
           const i0: V3 = [Math.cos(a0) * r0 * 0.4, DIKE_H - 0.003, Math.sin(a0) * r0 * 0.4], i1: V3 = [Math.cos(a1) * r0 * 0.4, DIKE_H - 0.003, Math.sin(a1) * r0 * 0.4];
-          g.quad(i0, i1, [p1[0], DIKE_H - 0.003, p1[1]], [p0[0], DIKE_H - 0.003, p0[1]], top, top, top, top, UP);
+          g.quad(i0, i1, [p1[0], DIKE_H - 0.003, p1[1]], [p0[0], DIKE_H - 0.003, p0[1]], top, top, top, top, UP, turf);
           g.quad([p0[0], DIKE_H - 0.003, p0[1]], [p1[0], DIKE_H - 0.003, p1[1]], q1, q0, gr, gr, shade(gr, 0.78), shade(gr, 0.78), nrm);
         }
         // No cruzamento a pracinha alcança os três ramos: menor, sobravam cacos de grama entre eles.
-        disc(g, 0, 0, r0 * (road.idx.length > 2 ? 0.86 : 0.5), DIKE_TOP + 0.001, bed, 18, PAVED);
+        const square = r0 * (road.idx.length > 2 ? 0.86 : 0.5);
+        if (brick) brickSquare(square);
+        else disc(g, 0, 0, square, DIKE_TOP + 0.001, bed, 18, PAVED);
         dikeSpans.push([dikeStart, g.pos.length]);
-      } else if (via !== 'sand' || road.idx.length > 2) {
+      } else if (!soft || road.idx.length > 2) {
         const discStart = g.pos.length;
-        if (via === 'sand') sandPlaza();
+        if (soft) sandPlaza();
         else if (road.idx.length > 2) {
           // O largo do cruzamento em anéis: em fatias inteiras ele passava por cima dos sulcos e das pedras no lado fundo do morro.
           disc(g, 0, 0, 0.075, BED_Y + 0.001, bed, 18);
@@ -3328,7 +3412,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     }
     // A via inteira leva a marca do piso: sem ela a cor sumia na grama a cada divisa entre peças. O dique marca só o tijolo (a grama dele se mistura).
     // A areia marca o piso vértice a vértice: a beira solta fica com o peso do chão, para se desfazer nele.
-    if (via !== 'dike' && via !== 'sand') for (let v = roadStart / 3; v < g.pos.length / 3; v++) g.spl.a.set(PAVED, v * 4);
+    if (via !== 'dike' && !soft) for (let v = roadStart / 3; v < g.pos.length / 3; v++) g.spl.a.set(PAVED, v * 4);
     if (road.idx.length === 1) {
       // Estação (ou pousada) no fim da linha.
       const [mx, mz] = edgeMid(road.idx[0]);
