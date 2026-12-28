@@ -326,6 +326,8 @@ export interface Deco {
   anchor?: readonly [number, number];
   /** Faz parte do jardim da casa especial: fica na cota dele e, na Terra contínua, anda inteiro com o meio da peça. */
   garden?: boolean;
+  /** Casa do jardim: cresce e se levanta com o chão como as outras da vila, mas no encaixe fluido anda com o meio da peça, como o jardim. */
+  yard?: boolean;
   /** Planta numa prateleira da serra: a cota dela é a da rocha, não a do sopé. */
   perch?: boolean;
 }
@@ -392,6 +394,8 @@ export interface TileBuild {
   railway?: boolean;
   /** Pontos de onde sai fumaça de chaminé, de `CHIM` em `CHIM`: x, y, z, o tipo de casa e quanto da altura é da casa (a era só muda essa parte: `Lib.chimTop`). */
   chimneys: number[];
+  /** Onde começam, em `chimneys`, as fumaças do jardim (a da casa e a da água quente), que andam com o meio da peça. */
+  yardSmoke?: number[];
   /**
    * Cachoeira (R3). `fall` = lâmina d'água vertical das quedas desta peça (opaca, posição, normal e `fdat` = [altura 0 a 1
    * do lábio ao nível da vizinha (passa de 1 na extensão até o chão), lado em unidades do mundo, semente, altura total] por vértice); `foam` = anel de espuma da bacia, na água desta peça
@@ -1774,6 +1778,15 @@ class PaddyBuf {
   }
 }
 
+/**
+ * Chão reservado em volta do meio da casa do jardim, que passa um pouco do disco dele, para trás. No encaixe fluido ela anda com o meio da
+ * peça e a vizinha com o ponto dela: as duas se tocam em 1% a 4% das casas do mapa medidas, menos que casas comuns entre si. Com 0,31 isso
+ * cai para perto de zero, mas some uma casa a cada duas peças com jardim em todos os modos, e o jardim fica isolado da vila.
+ */
+const HOUSE_PLOT = 0.25;
+/** Quanto o chão do jardim vai para as cores do chão da vila. */
+const GARDEN_BLEND = 0.55;
+
 /** O chão (`lift`) é o mesmo no disco de raio `r`, a menos de uma fresta que a beira do jardim esconde? */
 const level = (lift: (x: number, z: number) => number, r: number) => {
   const y = lift(0, 0);
@@ -2109,7 +2122,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   let terraces: Buf | undefined;
   const terracePatches: TileBuild['terracePatches'] = opts.continuous ? [] : undefined;
     const decos: Deco[] = [];
-  const chimneys: number[] = [];
+  const chimneys: number[] = [], yardSmoke: number[] = [];
   // Cada peça desloca valor e matiz do prado pela semente (gerador à parte, para não mexer no resto da
   // peça): o prado grande ganha degraus de tom entre as peças, como no original.
   const tone = mulberry32((seed ^ 0x5bd1e995) >>> 0);
@@ -2956,6 +2969,19 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   }
   const chimneyHomes: V2[] = [];
   // --- Lugares reservados para construções especiais (a decoração desvia deles).
+  const sectorAt = (x: number, z: number) => {
+    let best = 0, bd = -Infinity;
+    for (let i = 0; i < 6; i++) {
+      const [mx, mz] = edgeMid(i);
+      if (x * mx + z * mz > bd) (bd = x * mx + z * mz), (best = i);
+    }
+    return best;
+  };
+  /** Cor e pesos de terreno do chão no ponto (os da malha do topo), para o que assenta nele não abrir borda. */
+  const groundAt = (x: number, z: number) => {
+    const i = sectorAt(x, z), [ax, az] = corner(i), [bx, bz] = corner((i + 1) % 6), k = N / (ax * bz - az * bx);
+    return topColor(i, (x * bz - z * bx) * k, (ax * z - az * x) * k, x, z);
+  };
   const reserved: [number, number, number][] = [];
   const taken: V2[] = [];
   const free = (x: number, z: number, minD: number) => {
@@ -3748,6 +3774,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   /** O que é do jardim e a altura de cada coisa sobre o chão dele, somada no fim (`gardenY`). */
   const gardenDecos: [Deco, number][] = [];
   let gardenTurn = 0;
+  /** O meio da casa do jardim. */
+  let gardenAt: V2 | undefined;
   /** Do plano do kit do jardim para o da peça. */
   const onTile = (x: number, z: number): V2 => {
     const c = Math.cos(gardenTurn) * gardenS, sn = Math.sin(gardenTurn) * gardenS;
@@ -3766,12 +3794,25 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       gardenDecos.push([d, y]);
       return d;
     };
+    // O gramado puxa para o dos quintais da vila, e a beira dele é irregular e se desfaz no chão do setor: sem isso era um disco recortado.
+    const lawn = tc(theme.ground[T.Grass]).clone().lerp(tc(theme.bush[0]), 0.5), dirt = tc(theme.ground[T.Village]);
     for (const [k, p] of garden.chao.entries()) {
-      const q = p.poly.map(([x, z]) => onTile(x, z)), col = tc(p.color), sp: Splat = p.relva ? [1, 0, 0, 0] : [0, 0, 0, 1];
-      const mx = q.reduce((a, v) => a + v[0], 0) / q.length, mz = q.reduce((a, v) => a + v[1], 0) / q.length, y = 0.0036 + k * 0.0006;
+      const sp: Splat = p.relva ? [1, 0, 0, 0] : [0, 0, 0, 1], y = 0.0036 + k * 0.0006;
+      const col = tc(p.color).clone().lerp(p.relva ? lawn : dirt, GARDEN_BLEND);
+      const q = p.poly.map(([x, z]) => onTile(x, z)).map(([x, z]): V2 => {
+        const f = k ? 1 : 0.9 + 0.1 * bNoise(seed ^ 0x6a2d, x * 1.6, z * 1.6);
+        return [x * f, z * f];
+      });
+      const mx = q.reduce((a, v) => a + v[0], 0) / q.length, mz = q.reduce((a, v) => a + v[1], 0) / q.length;
       for (let i = 0; i < q.length; i++) {
         const a = q[i], b = q[(i + 1) % q.length];
         g.tri([mx, y, mz], [a[0], y, a[1]], [b[0], y, b[1]], col, col, col, UP, sp);
+        if (k) continue;
+        // Em volta, uma faixa que chega à cor e aos pesos do chão de baixo.
+        const out = ([x, z]: V2) => ({ p: [x * 1.16, y - 0.0008, z * 1.16] as V3, ...groundAt(x * 1.16, z * 1.16) });
+        const oa = out(a), ob = out(b), A: V3 = [a[0], y, a[1]], B: V3 = [b[0], y, b[1]];
+        g.tri(A, oa.p, ob.p, col, oa.c, ob.c, UP, sp, oa.s, ob.s);
+        g.tri(A, ob.p, B, col, ob.c, col, UP, sp, ob.s, sp);
       }
     }
     put(JARDIM_KEY, 0, 0, ry, gardenS, WHITE);
@@ -3787,7 +3828,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     }
     for (const [x, y, z, s] of garden.fogo ?? []) put('fire', x, z, ry, s * gardenS, WHITE, y);
     for (const [key, x, z, turn] of garden.gente ?? []) put(key, x, z, turn + ry, 1, shirt(Math.round(x * 100)), 0, 'watch');
-    reserved.push([0, 0, gardenR + 0.01]);
+    const { tipo, s: size, frente, x: side = 0 } = garden.casa, depth = BODY[theme.houses[tipo].body].d * size[2];
+    gardenAt = onTile(side, frente - depth / 2 / gardenS);
+    reserved.push([0, 0, gardenR + 0.01], [...gardenAt, HOUSE_PLOT]);
     court = [Math.sin(ry) * (gardenR + 0.1), Math.cos(ry) * (gardenR + 0.1), 0.14];
     reserved.push(court);
     markR = landmarkRadius = gardenR;
@@ -4316,19 +4359,6 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const rel = theme.relief;
   const lr = mulberry32((seed ^ RELIEF_SEED) >>> 0);
   const roomy = (i: number) => edges[i] === T.Grass || edges[i] === T.Forest || edges[i] === T.Water || edges[i] === T.Rail;
-  const sectorAt = (x: number, z: number) => {
-    let best = 0, bd = -Infinity;
-    for (let i = 0; i < 6; i++) {
-      const [mx, mz] = edgeMid(i);
-      if (x * mx + z * mz > bd) (bd = x * mx + z * mz), (best = i);
-    }
-    return best;
-  };
-  /** Cor e pesos de terreno do chão no ponto (os da malha do topo), para o que assenta nele não abrir borda. */
-  const groundAt = (x: number, z: number) => {
-    const i = sectorAt(x, z), [ax, az] = corner(i), [bx, bz] = corner((i + 1) % 6), k = N / (ax * bz - az * bx);
-    return topColor(i, (x * bz - z * bx) * k, (ax * z - az * x) * k, x, z);
-  };
   const sectors = [0, 1, 2, 3, 4, 5].filter(roomy);
   // Falésia (estilo 'falesia'): arenito longe do rio, então a peça com água fica sem ela.
   // A peça que ganha um monumento de segredo (kit com `size`) fica sem serra nem morro: o achado é o destaque dela, e
@@ -4703,6 +4733,24 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     houses.push({ x, z, s: s * Math.max(kx, kz), sector, door, row });
     return i;
   };
+
+  // A casa do jardim é uma casa da vila, no fundo dele e de frente para a água: o mesmo kit, as cores do tipo e a escala entre a casa comum
+  // e a dominante da rua, então a era, a Paisagem viva e o detalhe de rua valem nela. As cores saem de um gerador à parte.
+  if (garden && gardenAt) {
+    const { tipo: i, s } = garden.casa, [x, z] = gardenAt, kind = theme.houses[i], R = mulberry32((seed ^ 0x3c5a11) >>> 0);
+    D(`wall:${i}`, x, 0, z, gardenTurn, [...s], vary(R, tc(pick(R, kind.walls)), 0.08));
+    D(`roof:${i}`, x, 0, z, gardenTurn, [...s], vary(R, tc(pick(R, kind.roofs)), 0.06));
+    for (const d of decos.slice(-2)) d.yard = true;
+    const smoke = opts.houses[i]?.chimney;
+    if (smoke) {
+      const c = Math.cos(gardenTurn), sn = Math.sin(gardenTurn), [cx, cy, cz] = [smoke[0] * s[0], smoke[1] * s[1], smoke[2] * s[2]];
+      yardSmoke.push(chimneys.length);
+      chimneys.push(x + cx * c + cz * sn, cy, z - cx * sn + cz * c, i, cy);
+      if (hill) chimneyHomes.push([x, z]);
+    }
+    taken.push([x, z]);
+    houses.push({ x, z, s: Math.max(s[0], s[2]), sector: -1 });
+  }
 
   const grassN = Math.round(randInt(rng, 9, 15) * detail);
   for (let i = 0; i < 6; i++) {
@@ -7392,6 +7440,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     for (const [d, y] of gardenDecos) d.y = d.anim === 'watch' ? 0 : gardenY + y * gardenS;
     for (let k = 0; k < (garden.fumaca?.length ?? 0); k++) {
       const [x, y, z] = garden.fumaca![k], [px, pz] = onTile(x, z);
+      yardSmoke.push(chimneys.length);
       chimneys.push(px, gardenY + y * gardenS, pz, 0, 0);
     }
     // Planta solta que o resto da peça semeou dentro do jardim sai; a chaminé de fada e o cupinzeiro, que são largos, também rente a ele.
@@ -7425,6 +7474,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     towpath,
     railway: !!opts.railway && !!theme.railway,
     chimneys,
+    yardSmoke: yardSmoke.length ? yardSmoke : undefined,
     fall: { pos: new Float32Array(fallPos), nrm: new Float32Array(fallNrm), dat: new Float32Array(fallDat) },
     foam: { pos: new Float32Array(foamPos), dat: new Float32Array(foamDat) },
     falls,

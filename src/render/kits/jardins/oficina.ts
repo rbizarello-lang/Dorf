@@ -4,9 +4,9 @@ import type { Prims } from '../inverno';
 import type { Lod } from '../arvore';
 import { folhagem } from './folhagem';
 
-// Ferramentas dos jardins das casas especiais (`Theme.jardim`). Cada jardim é um kit só (casa, muros, pedras, canteiros e plantas
-// podadas) num disco de raio `RAIO`, com a rua em +z. A água de verdade, os peixes e as plantas soltas não são do kit: saem da ficha
-// (`Jardim`) e o `tileBuilder` as põe com a água dos rios e os lotes de planta do tema.
+// Ferramentas dos jardins das casas especiais (`Theme.jardim`). Cada jardim é um kit (muros, pedras, canteiros e beira da água) e um lote
+// de plantas, num disco de raio `RAIO`, com a rua em +z. A casa, a água de verdade, os peixes e as plantas soltas saem da ficha (`Jardim`):
+// o `tileBuilder` as põe com as casas do tema, a água dos rios e os lotes de planta dele.
 
 type Col = THREE.ColorRepresentation;
 export type V2 = [number, number];
@@ -18,6 +18,11 @@ export const RAIO = 0.42;
 type Planta = [key: string, x: number, z: number, scale: number, color: string, y?: number];
 
 export interface Jardim {
+  /**
+   * A casa: uma das casas do tema (`tipo` = o índice em `Theme.houses`), com o kit, as cores, a era e o detalhe de rua das outras. `s` é
+   * a escala na peça (largura, altura, fundo), entre a casa comum e a dominante da rua; `frente` é o z da fachada no desenho do jardim.
+   */
+  casa: { tipo: number; s: readonly [number, number, number]; frente: number; x?: number };
   /** Escala na peça (padrão 1,1): menor nos temas de casa larga, senão não sobra casa em volta. */
   escala?: number;
   /** Chão do jardim: contorno, cor e se é relva (o capim do tema cresce na textura) ou terra batida. */
@@ -52,7 +57,7 @@ export type Oficina = ReturnType<typeof oficina>;
 
 function oficina(P: Prims, far: boolean, lod: Lod) {
   const parts: SPart[] = [];
-  // As plantas vão para o lote delas (`montarVerde`); no da casa saem na forma mais leve e são postas fora.
+  // As plantas vão para o lote delas (`montarVerde`); no do kit saem na forma mais leve e são postas fora.
   const verde = folhagem(P, lod), { moita } = verde;
   const add = (geo: THREE.BufferGeometry, color: Col, extra: Partial<SPart> = {}) => void parts.push({ geo, color, ...extra });
   /** Monta em torno da origem e põe no lugar: gira `ry` em y (o +z local vira a frente) e leva a (x, y, z). */
@@ -110,8 +115,7 @@ function oficina(P: Prims, far: boolean, lod: Lod) {
   const passos = (pts: V2[], r: number, color: Col, h = 0.004) => pts.forEach(([x, z], k) =>
     laje(elipse(x, z, r * (0.85 + jit(k) * 0.3), r * (0.75 + jit(k + 7) * 0.3), far ? 5 : 7, k), 0, h, tone(color, 0.92 + jit(k + 4) * 0.16)));
 
-  // --- Casa
-  const parede = (w: number, h: number, d: number, x: number, y: number, z: number, color: Col) => box(w, h, d, x, y, z, color, { grad: [0.84, 1.05, y, y + h] });
+  // --- Construções do jardim (pavilhão, casa de chá, gruta, espaldar)
   /** Chapa retangular virada para +z, com a base em `y`, no plano `z`. */
   const placa = (w: number, h: number, x: number, y: number, z: number, color: Col, extra: Partial<SPart> = {}) => add(new THREE.PlaneGeometry(w, h).translate(x, y + h / 2, z), color, extra);
   /** Vão em arco cheio virado para +z. */
@@ -140,23 +144,6 @@ function oficina(P: Prims, far: boolean, lod: Lod) {
     vao(w, h, x, y, z + 0.0016, folha);
     if (!far) box(0.0012, h * 0.9, 0.001, x, y, z + 0.002, tone(folha, 0.6));
   };
-  /** Telhado de duas águas com espessura: cumeeira em x. `fiadas` são as canaletas da telha. */
-  const duasAguas = (len: number, d: number, y: number, rise: number, color: Col, o: { x?: number; z?: number; t?: number; fiadas?: number; cume?: Col; ponta?: Col } = {}) => {
-    const { x = 0, z = 0, t = 0.007, fiadas = 0 } = o, hd = d / 2, sec = (X: number): V3[] => [[X, y, z + hd], [X, y + rise, z], [X, y, z - hd], [X, y - t, z - hd], [X, y + rise - t * 1.4, z], [X, y - t, z + hd]];
-    add(loft([sec(x - len / 2), sec(x + len / 2)]), color, { grad: [0.82, 1.1, y, y + rise] });
-    if (o.ponta) for (const s of [1, -1]) {
-      const g = new THREE.BufferGeometry(), e = x + s * (len / 2 - 0.012), k = 0.86;
-      const v = s > 0 ? [e, y, z + hd * k, e, y, z - hd * k, e, y + rise * k, z] : [e, y, z - hd * k, e, y, z + hd * k, e, y + rise * k, z];
-      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3));
-      add(g, o.ponta);
-    }
-    if (far) return;
-    for (let k = 0; k < fiadas; k++) {
-      const X = x + ((k + 0.5) / fiadas - 0.5) * len;
-      for (const s of [1, -1]) add(P.strut([X, y + 0.0005, z + s * hd], [X, y + rise + 0.0005, z], 0.0026), tone(color, 0.8));
-    }
-    if (o.cume) add(tube([[x - len / 2 - 0.001, y + rise + 0.001, z], [x + len / 2 + 0.001, y + rise + 0.001, z]], 0.0042, 0.0042, 5), o.cume);
-  };
   /** Telhado de quatro águas: do beiral (`w` × `d`) à cumeeira de comprimento `cume`; `bojo` < 0 afunda a água (telha oriental). */
   const quatroAguas = (w: number, d: number, y: number, rise: number, cume: number, color: Col, o: { x?: number; z?: number; bojo?: number; canto?: number; topo?: number } = {}) => {
     const { x = 0, z = 0, bojo = 0, canto = 0, topo = 0.003 } = o;
@@ -167,13 +154,6 @@ function oficina(P: Prims, far: boolean, lod: Lod) {
     if (!far && (bojo || canto)) rings.push(mid(0.25, canto * 0.4), mid(0.6, canto * 0.06));
     rings.push(mid(1, 0));
     add(loft(rings, [true, true]), color, { grad: [0.8, 1.12, y - 0.004, y + rise], ...(bojo && !far ? { soft: 34 } : {}) });
-  };
-  /** Coluna ou esteio redondo, com base e capitel lisos. */
-  const coluna = (x: number, z: number, y: number, h: number, r: number, color: Col, capitel?: Col) => {
-    add(P.cyl(r * 0.86, r, h, far ? 4 : 7, x, y, z), color, far ? {} : { soft: 60 });
-    if (far) return;
-    add(P.cyl(r * 1.35, r * 1.5, r * 0.9, 7, x, y, z), capitel ?? color);
-    add(P.cyl(r * 1.6, r * 1.1, r * 1.1, 7, x, y + h - r * 1.1, z), capitel ?? color);
   };
   /** Ripa entre dois pontos. */
   const ripa = (a: V3, b: V3, t: number, color: Col, extra: Partial<SPart> = {}) => add(P.strut(a, b, t), color, extra);
@@ -203,10 +183,10 @@ function oficina(P: Prims, far: boolean, lod: Lod) {
       }
     }
   };
-  return { ...verde, P, far, parts, add, em, box, laje, correr, seco, muro, pedra, beira, grade, passos, parede, placa, arco, janela, porta, duasAguas, quatroAguas, coluna, ripa, degraus, fio, vaso, cerca, tone, jit };
+  return { ...verde, P, far, parts, add, em, box, laje, correr, seco, muro, pedra, beira, grade, passos, placa, arco, janela, porta, quatroAguas, ripa, degraus, fio, vaso, cerca, tone, jit };
 }
 
-/** Monta o kit da casa, dos muros, da água e das pedras de um jardim. */
+/** Monta o kit dos muros, da água e das pedras de um jardim. */
 export function montar(P: Prims, j: Jardim, far = false): THREE.BufferGeometry {
   const o = oficina(P, far, 2);
   j.kit(o);

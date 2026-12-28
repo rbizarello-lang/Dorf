@@ -118,8 +118,8 @@ for (const theme of THEMES) {
     for (const d of [...ground.things, ...posted.get(p.key)!, ...(ground.extra?.() ?? [])]) {
       const f = footprint(d.key, d.sy), dx = lx - d.x, dz = lz - d.z;
       if (!f || dx * dx + dz * dz > 1.5) continue;
-      // O jardim é um disco, não uma caixa: barra até onde vai o muro dele (`tests/jardins.ts` mede o alcance do kit).
-      if (d.key === 'jardim') {
+      // O jardim é um disco, não uma caixa: barra até onde vão o muro e as plantas dele (`tests/jardins.ts` mede o alcance dos dois).
+      if (d.key === 'jardim' || d.key === 'verde:jardim') {
         if (Math.hypot(dx, dz) < 0.4 * d.sx) return 'dentro de jardim';
         continue;
       }

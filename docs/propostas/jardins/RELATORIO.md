@@ -111,3 +111,17 @@ Medida pedida na avaliação do Astra: 60 ilhas de 61 peças por tema (Zen, joga
 | Capadócia | 150,3 → 140,8 | −6,3% | −2,0% | 6,4 → 5,7 |
 
 As casas de jardim (2,8 por ilha) não entram na coluna das casas. O marco do miolo das vilas grandes fica quase igual (2,22 → 2,17 por ilha), porque a regra dele escolhe outra peça da vila; o que sai é o marco comum, cerca de um por ilha. A perda se concentra nas peças com jardim.
+
+## Mais raros, na proporção e no tom da vila (28/12/2026)
+
+Pedidos do Roger: "casa com jardim menor proprocionalmente do que as demais" e "casas com jardim aparecem com muita frequencia, destoam demais
+das demais; diminuir o numero e tornar mais condizentes com o visual do todo".
+
+- **A casa.** O solar esculpido tinha metade da escala das casas vizinhas, nos nove temas, porque casa, água e plantas dividiam o disco do
+  jardim. Saiu. No lugar entrou uma casa comum do tema (`Jardim.casa`: tipo, escala e fachada), entre a comum e a dominante, com o mesmo kit, a
+  mesma cor sorteada, a mesma era e o mesmo detalhe de perto das outras. A coluna "Casa" da primeira tabela é histórico.
+- **O chão.** As cores do jardim vão pouco mais da metade do caminho até as do quintal da vila (`GARDEN_BLEND`), e a beira é irregular e se
+  desfaz no chão da peça, no lugar do disco recortado.
+- **O número.** `SHARE` foi de 0,3 para 0,1: de 2,8 para 0,9 jardim por ilha de 61 peças (60 ilhas). Uma ilha pequena pode não ter nenhum.
+- **Densidade**, medida como acima: as casas por ilha caem de 0,9% (Holanda) a 1,9% (Oriente), e não mais de 4% a 6%; a altura média, de 0,3% a
+  0,7%; os marcos, 0,2 a 0,5 por ilha.
