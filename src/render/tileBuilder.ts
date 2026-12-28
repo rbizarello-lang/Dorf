@@ -308,6 +308,8 @@ export interface Deco {
   orbit?: number;
   /** Só existe na peça viva (andaime de obra): o World não o grava nos blocos. */
   transient?: boolean;
+  /** Pedrisco abaixo do joelho, que se pula: não barra gente nem rebanho (`walkGrid.ts`). */
+  low?: boolean;
   /** Lote do anexo do quintal, reservado e assentado como uma casa pequena: vira o kit `shed` no fim (`raiseSheds`). Meia largura e meio fundo do bloco dele. */
   shed?: readonly [number, number];
   /** O marco do miolo da vila (A6): a Paisagem viva o faz subir com as casas. */
@@ -3269,7 +3271,10 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         for (let k = 0; k < n; k++) {
           const a = k * 2.4 + hr(), far = k ? 0.016 + hr() * 0.01 : 0, x = cx - tz * o + Math.cos(a) * far, z = cz + tx * o + Math.sin(a) * far;
           const turn = hr() * 6, size = randRange(hr, 0.3, 0.55), tone = shade(pick(hr, rubble), 0.92 + hr() * 0.14);
-          if (offRoad(x, z) > 1.15 && inHex(x, z, 0.05)) D('rock', x, 0, z, turn, size, tone);
+          if (offRoad(x, z) > 1.15 && inHex(x, z, 0.05)) {
+            D('rock', x, 0, z, turn, size, tone);
+            decos[decos.length - 1].low = true;
+          }
         }
       });
       const litter = look!.litter?.map(tc);

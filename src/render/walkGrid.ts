@@ -70,7 +70,7 @@ export type Foot = readonly [number, number, number, number] | null;
 export function groundOf(b: Pick<TileBuild, 'decos' | 'streets' | 'towpath' | 'relief' | 'terraceStart'>, def: { edges: readonly T[]; seed: number; special?: string }, rot: number, foot: WalkGround['foot'], rails: boolean, reach: WalkGround['reach'], undo?: WalkGround['undo']): WalkGround {
   const things: WalkGround['things'] = [], spots: WalkGround['spots'] = [], houses: V2[] = [];
   for (const d of b.decos) {
-    if (d.transient) continue;
+    if (d.transient || d.low) continue;
     const key = d.key.replace(/~$/, '');
     if (SPOT[key]) spots.push({ kind: SPOT[key], x: d.x, z: d.z });
     if (key.startsWith('wall:')) houses.push([d.x, d.z]);
