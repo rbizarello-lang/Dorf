@@ -1,13 +1,15 @@
 import * as THREE from 'three/webgpu';
 import { mrt, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { Board, Check, PlaceResult, Placed } from '../core/board';
+import { DEFAULT_RULES, type Board, type Check, type PlaceResult, type Placed } from '../core/board';
 import type { PatchView, TerraView } from '../core/terra';
 import { phaseOfTod, type EggSpec } from '../core/eggs';
 import { EggLayer, type EggHost } from './eggLayer';
 import { GpuTimer, type GpuHost } from './gpuTimer';
-import { DIRS, HEX_R, hexToWorld, hkey, opposite, unkey, worldToHex } from '../core/hex';
+import { STEP_SEAM } from '../core/hills';
+import { DIRS, edgeMid, HEX_R, hexToWorld, hkey, opposite, unkey, worldToHex } from '../core/hex';
 import { tierReach } from '../core/settled';
+import { hasLevels, houseStage, isTopLevel } from '../core/levels';
 import { propGeometry, PropLayer, type PropItem } from './propLayer';
 import { developBuild } from './livingBuild';
 import { tileProfile } from '../core/relief';
@@ -17,6 +19,12 @@ import type { SynKind } from '../core/synergy';
 import { T, type TileDef } from '../core/tiles';
 import type { Theme } from '../themes/types';
 import { CameraRig, FOV, FOV_MAQUETE } from './cameraRig';
+import { NEAR, STREET, StreetView } from './street';
+import { Slices } from './slices';
+import { makeStreetGrass } from './streetGrass';
+import { StreetFigures } from './streetFigures';
+import { StreetHouses } from './streetHouses';
+import { StreetThings } from './streetThings';
 import { createRenderer, type Backend } from './gpu';
 import { sweepRetired } from './retire';
 import { dropWarm, warmMeshes } from './warmKits';
@@ -28,7 +36,7 @@ import { Life } from './life';
 import { HarborLayer } from './harbors';
 import { MAQUETE_MARGIN, Maquete, type MiniPart } from './maquete';
 import { CLOUD_TOP, PADDY_PITCH, U, setVillageGround, makeVoidMaterial, slotAlpha, slotBlob, slotFocus, slotFoot, slotHex, slotRest, softShadowFilter, RANGE } from './materials';
-import { easyGait, fieldLots, figures, greenLots, warmZoom } from './boardClarity';
+import { boardHouses, easyGait, fieldLots, figures, greenLots, warmZoom } from './boardClarity';
 import { meadowRegion, plantLot, tulipRegion } from './tulipRegion';
 import { A, fogNode } from './atmosphere';
 import { CL, CloudSky } from './clouds';
@@ -37,7 +45,7 @@ import { TILT_HALF, isleFocalLength, isleTiltBand, islandCircle } from './island
 import { bayMouth, enclosedCells } from './bay';
 import { ARTE_ON, arteBuild, type ArteOpt, type ThemeArtResolved } from './arte';
 import { riverMap } from './riverMap';
-import { makeAuroraDome } from './aurora';
+import { AURORA_DOME, makeAuroraDome } from './aurora';
 import { groundMap } from './groundMap';
 import { bandCrop, bandMargins } from './tulipFields';
 import { groundClip } from './groundMesh';
@@ -53,7 +61,7 @@ import { GhostLayer, type GhostHost } from './ghostLayer';
 import { SkyDriver, WEATHER, type SkyHost } from './skyDriver';
 import { flowBase, levelSig, synBase, synSig } from './pieceSig';
 import { PHONE } from './phone';
-import { INK_SOFT, P, VIGNETTE, buildPost, postOptions, type Post, type Quality } from './post';
+import { INK_SOFT, MACRO_DEAD, P, VIGNETTE, buildPost, postOptions, type Post, type Quality } from './post';
 import { taauSplit, upscaleSplit } from './upscale';
 import { SkyEnv } from './sky';
 import { AirLayer } from './airLayer';
@@ -66,11 +74,11 @@ import { FallLayer } from './falls';
 import { RangeLayer } from './rangeLayer';
 import { MAGRA, setMagra } from './magra';
 import { skirtWidth } from './terrain';
-import type { HillSurface } from './hillSurface';
+import { Surfaces } from './hillSurface';
 import { Warp, isWarped, warpBuild } from './fluid';
 import { groundOf } from './walkGrid';
 import { CHIM } from './chimneys';
-import { LEVEL_STEP, forestDark, TILE_T, buildTile, decoMatrix, riverAxis, tc, waterReach, waterShape, WATER_Y, type BuildOpts, type Deco, type TileBuild } from './tileBuilder';
+import { LEVEL_STEP, forestDark, TILE_T, buildTile, riceField, tileCrop, decoMatrix, riverAxis, tc, waterReach, waterShape, type BuildOpts, type Deco, type TileBuild } from './tileBuilder';
 import { LUZ, WEATHER_SECONDS, tintOf, type Luz, type LuzSpec, type PassingWeather, type Sky, type TimeOfDay } from './skyPalette';
 import { contactAt, fxAtContact, landingPlant, landingPose, type LandingMode } from './landing';
 import { coreBase } from './villageMark';
@@ -84,7 +92,7 @@ import { VertexBufferWatch } from './vbuf';
 import { Pool, poolKey } from './pool';
 import { plantsInView, ViewLots } from './viewLots';
 import { StableCSMShadowNode } from './stableCsm';
-import { CHUNK, Chunk, type GroundSlot, type WaterRange } from './chunk';
+import { CHUNK, Chunk, DRAW_ORDER, type GroundSlot, type WaterRange } from './chunk';
 
 export type { Quality };
 export { LUZ, WEATHER_SECONDS };
@@ -130,10 +138,19 @@ const WARM_FRAMES = 2;
 const MINI_REST = 4;
 /** Quadros de jogo antes de começar a preparar os kits que ainda não apareceram (`World.warmKits`): o pós precisa ter desenhado a cena. */
 const KIT_WARM_DELAY = 10;
+/** Passeio: começo e fim da névoa de alcance na altura da rua. */
+const STREET_FOG = [5, 34] as const;
+/** Lâminas de relva em volta de quem passeia (3 triângulos cada). */
+const STREET_GRASS = 130_000;
+/** Clima na rua: tamanho das partículas (1 = o do mapa de perto) e a caixa em que elas caem. */
+const STREET_FX = { scale: 0.26, box: new THREE.Vector2(3, 1.8) } as const;
+
 /** Abaixo desta distância de câmera (`rig.dist`) as árvores de miniatura mostram a versão de perto (nível 0); a partida abre em 9 a 15. */
 const TREE_CLOSE = 9.5;
-/** Até esta distância da câmera as plantas rasteiras fora da tela não são desenhadas (`viewLots.ts`). */
-const PLANTS_NEAR = 11;
+/** Até esta distância da câmera as casas do quadro usam a forma do passeio (`StreetHouses.view`). */
+const HOUSES_NEAR = 12;
+/** Até esta distância da câmera as plantas rasteiras fora da tela não são desenhadas (`viewLots.ts`); além dela o recorte poupa pouco. */
+const PLANTS_NEAR = 30;
 /** Mapa de sombra por nível. No Ultra e no Cinema, cada uma das cascatas tem esse tamanho. */
 // Conta os draw calls dos passes de sombra (um por cascata redesenhada): é o que mostra, em
 // `stats().shadowDraws`, que num quadro parado o mapa guardado não é refeito.
@@ -157,6 +174,8 @@ const SHADOW_MAP: Record<Quality, number> = { cinema: 4096, ultra: 4096, high: 2
  * O Cinema divide o perto em mais faixas: a sombra junto ao alvo fica mais fina.
  */
 const CASCADES: Record<Quality, number[]> = { cinema: [0.18, 0.34, 0.56, 1], ultra: [0.3, 0.5, 1], high: [], medium: [], low: [] };
+/** Giro (rad) e passo (em distâncias da câmera ao alvo) da câmera que refazem também as cascatas de longe: além disso elas deixam chão à vista sem sombra. */
+const CSM_TURN = 0.4, CSM_STEP = 0.4;
 /**
  * Altura da laje das casas vazias acima do entorno (o pé comum das peças, `voidMesh`). A laje é translúcida e não grava profundidade:
  * a meia altura (como era, a -0,12) ela deixava a parede e a encosta das peças vizinhas abaixo dela lavadas, como vidro. No pé nada
@@ -306,8 +325,70 @@ const FOLLOW_DIST = 4.6;
 
 export class World {
   readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 400);
+  readonly camera = new THREE.PerspectiveCamera(FOV, 1, NEAR.map, 400);
   readonly rig = new CameraRig();
+  /** A lente do mapa, também com a câmera ainda voltando da rua: é por ela que se enquadra. */
+  get mapLens() { return { fov: this.mini.lente ? FOV_MAQUETE : FOV, near: NEAR.map, far: this.camera.far }; }
+  /** Passeio na rua (`render/street.ts`); criado na primeira descida. */
+  street: StreetView | null = null;
+  /** A câmera de mapa de antes da descida, para onde se volta: o ponto muda com quem andou, a altura e o ângulo não. */
+  private aloft: { dist: number; yaw: number } | null = null;
+  /** Há passeio nesta partida (`ui/passeio.ts`)? Só então o céu e a relva dele são preparados na abertura (`warmKits`). */
+  walks = false;
+
+  private makeStreet() {
+    const street = new StreetView({
+      ground: (x, z) => this.life.town?.footY(x, z) ?? this.heightAt(x, z) + this.riseAt(x, z),
+      open: (x, z) => !!this.life.town?.stroll(x, z),
+    });
+    street.grass = makeStreetGrass(STREET_GRASS);
+    this.scene.add(street.sky, street.grass);
+    return street;
+  }
+
+  /** Começa o passeio no ponto livre mais perto de (x, z); falso se ali não há chão que se pise. */
+  enterStreet(x: number, z: number, yaw = this.rig.yaw) {
+    const at = this.life.town?.foothold(x, z);
+    if (!at) return false;
+    this.street ??= this.makeStreet();
+    this.follow(null);
+    if (!this.street.active) this.aloft = { dist: this.rig.goalDist, yaw: this.rig.goalYaw };
+    this.street.enter(at[0], at[1], yaw);
+    this.rig.goal.set(at[0], 0, at[1]);
+    this.rig.goalDist = Math.min(this.rig.goalDist, 7);
+    return true;
+  }
+
+  leaveStreet() {
+    const { rig, aloft } = this;
+    this.street?.leave();
+    if (!aloft) return;
+    rig.goalDist = aloft.dist;
+    // Pelo caminho curto: quem deu voltas na rua não faz o mapa rodar várias vezes.
+    rig.goalYaw = rig.yaw + Math.atan2(Math.sin(aloft.yaw - rig.yaw), Math.cos(aloft.yaw - rig.yaw));
+  }
+
+  /** Clique no chão durante o passeio: anda até ali. */
+  walkTo(clientX: number, clientY: number) {
+    const rect = this.canvas.getBoundingClientRect();
+    this.ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+    this.ray.setFromCamera(this.ndc, this.camera);
+    this.street?.aim(this.ray.ray.origin, this.ray.ray.direction);
+  }
+
+  /** O terreno do setor da peça em (x, z), ou null fora dela. */
+  terrainAt(x: number, z: number) { return this.life.town?.landAt(x, z) ?? null; }
+
+  hasTile(q: number, r: number) { return !!this.board?.get(q, r); }
+
+  tileCenter(q: number, r: number): [number, number] {
+    const c = hexToWorld(q, r);
+    return [c.x, c.z];
+  }
+
+  /** Há neve no chão: a da estação ou da frente, ou um tema de gelo (o som dele diz). */
+  get snowy() { return U.snow.value > 0.3 || !!this.theme.ambience?.some((a) => a.kind === 'gelo'); }
+
   readonly life: Life;
   theme!: Theme;
   quality: Quality = 'high';
@@ -332,7 +413,7 @@ export class World {
   luzesBase = false;
   /** Põe (ou tira, com a luz de antes do estudo) o facho do farol da peça `key`, lido da montagem `b` com a matriz `m`. */
   private setBeam(key: number, b: TileBuild, m: THREE.Matrix4) {
-    const d = LUZ[this.luzPreset]?.night?.lamps && !this.luzesBase ? b.decos.find((o) => o.key === 'special:lighthouse') : undefined;
+    const d = LUZ[this.luzPreset]?.night?.lamps && !this.luzesBase && this.lib.beacon ? b.decos.find((o) => o.key === 'special:lighthouse') : undefined;
     let beam = this.beams.get(key);
     if (!d) {
       if (beam) {
@@ -387,10 +468,15 @@ export class World {
   private shadowAt = new THREE.Vector2(1e9, 0);
   private shadowDist = 0;
   private shadowClock = 0.25;
+  /** A lente para a qual as cascatas foram recortadas (o passeio na rua a troca). */
+  private csmLens = 0;
   /** Sombra das cascatas guardada: direção do sol e pose da câmera do último redesenho. */
   private csmSun = new THREE.Vector3();
   private csmCamPos = new THREE.Vector3(1e9, 0, 0);
   private csmCamQuat = new THREE.Quaternion();
+  /** A câmera no último redesenho de todas as cascatas (`csmCam*` é o da de perto). */
+  private csmAllPos = new THREE.Vector3(1e9, 0, 0);
+  private csmAllQuat = new THREE.Quaternion();
   private csmGated = false;
   /** Sombras em cascata do sol (Ultra e Cinema): nítidas perto da câmera, cobrindo até a névoa. */
   private csm: StableCSMShadowNode | null = null;
@@ -544,6 +630,8 @@ export class World {
   /** Carimbos dos sítios ainda escondidos, no plano do vazio. */
   private stamps: THREE.Mesh;
   private stampSig = '';
+  /** Há carimbo no mapa (a malha vazia não se desenha). */
+  private stamped = false;
   private stampMat = new THREE.MeshBasicNodeMaterial({ transparent: true, opacity: 0.8, depthWrite: false, fog: false, side: THREE.DoubleSide });
   private slots: THREE.InstancedMesh;
   private slotMat = new THREE.MeshBasicNodeMaterial({ transparent: true, opacity: 0.55, depthWrite: false, fog: false });
@@ -584,17 +672,18 @@ export class World {
   }
   /** Encaixe fluido (`?fluido`): o deslocamento do desenho das peças (`fluid.ts`); nulo = hexágonos de sempre. */
   private warp: Warp | null = null;
-  private unwarp?: (x: number, z: number) => readonly [number, number];
+  private unwarp?: (x: number, z: number, out?: [number, number]) => readonly [number, number];
   /** Liga o desenho fluido (antes da primeira peça): chão, água e decoração deslocados, casas vazias em mancha. */
   setFluid(on: boolean) {
     if (on === !!this.warp) return;
     this.warp = on ? new Warp(0x2a) : null;
     const w = this.warp;
     // Uma função só por deslocamento: o mapa do mar guarda o inverso de cada texel enquanto ela for a mesma.
-    this.unwarp = w ? (x, z) => w.inverse(x, z) : undefined;
+    this.unwarp = w ? (x, z, out) => w.inverse(x, z, 4, out) : undefined;
     this.life.warp = this.warp && this.ghostTrue ? this.warp : null;
     // Terra contínua: o chão lê o campo de terreno do mundo, que só existe com o desenho deslocado.
     if (on) groundMap.enableLand();
+    groundMap.steep = on;
     U.land.value = on ? 1 : 0;
     this.lib.land = on;
     this.slots.geometry.dispose();
@@ -748,7 +837,7 @@ export class World {
     };
     this.life.onIron = (p) => !!this.baked.get(p.key)?.sig.endsWith(RAIL_MARK);
     this.life.towChains = () => this.context.towMap()?.chains ?? [];
-    this.life.onSplash = (x, z) => this.sprites.splash(x, WATER_Y, z, 7);
+    this.life.onSplash = (x, y, z) => this.sprites.splash(x, y, z, 7);
     this.life.onTrade = (x, z) => this.burst(x, z, 'sparkle', 12, 0.12);
     this.life.levelOf = (q, r) => (this.context.flatDraw ? 0 : this.levelOf(q, r));
     this.life.groundRise = (x, z) => this.riseAt(x, z);
@@ -780,7 +869,7 @@ export class World {
     this.voidMesh = voidMesh;
     voidMesh.position.y = -TILE_T - 0.1; // um palmo abaixo do fundo das peças: elas pousam no entorno, não flutuam
     // Por último entre os opacos: o que a ilha e as serras já cobriram não paga o ruído e a sombra do entorno (os transparentes vêm depois).
-    voidMesh.renderOrder = 10;
+    voidMesh.renderOrder = DRAW_ORDER.around;
     voidMesh.receiveShadow = true;
     this.scene.add(voidMesh);
     this.scene.add(this.range.group);
@@ -1007,6 +1096,11 @@ export class World {
       U.floodField.value = theme.floodplain.field ?? 1;
       U.floodColor.value.set(theme.floodplain.color);
     }
+    U.roadGrit.value = theme.roadLook?.kind === 'terra' ? 1 : 0;
+    if (theme.roadLook) {
+      U.roadAlt.value.set(theme.roadLook.alt);
+      U.roadJoint.value.set(theme.roadLook.detail);
+    }
     U.fieldSnow.value = theme.fieldSnow ?? 1;
     U.roofSnow.value = theme.roofSnow ?? 0;
     U.tulipField.value = theme.tulipFields ? 1 : 0;
@@ -1075,14 +1169,21 @@ export class World {
   get hour() {
     return this.skyDriver.hour;
   }
-  setTimeOfDay(tod: TimeOfDay, instant = false) {
-    this.skyDriver.setTimeOfDay(tod, instant);
+  setTimeOfDay(tod: TimeOfDay, instant = false, slow = 1) {
+    this.skyDriver.setTimeOfDay(tod, instant, slow);
   }
   get passageAge() {
     return this.skyDriver.passageAge;
   }
-  resumePassage(tod: TimeOfDay, age: number) {
-    this.skyDriver.resumePassage(tod, age);
+  /** Foto: a passagem lenta do ciclo do dia espera (`SkyDriver.holdSlow`). */
+  holdDay(on: boolean) {
+    this.skyDriver.holdSlow = on;
+  }
+  get passageSlow() {
+    return this.skyDriver.passageSlow;
+  }
+  resumePassage(tod: TimeOfDay, age: number, slow = 1) {
+    this.skyDriver.resumePassage(tod, age, slow);
   }
   /** `?estacao=`: ver `SkyDriver.seasonForce`. */
   get seasonForce() {
@@ -1485,8 +1586,30 @@ export class World {
       get flows() { return w.flows; },
       get widths() { return w.widths; },
       get nbWant() { return w.ghostLayer.nbWant; },
+      get shownLevel() { return w.shownLevel; },
+      get shownStage() { return w.lib.era; },
       spanSig: (at) => w.wonderLayer.spanSig(at),
     };
+  }
+
+  /** A cultura que a peça planta nesta casa: a do campo a que se une, ou a que ela sorteou. */
+  cropAt(def: TileDef, at: { q: number; r: number; rot: number }) {
+    return tileCrop(this.theme, this.context.cropSeedAt(def, at));
+  }
+
+  /** Peça de arroz: para onde a encosta desce (x, z) e quanto cai de um lado ao outro. Só para as capturas. */
+  stepsAt(p: Placed) {
+    const surface = this.surfaces.get(p.key);
+    if (!surface || !riceField(this.theme, { edges: p.def.edges, seed: this.context.cropSeedAt(p.def, p) }) || !surface.stepped) return null;
+    let x = 0, z = 0, high = -Infinity, low = Infinity;
+    for (let i = 0; i < 6; i++) {
+      const [ex, ez] = edgeMid(i), [wx, wz] = edgeMid((i + p.rot) % 6), y = surface.at(ex * 0.9, ez * 0.9, true);
+      x -= wx * y;
+      z -= wz * y;
+      high = Math.max(high, y);
+      low = Math.min(low, y);
+    }
+    return { x, z, fall: high - low };
   }
 
   /** Nível (0 a 2) da casa (q, r): ver `TileContext.levelOf`. */
@@ -1617,15 +1740,15 @@ export class World {
       fieldPose = { ...hexToWorld(at.q, at.r), turn: at.rot, inverse, stage: stages?.[T.Field] };
     }
     const villageCore = this.context.coreAt(def, at && { ...at, eraMark: rest.eraMark, site: rest.site, wonder: rest.wonder });
-    const margins = at ? bandMargins(this.theme, def, at, this.board) : 0;
-    const tb = buildTile(def.edges, def.seed, this.theme, { detail: DETAIL[this.quality], tier: at ? this.context.tierOf(at.q, at.r) : 0, synergies, houses: this.lib.houseMeta, villageCore, coreMark: this.lib.coreMark, flow, special: def.special, continuous: !!this.warp, fieldPose, bandMargins: margins, ...this.context.hillFor(def, at), ...rest });
-    if (stages) developBuild(tb, def.edges, stages);
+    const margins = at ? bandMargins(this.theme, def, at, this.board, (p) => this.context.cropSeedAt(p.def, p)) : 0;
+    const tb = buildTile(def.edges, def.seed, this.theme, { detail: DETAIL[this.quality], tier: at ? this.context.tierOf(at.q, at.r) : 0, synergies, houses: this.lib.houseMeta, villageCore, plaza: rest.center ? this.context.plazaSpec() : undefined, coreMark: this.lib.coreMark, flow, special: def.special, continuous: !!this.warp, fieldPose, bandMargins: margins, cropSeed: at && this.context.cropSeedAt(def, at), ...this.context.hillFor(def, at), ...rest, spanned: !!at && !!this.theme.wonder?.span && this.wonderLayer.spanSig(at) !== '' });
+    if (stages) developBuild(tb, def.edges, stages, this.theme.barn.style);
     if (at && this.theme.wonder?.span) this.wonderLayer.clearSpan(tb, at);
     return tb;
   }
 
   /** Superfície (Encostas) de cada peça assentada: a `Life` lê daqui a altura do chão sob o que se move. */
-  private surfaces = new Map<number, HillSurface | undefined>();
+  private surfaces = new Surfaces(() => this.life.invalidateGround());
   private harbors: HarborLayer | null = null;
 
   private syncHarbors(board: Board) {
@@ -1669,7 +1792,7 @@ export class World {
       const now = st.flow.get(p.key) ?? [0, 0, 0, 0, 0, 0];
       if (!slot || !old || old.every((v, i) => v === now[i])) continue;
       // A fila escreve a lâmina e a correnteza em uma só operação quando a largura muda.
-      if (this.vivaOn && this.context.channelChanged(p, this.context.widthsAt(p.q, p.r, p.def, p.rot))) continue;
+      if (this.context.channelChanged(p, this.context.widthsNow(p))) continue;
       const m = tileMatrix(p.q, p.r, p.rot, this.heightOf(p.q, p.r));
       const widths = flowBase(this.widths.get(p.key) ?? [0, 0, 0, 0, 0, 0], p.rot);
       const b0 = this.build(p.def, synBase(p.synergies, p.rot), flowBase(now, p.rot), { center: p.index === 0, widths, levels: this.context.levelsFor(p.q, p.r, p.rot, p.def), at: p });
@@ -1729,6 +1852,7 @@ export class World {
     this.livingQueue = [];
     this.trackQueue = [];
     this.context.stageCache = this.context.coreCache = this.context.waterMemo = null;
+    this.context.cropCache = new WeakMap();
     for (const d of this.drops) d.live.dispose();
     this.drops = [];
     this.paintSig = '';
@@ -1744,7 +1868,8 @@ export class World {
       this.settleFlow(p);
       this.settleWidths(p);
     }
-    this.setHouseEra(board.era, false);
+    this.shownLevel = this.nextLevel = board.level;
+    this.setHouseEra(this.stageOf(board.level), false);
     for (const p of board.list) {
       const rec = this.baked.get(p.key);
       const flow = this.flows.get(p.key)!, widths = this.widths.get(p.key)!;
@@ -1769,8 +1894,8 @@ export class World {
         groundMap.contact(...shade);
       }
     }
-    this.skyDriver.applySeason(true);
-    this.syncedEra = board.era;
+    // Sem pôr no lugar: uma peça a menos volta a estação aos poucos, como a jogada a levou.
+    this.skyDriver.applySeason();
     // Antes da troca de era a matriz já pode estar encolhida, mesmo na cota original.
     const interrupted = this.centerAnim >= 0;
     this.centerAnim = -1;
@@ -1802,7 +1927,7 @@ export class World {
     // O Centro, os monumentos e o pódio da maravilha são malhas avulsas, na orientação do mundo: a grade os lê de onde estão.
     ground.extra = () => this.landmarks(p.key).map(({ x, z, ry, ...rest }) => {
       const [wx, wz] = warp ? warp.inverse(x, z) : [x, z], dx = wx - o.x, dz = wz - o.z;
-      return { ...rest, x: dx * c + dz * s, z: dz * c - dx * s, ry: ry + a };
+      return { ...rest, x: dx * c + dz * s, z: dz * c - dx * s, ry: ry + a, drawn: [(x - o.x) * c + (z - o.z) * s, (z - o.z) * c - (x - o.x) * s] };
     });
     this.life.setGround(p.key, ground);
   }
@@ -1862,10 +1987,14 @@ export class World {
     // Carregar, recomeçar e trocar de tema não animam: os lotes são refeitos já na forma final.
     this.growth.clear();
     this.context.stageCache = this.context.coreCache = null;
+    this.context.cropCache = new WeakMap();
     this.surfaces.clear();
     this.falls.clear();
     for (const p of this.pools.values()) p.dispose();
     this.pools.clear();
+    this.streetHouses.reset(true);
+    this.streetThings.reset(true);
+    this.streetFigures.reset();
     this.plantLots.clear();
     this.warmFine.clear();
     this.zoomQueue = null;
@@ -1896,8 +2025,8 @@ export class World {
     this.updateBays(board.frontier, (q, r) => board.tiles.has(hkey(q, r)));
     riverMap.clear();
     this.paintSig = null;
-    this.lib.setEra(board.era);
-    this.syncedEra = board.era;
+    this.shownLevel = this.nextLevel = board.level;
+    this.lib.setEra(this.stageOf(board.level));
     // Easter eggs de peça: reavaliados na ordem das peças (em silêncio), então o replay mostra os mesmos kits.
     this.eggLayer.reset();
     this.eggLayer.feed(board.list);
@@ -1923,11 +2052,17 @@ export class World {
   /** Monumentos já conquistados, na praça do Centro (fora dos pools, como o próprio Centro). */
   private monumentKinds: string[] = [];
   private monumentMeshes: THREE.InstancedMesh[] = [];
-  /** Tempo desde o avanço de era (-1 = parado) e a era que o Centro vai mostrar. */
+  /** Tempo desde o avanço de era (-1 = parado; -2 = à espera de `releaseEra`). */
   private centerAnim = -1;
-  private centerNext = 0;
-  /** A era do tabuleiro que o mundo já mostra (rebuild, eraUp e lote instantâneo); os ganchos de depuração não mexem nela. */
-  private syncedEra = 0;
+  /** O nível da vila que o mundo mostra (`core/levels.ts`): na virada de era, só troca quando o Centro velho some. */
+  private shownLevel = 0;
+  /** O nível para onde o mundo vai: o do tabuleiro, depois de `levelUp`, da reconstrução ou do lote instantâneo. */
+  private nextLevel = 0;
+  /** A era das casas e do Centro num nível, com meio passo (`houseStage`). O modo sem níveis conta pelas regras comuns (só a depuração pede). */
+  private stageOf(level: number) {
+    const R = this.board?.rules;
+    return houseStage(R && hasLevels(R) ? R : DEFAULT_RULES, level);
+  }
   /**
    * Cota do miolo plano da peça inicial (`coreH` em `buildTile`): o Centro e os monumentos ficam nela, não na cota 0, senão a praça
    * afundava num buraco quando a encosta subia em volta. Muda quando uma vizinha refaz a encosta da peça (`syncCenterLift`).
@@ -1995,29 +2130,64 @@ export class World {
     }
   }
 
+  /** Mostra a vila no nível `level`, de uma vez: o Centro e as casas dele, e a praça (a peça inicial entra na fila para ser refeita). */
+  private showLevel(level: number, dust: boolean) {
+    this.shownLevel = level;
+    const stage = this.stageOf(level), era = Math.floor(stage), start = hkey(0, 0);
+    if (this.centerEra !== era || !this.center) this.setCenter(era);
+    if (this.lib.era !== stage) this.setHouseEra(stage, dust);
+    if (this.baked.has(start) && !this.hillQueue.includes(start)) this.hillQueue.push(start);
+  }
+
   /**
-   * Avanço de era: o Centro afunda, volta na forma nova (com poeira), e uma onda dourada
-   * corre pelo mapa a partir dele.
+   * A vila subiu de nível. O que abre uma era: o Centro afunda, volta na forma nova (com poeira), e uma onda dourada corre pelo mapa a
+   * partir dele. Os outros: a praça e parte das casas mudam na hora, com uma onda mais fraca.
    */
-  eraUp(era: number) {
-    this.syncedEra = era;
+  levelUp(level: number) {
+    this.nextLevel = level;
     if (this.reducedMotion) {
       this.centerAnim = -1;
-      this.setCenter(era);
-      this.setHouseEra(era, false);
+      this.showLevel(level, false);
       U.eraWave.value.w = 0;
       return;
     }
-    this.centerNext = era;
-    this.centerAnim = 0;
-    U.eraWave.value.set(0, 0, this.time, 1);
+    if (this.holdEra) {
+      this.holdEra = false;
+      this.centerAnim = -2;
+    } else this.turnLevel(1);
   }
 
-  /** Depuração: o Centro numa era, parado, e a onda dourada já com `waveAge` segundos (negativo = sem onda). */
-  showEra(era: number, waveAge = -1) {
+  /** A virada de `levelUp` acontece agora, com a onda na força `wave`. */
+  private turnLevel(wave: number) {
+    const level = this.nextLevel;
+    if (Math.floor(this.stageOf(level)) !== this.centerEra) this.centerAnim = 0;
+    else {
+      // O Centro que ainda sobe da era que acabou de abrir termina de subir.
+      if (this.centerAnim === -2) this.centerAnim = -1;
+      this.showLevel(level, true);
+      this.burst(0, 0, 'dust', 14, 0, this.centerLift);
+      this.burst(0, 0, 'sparkle', 24, 0.12, this.centerLift);
+      if (!isTopLevel(this.board?.rules ?? DEFAULT_RULES, level)) wave *= 0.4;
+    }
+    U.eraWave.value.set(0, 0, this.time, wave);
+  }
+
+  /** A próxima virada de era espera por `releaseEra`: a câmera chega ao Centro antes de ele mudar (`ui/levelMoment.ts`). */
+  holdEra = false;
+  /** Solta a virada que esperava (`centerAnim` -2): o Centro muda e a onda sai. Sem nenhuma à espera (o mapa foi refeito), não faz nada. */
+  releaseEra() {
+    this.holdEra = false;
+    if (this.centerAnim !== -2) return;
+    // De perto a faixa de luz enche a tela: mais fraca que na virada vista de longe.
+    this.turnLevel(0.6);
+  }
+
+  /** Depuração: a vila num nível, parada, e a onda dourada já com `waveAge` segundos (negativo = sem onda). */
+  holdLevel(level: number, waveAge = -1) {
     this.centerAnim = -1;
-    this.setCenter(era);
-    this.setHouseEra(era, false);
+    this.nextLevel = level;
+    this.showLevel(level, false);
+    this.setCenter(this.centerEra);
     if (waveAge >= 0) U.eraWave.value.set(0, 0, this.time - waveAge, 1);
   }
 
@@ -2027,6 +2197,7 @@ export class World {
    */
   private setHouseEra(era: number, dust: boolean) {
     this.airChim = null; // a altura das chaminés muda com a era (`Lib.chimTop`): as colunas de fumaça são refeitas
+    this.streetHouses.reset();
     const changed = this.lib.setEra(era);
     if (changed.length) this.life.refit();
     for (const k of changed) {
@@ -2072,10 +2243,9 @@ export class World {
     let xz = 1, y = 1;
     if (t < SINK) y = Math.max(0.02, 1 - (t / SINK) ** 2);
     else {
-      if (this.centerEra !== this.centerNext) {
-        this.setCenter(this.centerNext);
+      if (this.shownLevel !== this.nextLevel) {
+        this.showLevel(this.nextLevel, true);
         this.burst(0, 0, 'dust', 34, 0, this.centerLift);
-        this.setHouseEra(this.centerNext, true);
       }
       const b = Math.min(1, (t - SINK) / RISE);
       y = Math.max(0.02, easeOutBack(b));
@@ -2159,6 +2329,7 @@ export class World {
     for (const pool of this.pools.values()) pool.flush();
     for (const pool of this.trees.closePools.values()) pool.flush();
     for (const pool of this.trees.midPools.values()) pool.flush();
+    for (const pool of this.trees.barkPools.values()) pool.flush();
     for (const layer of this.propLayers.values()) layer.flush();
   }
 
@@ -2277,7 +2448,7 @@ export class World {
       // O primeiro enfeite parado de uma partida nova abre a malha deles (`PropLayer`), de formato próprio.
       const prop = new THREE.Mesh(propGeometry(new Float32Array(9), new Uint16Array(12), new Uint16Array(12), new Uint32Array(3)), this.lib.mats.prop);
       prop.castShadow = prop.receiveShadow = true;
-      this.kitParked = warmMeshes(this.lib, true, [PlaceEffects.warmMesh(), dash, stamp, prop]);
+      this.kitParked = warmMeshes(this.lib, true, [PlaceEffects.warmMesh(), dash, stamp, prop, ...this.warmStreet()]);
       for (const mesh of this.kitParked) {
         this.scene.add(mesh);
         mesh.visible = true;
@@ -2291,6 +2462,16 @@ export class World {
     void work().catch((e) => console.warn('Kits sem preparo', e)).finally(() => {
       if (run === this.kitRun) this.warming = false;
     });
+  }
+  /** O céu e a relva do passeio, sem tamanho nenhum: compilados na descida, paravam a câmera por até um quarto de segundo. */
+  private warmStreet() {
+    if (!this.walks || this.quality === 'medium') return [];
+    const { sky, grass } = (this.street ??= this.makeStreet()), dome = new THREE.Mesh(sky.geometry.clone(), sky.material);
+    dome.scale.setScalar(0);
+    const blade = new THREE.Mesh((grass!.geometry as THREE.InstancedBufferGeometry).clone(), grass!.material);
+    (blade.geometry as THREE.InstancedBufferGeometry).instanceCount = 1;
+    blade.receiveShadow = true;
+    return [dome, blade];
   }
   /** Uma vez por quadro, antes do desenho. */
   private stepWarmKits() {
@@ -2337,7 +2518,7 @@ export class World {
       const fine = key.endsWith('~');
       const base = fine ? key.slice(0, -1) : key;
       // Árvore de miniatura: o lote fica na forma de longe e quem está perto da câmera é emprestado (`CloseTrees.syncTrees`).
-      const mini = !fine && ((base.startsWith('tree:') && !!this.lib.closeGeo(base)) || base === 'bush');
+      const mini = !fine && ((/^(tree|verde):/.test(base) && !!this.lib.closeGeo(base)) || base === 'bush');
       const geo = this.lib.lodGeo(base, fine ? 1 : mini || this.trees.farTrees ? 2 : 1)!;
       if (!geo) return null;
       p = new Pool(geo, fine ? this.lib.fineMaterial(base) : this.lib.material(base), this.staticRoot, this.lib.castsShadow(base), 128, lot !== null);
@@ -2355,10 +2536,11 @@ export class World {
     return p;
   }
 
-  /** Lavoura, capim e flores: com a câmera de perto, só as plantas da tela são desenhadas (`viewLots.ts`). */
+  /** Lavoura, capim e flores: só as plantas da tela são desenhadas (`viewLots.ts`). */
   private readonly plantLots = new Set<Pool>();
   private readonly viewLots = new ViewLots(this.staticRoot);
   private plantsNear = false;
+  private housesNear = false;
   /** Árvores por distância (`closeTrees.ts`): a versão leve de longe e os anéis de empréstimo; o que elas leem chega pelo `CloseTreesHost`. */
   private readonly trees = new CloseTrees(this.closeTreesHost());
   private closeTreesHost(): CloseTreesHost {
@@ -2452,7 +2634,7 @@ export class World {
     return true;
   }
 
-  /** Quem se move numa peça (kit, anim e posição no plano): se muda ao refazer a peça, os itens dela na `Life` são trocados. */
+  /** Quem se move numa peça (kit, anim e posição no plano; o peixe também na altura, porque o lago do jardim sobe com a encosta): se muda ao refazer a peça, os itens dela na `Life` são trocados. */
   private moversSig(b: TileBuild, m: THREE.Matrix4): string {
     const out: string[] = [];
     for (const d of b.decos) {
@@ -2460,7 +2642,7 @@ export class World {
       if (d.herdArc !== undefined) out.push(`pasto:${d.ry},${d.herdArc}`);
       decoMatrix(d, tmpM);
       tmpM.premultiply(m);
-      out.push(`${d.key}:${d.anim ?? ''}:${(Math.round(tmpM.elements[12] * 1000) / 1000).toFixed(3)},${(Math.round(tmpM.elements[14] * 1000) / 1000).toFixed(3)}`);
+      out.push(`${d.key}:${d.anim ?? ''}:${(Math.round(tmpM.elements[12] * 1000) / 1000).toFixed(3)},${(Math.round(tmpM.elements[14] * 1000) / 1000).toFixed(3)}${d.anim === 'swim' ? ',' + tmpM.elements[13].toFixed(3) : ''}`);
     }
     return out.join('|');
   }
@@ -2559,7 +2741,7 @@ export class World {
         if (nb?.edges[opposite(i)] === T.Field && !this.hillQueue.includes(nb.key)) this.hillQueue.push(nb.key);
       }
     }
-    if (this.vivaOn && p.edges.includes(T.Water)) {
+    if (p.edges.includes(T.Water)) {
       if (!this.hillsOn && this.rebakeHill(p)) n++;
       for (const nb of this.context.channelNeighbors(p, this.board)) {
         if (this.baked.has(nb.key) && !this.hillQueue.includes(nb.key)) this.hillQueue.push(nb.key);
@@ -2597,13 +2779,38 @@ export class World {
 
   /** Tabuleiro que cresce (`growth.ts`): a onda que parte do contato da peça; o que ela lê do mundo chega pelo `GrowthHost`. */
   private readonly growth = new Growth(this.growthHost());
+  /** O tempo de obra de cada quadro para as formas do passeio: as casas primeiro, gente e bichos com o resto. */
+  private readonly slices = new Slices();
+  /** Casas, igrejas, moinhos e o Centro de perto, no passeio, no lugar dos do mapa (`Theme.streetHouses`). */
+  readonly streetHouses = new StreetHouses(this.streetHost());
+  /** Gente e bichos de perto, no passeio. */
+  readonly streetFigures = new StreetFigures(this.streetHost());
+  /** A feira e o que está parado na rua, de perto, no passeio. */
+  readonly streetThings = new StreetThings(this.streetHost());
+  private streetHost() {
+    const w = this;
+    return {
+      slices: this.slices,
+      get pools() { return w.pools; },
+      get lib() { return w.lib; },
+      get staticRoot() { return w.staticRoot; },
+      get root() { return w.scene; },
+      figures: () => w.life.figures(),
+      layers: () => w.propLayers.values(),
+      leafy: (on: boolean) => { w.trees.bushes = on; },
+      get trees() { return w.trees; },
+      /** O Centro da vila, quando está parado na era que a biblioteca mostra. */
+      get center() { return w.centerAnim < 0 && w.centerEra === Math.floor(w.lib.era) ? w.center : null; },
+      shapeSails: (geo: THREE.BufferGeometry | null) => w.life.shapeSails(geo),
+    };
+  }
   private growthHost(): GrowthHost {
     const w = this;
     return {
       get time() { return w.time; },
       set time(v: number) { w.time = v; },
       get reducedMotion() { return w.reducedMotion; },
-      get lent() { return w.trees.lent; },
+      lent: { get: (p) => w.trees.lent.get(p) ?? w.streetHouses.loans(p) },
       get closeTouched() { return w.trees.closeTouched; },
       get closeDirty() { return w.trees.closeDirty; },
       set closeDirty(v: boolean) { w.trees.closeDirty = v; },
@@ -2723,7 +2930,7 @@ export class World {
       if (!near) this.livingQueue = [];
       for (const key of near ?? this.baked.keys()) {
         const rec = this.baked.get(key), p = rec && this.board.tiles.get(key);
-        if (rec && p && this.context.vsigOf(null, 0, this.context.tierOf(p.q, p.r)) !== rec.vsig && !this.livingQueue.includes(key)) this.livingQueue.push(key);
+        if (rec && p && this.context.vsigOf(null, 0, this.context.tierOf(p.q, p.r), p) !== rec.vsig && !this.livingQueue.includes(key)) this.livingQueue.push(key);
       }
       return;
     }
@@ -2734,8 +2941,8 @@ export class World {
     for (const [key, rec] of this.baked) {
       const s = map?.get(key) ?? null, p = this.board.tiles.get(key);
       if ((map && !s) || !p) continue;
-      const tier = !near || near.has(key) ? this.context.tierOf(p.q, p.r) : Number(rec.vsig.slice(rec.vsig.lastIndexOf('|') + 1));
-      if (this.context.vsigOf(s, coreMap?.get(key) ?? 0, tier) !== rec.vsig) this.livingQueue.push(key);
+      const tier = !near || near.has(key) ? this.context.tierOf(p.q, p.r) : parseInt(rec.vsig.slice(rec.vsig.lastIndexOf('|') + 1), 10);
+      if (this.context.vsigOf(s, coreMap?.get(key) ?? 0, tier, p) !== rec.vsig) this.livingQueue.push(key);
     }
   }
   /** Refaz até `max` peças da fila enquanto não passar de `budget` ms (ou tudo, com `all`). Devolve se ainda resta. */
@@ -2823,8 +3030,8 @@ export class World {
     const sig = restore?.sig ?? (this.hillsOn || this.theme.wonder?.span || (this.theme.tulipFields && this.theme.crops.length > 1) ? this.context.hillSig(p.def, p) : rec.sig);
     const vsig = restore?.vsig ?? this.context.vivaSig(p.def, p);
     const oldWidths = this.widths.get(p.key) ?? [0, 0, 0, 0, 0, 0];
-    const channelOn = this.vivaOn && p.edges.includes(T.Water);
-    const nextWidths = restore?.widths ?? (channelOn ? this.context.widthsAt(p.q, p.r, p.def, p.rot) : oldWidths);
+    const channelOn = p.edges.includes(T.Water);
+    const nextWidths = restore?.widths ?? (channelOn ? this.context.widthsNow(p) : oldWidths);
     const channel = restore?.changedWater ?? (channelOn && this.context.channelChanged(p, nextWidths));
     // O marco do miolo que chega ou sai muda também o chão (a reserva dele empurra as casas, e a terra e as ruas sob elas vão junto).
     const ground = channel || sig !== rec.sig || coreOfSig(vsig) !== coreOfSig(rec.vsig);
@@ -2979,10 +3186,12 @@ export class World {
    * soma dos lotes (instâncias vivas que nenhuma peça reclama são "órfãs"). `pending` diz se ainda há peça caindo ou na fila.
    */
   pending() {
-    return { drops: this.drops.length, queue: this.livingQueue.length + this.hillQueue.length + this.trackQueue.length + this.growth.grows.length };
+    return { drops: this.drops.length, queue: this.livingQueue.length + this.hillQueue.length + this.trackQueue.length + this.growth.grows.length + (this.shownLevel === this.nextLevel ? 0 : 1) };
   }
 
   sceneSig() {
+    this.streetHouses.restore();
+    this.streetThings.reset();
     this.trees.unlendAll();
     this.falls.flush();
     const r = (v: number) => (Math.round(v * 1000) / 1000 || 0).toFixed(3);
@@ -3128,7 +3337,7 @@ export class World {
     }
     this.stamps.geometry.dispose();
     this.stamps.geometry = geos.length ? mergeGeometries(geos)! : new THREE.BufferGeometry();
-    this.stamps.visible = geos.length > 0;
+    this.stamped = geos.length > 0;
   }
 
   /** Coloca com animação: a peça assenta, levanta poeira e depois é "cozida" no bloco. */
@@ -3239,13 +3448,14 @@ export class World {
     this.life.sync(board);
     this.fireflies.sync(board);
     this.syncWonder(board, false);
-    // Sem animação não há `eraUp`: o lote termina na era do placar, então o Centro e as casas vão para ela
-    // (antes ficavam na primeira, com o placar na terceira).
-    if (board.era !== this.syncedEra) {
-      this.syncedEra = board.era;
+    // Sem animação não há `levelUp`: o lote termina no nível do placar, então o Centro, as casas e a praça vão para ele
+    // (antes ficavam na primeira era, com o placar na terceira).
+    if (board.level !== this.nextLevel) {
       this.centerAnim = -1;
-      this.setCenter(board.era);
-      this.setHouseEra(board.era, false);
+      this.nextLevel = board.level;
+      this.showLevel(board.level, false);
+      this.drainHills(0, true);
+      this.flushPools();
     }
   }
 
@@ -3322,10 +3532,12 @@ export class World {
     if (this.reducedMotion || !this.board) return;
     const sl = this.context.sluiceFor(tile.def, tile, this.board);
     if (!sl) return;
+    // Onde os degraus do arrozal atravessam a divisa não há comporta: nem brilho nem onda.
+    const steps = this.context.hillFor(tile.def, tile).steps;
     const c = hexToWorld(tile.q, tile.r);
     let lit = false;
     for (let i = 0; i < 6; i++) {
-      if (!sl[i]) continue;
+      if (!sl[i] || (steps && steps.edges[i] > STEP_SEAM)) continue;
       const w = (i + tile.rot) % 6, n = hexToWorld(tile.q + DIRS[w][0], tile.r + DIRS[w][1]);
       const ux = n.x - c.x, uz = n.z - c.z, l = Math.hypot(ux, uz) || 1, sg = sl[i] > 0 ? 1 : -1;
       const mx = (c.x + n.x) / 2, mz = (c.z + n.z) / 2;
@@ -3461,7 +3673,7 @@ export class World {
       riseAt: (x, z) => w.riseAt(x, z),
       fl: (x, z) => w.fl(x, z),
       ripple: (x, z, strength) => w.ripple(x, z, strength),
-      eraUp: (era) => w.eraUp(era),
+      levelUp: (level) => w.levelUp(level),
       landClosed: (views) => w.terraTrace.landClosed(views),
     };
   }
@@ -3644,7 +3856,7 @@ export class World {
   }
 
   /** Posição da i-ésima instância dos kits cuja chave começa com `prefix` (`gate`, `egg:`, `fauna:`...), ou null (capturas). */
-  decoPos(prefix: string, i: number): { x: number; z: number; key: string } | null {
+  decoPos(prefix: string, i: number): { x: number; z: number; key: string; fx?: number; fz?: number } | null {
     let n = 0;
     // Os enfeites parados moram nas camadas por região, não em lotes.
     for (const layer of this.propLayers.values()) {
@@ -3657,7 +3869,7 @@ export class World {
       if (!key.startsWith(prefix)) continue;
       if (i - n < p.count) {
         const e = p.mesh.instanceMatrix.array as Float32Array;
-        return { x: e[(i - n) * 16 + 12], z: e[(i - n) * 16 + 14], key };
+        return { x: e[(i - n) * 16 + 12], z: e[(i - n) * 16 + 14], key, fx: e[(i - n) * 16 + 8], fz: e[(i - n) * 16 + 10] };
       }
       n += p.count;
     }
@@ -3743,8 +3955,10 @@ export class World {
     if (U.eraWave.value.w > 0 && this.time - U.eraWave.value.z < 8) return 'onda de era';
     if (this.rig.moving(this.focusGoalY)) return 'câmera';
     if (this.ghostLayer.moving()) return 'fantasma';
+    if (this.streetHouses.fading || (this.housesNear && this.streetHouses.busy)) return 'casas';
     const a = this.sky, b = this.skyTarget;
-    if (a && b && (Math.abs(a.night - b.night) > 1e-3 || Math.abs(a.sunI - b.sunI) > 1e-3 || a.sunDir.distanceToSquared(b.sunDir) > 1e-6 || Math.abs(a.haze - b.haze) > 1e-3)) return 'hora';
+    // A passagem lenta do ciclo do dia (72 s) não segura a taxa cheia: com menos quadros por segundo ela já é lisa.
+    if (a && b && this.passageSlow === 1 && (Math.abs(a.night - b.night) > 1e-3 || Math.abs(a.sunI - b.sunI) > 1e-3 || a.sunDir.distanceToSquared(b.sunDir) > 1e-6 || Math.abs(a.haze - b.haze) > 1e-3)) return 'hora';
     return Math.abs(this.voidU.radius.value - this.voidGoal) > 1e-2 ? 'vazio' : '';
   }
 
@@ -3875,6 +4089,13 @@ export class World {
     const d = this.rig.dist;
     FX.box.value.set(THREE.MathUtils.clamp(d * 1.25, 5, 32), THREE.MathUtils.clamp(d * 0.42, 1.8, 7));
     FX.scale.value = 0.55 + d / 13;
+    // Na rua o floco, a pétala e o vaga-lume têm o tamanho deles, e caem numa caixa menor em volta de quem anda.
+    const near = STREET.real.value;
+    if (near) {
+      FX.scale.value = THREE.MathUtils.lerp(FX.scale.value, STREET_FX.scale, near);
+      FX.box.value.lerp(STREET_FX.box, near);
+      FX.focus.value.lerp(this.camera.position, near);
+    }
     const s = this.sky;
     FX.ambient.value.copy(s.hemiSky).multiplyScalar(0.45 * s.hemiI).add(tmpColor.copy(s.sun).multiplyScalar(0.3 * s.sunI));
   }
@@ -3886,6 +4107,7 @@ export class World {
 
   tick(realDt: number) {
     this.ticks++;
+    this.slices.frame();
     shadowCount.draws = 0;
     this.renderer.info.reset();
     // A câmera, o fantasma e a troca de hora seguem o tempo real; o resto, o tempo do mundo.
@@ -3941,6 +4163,24 @@ export class World {
       this.rig.target.y = this.focusY;
     }
     this.rig.apply(this.camera);
+    const walk = this.street?.step(realDt, this.camera, this.mapLens.fov, this.rig.snap) ?? 0;
+    if (this.street && walk === 1) {
+      // O nível de detalhe, a sombra e a vida seguem o alvo da câmera de mapa: ele anda um passo à frente de quem passeia.
+      const v = this.street, r = this.rig;
+      r.target.set(v.x - Math.sin(v.yaw) * 1.2, v.y, v.z - Math.cos(v.yaw) * 1.2);
+      r.goal.copy(r.target);
+      r.yaw = r.goalYaw = v.yaw;
+      r.dist = r.goalDist = r.minDist;
+    }
+    // Com peça ainda por refazer as casas ficam no lote do mapa: a onda do tabuleiro que cresce lê a forma de lá.
+    const strolling = walk > 0 && !this.growth.grows.length && !this.livingQueue.length && !this.hillQueue.length;
+    if (walk > 0) this.streetHouses.step(this.theme, strolling, this.street!.x, this.street!.z, boardHouses ? realDt : 0);
+    if (walk > 0 && !strolling) this.streetThings.restore();
+    else this.streetThings.step(this.theme, strolling, this.street?.x ?? 0, this.street?.z ?? 0);
+    if (walk) this.street!.light(U.night.value, this.sky.sunDir.y / this.sky.sunDir.length(), this.sky.hemiSky);
+    // O que é do tabuleiro (casas vazias, carimbos, moldura da maquete) some no meio da descida.
+    this.stamps.visible = this.stamped && walk < 0.5;
+    if (this.maquete && this.mini.base) this.maquete.group.visible = walk < 0.5;
     // A serra recua pelo `dt` do mundo (invariante 13); o limite da câmera segue o tempo real, como a câmera: o maciço do lado de cá
     // baixa quando quem joga inclina a vista, mesmo no modo foto.
     if (this.range.on) {
@@ -3958,6 +4198,10 @@ export class World {
     const near = THREE.MathUtils.lerp(near0, Math.max(near0, eye + this.voidU.radius.value * 2.2), open);
     A.near.value = near;
     A.far.value = near + eye * 2.7;
+    if (walk) {
+      A.near.value = THREE.MathUtils.lerp(near, STREET_FOG[0], walk);
+      A.far.value = THREE.MathUtils.lerp(A.far.value, STREET_FOG[1], walk);
+    }
     this.ghostLayer.stepNeighbors(dt);
     this.restamp();
     this.terraTrace.stepTrace(dt);
@@ -3972,20 +4216,24 @@ export class World {
       }
     }
     // Aurora boreal: a cúpula acompanha a câmera e só existe à noite, quando o tema a pede.
-    this.auroraDome.visible = this.quality !== 'low' && U.aurora.value > 0.01;
+    AURORA_DOME.value = 1 - STREET.mix.value;
+    this.auroraDome.visible = this.quality !== 'low' && U.aurora.value > 0.01 && AURORA_DOME.value > 0;
     this.auroraDome.position.copy(this.camera.position);
     this.eggLayer.stepSky(dt);
     // As nuvens aparecem quando a câmera sobe bem acima delas (não no nível Baixo).
     // Vistas de cima: com a câmera inclinada até perto delas, as nuvens somem.
     const cloudHigh = THREE.MathUtils.smoothstep(this.camera.position.y, CLOUD_TOP + 1.5, CLOUD_TOP + 4);
     // Com a base de maquete não há nuvens: a ilha está sobre uma mesa.
-    CL.fade.value = this.quality === 'low' || this.mini.base ? 0 : THREE.MathUtils.smoothstep(this.rig.dist, 20, 28) * cloudHigh;
+    const cloudy = this.quality !== 'low' && !this.mini.base;
+    CL.fade.value = !cloudy ? 0 : THREE.MathUtils.smoothstep(this.rig.dist, 20, 28) * cloudHigh;
     CL.focus.value.set(this.rig.target.x, this.rig.target.z, this.rig.dist);
     const surround = this.theme.surround;
-    this.clouds.update(dt, this.camera, this.rig.target, this.rig.dist, this.isle, this.boardCells, surround === 'areia' || surround === 'chapada');
+    this.clouds.update(cloudy, dt, this.camera, this.rig.target, this.rig.dist, this.isle, this.boardCells, surround === 'areia' || surround === 'chapada');
 
     // Foco da profundidade de campo: o ponto que a câmera olha.
     P.focus.value = eye;
+    // De perto o foco macro abre (`MACRO_CLOSE`).
+    P.macroClose.value = this.isleFocus ? 1 - THREE.MathUtils.smoothstep(this.rig.dist, 6, 15) : 0;
     // De longe a faixa nítida estreita: o mapa inteiro vira maquete (tilt-shift).
     P.focalLength.value = eye * THREE.MathUtils.lerp(0.42, 0.16, THREE.MathUtils.smoothstep(this.rig.dist, 10, 30));
     this.followIsle(eye, realDt);
@@ -3997,6 +4245,17 @@ export class World {
     // Com a câmera baixa o fundo fica longe: o traço vai até perto de onde a névoa fecha (4,2×).
     P.inkNear.value = eye * 2;
     P.inkFar.value = eye * 3.8;
+    if (walk) {
+      P.tilt.value *= 1 - walk;
+      // Flor e trigo claros enchem a tela a um palmo do olho: o brilho da vista de mapa estourava neles.
+      P.bloomStrength.value *= 1 - 0.72 * walk;
+      // O traço de tinta é da maquete: some na descida.
+      P.inkNear.value *= 1 - walk;
+      P.inkFar.value = THREE.MathUtils.lerp(P.inkFar.value, 0.02, walk);
+      // O foco segue o alvo da câmera de mapa, que na rua não é o que se olha: a foto (Cinema) e a Maquete saem nítidas de ponta a ponta.
+      P.focalLength.value += 1000 * walk ** 3;
+    }
+    if (this.street) P.macroDead.value = MACRO_DEAD + 1000 * walk ** 3;
     P.inkSoft.value = INK_SOFT.on ? THREE.MathUtils.smoothstep(this.rig.dist, 7, 13) : 0;
     // Gradação: realces na cor do sol e sombras no tom oposto (frias com o sol quente da tarde).
     const day = 1 - this.sky.night;
@@ -4034,41 +4293,63 @@ export class World {
     const ext = fit ? Math.min(view, shReach) : view;
     const lim = fit ? shReach - ext : Infinity;
     const tx = THREE.MathUtils.clamp(this.rig.target.x, -lim, lim), tz = THREE.MathUtils.clamp(this.rig.target.z, -lim, lim);
-    // Com cascatas (Ultra e Cinema) vale a mesma regra, com limiares mais finos: o mapa é de 4096
-    // sobre um recorte pequeno. O sol se mover mais de ~0,4°, a câmera andar ou girar, uma peça
-    // assentar (shadowClock forçado) ou passarem 0,25 s (árvores ao vento, barcos, moinhos) refaz.
+    // Com cascatas (Ultra e Cinema) a de perto, um mapa de 4096 sobre um recorte pequeno, é refeita quando a câmera anda ou gira um
+    // pouco. As de longe esperam o relógio de 0,25 s, o sol, uma peça que assenta, o alvo ou o zoom: refazê-las a cada passo da órbita
+    // era a maior parte do custo da sombra no Ultra. O mapa guardado vale enquanto a matriz dele também é a guardada (o three só a troca
+    // ao desenhar), então ele não escorrega; o que ele pode é não alcançar o chão que entrou na tela. Por isso um arrasto rápido
+    // (mais de `CSM_TURN` ou de `CSM_STEP` da distância da câmera desde o último redesenho inteiro) também refaz todas.
     const cam = this.camera;
-    let csmDue = false;
+    let csmAll = false;
+    let csmNear = false;
     if (this.csm) {
       const lit = this.csm.lights;
       if (lit.length && !this.csmGated) {
         // As cascatas nascem como cópia da sombra do sol (autoUpdate ligado) e desenham no
         // primeiro quadro; depois disso só quando pedimos.
         this.csmGated = true;
-        csmDue = true;
+        csmAll = true;
       }
       if (this.csmGated) {
         // O mapa próprio do sol não é lido com cascatas: não há motivo para redesenhá-lo.
         this.sun.shadow.autoUpdate = false;
         for (const l of lit) l.shadow!.autoUpdate = false;
       }
-      csmDue ||= this.shadowClock >= 0.25
+      csmAll ||= this.shadowClock >= 0.25
         || sd.dot(this.csmSun) < 0.99998
-        || cam.position.distanceToSquared(this.csmCamPos) > 0.0225
-        || cam.quaternion.angleTo(this.csmCamQuat) > 0.006;
+        || Math.hypot(tx - this.shadowAt.x, tz - this.shadowAt.y) > 0.35
+        || Math.abs(ext - this.shadowDist) > 0.38
+        || cam.quaternion.angleTo(this.csmAllQuat) > CSM_TURN
+        || cam.position.distanceTo(this.csmAllPos) > CSM_STEP * this.rig.eye;
+      csmNear = !csmAll && (
+        cam.position.distanceToSquared(this.csmCamPos) > 0.09
+        || cam.quaternion.angleTo(this.csmCamQuat) > 0.025
+      );
+      // O Cinema só desenha foto e vídeo, sem pressa: qualquer passo refaz todas.
+      if (csmNear && this.quality === 'cinema') {
+        csmAll = true;
+        csmNear = false;
+      }
     }
-    const shadowDue = this.csm ? csmDue
+    const shadowDue = this.csm ? (csmAll || csmNear)
       : this.shadowClock >= 0.25
         || Math.hypot(tx - this.shadowAt.x, tz - this.shadowAt.y) > 0.35
         || Math.abs(ext - this.shadowDist) > 0.38;
     if (shadowDue) {
-      this.shadowAt.set(tx, tz);
-      this.shadowDist = ext;
-      this.shadowClock = 0;
+      if (!this.csm || csmAll) {
+        this.shadowAt.set(tx, tz);
+        this.shadowDist = ext;
+        this.shadowClock = 0;
+      }
       if (!this.csm) this.sun.shadow.needsUpdate = true;
       else {
-        for (const l of this.csm.lights) l.shadow!.needsUpdate = true;
-        this.csmSun.copy(sd);
+        if (csmAll) {
+          for (const l of this.csm.lights) l.shadow!.needsUpdate = true;
+          this.csmSun.copy(sd);
+          this.csmAllPos.copy(cam.position);
+          this.csmAllQuat.copy(cam.quaternion);
+        } else if (this.csm.lights[0]) {
+          this.csm.lights[0].shadow!.needsUpdate = true;
+        }
         this.csmCamPos.copy(cam.position);
         this.csmCamQuat.copy(cam.quaternion);
       }
@@ -4084,8 +4365,9 @@ export class World {
       if (this.csm) {
         // As cascatas vão da câmera até onde a névoa fecha; acompanham o zoom.
         const far = Math.round(this.rig.eye * 4.7 * 4) / 4;
-        if (this.csm.maxFar !== far && this.csm.camera) {
+        if ((this.csm.maxFar !== far || this.csmLens !== cam.fov) && this.csm.camera) {
           this.csm.maxFar = far;
+          this.csmLens = cam.fov;
           this.csm.updateFrustums();
         }
       }
@@ -4236,7 +4518,13 @@ export class World {
     // rodeiam o alvo da câmera, para a forma cheia.
     this.trees.syncTrees(!this.trees.farTrees, this.trees.closeTrees && this.rig.dist < TREE_CLOSE * reach + (this.trees.closeOn ? 0.4 : -0.4), treeEdge * (this.rig.eye / this.rig.dist), Math.round(MID_MAX * reach));
 
-    // Lavoura, capim e flores com a câmera de perto: só as que estão na tela (por último: a visibilidade do lote já foi decidida).
+    // As casas do passeio também aqui, nas mais próximas da câmera; depois das filas, para a peça refeita neste quadro não piscar.
+    if (!this.street?.t) {
+      this.housesNear = boardHouses && this.trees.closeTrees && !this.phone && this.rig.dist < HOUSES_NEAR + (this.housesNear ? 0.4 : -0.4);
+      this.streetHouses.view(this.theme, this.housesNear, this.camera, this.rig.target.y, boardHouses ? realDt : 0);
+    }
+
+    // Lavoura, capim e flores: só as que estão na tela (por último: a visibilidade do lote já foi decidida).
     this.plantsNear = plantsInView && this.rig.dist < PLANTS_NEAR + (this.plantsNear ? 0.4 : -0.4);
     this.viewLots.sync(this.plantLots, this.plantsNear, this.camera);
 
@@ -4274,7 +4562,9 @@ export class World {
     this.life.phase = phaseOfTod(this.hour);
     this.life.town?.setHour(this.hour);
     if (this.life.town) this.life.town.season = Math.round(U.season.value) % 4;
+    this.life.view = { camera: this.camera, target: this.rig.target, dt: Math.min(realDt, 0.1), snap: this.rig.snap };
     this.life.update(dt, this.rig.dist / reach);
+    this.streetFigures.step(this.street?.t ?? 0, this.street?.x ?? 0, this.street?.z ?? 0);
     this.harbors?.tick(dt);
     this.life.wakes(this.rig.target.x, this.rig.target.z);
     if (!AR.has('fumaca')) this.effects.spawnSmoke(dt);
@@ -4292,7 +4582,7 @@ export class World {
     this.effects.spawnMist(dt);
     this.sprites.update(dt);
     this.updateFxUniforms();
-    this.slots.visible = this.slotCount > 0 && this.showSlots;
+    this.slots.visible = this.slotCount > 0 && this.showSlots && walk < 0.5;
     this.infl.visible = this.infl.count > 0 && this.showSlots;
     // Grão: um padrão novo a cada quadro (passageiro, não precisa de semente). Sem o nó, o uniforme não entra no shader.
     P.grainSeed.value = Math.floor(Math.random() * 3e6);

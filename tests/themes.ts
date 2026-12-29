@@ -47,7 +47,7 @@ for (const t of THEMES) {
   ok(t.houses.length >= 3 && t.houses.length <= 6, `${t.id}: 3 a 6 tipos de casa`);
   ok(t.houses.every((h) => h.walls.length > 0 && h.roofs.length > 0 && h.weight > 0), `${t.id}: casas com cores e peso`);
   ok(Math.abs(t.forest.reduce((s, f) => s + f.weight, 0) - 1) < 0.05, `${t.id}: pesos das árvores somam ~1`);
-  ok(!!t.eras && t.eras.length === 4 && !!t.wonder && !!t.music && !!t.folk, `${t.id}: eras, maravilha, música e aldeões`);
+  ok(!!t.levels && t.levels.length === 10 && new Set(t.levels).size === 10 && t.levels.every((n) => n.length <= 22) && !!t.wonder && !!t.music && !!t.folk, `${t.id}: dez nomes de nível, maravilha, música e aldeões`);
   // Pacote de arte (`Theme.art`, A1 da direção de arte): multiplicadores e forças em faixas que não apagam nem estouram o entorno.
   const art = t.art;
   if (art) {
@@ -143,9 +143,16 @@ for (const t of THEMES) {
   ok(ni.houses.every((h, i) => h.roofs.join() !== niB.houses[i].roofs.join() && JSON.stringify({ ...h, roofs: h.roofs.length }) === JSON.stringify({ ...niB.houses[i], roofs: niB.houses[i].roofs.length })), 'tom=base: na Nova Inglaterra só a cor do telhado muda nas casas');
   ok(ni.villageGround?.leaves === true && !niB.villageGround?.leaves && !!niB.villageGround?.litter, 'tom=base: folhas soltas no catálogo, em mancha na volta');
   ok(ni.ground.every((c, i) => (i === 1) === (c !== niB.ground[i])), 'tom=base: na Nova Inglaterra só o chão da mata muda');
+  ok(!!ni.leafClumps && niB.leafClumps === undefined && ni.forest.every((f, i) => f.geo === niB.forest[i].geo && f.weight === niB.forest[i].weight), 'tom=base: na Nova Inglaterra a copa volta lisa, com a mesma mata');
   const br = THEMES.find((t) => t.id === 'brasil')!, brB = copies.find((t) => t.id === 'brasil')!;
   ok(!!br.relief?.range?.copses && !brB.relief?.range?.copses && brB.relief?.range?.soft === undefined, 'tom=base: os morros do Brasil voltam facetados e sem arvoredo');
   ok(copies.every((t, i) => THEMES[i].tomBefore || t.houses === THEMES[i].houses), 'tom=base: tema sem `tomBefore` não muda');
+}
+
+// --- pétala fosca: só o material das flores que repousam (`cropRest`) tira a seda da pétala; sem `fieldRest`, a tulipa volta a acender contra o sol
+{
+  const tulips = THEMES.filter((t) => t.tulipFields && t.crops.some((c) => c.style === 'tulip'));
+  ok(tulips.length > 0 && tulips.every((t) => Object.values(t.seasonLook ?? {}).some((l) => l?.fieldRest)), 'tema de tulipas em faixas tem `fieldRest`, que escolhe o material das pétalas');
 }
 
 // --- neve por estação: tema que não trava a paisagem e neva no inverno precisa de sol claro nela (sob o sol dourado a neve lê como areia)

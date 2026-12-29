@@ -14,6 +14,8 @@ export const FLUID_AMP = 0.3;
 const WX: ReadonlyArray<readonly [number, number, number]> = [[0.55, 0.92, 1.37], [0.3, 2.1, -1.6], [0.15, 2.2, 3.9]];
 const WZ: ReadonlyArray<readonly [number, number, number]> = [[0.55, 1.31, -0.95], [0.3, 1.7, 2.2], [0.15, 4.1, -2.0]];
 
+const INV_D: [number, number] = [0, 0];
+
 export class Warp {
   private readonly px: number[];
   private readonly pz: number[];
@@ -36,13 +38,17 @@ export class Warp {
   }
 
   /** Inverso aproximado: o ponto do mundo "sem deslocamento" que cai em (x, z) (ponto fixo; o gradiente é < 1). */
-  inverse(x: number, z: number, steps = 4): [number, number] {
+  inverse(x: number, z: number, steps = 4, out?: [number, number]): [number, number] {
     let qx = x, qz = z;
-    const d: [number, number] = [0, 0];
     for (let i = 0; i < steps; i++) {
-      this.at(qx, qz, d);
-      qx = x - d[0];
-      qz = z - d[1];
+      this.at(qx, qz, INV_D);
+      qx = x - INV_D[0];
+      qz = z - INV_D[1];
+    }
+    if (out) {
+      out[0] = qx;
+      out[1] = qz;
+      return out;
     }
     return [qx, qz];
   }
@@ -171,8 +177,8 @@ export function warpBuild(b: TileBuild, e: ArrayLike<number>, w: Warp): TileBuil
   const onCrag = (x: number, y: number, z: number, c: CragPlace) => ({ x: c.x + c.dx + (x - c.x) * c.k, y: c.y + (y - c.y) * c.k, z: c.z + c.dz + (z - c.z) * c.k });
   const decos: Deco[] = b.decos.map((o) => {
     if (crag && o.key === 'peak') return { ...o, ...onCrag(o.x, o.y, o.z, crag), sx: o.sx * crag.k, sy: o.sy * crag.k, sz: o.sz * crag.k };
-    if (crag && o.anchor) return { ...o, ...onCrag(o.x, o.y, o.z, crag) };
-    const [sx, sz] = shift(o.anchor?.[0] ?? o.x, o.anchor?.[1] ?? o.z);
+    if (crag && o.anchor && !o.garden) return { ...o, ...onCrag(o.x, o.y, o.z, crag) };
+    const [sx, sz] = o.yard ? shift(0, 0) : shift(o.anchor?.[0] ?? o.x, o.anchor?.[1] ?? o.z);
     return { ...o, x: o.x + sx, z: o.z + sz };
   });
   const ascents = b.ascents?.map((a) => {
@@ -185,7 +191,7 @@ export function warpBuild(b: TileBuild, e: ArrayLike<number>, w: Warp): TileBuil
   });
   const chimneys = b.chimneys.slice();
   for (let i = 0; i < chimneys.length; i += CHIM) {
-    const [sx, sz] = shift(chimneys[i], chimneys[i + 2]);
+    const [sx, sz] = b.yardSmoke?.includes(i) ? shift(0, 0) : shift(chimneys[i], chimneys[i + 2]);
     chimneys[i] += sx;
     chimneys[i + 2] += sz;
   }
@@ -195,7 +201,13 @@ export function warpBuild(b: TileBuild, e: ArrayLike<number>, w: Warp): TileBuil
     falls[i] += sx;
     falls[i + 1] += sz;
   }
-  const out: TileBuild = { ...b, pos, water: pts(b.water), decos, ascents, chimneys, falls, fall: { ...b.fall, pos: pts(b.fall.pos) }, foam: { ...b.foam, pos: pts(b.foam.pos) } };
+  // O lago do jardim anda inteiro com o meio da peça, como a casa e as pedras em volta dele.
+  const water = b.pond === undefined ? pts(b.water) : pts(b.water, undefined, 0, b.pond);
+  if (b.pond !== undefined) {
+    const [sx, sz] = shift(0, 0);
+    for (let i = b.pond; i < water.length; i += 3) water[i] = b.water[i] + sx, water[i + 1] = b.water[i + 1], water[i + 2] = b.water[i + 2] + sz;
+  }
+  const out: TileBuild = { ...b, pos, water, decos, ascents, chimneys, falls, fall: { ...b.fall, pos: pts(b.fall.pos) }, foam: { ...b.foam, pos: pts(b.foam.pos) } };
   done.add(out);
   return out;
 }

@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, texture3D, cameraProjectionMatrixInverse, cameraWorldMatrix, convertToTexture, diffuseColor, dot, float, getViewPosition, hash, length, max, min, mix, mrt, normalView, output, packNormalToRGB, pass, perspectiveDepthToViewZ, renderOutput, rtt, roughness, sample, screenCoordinate, screenSize, screenUV, select, smoothstep, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity } from 'three/tsl';
+import { Fn, If, texture3D, cameraProjectionMatrixInverse, cameraWorldMatrix, convertToTexture, diffuseColor, dot, float, getViewPosition, hash, length, max, min, mix, mrt, normalView, output, packNormalToRGB, pass, perspectiveDepthToViewZ, renderOutput, rtt, roughness, sample, screenCoordinate, screenSize, screenUV, select, smoothstep, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity } from 'three/tsl';
 import { bilateralBlur } from 'three/addons/tsl/display/BilateralBlurNode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { denoise } from 'three/addons/tsl/display/DenoiseNode.js';
@@ -69,7 +69,11 @@ const UPSCALE_SHARPNESS = 0.25;
 
 /** Força e limiar do brilho (bloom) de dia. */
 export const BLOOM = 0.35;
+/** Quanto da distância ao foco fica nítido no foco da Maquete (`P.macroDead`). */
+export const MACRO_DEAD = 0.15;
 export const BLOOM_THRESHOLD = 0.92;
+/** De perto (`P.macroClose` = 1): quanto a zona nítida da Maquete ganha (fração da distância) e quanto o raio do borrão perde. */
+const MACRO_CLOSE = { dead: 0.17, radius: 0.5 };
 
 /** A vinheta de sempre (a `tinta` da miniatura a fecha mais, e ao desligar volta a este valor). */
 export const VIGNETTE = 0.22;
@@ -114,11 +118,17 @@ export const P = {
    * (fração da profundidade do ponto); `macroNear` alarga a zona nítida do lado de cá do foco; `macroRadius` = raio máximo, em fração da altura da tela.
    */
   macro: uniform(0),
-  macroDead: uniform(0.15),
+  macroDead: uniform(MACRO_DEAD),
   macroNear: uniform(1.5),
   macroSpan: uniform(0.4),
   // Metade do de antes (0,02 até 05/12/2026): o Roger achou o esmaecimento da Maquete forte demais e pediu 50% menos.
   macroRadius: uniform(0.01),
+  /**
+   * De perto (1) a zona nítida se abre e o borrão encolhe (26/12/2026: no zoom o Roger achou o embaçamento exagerado). O que fica na
+   * tela é uma faixa da distância ao foco: a três casas da câmera ela vai de metade a uma vez e meia, e com a zona nítida de sempre
+   * só uma tira no meio da tela saía limpa. O World a leva a 0 no zoom de jogo; `?foco=base` a deixa em 0.
+   */
+  macroClose: uniform(0),
   /**
    * Onde o desfoque de miniatura passa a usar a cópia em meia resolução: a imagem cheia fica até o raio do borrão passar de
    * `blurPx` pixels e some de vez em 3×. 0 = a regra de antes, que trocava pela meia resolução logo que a máscara saía do zero
@@ -325,21 +335,14 @@ const tiltShift = (full: any, viewZ: any, taps = 16) => {
       const z = viewZ.negate().max(1e-3);
       // Para a frente do foco a zona nítida é mais larga (`macroNear` × a de trás): é ali, perto de quem joga, que as peças entram.
       const off = z.sub(slanted()).div(z);
-      const mm = off.abs().sub(P.macroDead.mul(select(off.lessThan(0), P.macroNear, float(1)))).div(P.macroSpan).clamp(0, 1).pow(1.3);
+      const mm = off.abs().sub(P.macroDead.add(P.macroClose.mul(MACRO_CLOSE.dead)).mul(select(off.lessThan(0), P.macroNear, float(1)))).div(P.macroSpan).clamp(0, 1).pow(1.3);
       const on = P.macro.greaterThan(0.5);
       m = select(on, mm, m);
-      radius = select(on, mm.mul(P.macroRadius), radius);
+      radius = select(on, mm.mul(P.macroRadius).mul(float(1).sub(P.macroClose.mul(MACRO_CLOSE.radius))), radius);
     }
     const sharp = full.sample(screenUV);
     // Raio em fração da altura da tela, com o x corrigido pela proporção.
     const aspect = vec2(texel.x.div(texel.y), 1);
-    let acc: any = vec3(0); // eslint-disable-line @typescript-eslint/no-explicit-any
-    for (let i = 0; i < taps; i++) {
-      // Espiral de girassol: amostras bem espalhadas sem padrão de grade.
-      const a = i * 2.39996323;
-      const r = Math.sqrt((i + 0.5) / taps);
-      acc = acc.add(half.sample(screenUV.add(vec2(Math.cos(a) * r, Math.sin(a) * r).mul(aspect).mul(radius))).rgb);
-    }
     // A mistura vai pelo tamanho do borrão em pixels, não pela máscara: o borrão lê a cópia em MEIA resolução, e com a regra de
     // antes (`smoothstep(0, 0.1, m)`, `?nitidez=base`) a imagem já trocava pela meia resolução onde o raio mal passava de um
     // pixel. No zoom de jogo isso amolecia o alto e o pé da tela inteiros (58% da altura), sem desfoque que se visse; no foco
@@ -349,8 +352,21 @@ const tiltShift = (full: any, viewZ: any, taps = 16) => {
     // macro da Maquete fica como era.
     const rows = float(1).div(texel.y);
     const px = radius.mul(select(P.blurRows.greaterThan(0).and(P.macro.lessThan(0.5)), min(rows, P.blurRows), rows));
-    const blend = select(P.blurPx.greaterThan(0), smoothstep(P.blurPx, P.blurPx.mul(3), px), smoothstep(0, 0.1, m));
-    return vec4(mix(sharp.rgb, acc.div(taps), blend), sharp.a);
+    const blend = select(P.blurPx.greaterThan(0), smoothstep(P.blurPx, P.blurPx.mul(3), px), smoothstep(0, 0.1, m)).toVar();
+    // Na faixa nítida, que é boa parte da tela, as amostras do borrão não acontecem. O nível vai explícito: o ramo muda de pixel para
+    // pixel (a cópia não tem mipmaps, então é a mesma leitura).
+    const rgb = vec3(sharp.rgb).toVar(), reach = aspect.mul(radius).toVar();
+    If(blend.greaterThan(0), () => {
+      let acc: any = vec3(0); // eslint-disable-line @typescript-eslint/no-explicit-any
+      for (let i = 0; i < taps; i++) {
+        // Espiral de girassol: amostras bem espalhadas sem padrão de grade.
+        const a = i * 2.39996323;
+        const r = Math.sqrt((i + 0.5) / taps);
+        acc = acc.add(half.sample(screenUV.add(vec2(Math.cos(a) * r, Math.sin(a) * r).mul(reach))).level(float(0)).rgb);
+      }
+      rgb.assign(mix(rgb, acc.div(taps), blend));
+    });
+    return vec4(rgb, sharp.a);
   })();
   return { out, full, half };
 };
@@ -401,7 +417,8 @@ const sceneNormal = (withRoughness: boolean) =>
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const ink = (input: any, depth: any, normal: any, camera: THREE.PerspectiveCamera) =>
   Fn(() => {
-    const near = uniform(camera.near);
+    // Lido a cada quadro: no passeio na rua o plano próximo chega mais perto.
+    const near = uniform(camera.near).onRenderUpdate(() => camera.near);
     const far = uniform(camera.far);
     const size = vec2(depth.size(0));
     // Com o pacote de arte compilado (o padrão) a largura passa por `P.inkDiv` e `P.inkW` (abaixo de 1 o piso de 2 px desce a 1 px);

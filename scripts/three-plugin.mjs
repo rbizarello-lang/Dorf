@@ -8,7 +8,8 @@
 import path from 'node:path';
 import { createRequire } from 'node:module';
 
-const SRC = path.resolve(path.dirname(createRequire(import.meta.url).resolve('three/webgpu')), '../src');
+// Com barras `/` também no Windows: é assim que o Vite escreve o endereço dos módulos (`id`).
+const SRC = path.resolve(path.dirname(createRequire(import.meta.url).resolve('three/webgpu')), '../src').replaceAll('\\', '/');
 const ENTRADAS = {
   three: 'Three.WebGPU.js',
   'three/webgpu': 'Three.WebGPU.js',
@@ -58,7 +59,7 @@ export function threeEnxuto() {
     name: 'retalhos-three-enxuto',
     enforce: 'pre',
     apply: 'build',
-    resolveId: (id) => (Object.hasOwn(ENTRADAS, id) ? path.join(SRC, ENTRADAS[id]) : null),
+    resolveId: (id) => (Object.hasOwn(ENTRADAS, id) ? `${SRC}/${ENTRADAS[id]}` : null),
     transform(code, id) {
       if (id.endsWith('/StandardNodeLibrary.js')) {
         const achados = [...code.matchAll(REGISTRO)].map((m) => m[1]);
@@ -70,7 +71,7 @@ export function threeEnxuto() {
       if (/\/three\/(?:src|examples)\//.test(id)) for (const [, n] of code.matchAll(/\bxr\.(\w+)/g)) {
         if (!XR_LIDO.includes(n)) this.error(`o three passou a usar xr.${n} (${path.basename(id)}): confira SEM_XR em scripts/three-plugin.mjs`);
       }
-      if (id.startsWith(SRC) && !id.startsWith(path.join(SRC, 'math')) && JSON_DO_EDITOR.some((n) => code.includes(`${n}(`))) return semMetodos(this.parse(code), code);
+      if (id.startsWith(SRC) && !id.startsWith(`${SRC}/math/`) && JSON_DO_EDITOR.some((n) => code.includes(`${n}(`))) return semMetodos(this.parse(code), code);
       if (!id.startsWith(SRC) && CHAMA_JSON.test(code)) this.error(`${path.basename(id)} chama ${CHAMA_JSON.exec(code)[1]}, que sai do three no pacote: ver JSON_DO_EDITOR (scripts/three-plugin.mjs)`);
       if (!id.includes('node_modules')) {
         const nomes = [...code.matchAll(USO)].map((m) => m[1]);

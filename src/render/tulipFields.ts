@@ -28,15 +28,15 @@ export const bandCrop = (theme: Pick<Theme, 'tulipFields' | 'crops'>): CropKind 
 export const NO_BAND = -1;
 
 /** Bordas locais em que a fileira encontra outra cultura. A fase da fileira não depende da vizinhança. */
-export function bandMargins(theme: Pick<Theme, 'tulipFields' | 'crops'>, def: TileDef, at: { q: number; r: number; rot: number }, board: Pick<Board, 'get'> | null): number {
-  if (!board || !theme.tulipFields || theme.crops.length < 2 || !def.edges.includes(T.Field) || !pieceBand(theme, def.seed)) return 0;
+export function bandMargins(theme: Pick<Theme, 'tulipFields' | 'crops'>, def: TileDef, at: { q: number; r: number; rot: number }, board: Pick<Board, 'get'> | null, cropSeed: (p: { q: number; r: number; rot: number; def: TileDef }) => number): number {
+  if (!board || !theme.tulipFields || theme.crops.length < 2 || !def.edges.includes(T.Field) || !pieceBand(theme, cropSeed({ ...at, def }))) return 0;
   let mask = 0;
   for (let i = 0; i < 6; i++) {
     if (def.edges[i] !== T.Field) continue;
     const side = (i + at.rot) % 6;
     const [dq, dr] = DIRS[side];
     const nb = board.get(at.q + dq, at.r + dr);
-    if (nb && nb.edges[opposite(side)] === T.Field && !pieceBand(theme, nb.def.seed)) mask |= 1 << i;
+    if (nb && nb.edges[opposite(side)] === T.Field && !pieceBand(theme, cropSeed(nb))) mask |= 1 << i;
   }
   return mask;
 }

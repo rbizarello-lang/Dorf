@@ -1,6 +1,6 @@
 import { corner, INR } from '../core/hex';
 import type { HillProfile } from '../core/hills';
-import { packTerraceFaces, terraceFaces, terraceHeight, TERRACE_STRIDE } from './villageTerraces';
+import { packTerraceFaces, terraceFaces, terraceHeight, TERRACE_STRIDE, type TerraceShape } from './villageTerraces';
 
 const corners = Array.from({ length: 6 }, (_, i) => corner(i));
 /** Um triângulo da malha recortado em patamares nunca chega a tantas faces (ver `terrace`). */
@@ -20,6 +20,13 @@ export class HillSurface {
   private terraces?: Map<number, number>;
   private terraceData: number[] = [];
   peak: number;
+  private low = 0;
+  /** Sem encosta nenhuma: a cota é zero em todo ponto. */
+  get flat() {
+    return this.peak === 0 && this.low === 0 && !this.mound;
+  }
+  /** Tem arrozal em patamares (`Theme.paddyFields.steps`). */
+  stepped = false;
   /** Morro ou sopé da serra (`mound.ts`), somado à cota: posto pelo `buildTile` depois que casas e ruas já escolheram o lugar. */
   mound?: (x: number, z: number) => number;
   /** Centro, no espaço da peça, do morro que é relevo do chão (`World.reliefPos`): ele não tem kit. */
@@ -54,7 +61,10 @@ export class HillSurface {
     let center = 0;
     for (let k = 0; k < 6; k++) center += this.values[at(k, 0, 0)] / 6;
     for (let k = 0; k < 6; k++) this.values[at(k, 0, 0)] = center;
-    for (const y of this.values) peak = Math.max(peak, y);
+    for (const y of this.values) {
+      peak = Math.max(peak, y);
+      this.low = Math.min(this.low, y);
+    }
     this.peak = Math.fround(peak);
   }
 
@@ -63,10 +73,10 @@ export class HillSurface {
   }
 
   /** Subdivide só o triângulo que ganhou patamar. A grade original ainda governa as emendas. */
-  terrace(side: number, a: number, b: number, upper: boolean, strength: readonly [number, number, number]) {
+  terrace(side: number, a: number, b: number, upper: boolean, strength: readonly [number, number, number], shape?: TerraceShape) {
     const n = this.node(side, a + 1, b), m = this.node(side, a, b + 1);
     const heights = upper ? [n, this.node(side, a + 1, b + 1), m] as const : [this.node(side, a, b), n, m] as const;
-    const faces = terraceFaces(heights, strength);
+    const faces = terraceFaces(heights, strength, shape);
     for (const { points } of faces) for (const p of points) this.peak = Math.max(this.peak, p.y);
     const index = (side * this.stride + a) * this.stride + b;
     (this.terraces ??= new Map()).set(index * 2 + Number(upper), (this.terraceData.length / TERRACE_STRIDE) * TERRACE_SLOT + faces.length);
@@ -120,5 +130,29 @@ export class HillSurface {
       for (let a = 0; a <= this.divisions; a++) for (let b = 0; b <= this.divisions - a; b++) samples.push(this.at((a * ax + b * bx) / this.divisions, (a * az + b * bz) / this.divisions));
     }
     return { seed, stage: this.profile.stage, landform: this.profile.landform, peak: this.peak, samples };
+  }
+}
+
+/** As superfícies das peças postas, por casa. Toda mudança avisa quem guarda alturas do chão (`Life.invalidateGround`). */
+export class Surfaces extends Map<number, HillSurface | undefined> {
+  constructor(private changed: () => void) {
+    super();
+  }
+
+  override set(key: number, hill: HillSurface | undefined) {
+    super.set(key, hill);
+    this.changed();
+    return this;
+  }
+
+  override delete(key: number) {
+    const had = super.delete(key);
+    if (had) this.changed();
+    return had;
+  }
+
+  override clear() {
+    super.clear();
+    this.changed();
   }
 }

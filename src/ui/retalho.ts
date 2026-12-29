@@ -23,6 +23,7 @@ const P: Record<string, string> = {
   baixo: '<path d="M3 17h18M7 21h10"/><path d="M7 17a5 5 0 0 1 10 0"/><path d="M12 5.5v2.5M4.6 9.6l1.8 1.4M19.4 9.6l-1.8 1.4"/>',
   nasce: '<path d="M3 18h18"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M12 3v6M9.5 5.5 12 3l2.5 2.5"/>',
   poe: '<path d="M3 18h18"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M12 3v6M9.5 6.5 12 9l2.5-2.5"/>',
+  passa: '<circle cx="12" cy="12" r="3.2"/><path d="M4 12a8 8 0 0 1 13.6-5.7M18 2.8v3.8h-3.8M20 12a8 8 0 0 1-13.6 5.7M6 21.2v-3.8h3.8"/>',
   lua: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
   aurora: '<path d="M3 16c3-6 5-6 6-2s3 4 6-2 4-5 6-3"/><path d="M3 20c3-4 5-4 6-1.5s3 2.5 6-1.5 4-3 6-1.5"/>',
   nuvem: '<path d="M7 18h10a4 4 0 0 0 .4-8 6 6 0 0 0-11.6 1.6A3.3 3.3 0 0 0 7 18z"/>',
@@ -30,6 +31,7 @@ const P: Record<string, string> = {
   neve: '<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/><path d="M9.5 4.5 12 6l2.5-1.5M9.5 19.5 12 18l2.5 1.5"/>',
   solnuvem: '<path d="M9 4v1.5M3.5 9.5H5M5.1 5.6l1 1M12.9 5.6l-1 1"/><path d="M6.3 12a3 3 0 1 1 5.6-2"/><path d="M9 20h8.5a3.5 3.5 0 0 0 .3-7 5 5 0 0 0-9.6 1.4A2.8 2.8 0 0 0 9 20z"/>',
   cam: '<rect x="3" y="7" width="18" height="13" rx="2.5"/><circle cx="12" cy="13.5" r="3.5"/><path d="M9 7l1.5-3h3L15 7"/>',
+  anda: '<circle cx="13" cy="4.5" r="2"/><path d="M12.5 9 9.5 14l3.5 2.5V21M9.5 14 7 20.5M12.5 9l3 3.5h3M12.5 9l-4 1.5L7 13.5"/>',
   rec: '<circle cx="12" cy="12" r="6" fill="currentColor" stroke="none"/>',
   mais: '<circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/>',
   esq: '<path d="M4.5 13a7.5 7.5 0 1 0 2.6-6.4"/><path d="M4 3.5v5h5"/>',
@@ -41,7 +43,7 @@ const ico = (k: string) =>
 
 // Glifo de texto que o jogo já escreve no `.short` do botão → ícone. Assim o estado (hora, clima, gravação) continua vindo
 // do código de sempre e o ícone acompanha.
-const GLYPH: Record<string, string> = { '◒': 'nasce', '✺': 'aurora', '☀': 'sol', '☼': 'baixo', '◐': 'poe', '☾': 'lua', '☂': 'nuvem', '❄': 'neve', '◉': 'cam', '●': 'rec' };
+const GLYPH: Record<string, string> = { '◒': 'nasce', '✺': 'aurora', '☀': 'sol', '☼': 'baixo', '◐': 'poe', '↻': 'passa', '☾': 'lua', '☂': 'nuvem', '❄': 'neve', '◉': 'cam', '●': 'rec' };
 const BTN: Record<string, (b: HTMLElement) => string> = {
   'btn-undo': () => 'undo',
   'btn-hints': () => 'alvo',
@@ -51,6 +53,7 @@ const BTN: Record<string, (b: HTMLElement) => string> = {
     return t === 'Chuva' ? 'chuva' : t === 'Sol' ? 'solnuvem' : GLYPH[b.querySelector('.short')?.textContent ?? ''] ?? 'nuvem';
   },
   'btn-camera': (b) => GLYPH[b.querySelector('.short')?.textContent ?? ''] ?? 'cam',
+  'btn-walk': () => 'anda',
   'btn-more': () => 'mais',
   'rot-left': () => 'esq',
   'rot-right': () => 'dir',
@@ -79,7 +82,7 @@ function syncBtn(b: HTMLElement) {
   }
   const base = b.dataset.rtTitle ?? TIP[b.id] ?? saved.get(b)?.aria ?? '';
   const state = b.id === 'btn-time' || b.id === 'btn-weather' ? b.querySelector('.long')?.textContent : '';
-  const tip = state && state !== 'Clima' ? `${base.replace(/:.*/, '')} · ${state}` : base;
+  const tip = state && state !== 'Clima' && state !== 'Auto' ? `${base.replace(/:.*/, '')} · ${state}` : base;
   if (tip && b.dataset.tip !== tip) b.dataset.tip = tip;
   // O nome acessível: o aria-label que o botão já tinha (mais completo, como o do clima) ou o rótulo.
   const aria = saved.get(b)?.aria ?? tip;

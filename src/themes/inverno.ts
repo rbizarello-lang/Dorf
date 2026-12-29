@@ -83,6 +83,7 @@ export const inverno: Theme = {
   // Trilha de trenó: sulcos de patins na neve e um trenó de rena (o trem a vapor saiu).
   vehicle: 'sled',
   terminus: 'sleighshed',
+  epoch: { station: { kit: 'abrigo-toras' }, ruin: { kit: 'pedra-runica' }, coin: { kit: 'argola' }, watermill: { kit: 'naust', both: true, base: 'kvernhus' }, lighthouse: { kit: 'pira', both: true } },
   store: 'paiol',
   hives: 'tronco',
   lilies: false,
@@ -118,11 +119,13 @@ export const inverno: Theme = {
   // (`early`); no Vilarejo, as casas de troncos com turfa e a abertura de fumaça na cumeeira (`trimAt`, `roofAt`); no Entreposto
   // chega a tábua pintada de vermelho de Falun, ocre, branco e amarelo, com o telhado de tabuinha alcatroada ou de telha e a
   // chaminé de pedra (o tijolo é de outro lugar), e a casa comprida de tábua sobe para sobrado. A casa longa de turfa fica em todas.
+  streetHouses: 'nordicas',
   houses: HOUSES,
   paletteBefore: { houses: HOUSES.map((h, i) => ({ ...h, roofs: ROOFS_BEFORE[i] })) },
   // O Sítio: casas longas de troncos sob a turfa, um pouco menores, a madeira ainda crua.
   early: { roof: 'turf', trimStyle: 'laft', trim: '#4a3626', tone: '#e6dccb', scale: 0.88 },
   archBefore: { houses: HOUSES_BEFORE, early: undefined, center: 'hall', centerScale: undefined, wonder: { name: 'Grande Stavkirke', core: 'stave', colors: ['#4a3226', '#3d4652', '#c9a24a'] } },
+  jardim: 'inverno',
   landmark: 'stave',
   landmarkChance: 0.1,
   landmarkColors: ['#4a2e22', '#2e2420', '#c9a24a'],
@@ -186,6 +189,7 @@ export const inverno: Theme = {
       { kit: 'barris', where: 'margem', tier: 2, weight: 0.5, colors: ['#c8bca8', '#b8ac98'] },
     ],
     stalls: ['#a8322a', '#2f4f6f'],
+    wares: ['seco', 'la', 'pao', 'queijo', 'mel'],
     herd: { chance: 0.3, size: [3, 5], shepherd: 0.5 },
     hens: { chance: 0.3, colors: ['#f4efe4', '#8a5a3a', '#4a4038'] },
     dog: { chance: 0.4, colors: ['#e8e8e8', '#8a8f96', '#5a5048'] },
@@ -243,15 +247,15 @@ export const inverno: Theme = {
   iceFields: { deep: '#3f83ab', milk: '#86bcd6', snow: '#eef3f7', shore: '#b2dedd', holes: 0.45 },
   lakeBefore: { iceFields: { deep: '#1f5b86', milk: '#6fa9cf', snow: '#eef3f7', holes: 0.45 } },
   iceBefore: { iceFields: undefined, bush: ['#3b6b58', '#dfe9ee'], undergrowth: { bush: 'cushion', grass: 'straw', reed: 'dry' } },
-  relief: { amp: 0.9, style: 'serra', form: 'alpina', levels: 2, snow: true, rock: '#56616f', range: { height: 5.2, density: 0.6, spread: 0.85, treeline: 0.45, pasture: 0.45, snowline: 1.1, forest: '#3c4f4a', meadow: '#dfe7ee', stone: '#5f6a78' } },
+  relief: { amp: 0.9, style: 'serra', peaksOutOfTown: true, form: 'alpina', levels: 2, snow: true, rock: '#56616f', range: { height: 5.2, density: 0.6, spread: 0.85, treeline: 0.45, pasture: 0.45, snowline: 1.1, forest: '#3c4f4a', meadow: '#dfe7ee', stone: '#5f6a78' } },
   // Luz de rua (estudo da luz, onda 2): o cesto de ferro com fogo sobre a estaca alcatroada.
   streetLight: { kit: 'tocha', color: '#3a2e26' },
   synergy: { lumber: 'Lenhadores e serraria', mill: 'Estabur de peixe', pasture: 'Curral de renas', apiary: 'Colmeias de hidromel' },
   blessingNames: { cartographers: 'Navegadores', builders: 'Construtores de salões', pilgrims: 'Escaldos' },
-  folk: { skin: '#e8c4a8', hat: 'hood', hatColor: '#a83a2e' },
+  folk: { skin: '#e8c4a8', hat: 'hood', hatColor: '#a83a2e', dress: 'nordico' },
   music: { scale: [0, 2, 3, 5, 7, 8, 10], timbre: 'pluck' },
   wonder: { name: 'Stavkirke de Heddal', core: 'heddal', colors: ['#4a3226', '#3d4652', '#c9a24a'] },
-  eras: ['Sítio', 'Vilarejo', 'Entreposto', 'Burgo'],
+  levels: ['Sítio', 'Casario', 'Vilarejo', 'Aldeia do fiorde', 'Entreposto', 'Porto mercante', 'Burgo', 'Burgo do bispo', 'Burgo do rei', 'Capital do Norte'],
   center: 'tun',
   centerScale: 2,
   // Regras v15: saem as 55 peças, a chance menor de missão e o +3 por serraria (bônus de interação baixa o placar); com a

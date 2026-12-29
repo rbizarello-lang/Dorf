@@ -91,6 +91,8 @@ export const brasil: Theme = {
   // Na era da Vila Rica chega a bitolinha: a Estrada de Ferro Oeste de Minas (1881), de 0,762 m, com locomotiva Baldwin a lenha.
   railway: { era: 2, min: [4, 3], train: 'mineira', bed: '#a8835f', rail: '#6d6a66', sleeper: '#5c432f', colors: ['#2f4a3a', '#a8432c', '#7a2f28'], depot: ['#f7f1e3', '#2f5d7c', '#b5542f'] },
   terminus: 'venda',
+  platform: { deck: 'laje', wall: '#f7f1e3', wood: '#2f5d7c', roof: '#b5542f', trim: '#f3dfae' },
+  epoch: { well: { kit: 'chafariz', both: true }, station: { kit: 'rancho' }, ruin: { kit: 'lavra' }, watermill: { kit: 'fuba', name: 'Moinho de fubá' }, lighthouse: { kit: 'mirante', name: 'Mirante' } },
   store: 'paiol',
   hives: 'tronco',
   vehicleColors: ['#7a5238', '#d9c08a'],
@@ -133,6 +135,7 @@ export const brasil: Theme = {
   },
   trunk: '#5a3b2a',
   treesPerSector: [3, 6],
+  streetHouses: 'mineiras',
   houses: [
     // Casario mineiro (D2 do estudo da arquitetura): a parede é caiada e a cor fica na esquadria, nos cunhais e na cimalha de
     // madeira pintada (azul, verde, sangue-de-boi, ocre). De vez em quando uma casa ocre ou rosa.
@@ -156,6 +159,7 @@ export const brasil: Theme = {
     wonder: { name: 'Santuário do Bom Jesus', core: 'church', colors: ['#fbf7ee', '#8a4a32', '#c9962e'] },
   },
   // A igreja de irmandade, de torres cilíndricas e frontão sinuoso, domina o arraial; em parte das vilas, a capela das primeiras lavras.
+  jardim: 'brasil',
   landmark: 'matriz',
   // Nos povoados, mais ermidas térreas. A silhueta da matriz passa a pontuar a vila em vez de se repetir no horizonte.
   landmarks: [{ kind: 'ermida', weight: 0.64, colors: ['#fbf7ee', '#b5542f', '#2f6fa8'] }],
@@ -239,6 +243,7 @@ export const brasil: Theme = {
       { kit: 'cestos', where: 'margem', tier: 2, weight: 0.5, colors: ['#9ab0b8', '#e8943a'] },
     ],
     stalls: ['#c8452f', '#2f7f5f', '#e8b83a'],
+    wares: ['banana', 'abacaxi', 'manga', 'milho', 'laranja'],
     farmer: 0.45,
     scarecrow: { chance: 0.3, colors: ['#c8452f', '#3f6f9a', '#d8c8a0'] },
     herd: { chance: 0.35, size: [3, 5], shepherd: 0.6 },
@@ -313,10 +318,10 @@ export const brasil: Theme = {
   streetLight: { kit: 'braco', color: '#2f3a36' },
   synergy: { lumber: 'Serraria', mill: 'Engenho', pasture: 'Pouso de tropa', apiary: 'Apiário de jataí' },
   blessingNames: { cartographers: 'Bandeirantes', pilgrims: 'Romeiros' },
-  folk: { skin: '#a8714a', hat: 'straw', hatColor: '#d8c9a0' },
+  folk: { skin: '#a8714a', hat: 'straw', hatColor: '#d8c9a0', dress: 'sertao' },
   music: { scale: [0, 2, 4, 5, 7, 9, 10], timbre: 'pluck' },
   wonder: { name: 'Santuário do Bom Jesus', core: 'matosinhos', colors: ['#fbf7ee', '#a44a2c', '#d9b44a'] },
-  eras: ['Pouso', 'Arraial', 'Vila Rica', 'Cidade'],
+  levels: ['Pouso', 'Capela', 'Arraial', 'Freguesia', 'Vila Rica', 'Vila dos sobrados', 'Cidade', 'Cidade das ladeiras', 'Cidade das igrejas', 'Imperial Cidade'],
   rules: { perfectBonus: 23 },
   // Easter eggs: a festa de São João (data), a maria-fumaça, os Doze Profetas, a onça na vereda e a revoada de araras.
   eggs: [

@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { Board } from '../core/board';
 import { phaseOfTod } from '../core/eggs';
 import { hkey, worldToHex } from '../core/hex';
-import { seasonAt } from '../core/seasons';
+import { seasonAt, seasonDrift } from '../core/seasons';
 import { HOUR_FADE, PASSAGE, PASSAGE_LINGER, PASSAGE_STOPS, fadeEase, passageAt, passageHour, newSeasonFade, stepSeason, type SeasonFade } from '../core/worldRhythm';
 import type { Theme } from '../themes/types';
 import { ARTE, ARTE_ON, ART_DEFAULT, arteBuild, setArteOn, type ArteOpt, type ThemeArtResolved } from './arte';
@@ -129,7 +129,7 @@ export class SkyDriver {
    * Passagem entre dia e noite em curso (`PASSAGE_STOPS`), os céus por onde ela passa e quanto já durou. Continua depois que a luz chega
    * (`PASSAGE_LINGER`), só para a hora da vila e dos bichos.
    */
-  private passage: { to: 'day' | 'night'; skies: Sky[]; age: number } | null = null;
+  private passage: { to: 'day' | 'night'; skies: Sky[]; age: number; slow: number } | null = null;
   /** A hora em que a vila, os bichos e a música vivem: a escolhida ou, na passagem, a do caminho. */
   get hour(): TimeOfDay {
     return this.passage ? passageHour(this.passage.to, this.passage.age) : this.timeOfDay;
@@ -155,13 +155,18 @@ export class SkyDriver {
     U.clouds.value = this.cloudsBase;
   }
 
-  /** O céu do tema novo, na hora e sem fusão. */
+  /** Na foto a passagem lenta do ciclo espera: a hora dourada fica enquanto se enquadra. A do botão, pedida ali, anda. */
+  holdSlow = false;
+
+  /** O céu do tema novo, na hora e sem fusão. Uma passagem em curso continua do mesmo ponto: o ciclo do dia está nela boa parte do tempo. */
   setThemeSky(theme: Theme) {
+    const going = this.passage;
     this.skyTarget = this.skyOf(theme, this.timeOfDay);
     this.sky = this.skyOf(theme, this.timeOfDay);
     this.skyAge = HOUR_FADE;
     this.passage = null;
     this.applySky();
+    if (going) this.resumePassage(going.to, going.age, going.slow);
   }
 
   /** A densidade da chuva e da neve no nível de qualidade. */
@@ -173,9 +178,10 @@ export class SkyDriver {
 
   /**
    * Troca a hora do dia: a luz passa devagar para a nova, ou na hora com `instant` (abertura, vídeo). Do dia parado para a noite, e de
-   * volta, ela passa pelas horas do meio; no meio de uma passagem, ou saindo de outra hora, vai direto.
+   * volta, ela passa pelas horas do meio; no meio de uma passagem, ou saindo de outra hora, vai direto. `slow` estica a passagem (o ciclo
+   * do dia, `DAY_SLOW`).
    */
-  setTimeOfDay(tod: TimeOfDay, instant = false) {
+  setTimeOfDay(tod: TimeOfDay, instant = false, slow = 1) {
     const was = this.timeOfDay, resting = this.skyAge >= HOUR_FADE && (!this.passage || this.passage.age >= PASSAGE);
     this.timeOfDay = tod;
     this.passage = null;
@@ -190,7 +196,7 @@ export class SkyDriver {
       this.startSkyFade();
       if (this.fade && resting && (tod === 'day' || tod === 'night') && was === (tod === 'day' ? 'night' : 'day')) {
         const theme = this.h.theme;
-        this.passage = { to: tod, skies: PASSAGE_STOPS[tod].map((p) => this.skyOf(theme, p.hour)), age: 0 };
+        this.passage = { to: tod, skies: PASSAGE_STOPS[tod].map((p) => this.skyOf(theme, p.hour)), age: 0, slow };
         this.skyAge = HOUR_FADE;
       }
     }
@@ -201,8 +207,8 @@ export class SkyDriver {
   seasonForce: 0 | 1 | 2 | 3 | null = null;
 
   /**
-   * Estação e hora em fusão (A4 da direção de arte; o `main.ts` liga por padrão, `?fusao=0` desliga): a estação caminha em
-   * `SEASON_FADE` s do mundo e a hora em `HOUR_FADE` s reais, com entrada e saída suaves (`core/worldRhythm.ts`). Desligada, as duas
+   * Estação e hora em fusão (A4 da direção de arte; o `main.ts` liga por padrão, `?fusao=0` desliga): a estação caminha ao
+   * longo de dez jogadas (`seasonDrift`), cada passo em `SEASON_FADE` s do mundo, e a hora em `HOUR_FADE` s reais, com entrada e saída suaves (`core/worldRhythm.ts`). Desligada, as duas
    * trocam como antes.
    */
   fade = false;
@@ -227,13 +233,15 @@ export class SkyDriver {
 
   /**
    * Estação visual: o tema pode travar (Inverno, Sakura); senão segue as jogadas, com o mesmo trinco da pontuação. Com `instant`
-   * (reconstrução, desfazer, outra partida) ela vai para o lugar sem animar; no `tick`, anima só na jogada que vira a estação.
+   * (reconstrução, outra partida) ela vai para o lugar sem animar; no `tick`, anima a cada peça perto da virada.
    */
   applySeason(instant = false, dt = 0) {
     const n = this.h.board?.list.length ?? 0;
     // A peça do centro não conta: a estação visível é a da última jogada.
     const forced = this.seasonForce ?? this.h.theme?.season;
-    const s = forced ?? seasonAt(Math.max(0, n - 2), this.h.board?.rules.seasonLock);
+    const at = Math.max(0, n - 2), lock = this.h.board?.rules.seasonLock;
+    // Com a fusão, dez jogadas levam de uma estação à outra; sem ela, a estação da regra troca de uma vez.
+    const s = forced ?? (this.fade ? seasonDrift(at, lock) : seasonAt(at, lock));
     const shown = this.seasonPin ?? stepSeason(this.seasonFade, s, n, dt, this.fade && !instant && forced === undefined);
     // Reconstruir (outro tema, outra partida) relê o tema mesmo com a estação igual.
     if (shown === this.seasonDrawn && !instant) return;
@@ -645,12 +653,16 @@ export class SkyDriver {
   get passageAge() {
     return this.passage?.age ?? 0;
   }
+  /** Quantas vezes mais lenta que a do botão é a passagem em curso (1 = a do botão, ou nenhuma com a luz andando). */
+  get passageSlow() {
+    return this.passage && this.passage.age < PASSAGE ? this.passage.slow : 1;
+  }
   /** Põe na hora a luz de `tod` como estava a `age` segundos do começo da passagem (vídeo que começa no meio dela). */
-  resumePassage(tod: TimeOfDay, age: number) {
+  resumePassage(tod: TimeOfDay, age: number, slow = 1) {
     const was = this.fade;
     this.setTimeOfDay(tod === 'day' ? 'night' : 'day', true);
     this.fade = true;
-    this.setTimeOfDay(tod);
+    this.setTimeOfDay(tod, false, slow);
     this.fade = was;
     if (!this.passage) return;
     // Luz já chegada (a vila ainda na última hora): desenha o fim da passagem antes, porque depois dele o céu só se aproxima do alvo.
@@ -664,7 +676,7 @@ export class SkyDriver {
     let b = this.skyTarget;
     if (!a || !b) return;
     const P = this.passage;
-    if (P && this.skyHold === null) P.age += dt;
+    if (P && this.skyHold === null && !(this.holdSlow && this.passageSlow !== 1)) P.age += P.age < PASSAGE ? dt / P.slow : dt;
     const passing = !!P && (this.skyHold !== null || P.age < PASSAGE);
     if (this.skyFrom && (passing || this.skyHold !== null || (this.fade && this.skyAge < HOUR_FADE))) {
       // Hora em fusão: do céu de partida ao novo numa curva que entra e sai devagar; no fim, exatamente o novo.

@@ -4,7 +4,7 @@ import * as THREE from 'three/webgpu';
 import type { Sfx } from './audio';
 import { clockEggs } from './core/eggs';
 import type { Game } from './core/game';
-import { hexDistance, worldToHex } from './core/hex';
+import { DIRS, hexDistance, hexToWorld, worldToHex } from './core/hex';
 import { T } from './core/tiles';
 import type { World } from './render/world';
 import type { Theme } from './themes/themes';
@@ -32,12 +32,47 @@ export function ambience(h: AmbienceHost) {
   }
 
   /**
+   * Som ao redor de quem passeia na rua: pesa o que está a até uma peça e meia, e cada terreno some com a distância (no mapa vale a
+   * mistura do raio inteiro). A água ainda diz de que lado corre.
+   */
+  function aroundWalker(w: { x: number; z: number; yaw: number }) {
+    const [q, r] = worldToHex(w.x, w.z), n = [0, 0, 0, 0, 0, 0];
+    let right = 0;
+    for (const p of h.game.board.list) {
+      if (hexDistance(p.q, p.r, q, r) > 2) continue;
+      const c = hexToWorld(p.q, p.r);
+      for (let i = 0; i < 6; i++) {
+        const o = hexToWorld(p.q + DIRS[i][0], p.r + DIRS[i][1]);
+        // O meio do setor fica a pouco mais de meio caminho da borda.
+        const dx = c.x + (o.x - c.x) * 0.3 - w.x, dz = c.z + (o.z - c.z) * 0.3 - w.z, d = Math.hypot(dx, dz);
+        const near = Math.max(0, 1 - d / 2.6) ** 2;
+        n[p.edges[i]] += near;
+        if (p.edges[i] === T.Water) right += (near * (dx * Math.cos(w.yaw) - dz * Math.sin(w.yaw))) / Math.max(d, 0.3);
+      }
+    }
+    const share = (t: T, k: number) => Math.min(1, n[t] * k);
+    return {
+      open: Math.min(1, share(T.Grass, 0.25) + share(T.Field, 0.25)),
+      forest: share(T.Forest, 0.35),
+      water: share(T.Water, 0.8),
+      village: share(T.Village, 0.35),
+      rail: share(T.Rail, 0.6),
+      near: 1,
+      fall: THREE.MathUtils.clamp(1 - (world.nearestFall(w.x, w.z) - 0.6) / 5, 0, 1),
+      flock: flockNear(),
+      waterSide: n[T.Water] ? THREE.MathUtils.clamp(right / n[T.Water], -0.8, 0.8) : 0,
+    };
+  }
+
+  /**
    * Som de ambiente: a paisagem num raio de 3 casas em volta do foco da câmera. Cada terreno
    * pesa pela fração das bordas, vezes o quanto do raio já tem peça (o vazio é só vento).
    */
   function updateAmbience(now: number) {
-    if (now - ambienceAt < 500) return;
+    const walk = world.street?.on ? world.street : null;
+    if (now - ambienceAt < (walk ? 200 : 500)) return;
     ambienceAt = now;
+    if (walk) return sfx.setAmbience(aroundWalker(walk));
     const [fq, fr] = worldToHex(world.rig.target.x, world.rig.target.z);
     const n = [0, 0, 0, 0, 0, 0];
     let tiles = 0;

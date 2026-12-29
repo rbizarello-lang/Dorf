@@ -129,6 +129,27 @@ tips.tick(false);
 ok(!el.hidden && el.title === 'Nova missão', 'partida nova: a fila antiga some e a primeira dica não espera');
 ok(tips.seenIds.join() === 'inicio,estrito,perfeito,missao,era,pilha' && tips.anchor === 'missao', 'dicas vistas na ordem da lista, e a âncora da que está na tela');
 
+// Cartões de marco: escritos na hora de mostrar, fora das dicas vistas, e tirados quando a jogada é desfeita.
+tips.fresh();
+tips.close();
+let pieces = 25;
+const mark = (key: string, from: number) => tips.mark(key, () => (pieces >= from ? { title: `${pieces} peças`, html: 'm' } : null));
+mark('pecas:25', 25);
+pieces = 27;
+tips.tick(false);
+ok(!el.hidden && el.title === '27 peças', 'o marco sai com os números de quando aparece');
+mark('pecas:27', 27);
+pieces = 26;
+ok(tips.recheckMarks().join() === 'pecas:27' && !el.hidden && !tips.state.queue.length, 'desfazer tira da fila o marco que não vale mais e diz qual foi');
+pieces = 20;
+ok(!tips.recheckMarks().length && el.hidden, 'o marco que estava na tela também sai, sem voltar a ser anunciado');
+pieces = 30;
+mark('pecas:30', 30);
+pieces = 29;
+for (let i = 0; i < 3; i++) tips.moved();
+tips.tick(false);
+ok(el.hidden && !tips.state.queue.length && !(mem.get('tips') ?? '').includes('marco'), 'marco que não vale mais na hora de aparecer não aparece');
+
 if (fails) {
   console.error(`${fails} falha(s) em tests/record.ts`);
   process.exit(1);

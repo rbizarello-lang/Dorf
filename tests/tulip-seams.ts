@@ -233,8 +233,8 @@ function lavenderCase(world: World, fluid: boolean) {
     } } } }>;
   };
   // A assinatura geral da cena não inclui os pesos da pintura. Leia os triângulos que vão para a placa.
-  const paint = () => {
-    const rec = internal.baked.get(hkey(0, 0))!;
+  const paint = (q: number) => {
+    const rec = internal.baked.get(hkey(q, 0))!;
     const g = rec.chunk.ground.geometry, weights = g.getAttribute('splat').array;
     const indices = g.index.array, visible: number[] = [];
     for (let j = rec.gStart; j < rec.gStart + rec.gCount; j += 3) {
@@ -246,24 +246,30 @@ function lavenderCase(world: World, fluid: boolean) {
   };
   world.setFluid(fluid);
   world.setViva(false);
+  // A peça nova toma a cultura do campo a que se une (`core/cropKin.ts`; no empate, a da vizinha mais antiga), então duas culturas só se
+  // encostam quando ela junta dois campos: a lavanda em (0, 0), o outro em (2, 0) e a peça do meio, cuja semente pede sempre a cultura
+  // contrária à que ela deve tomar. As sementes 7 e 8 dão lavanda, a 5 dá trigo.
   for (const other of [5, 8]) for (const reverse of [false, true]) {
     const board = new Board({ ...DEFAULT_RULES });
-    const a = field(7), b = field(other);
-    if (reverse) board.placeRaw(1, 0, b, 4);
-    else board.placeRaw(0, 0, a, 1);
+    const put = [() => board.placeRaw(0, 0, field(7), 1), () => board.placeRaw(2, 0, field(other), 0)];
+    for (const place of reverse ? put.reverse() : put) place();
+    const wheat = other === 5 && reverse;
     const start = board.clone();
     world.setTheme(theme, board);
-    const before = reverse ? '' : paint();
-    world.placeAnimated((reverse ? board.place(0, 0, a, 1) : board.place(1, 0, b, 4)).placed);
+    const before = [paint(0), paint(2)].join('|');
+    world.placeAnimated(board.place(1, 0, field(wheat ? 8 : 5), 4).placed);
     world.seekDrops(5);
     for (let i = 0; i < 12 && (world.pending().drops || world.pending().queue); i++) world.tick(0);
-    const actual = paint(), sig = internal.baked.get(hkey(0, 0))!.sig;
-    // Com giro 1 o lado 5 encosta na vizinha a leste. A semente 5 dá trigo, a 8 dá lavanda.
-    if (sig.includes('|f:') !== (other === 5) || (other === 5 && !sig.endsWith('|f:32'))) errors.push(label + ' escolheu a borda errada');
+    const all = () => [paint(0), paint(1), paint(2)].join('|');
+    const actual = all();
+    // Só a lavanda se desfaz na divisa, em bits das bordas da base: com giro 1 a borda 5 (32) olha para o leste, com giro 4 é a 2 (4).
+    const margins = [0, 1, 2].map((q) => Number(/\|f:(\d+)/.exec(internal.baked.get(hkey(q, 0))!.sig)?.[1] ?? 0));
+    const expected = other === 8 ? [0, 0, 0] : wheat ? [32, 0, 0] : [0, 4, 0];
+    if (margins.join() !== expected.join()) errors.push(label + ' escolheu a borda errada ' + [other, reverse, ...margins]);
     world.rebuild(board);
-    if (!actual || paint() !== actual) errors.push(label + ' mudou ao reconstruir ' + [other, reverse, actual.length, paint().length]);
+    if (!paint(1) || all() !== actual) errors.push(label + ' mudou ao reconstruir ' + [other, reverse, actual.length, all().length]);
     world.undoTo(start);
-    if (!reverse && paint() !== before) errors.push(label + ' não recuperou o chão ao desfazer ' + [other, before.length, paint().length]);
+    if ([paint(0), paint(2)].join('|') !== before) errors.push(label + ' não recuperou o chão ao desfazer ' + [other, reverse, before.length]);
   }
   return { errors, observations: [label + ' com trigo e com lavanda, nas duas ordens, reconstrução e desfazer'] };
 }

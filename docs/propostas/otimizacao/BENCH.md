@@ -4,6 +4,70 @@
 
 Base: `5fc14ab35a7ccda1fbb3acf953a2836f968c19c9`, com telemetria ampliada do `#bench` (sem mudança no desenho). São **72 medições**: nove temas × dia/noite × Alta/Ultra × Clássico/Relevo. Inclui a arquitetura dos Alpes, a vegetação nova, as duas ondas da iluminação e as tulipas do #211.
 
+## Medidas de 27 de dezembro de 2026, 4K
+
+Feitas pelo Gemini no computador do Roger, na `main` `90d58b2c` (casas da rua no tabuleiro, #382): RTX 3060, Chrome com WebGPU, 3840×2160 internos, Alta, de dia, uma rodada de cada.
+
+| `?bench` | GPU (p95) | GPU de perto (p95) | CPU | FPS (1% low) |
+|---|---:|---:|---:|---:|
+| Holanda, 1.000 peças | 14,9 ms (16,1) | 15,7 ms (18,2) | 7,1 ms | 59,1 (30,0) |
+| Nova Inglaterra, 300 peças | 11,0 ms (11,5) | 12,8 ms (13,9) | 6,2 ms | 60,0 (59,4) |
+
+Contra a rodada do mesmo protocolo em `3e5fbba` (Holanda 15,0 ms e, de perto, 14,9; Nova Inglaterra 11,4 e 12,1), de longe não piorou; de perto a GPU subiu 0,7 a 0,8 ms na mediana e 1,0 a 1,5 ms no p95.
+
+Com a câmera parada no centro do mapa (`__goto(0, 0, distância)`):
+
+| Mapa | Distância | GPU | FPS | Triângulos |
+|---|---:|---:|---:|---:|
+| Holanda, 1.000 peças | 22 | 19,9 ms | 46 | 7,78 milhões |
+| | 10,5 | 17,5 ms | 53 | 5,73 milhões |
+| | 5,5 | 17,0 ms | 54 | 5,49 milhões |
+| Nova Inglaterra, 300 peças | 22 | 15,8 ms | 58 | 4,89 milhões |
+| | 10,5 | 14,2 ms | 60 | 3,23 milhões |
+| | 5,5 | 14,2 ms | 60 | 2,95 milhões |
+
+**Zoom contínuo de 22 a 4,5 em 5 s.** A troca para as casas da rua não passou de 33 ms. Houve uma pausa só em cada mapa, de 133 ms (Holanda) e 150 ms (Nova Inglaterra). O relatório a pôs em 13,2 de distância, que é onde ela acaba: o último quadro no tempo saiu em 13,7 (Holanda) e 13,8 (Nova Inglaterra), logo depois de os estandartes de missão surgirem, em 14. A causa provável é o navegador compilando os programas deles, reproduzida por software ("Primeiro estandarte de missão", em `docs/DESEMPENHO.md`); o preparo entrou depois desta medida e falta repetir na placa.
+
+## Medidas de 26 de dezembro de 2026, 4K
+
+RTX 3060 do Roger (driver 621.01, Windows), commit `5cd107d`, medidas pelo Gemini no computador dele, num clone à parte com o Chrome sem janela e WebGPU: 3840×2160 na tela (janela de 2560×1440 com densidade 1,5), dia, câmera girando, placa livre. O protocolo não é o de 23/12 (navegador isolado do aplicativo, jogo publicado): compare as linhas desta seção entre si. GPU é a mediana por quadro; "de perto" é a mesma cena com a câmera perto.
+
+**Nada pesou desde 23/12.** O jogo de 23/12 (`90ddee3`) e o de 26/12, medidos em alternância na mesma sessão (Holanda, Alta, 1.000 peças, duas rodadas de cada): 16,0 e 16,1 ms contra 15,8 e 16,1 no mapa inteiro; 19,7 e 19,6 contra 15,1 e 15,0 de perto (a redução das plantas fora do quadro). Uma primeira rodada tinha dado 37,5 quadros por segundo; era o Blender ocupando a placa.
+
+| Caso (`5cd107d`) | FPS médio | CPU (ms) | GPU, mapa inteiro (p95) | GPU de perto (p95) |
+|---|---:|---:|---:|---:|
+| Holanda, Alta, 1.000 peças | 54,8 | 9,3 | 16,0 (18,6) | 15,1 (16,8) |
+| Holanda, Ultra, 1.000 peças | 34,8 | 10,5 | 26,5 (31,9) | 23,2 (29,5) |
+| Nova Inglaterra, Alta, 300 peças | 60,0 | 5,8 | 12,6 (13,1) | 12,4 (13,2) |
+| Holanda, Média, 300 peças | 60,0 | 4,5 | 5,3 (5,5) | 5,0 (5,5) |
+
+**Os cortes de GPU sem mudança de imagem** (`docs/DESEMPENHO.md`, "O que não aparece não é desenhado"). GPU no mapa inteiro, em ms:
+
+| Caso | Antes | Só a ordem de desenho | Todos os cortes |
+|---|---:|---:|---:|
+| Holanda, Alta, 1.000 peças | 16,0 | 15,0 | **14,4** (59,8 FPS) |
+| Holanda, Ultra, 1.000 peças | 26,5 | 24,1 | **23,7** |
+| Nova Inglaterra, Alta, 300 peças | 12,6 | 11,3 | **10,7** |
+| De perto: Holanda, Alta, 1.000 | 15,1 | 14,9 | **14,0** |
+| De perto: Nova Inglaterra, Alta, 300 | 12,4 | 12,2 | **11,6** |
+
+- Na placa, quase todo o ganho do passe da cena vem da ordem de desenho (−1,1 ms na Alta, −1,6 no Ultra); o desfoque de maquete dá mais 0,5 ms, e as leituras de textura que não acontecem mais, de 0,1 a 0,4 (no Ultra, no mapa inteiro, nada que se meça). Por software o mesmo conjunto dava −26% no quadro: aquele número não se transporta para a placa.
+- **Fluidez ao pôr peça, com a janela à mostra** (1920×1080, Alta, 20 jogadas em Provença e 20 na Holanda): pior quadro de 16,8 ms, nenhum acima de 25. O tranco acabou.
+- **Entorno de perto e fumaça** (`vazio=base`, `ar=base`; Alpes, Brasil e Capadócia com 300 peças, Brasil com 6, vila com fumaça): os dez casos a 60 quadros por segundo, com e sem a chave.
+- **O 1% low deste lote não decide nada:** cada experimento rodou uma vez, e com uns 900 quadros por rodada o número sai de uns nove deles. Na Nova Inglaterra os cortes sozinhos deram 44,5 e, somados a dois ensaios de CPU e de sombra do Ultra, que não mudam a GPU desse caso, 59,2.
+- **Medido e recusado:** filtro de sombra com 9 amostras em vez de 16 (−0,4 ms) e cascatas de 2048 no Ultra (−0,03 ms na sombra).
+- **Onde vai a CPU com 1.000 peças em órbita** (9,6 ms): 4,6 ms na vida (`Life.update`, quase metade dela na altura do chão sob cada bicho) e 4,4 na submissão do three.
+- **Sombra do Ultra e CPU da vida** (`docs/DESEMPENHO.md`, "Sombra guardada" e "O chão sob os bichos"), somadas aos cortes de GPU. A placa mediu a primeira versão das duas; a que entrou no jogo guarda a imagem em dois casos que aquela perdia (chão sem sombra num arrasto rápido e bichos que sumiam com a câmera baixa), e a medida dela está no roteiro:
+
+  | Holanda, 1.000 peças | CPU antes | CPU depois | GPU antes | GPU depois | Sombra por quadro |
+  |---|---:|---:|---:|---:|---|
+  | Alta | 9,3 | **7,7** | 16,0 | 14,7 | igual |
+  | Ultra | 10,5 | **8,7** | 26,5 | **22,3** (41 FPS, eram 35) | 3,05 → 0,66 |
+  | Alta, WebGL2 | 13,1 | **9,8** | 21,1 | 18,9 (50 FPS, eram 45) | não medida |
+
+- **Uma dúvida em aberto:** nas rodadas de WebGL2 a memória da placa subiu de 40 a 300 MB com os cortes, e o perfil de celular na Alta, de perto, foi de 10,2 para 13,6 ms (na Média, de 9,2 para 7,8). Cada caso rodou uma vez, a mesma versão já varia 184 MB entre duas rodadas, e os cortes não criam textura nem buffer. Está no roteiro com repetição.
+- **Falta medir:** a noite, o Relevo, o Egito e a Provença, e a Nova Inglaterra de 23/12 no mesmo protocolo.
+
 ## Medidas de 23 de dezembro de 2026, 4K
 
 RTX 3060 do Roger, WebGPU, navegador isolado do aplicativo do Claude (Chrome 156), jogo publicado, commit `90ddee3` (o Ultra da Holanda, `cb483f0`), 3840×2160 internos (salvo onde diz 1080p), câmera girando sobre o mesmo mapa. Tabelas completas em [`rtx-2026-12-23/`](rtx-2026-12-23/). GPU é a mediana por quadro.

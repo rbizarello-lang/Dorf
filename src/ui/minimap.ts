@@ -22,6 +22,8 @@ interface MapSite {
   q: number;
   r: number;
   kind: SiteKind;
+  /** Já descoberto (carimbo cheio) ou ainda à espera de uma peça (só o contorno, como o carimbo do tabuleiro). */
+  found: boolean;
 }
 
 interface MapNode {
@@ -178,6 +180,37 @@ interface Store {
 }
 
 /** Canvas hexagonal do mapa: peças, rios, trilhos, flâmulas, carimbos e a câmera. */
+/** Raio dos cantos do mapa (`.minimap` em style.css). */
+const CORNER = 18;
+
+/** Onde desenhar um sítio que ainda falta: no lugar dele, se cabe no mapa; se não, na borda, na reta que sai do centro.
+ *  `pad` é a folga do ícone até a borda. O botão de fechar (canto de cima, à direita: `left` e `bottom` dele) cobre o
+ *  que fica embaixo, então quem cairia ali escorrega para o lado mais próximo. */
+export function edgeSpot(x: number, y: number, px: number, pad: number, btn: { left: number; bottom: number }) {
+  const c = px / 2;
+  const half = c - pad;
+  const dx = x - c, dy = y - c;
+  const fit = Math.min(1, half / Math.max(Math.abs(dx), Math.abs(dy), 1e-6));
+  let ex = dx * fit, ey = dy * fit;
+  // No canto arredondado, a reta encontra o arco antes do quadrado.
+  const round = Math.max(0, CORNER - pad);
+  const k = half - round;
+  if (Math.abs(ex) > k && Math.abs(ey) > k && Math.hypot(Math.abs(ex) - k, Math.abs(ey) - k) > round) {
+    const ax = Math.abs(ex), ay = Math.abs(ey);
+    const a = ax * ax + ay * ay, b = k * (ax + ay), q = 2 * k * k - round * round;
+    const t = (b + Math.sqrt(Math.max(0, b * b - a * q))) / a;
+    ex *= t;
+    ey *= t;
+  }
+  let X = c + ex, Y = c + ey;
+  const left = btn.left - pad, bottom = btn.bottom + pad;
+  if (X > left && Y < bottom) {
+    if (X - left < bottom - Y) X = left;
+    else Y = bottom;
+  }
+  return { x: X, y: Y };
+}
+
 export class Minimap {
   private readonly canvas: HTMLCanvasElement;
   private readonly btn: HTMLButtonElement;
@@ -193,6 +226,8 @@ export class Minimap {
   private span = 4;
   private px = 140;
   private dpr = 1;
+  /** Canto coberto pelo botão de fechar, em pixels do mapa. */
+  private btnBox = { left: 104, bottom: 36 };
   collapsed = true;
 
   constructor(
@@ -249,6 +284,7 @@ export class Minimap {
     if (!this.collapsed) {
       this.root.style.width = `${px}px`;
       this.root.style.height = `${px}px`;
+      this.measureBtn();
     }
     if (!changed && redraw) return;
     this.sizeTo(this.base);
@@ -265,6 +301,11 @@ export class Minimap {
     c.height = Math.round(this.px * this.dpr);
   }
 
+  /** O botão cresce no toque (44 px): o canto coberto sai da medida, não de um número fixo. */
+  private measureBtn() {
+    this.btnBox = { left: this.btn.offsetLeft, bottom: this.btn.offsetTop + this.btn.offsetHeight };
+  }
+
   private setCollapsed(collapsed: boolean, save: boolean) {
     this.collapsed = collapsed;
     this.root.classList.toggle('collapsed', collapsed);
@@ -278,6 +319,7 @@ export class Minimap {
     } else {
       this.root.style.width = `${this.px}px`;
       this.root.style.height = `${this.px}px`;
+      this.measureBtn();
     }
     document.documentElement.style.setProperty('--map-lift', collapsed ? '46px' : `${this.px + 10}px`);
     if (save) this.store.set('map', collapsed ? '0' : '1');
@@ -484,6 +526,8 @@ export class Minimap {
     const { x, z } = hexToWorld(s.q, s.r);
     const p = this.project(x, z);
     const r = Math.max(2.3, Math.min(4.4, (this.px / this.span) * 0.3));
+    // Os que faltam nascem longe das primeiras peças: fora do mapa, ficam na borda, na direção deles.
+    if (!s.found) Object.assign(p, edgeSpot(p.x, p.y, this.px, r * 1.25 + 1, this.btnBox));
     ctx.beginPath();
     if (s.kind === 'ruin') ctx.rect(p.x - r, p.y - r, r * 2, r * 2);
     else if (s.kind === 'treasure') {
@@ -498,10 +542,16 @@ export class Minimap {
       ctx.lineTo(p.x - r, p.y + r * 0.85);
       ctx.closePath();
     } else ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-    ctx.fillStyle = '#f3e2bc';
+    ctx.fillStyle = s.found ? '#f3e2bc' : 'rgba(243,226,188,0.2)';
     ctx.fill();
-    ctx.lineWidth = 0.8;
-    ctx.strokeStyle = '#5a3d28';
+    // O contorno claro leva um traço escuro por baixo, para não sumir sobre uma peça clara.
+    if (!s.found) {
+      ctx.lineWidth = 2.8;
+      ctx.strokeStyle = 'rgba(36,28,22,0.75)';
+      ctx.stroke();
+    }
+    ctx.lineWidth = s.found ? 0.8 : 1.2;
+    ctx.strokeStyle = s.found ? '#5a3d28' : '#f3e2bc';
     ctx.stroke();
   }
 

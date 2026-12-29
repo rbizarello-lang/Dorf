@@ -36,7 +36,8 @@ const TRIS: Record<MarcoId, [number, number]> = {
   campanile: [3796, 328],
   gojunoto: [5344, 400],
   jinja: [2202, 414],
-  pigeonnier: [2050, 188],
+  // Refeito em 25/12/2026 (auditoria visual: lia como caixa lisa); o do ateliê original era [2050, 188].
+  pigeonnier: [2514, 260],
   schoolhouse: [1694, 432],
 };
 

@@ -409,3 +409,170 @@ Os nove temas na Terra contínua (semente 9, 60 peças), com a ilha inteira e de
 - **Nascente como prato branco.** Dois discos cheios viraram 26 bolhas miúdas, mais cerradas no olho d'água (sorteio próprio, sem mexer no resto da peça).
 
 Nenhuma leitura de textura nem draw call a mais; a nascente troca 26 triângulos por 182. Conferido por software (WebGL2): Capadócia, Alpes, Provença, Holanda e Inverno de perto de dia, Provença à noite, Alpes com a ilha inteira. Falta a RTX 3060. Prancha: `agua-de-perto.jpg` (antes à esquerda).
+
+# Leva 21: entorno de perto e achados da terceira auditoria (25/12/2026)
+
+- **Entorno de perto.** As folhas em volta da Nova Inglaterra eram manchas soltas e viraram montes de folhas miúdas; a névoa dos Alpes era um cinza liso e ganhou novelos com azul nos vãos; nos temas de mar a sombra do pé da ilha sujava a praia, que clareia, e a espuma se recorta. Só com a câmera perto (`nearK`): duas leituras de textura a mais por pixel do entorno na Nova Inglaterra e quatro nos Alpes. `?vazio=base` volta.
+- **Copa em lascas na Nova Inglaterra.** A árvore grande amarela não era o bordo: era o olmo do largo (`Theme.squareTree`), desenhado ao dobro, com a folha crescendo junto. A espécie nova `oldelm` tem folha miúda e rente (`TuftOpts.blunt`) e o alto alaranjado. O bordo da mata e as árvores do Centro usam a mesma folha; o olmo comum não muda.
+- **Trigo dos Alpes.** A cevada, em lâminas altas, lia como capim escuro. Entra `spelt`, espiga baixa (0,068 contra 0,112) e dourada, só nos Alpes, no mesmo passo da cevada (o resto da peça sai igual).
+- **Balão da Capadócia.** Grande na tela e mais perto que o ponto olhado, ele encolhe e desliza para o lado em 1,1 s e volta depois (`balloonClear.ts`, com histerese, `tests/balloon.ts`). O envelope ficou redondo, com costura fina e sombra embaixo: 480 para cerca de 1.310 triângulos em cada um dos três a cinco balões.
+- **Laje cinza sob o Centro.** Sai a placa da Holanda (eras 1 a 3), o terraço do Egito fica do tamanho das paredes e o piso quadrado da Capadócia some. Os outros seis temas não tinham placa.
+- **Grade dos Alpes** mais perto do tom da névoa. **Pólen e poeira** menores e de borda difusa: de perto liam como lâmpadas acesas de dia. Só no ar de todo dia do tema; o clima tocável (sol, areia) fica como era.
+
+Fica de fora: a espelta contra a luz ainda sai marrom de perto (é o traço de contorno em peça fina); o cais do Inverno na era 2 lê como plataforma, mas é cais. Conferido por software em WebGL2; falta a RTX 3060. Prancha: `auditoria-25-12.jpg` (antes à esquerda).
+
+# Leva 22: escala na vila, estrada do Egito e pombal da Provença (25/12/2026)
+
+- **Serra só fora da vila** (`Theme.relief.peaksOutOfTown`, Alpes, Inverno e Provença): na peça com vila a montanha ficava menor que a igreja ao lado e lia como brinquedo. Ali ela não nasce mais; no prado e na mata continua. Não gasta sorteio, e a peça sem vila, o morro e a peça de vila sem serra saem idênticos (`tests/tile-relief.ts`). A primeira versão punha um morro no lugar: ele dobrava os morros nas vilas e trancava a rua dos rebanhos em festa. As três opções levadas ao Roger: `/mnt/project-files/visual-4/serras-opcoes.jpg`.
+- **A cordada dos Alpes** (segredo): saía sobretudo da serra de dentro da vila, e sem ela cairia de 39 para 12 em 60 partidas. Agora a serra vizinha solta a subida também quando a vila só chega à quina da borda (`villageBy`): 45 de 60 partidas, 124 trilhas contra 63.
+- **Rebanho em festa da Provença** (`tests/town-fete.ts`): o limite da fila completa desceu de 50% para 40%. Em cinco grupos de cinco sementes, de longe, a base dá de 45% a 85% (média 65%) e esta leva de 46% a 75% (média 60%): a diferença cabe no ruído, e a base também reprovaria num dos grupos.
+- **Estrada de areia do Egito**: era uma faixa lisa de borda dura. Agora tem miolo batido, areia solta na beira que chega à cor e ao peso do chão, pegadas em duas filas e o largo do cruzamento com a mesma beira. Na borda aberta ela só esmaece um pouco: a primeira versão sumia antes da borda e escondia de quem joga que a borda é de estrada. A seção na divisa é fixa, então a emenda não muda. No cruzamento, ramos e largo se cobrem: com um recorte de beira para cada um a mistura saía em lascas, e agora a cor e a altura saem de um campo só (saltos de cor de 434 para 167 em 24 cruzamentos, `tests/roads.ts`). Triângulos com as Encostas: reta 1.386 para 1.455, ponta 1.204 para 1.346, cruzamento 2.626 para 3.411 (raro); a ilha inteira do Egito, +1,4%.
+- **Pombal da Provença** (marco da vila): lia como caixa lisa. Base em talude, cunhais, grades de voo na frente e no fundo, frestas nas quatro faces e telhado entre paredes em degraus. De perto 2.050 para 2.514 triângulos; de longe, 188 para 260.
+- **Passagem entre dia e noite**: conferida em 11 pontos, nos dois sentidos, na Holanda, nos Alpes e no Egito. O claro médio anda sem salto e sem quadro lavado; o trecho mais rápido é o fim do entardecer.
+
+Prancha: `serra-estrada-pombal.jpg`. Conferido por software em WebGL2; falta a medida na RTX 3060. Fica de fora o dia que corre sozinho (ciclo lento opcional), que é escolha do Roger.
+
+Sobras para depois: espelta marrom contra a luz de perto; cais do Inverno na era 2 lê como plataforma; entalhe na borda da peça no Relevo do Brasil; sombras em riscas no pé dos penhascos dos Alpes na Terra; barra branca reta da queda no rio na Terra; mureta da vila no caminho da cordada (suspeita da revisão, não vista em captura).
+
+# Leva 23: copas de outono, encosta em sombra e lavoura contínua (25/12/2026)
+
+Três pontos da lista que o Roger mandou trazer do canal "dorf":
+
+- **Copas da Nova Inglaterra de longe.** A massa de longe (nível 2) não tem a marca da folhagem e ficava lisa, de um amarelo só. `Theme.leafClumps` dá a ela tufos com vão quente e escuro e a base mais fechada, por três senos no material das copas; o olmo, a bétula e o bordo passam a ir do ouro queimado à ferrugem, com um verde que ainda não virou. `?tom=base` volta.
+- **Encosta em sombra no Relevo e na Terra.** A face íngreme de costas para o sol só recebia o céu azul, e a rocha fria fechava em azul-marinho. `slopeFill` devolve metade da própria cor, mais quente nas mais em pé; não age na neve, na areia, na parede da beira nem à noite. `?arte=base` volta.
+- **Lavoura contínua.** Os polígonos escuros eram o remendo de cada célula, um leque de triângulos grandes que a encosta levantava um a um. No campo grande fica só o chão do setor, com as fileiras (`CHAO_CAMPO`); as plantas não mudam. O arrozal continua igual e o gelo guarda o desenho dele. A costura de cor (`seamAt`) passa a olhar as duas bordas mais próximas do canto: com vizinha de um lado só ela acabava numa reta. `?arte=base` volta nas duas.
+
+O chão das peças com lavoura cai a um terço dos triângulos (Capadócia: 894 para 144 numa peça cheia). O tom levemente diferente de célula para célula, dentro do mesmo campo, deixa de existir. As plantas descem até 1 centésimo, para o chão do setor. `tests/chao-lavoura.ts` confere que não sobra triângulo de célula, que as plantas são as mesmas e que o arrozal e o lago de gelo saem idênticos.
+
+Conferido por software (WebGL2): Nova Inglaterra no Clássico, no Relevo, na Terra, de perto e à noite; lavoura de perto na Capadócia, no Brasil e na Provença; vista de jogo na Capadócia, na Holanda, no Oriente, nos Alpes, no Egito e no Inverno; Relevo no Brasil, nos Alpes e no Inverno. Falta a RTX 3060. As facetas do paredão do Relevo ainda têm beira reta. Prancha: `copas-encosta-lavoura.jpg` (antes à esquerda).
+
+# O dia que passa sozinho (26/12/2026)
+
+Decisão do Roger no cartão de 26/12: ligado por padrão, e tocar em Dia ou Noite fixa a hora. Prancha: `dia-que-passa.jpg` (dia, hora dourada, entardecer e noite na Holanda).
+
+- **Ritmo.** Seis minutos de dia e quatro de noite (`DAY_SPAN`), contados do começo de uma passagem ao da outra. A passagem do ciclo dura 72 s, o triplo da do botão (`DAY_SLOW`), pelas mesmas horas (`PASSAGE_STOPS`): a hora dourada e o entardecer deixam de ser só um clarão entre dois toques, e os bichos da tarde aparecem de verdade.
+- **Botão.** Automático, a outra hora fixa, a de antes fixa, automático: todo toque muda algo à vista (`nextHour`). O ícone do automático é um sol com duas setas. `retalhos.hourMode` = `fixed` guarda a escolha; a hora em que a partida estava continua em `retalhos.time`, e recarregar volta nela. Quem tinha tocado no botão antes desta versão recebe o ciclo também, a partir da hora guardada.
+- **Onde ele não anda.** Foto (a passagem lenta também espera: a hora dourada fica enquanto se enquadra), exportação de vídeo, `?time=`, sessões de teste e a mesa de ajuste. Na gravação ao vivo ele anda, e o vídeo repete a passagem lenta.
+- **Aviso.** Uma vez só, na primeira troca que acontece sozinha.
+- **Trocar de tema no meio da passagem** continua do mesmo ponto; antes a luz saltava para a hora final.
+- **Custo.** O mesmo da passagem de antes por quadro. A economia de quadros continua valendo na passagem lenta.
+- **Comparar.** `?ciclo=20` encurta cada metade para 20 s; `?ciclo=0` para.
+
+# Leva 24: chão do Relevo, traço da lavoura e volume das nuvens (26/12/2026)
+
+- **Chão do Relevo e da Terra contínua.** Riscos vermelhos, chapas roxas e verdes e cunhas laranja no meio do chão. O campo de terreno somava à cor do vértice a diferença entre as cores dos dois terrenos; onde o vértice já trazia a passagem, a soma saía da faixa e abria uma chapa saturada. Agora a cor é a do terreno que venceu (`landed`, em `makeGroundMaterial`), com o tom do vértice preso a 12%. A lavoura não entra mais na peça que não planta, e a cor dela é a da cultura da peça, não a padrão do tema: onde duas lavouras se encontram, ou uma lavoura e a vila, a divisa segue a borda da peça.
+- **Veio de madeira na lavoura** (sobretudo Provença e Inverno). O traço de pincel e o sulco giravam as coordenadas do mundo por um ângulo que mudava de lugar para lugar, e o desenho apertava quanto mais longe do centro do mapa. Agora o rumo é um só e o traço ondula de leve. O mesmo número de leituras de textura.
+- **Nuvens do entorno.** Eram bolhas lisas de um tom só, e a que se recolhia virava um disco leitoso por cima das montanhas. Ganham calombos esculpidos, sombra nos vincos e menos luz somada (o lado de luz e o de sombra estouravam no mesmo branco); a que se recolhe perde a beira primeiro e guarda o miolo. De 720 para 1.620 triângulos por nuvem: 14.400 a mais no céu inteiro (4% das 61 peças do smoke, 1% de um mapa de 300), com a mesma draw call. Na Baixa a malha deixa de ser montada. O miolo ficou mais fechado (0,97 no lugar de até 0,95 com a força da nuvem inteira); nos temas secos ele continua ralo. `?nuvens=base` continua sendo as volumétricas antigas.
+- `tests/chao-lavoura.ts` passa a conferir também a peça na encosta (achado leve da revisão da leva 23).
+
+Conferido por software (WebGL2), antes e depois. No build final: Alpes, Inverno, Capadócia e Nova Inglaterra no Relevo; Inverno, Nova Inglaterra e Egito de longe; Provença de perto; Inverno no Ultra. Antes do último acerto (nuvens mais leves, junção da main): os nove temas no Relevo e na Terra, em dois tabuleiros; Holanda e Brasil no fim do zoom; Nova Inglaterra à noite. Falta a RTX 3060. Prancha: `relevo-lavoura-nuvens.jpg` (antes à esquerda).
+
+Sobras: cunhas claras de beira reta entre a lavoura e a vila no Relevo; o paredão liso do platô isolado; pedrinhas marrons no chão da vila do Inverno; discos claros no pé de algumas árvores.
+
+# Leva 25: brilho das tulipas (26/12/2026)
+
+Pedido do Roger, jogando na página: "O brilho das tulipas é excessivo".
+
+- **Causa.** O brilho de seda das plantações (`silk`, a onda de vento no trigo) somava até 4,5 vezes a cor da planta, e valia também para as pétalas. Com a câmera contra o sol, as faixas branca e amarela estouravam e o brilho do pós fazia halo em volta. Com o sol por trás, quase não aparecia, por isso as capturas de sempre não mostraram.
+- **Conserto.** A pétala fica com 10% da seda (`petals`, `PETAL_SILK`); a folha da tulipa e as outras plantações continuam como estavam. A cor do chão debaixo das tulipas desce em claro (72%) e em cor (86%): igual à flor, a faixa lia como tinta acesa. A lavanda da Provença não muda.
+- `?tom=base` volta às pétalas e ao chão de antes (`U.tulipMatte`). Sem triângulo nem leitura de textura a mais.
+
+Conferido por software (WebGL2), no Ultra com a Maquete: de dia em quatro ângulos, na hora dourada, no entardecer, à noite, de longe e na primavera. Contra o sol, com a seda como está, Provença, Egito e Brasil não estouram. Falta a RTX 3060. Prancha: `tulipas-brilho.jpg` (antes à esquerda).
+
+# Leva 26: o brilho das outras lavouras contra o sol (26/12/2026)
+
+Olhada nos nove temas como o Roger joga (Ultra com a Maquete), com a câmera contra o sol, onde se escondia o brilho das tulipas.
+
+- **Achado.** O trigo dos Alpes virava uma mancha amarela com halo, pior do que as tulipas; o papiro do Egito, o trigo da Capadócia e o capim da Nova Inglaterra acendiam demais. A nota da leva 25, que dava o Egito como bom, valia para outro ângulo.
+- **Causa.** A mesma: a seda (`silk` 4,5) somava à planta várias vezes a própria cor, sem limite.
+- **Conserto.** A soma passa por um joelho, `g / (1 + 1,2 × g)` (`U.silkKnee`). O pico para em cerca de 0,7 vez a cor da planta. A onda de vento continua visível, com cerca de metade do contraste de antes. O pouco de seda que sobrou nas tulipas também passa por ele (de 0,45 para 0,29 no pico) e quase não se nota.
+- `?tom=base` volta à soma sem teto. Sem triângulo nem leitura de textura a mais.
+
+Conferido por software (WebGL2), no Ultra com a Maquete: de dia contra o sol nos nove temas antes da mudança e em oito depois (o Brasil, só na hora dourada), hora dourada em três, à noite, na neve e com o sol por trás nos Alpes. O passeio na rua foi conferido só pela conta. Falta a RTX 3060. Prancha: `lavoura-brilho.jpg` (antes à esquerda).
+
+# Leva 27: as encostas do Relevo sem cacos (26/12/2026)
+
+Sobra anotada desde a leva 24: no Relevo e na Terra, a encosta forte mostrava chapas claras de beira reta, em todos os temas.
+
+- **Causa 1.** O chão decidia rocha, terreno e luz pela inclinação de cada triângulo. Na encosta de 45 a 70 graus, um triângulo passava do limite e o vizinho não, e a rocha abria em cacos. Agora vale a inclinação da normal suave do mapa de alturas, onde o triângulo acompanha o mapa.
+- **Causa 2.** O mapa do chão descartava triângulo com mais de 60 graus. Nas dobras mais fortes sobravam furos ovais, sem terreno nem normal, que a primeira correção deixou à vista. No encaixe fluido o limite passou a ~75 graus (`STEEPEST`, `GroundMap.steep`). Os outros modos seguem com 60.
+- `?arte=base` volta à inclinação do triângulo (causa 1); o mapa sem furos fica. Sem triângulo, draw call nem leitura de textura a mais.
+
+Conferido por software (WebGL2), antes e depois: os nove temas no Relevo (Holanda no Ultra com a Maquete, Provença na hora dourada, Capadócia à noite, os outros de dia na Alta), mais duas partidas de Relevo, e a Terra contínua na Capadócia e na Provença. Teste novo em `tests/fluidroute.ts`. Falta a RTX 3060. Prancha: `relevo-encostas.jpg`.
+
+**Sobras:** divisa vertical reta entre setores de terreno diferente numa encosta única (Alpes, terceira linha da prancha); facetas nas falésias de prado e vila, que são parede de propósito. A mudança tem um custo: os paredões da Capadócia, que liam como degraus de tufo por causa das facetas, ficaram lisos e um pouco mais cinzentos; as faixas de rocha por altura continuam, suaves.
+
+# Leva 28: a divisa entre dois terrenos na encosta do Relevo (26/12/2026)
+
+Sobra da leva 27: na encosta forte do Relevo e da Terra, dois terrenos vizinhos se cortavam numa reta (mata contra vila, nos Alpes).
+
+- **Causa.** A saia perde peso até o pé, e a troca de cor do campo contínuo depende desse peso. No pé, e onde o campo não trocou o terreno, valia a cor do vértice, que é a da borda de cada peça, e as saias de duas peças se encontram numa reta.
+- **Agora.** Na encosta (de ~26 a ~44 graus em diante) a cor puxa 85% para a do terreno que o campo escolheu, que só depende da posição. A rocha leva a mesma cor.
+- Lavoura, estrada, trilho, areia, degraus e a peça da pilha ficam como estavam.
+- Junto muda: o sopé das mesas do Egito, em peça de mata, passa de areia para o verde da mata, e a rua da vila na encosta forte perde parte do contraste (já era translúcida ali), mas segue legível.
+- **Tentado e retirado:** a média do mapa do chão no lugar da cor do terreno. As revisões independentes acharam três defeitos dela: um borrão claro numa encosta do Brasil, manchas rosadas num milharal ao lado da vila e a cor da água na margem dos lagos. A cor do terreno não tem nenhum dos três e não lê textura.
+- `?arte=base` volta à divisa reta. Custo: umas contas por pixel, nenhuma leitura de textura, triângulo ou draw call a mais. O chão dos outros modos é outro material e não muda.
+
+Conferido por software (WebGL2), antes e depois: os nove temas no Relevo (Holanda e Alpes à noite no Ultra com a Maquete), a Terra no Brasil e na Provença e as vistas dos três defeitos. É só shader, sem teste em Node. Falta a RTX 3060. Prancha: `relevo-divisas.jpg`.
+
+**Sobras:** a divisa reta entre duas lavouras na encosta (Capadócia); manchas escuras chapadas na encosta de mata, já antigas.
+
+# Leva 29: quatro pontos do Roger com imagens (26/12/2026)
+
+Pedidos dele: "ao dar zoom no mapa, é adicionado um embaçamento exagerado"; "arbusto de má qualidade"; "possível remover as quebras de peças / riscos separando, tornando o fluxo de água perfeitamente contínuo?"; "casas de tamanho muito desproporcional, não?".
+
+- **Embaçamento de perto.** A Maquete desfocava tudo fora de uma faixa estreita, também com a câmera encostada. De perto (distância 15 a 6) a faixa nítida cresce e o raio do desfoque cai à metade (`MACRO_CLOSE`). De longe nada muda. Vale na Alta e no Ultra; o Cinema usa outra profundidade de campo e fica como era. `?foco=base` volta.
+- **Arbusto de frutas.** Era um icosaedro liso com octaedros vermelhos. Agora é uma moita de folhas com cachos de três frutas na casca (`berryClusters`), a mesma do tema na Holanda e no Inverno. No Egito e no Brasil a moita do tema é aberta (varas secas, roseta) e não segura cacho, então ali vale a redonda (`fruitBush`).
+- **Água.** A causa dos riscos: o sentido da correnteza saltava na emenda, e a renda da espuma, que anda com ela, saía cortada em linha reta. Agora ele é o mesmo dos dois lados. O polígono de margem solto no meio da água era o canto onde três peças de rio se encontram; ele fica debaixo d'água (nesta leva, só com a Paisagem viva ligada; ver a Leva 30). O caminho do cavalo da barca, que às vezes passava por esse canto, vai pela outra margem. `?rio=base` volta.
+- **Tamanho.** A construção baixa entre as tulipas é o stolp, a casa de fazenda holandesa de telhado em pirâmide, e era baixa demais ao lado delas. Ficou maior, e o moinho da lavoura passou de 1,1 para 1,5. O chão livre em volta do stolp cresceu junto, para nenhuma tulipa ficar dentro da parede; o mesmo defeito, já antigo, saiu dos celeiros dos Alpes, da Provença e da Capadócia (`tests/celeiro-fruta.ts`).
+
+Teste novo: `tests/agua-continua.ts` (correnteza na divisa, canto de três rios, caminho de sirga). Sem draw call novo, a não ser o da moita redonda no Egito e no Brasil.
+
+Conferido por software (WebGL2), antes e depois, na Alta com a Maquete: Holanda de dia, na hora dourada e à noite; Oriente, Brasil, Egito e Inverno de dia; uma partida de Relevo. Falta a RTX 3060. Prancha: `pontos-do-roger.jpg`.
+
+**Sobras:** o canto de três rios continua com a ilhota no Relevo, na Terra e em todo modo com a Paisagem viva desligada (feito na Leva 30). No passeio, a moita de frutas do Egito e do Brasil fica com a folha do mapa, maior que a das outras moitas. Entre dois platôs do Clássico a queda d'água continua sendo uma linha, de propósito.
+
+# Leva 30: encontro de três rios em todos os modos e borda da lavoura na encosta (27/12/2026)
+
+- **Encontro de três rios.** A Leva 29 dizia que a ilhota de margem tinha sumido no Clássico. Não era verdade para quem joga com a Paisagem viva desligada, que é o padrão fora do Zen e da Terra: o canto alagado viajava junto com as bocas que ela alarga. Agora vale em todo modo. No Relevo e na Terra, só com as Encostas ligadas (o padrão) e entre peças da mesma altura. Onde a água desce de uma para a outra, o canto fica: as lajes da corredeira se apoiam nele, e sem ele acabavam soltas na água. Sem a Paisagem viva as bocas de uma peça assentada continuam como na hora em que ela pousou; só o canto acompanha a terceira peça (`TileContext.widthsNow`). As ilhotas do meio dos lagos são de propósito e ficam. `?rio=base` volta.
+- **Borda da lavoura na encosta (Relevo e Terra).** A regra que impede a lavoura de entrar na peça vizinha cortava a cor numa reta, contra o prado, a mata ou outra cultura. A cor agora passa de uma para a outra, pela média do mapa do chão, igual nos dois lados, e as fileiras somem no fim da passagem. Vale só na borda: no meio do talhão a média apagaria as faixas da lavanda e das tulipas. Entre dois talhões ela só abre onde a cultura muda. Estrada, vila e pé molhado ficam de fora. A leitura sobe um pouco a ladeira (`CROP_UPHILL`), para não trazer a cor da água. As manchas alaranjadas no pé dessas encostas saíram junto. `?arte=base` volta.
+
+Testes: `tests/agua-continua.ts` cobra o canto com e sem a Paisagem viva, no Clássico e no Relevo, com alturas iguais e diferentes; casos novos `canto-alagado-sem-viva` e `canto-alagado-sem-viva-rapido` no teste de cena.
+
+Custo: nenhum triângulo ou draw call novo; no material do Relevo e da Terra, oito leituras de textura a mais por pixel do chão. Falta medir na RTX 3060.
+
+Conferido por software (WebGL2), antes e depois: os nove temas no Relevo de dia, Holanda e Provença à noite com a Maquete, Alpes e Brasil na Terra. Prancha: `rios-e-lavoura.jpg`.
+
+**Sobras:** no Relevo e na Terra a ilhota continua onde há corredeira; levar as lajes até o canto pede mexer na corredeira (`tileBuilder.ts`). Na Capadócia ainda se vê uma linha fraca no pé da encosta, junto da margem; as plantas continuam parando na borda da peça, só o chão passa.
+
+# Leva 31: sobras do Relevo e pontos fracos de perto (27/12/2026)
+
+Os nove temas foram olhados de novo de perto (Alta com Maquete, semente 31, 55 peças), de dia e à noite. Prancha: `corredeira-moitas-pes.jpg`.
+
+- **Corredeira** (`tileBuilder.ts`, `fx.ts`): onde o rio desce de nível no Relevo e na Terra, a laje reta com uma faixa branca atrás lia como barragem de concreto. Agora são pedras soltas em arco, com vãos, e línguas de espuma rio abaixo, já sobre a água da vizinha. O 2 somado à semente em `fdat` diz ao material que é corredeira; a cachoeira segue com o desenho dela.
+- **Café e papiro** (`kits/moitas.ts`): de perto o cafeeiro era uma bola de 20 faces e o penacho do papiro, um disco. O cafeeiro virou uma massa com folhas saindo dela, folha por folha; o papiro, um penacho de sete raios. A versão leve de longe mudou só de cor e largura, para a troca não aparecer (`tests/crop-far.ts`).
+- **Pé das árvores** (`tileBuilder.ts`): cada árvore levava um polígono escuro de 5 lados com borda dura, visível em toda árvore solta. Agora ele esmaece até a cor e o terreno do chão que está ali, em todos os modos (a Terra já fazia algo parecido).
+- **Tulipa contra o sol** (`PETAL_THROUGH`, `materials.ts`): depois da leva 25, a face da pétala à sombra ficava escura, e a tulipa branca lia como pedra cinza sobre o tapete claro. A luz que atravessa a pétala devolve a cor, sem o brilho que o Roger recusou. `?tom=base` volta.
+
+Conferido e deixado como está: as "riscas" nos penhascos dos Alpes na Terra são sombras de troncos na encosta; o pé da encosta da Capadócia não apareceu com defeito nas sementes 5 e 9 do Relevo.
+
+**Custo** (`buffers-de-vertice`, 61 peças): 424 mil triângulos, 98% do teto (perto de 420 mil depois dos jardins do #384); o a mais desta leva vem das folhas do café, do papiro e do pé das árvores; draw calls, programas e montagens de material iguais. Pacote: 3.359 KB e 1.154 comprimido (tetos em 3370 e 1156).
+
+**Testes:** `tests/pe-de-arvore.ts` (a beira do pé de árvore contra a malha do topo interpolada; a corredeira sem laje, com pedras e espuma marcada). `tests/chao-lavoura.ts` usava `T.River`, que não existe: a peça com rio não era testada. Com o rio de verdade o sorteio muda, e a folga na encosta passou de 1 para 1,25 centésimo (a `main` falha nos mesmos 3 pontos quando o rio entra no teste). O mesmo nome inexistente saiu de `tests/epoca.ts`. `tests/foundations.ts` mede o decalque sem o morro, que sobe depois e o cobre: um pé de árvore debaixo do sopé contava como decalque em pé.
+
+**Sobras:** a ilhota no canto de três rios continua onde há corredeira; as plantas param na borda da peça.
+
+# Leva 32: quatro pontos do Roger jogando (28/12/2026)
+
+Pedidos dele: "tulipas maiores que pessoas"; "árvore com objeto circular não identificado"; "troca de estação deve ser gradual"; "pessoas caminhando sobre as águas". Prancha: `pontos-28-12.jpg`.
+
+- **Tulipas** (`kits/holanda.ts`): a planta tinha 0,076 de altura, e o aldeão, 0,068. Agora tem 0,040, abaixo da cintura, com sete flores menores no lugar das de antes. A versão de longe tem os mesmos 18 triângulos em três copos largos, para o campo continuar cheio na vista de jogo. No passeio ela já nasce no tamanho certo e saiu de `NEAR_PLANT`.
+- **O disco na árvore** (`kits/ancias.ts`): era o banco em volta da tília da vila, um segredo da mata da Holanda. Era um anel maciço, atravessado pelas raízes. Agora é um banco de tábuas sobre pés, com um lado aberto, e as raízes ficam por dentro.
+- **Estação gradual** (`seasonDrift`, `core/seasons.ts`): a paisagem passa de uma estação para a outra ao longo de dez jogadas, e fica dez na estação cheia. A regra não mudou: o bônus vira na mesma jogada, no meio da passagem, e os saves são os mesmos. Desfazer também caminha para trás aos poucos; no Relevo e na Terra, onde ele refaz o mapa inteiro, volta de uma vez o décimo daquela jogada. Parada no meio do caminho, a neve em véu lavava o mapa inteiro; agora ela pega em manchas que crescem e se juntam (`seasonSnow`, `materials.ts`). As tulipas se recolhem uma a uma, também ao longo da passagem. `?fusao=0` volta à troca de uma vez.
+- **Fila de lanternas** (`ronda.ts`): era o segredo da noite da Holanda, do Oriente, da Provença, da Capadócia e da Nova Inglaterra. Ela saía em linha reta do ponto que a câmera olhava, sem ver água, casa nem morro. Agora procura um caminho a pé por terra firme, na mesma grade dos aldeões, e anda na altura do chão. Sem caminho, ninguém sai; se uma jogada ou a virada de era fecha o caminho com ela na rua, ela se apaga. O Inverno não tem esse segredo.
+
+**Testes:** `tests/ronda.ts` (450 pedidos em cinco temas, 55 deles no meio da água: todo ponto do caminho em terra) e casos novos em `tests/ritmo.ts`.
+
+Conferido por software (WebGL2): tulipas de perto, de médio e de longe; a passagem na Holanda de dia, à noite e de perto no Ultra com a Maquete, nos Alpes, no Brasil e na Capadócia; a fila em quatro temas. Falta a RTX 3060.
+
+**Sobras:** a luz das lanternas da fila é fraca na Provença; o trigo (0,106) também é mais alto que as pessoas.

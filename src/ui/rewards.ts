@@ -8,6 +8,8 @@ import type { Theme } from '../themes/themes';
 import type { Capture } from './capture';
 import { blessingName, blessingRule, choiceHtml } from './eraChoice';
 import type { Hud } from './hud';
+import { levelText } from './milestones';
+import { levelOfEra } from '../core/levels';
 import { MONUMENT_NAME, SPECIAL_NAME, type MonumentKind, type Progress } from './progress';
 
 /** O que as cartas e os avisos usam do main.ts. */
@@ -21,6 +23,8 @@ export interface RewardsHost {
   readonly moves: number[][];
   readonly theme: Theme;
   eraName(i: number): string;
+  /** O cartão-postal do nível `level` (HTML), ou vazio se não há foto dele. */
+  levelPhoto(level: number, orAbove?: boolean): string;
   /** O tema como está na tela (a alta contraste troca as cores dos terrenos). */
   shownTheme(): Theme;
   refreshHud(): void;
@@ -33,11 +37,10 @@ export function rewards(h: RewardsHost) {
 
   let choiceTimer = 0;
 
-  /** Na virada de era, as cartas abrem com um atraso. */
-  function scheduleChoice() {
+  /** Sem o passeio da virada (`levelMoment.ts`), as cartas abrem com um atraso: primeiro a onda dourada e a fanfarra. */
+  function scheduleChoice(wait = 1500) {
     clearTimeout(choiceTimer);
-    // Primeiro a onda dourada e a fanfarra, depois as cartas.
-    choiceTimer = window.setTimeout(() => !hud.modalOpen && showChoice(), 1500);
+    choiceTimer = window.setTimeout(() => !hud.modalOpen && showChoice(), wait);
   }
 
   /** As duas cartas da escolha de era mais antiga ainda na mesa. */
@@ -46,7 +49,8 @@ export function rewards(h: RewardsHost) {
     if (!offer || h.game.over) return;
     clearTimeout(choiceTimer);
     // A era da carta: a atual menos as escolhas que ainda vêm depois desta.
-    hud.showModal(choiceHtml(offer, `Era ${eraName(h.game.board.era - h.game.offers.length + 1)}`, h.theme));
+    const era = h.game.board.era - h.game.offers.length + 1;
+    hud.showModal(choiceHtml(offer, `Era ${eraName(era)}`, h.theme, h.game.rules, levelText({ rules: h.game.rules, theme: h.theme, placed: h.game.placedCount }, levelOfEra(h.game.rules, era)), h.levelPhoto(levelOfEra(h.game.rules, era), true)));
   }
 
   /** Escolhe a carta 0 ou 1; a escolha fica gravada junto da última jogada (replay e desfazer). */
@@ -57,7 +61,7 @@ export function rewards(h: RewardsHost) {
     h.capture.take?.event({ kind: 'choose', pick });
     hud.hideModal();
     sfx.quest();
-    hud.toast(`${blessingName(id, h.theme)}: ${blessingRule(id, h.theme)}`, 'good');
+    hud.toast(`${blessingName(id, h.theme)}: ${blessingRule(id, h.theme, h.game.rules)}`, 'good');
     refreshHud();
     // A carta pode mudar o que as missões pagam (Peregrinos).
     hud.renderQuests(h.game.board.quests, h.shownTheme());

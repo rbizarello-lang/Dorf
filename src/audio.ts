@@ -53,6 +53,8 @@ interface Ambience {
   fall: number;
   /** Bando de arribação (`Theme.migration`): 0 sem bando no céu, 1 com ele passando sobre o foco da câmera. */
   flock: number;
+  /** De que lado a água corre (−1 esquerda, 1 direita), só no passeio na rua. */
+  waterSide?: number;
 }
 
 /** O que a peça colocada tem, para o som de assentar (respingo, folhas, trilho). */
@@ -85,7 +87,7 @@ export class Sfx {
   private era = 0;
   private plucks = new Map<number, AudioBuffer>();
   /** Som de ambiente: vento e água em laço contínuo, pássaros, grilos e vila sorteados. */
-  private amb: { bus: GainNode; wind: GainNode; windF: BiquadFilterNode; water: GainNode; fall: GainNode } | null = null;
+  private amb: { bus: GainNode; wind: GainNode; windF: BiquadFilterNode; water: GainNode; fall: GainNode; side: StereoPannerNode } | null = null;
   private noise: AudioBuffer | null = null;
   private mix: Ambience = { open: 0, forest: 0, water: 0, village: 0, rail: 0, near: 0, fall: 0, flock: 0 };
   private nextGust = 0;
@@ -259,7 +261,13 @@ export class Sfx {
     }
     const water = ctx.createGain();
     water.gain.value = 0;
-    waterSrc.connect(hp).connect(lp).connect(babble).connect(water).connect(bus);
+    // De que lado a água corre, para quem passeia na rua (no mapa, no meio).
+    const side = ctx.createStereoPanner();
+    // Entrada em estéreo: com ela o meio passa intacto; em mono ele sairia 3 dB mais baixo que a ligação direta.
+    side.channelCount = 2;
+    side.channelCountMode = 'explicit';
+    this.via.set(side, bus);
+    waterSrc.connect(hp).connect(lp).connect(babble).connect(water).connect(side).connect(bus);
     waterSrc.start(0, 0.7);
     // Cachoeira: ruído largo e grave (passa-banda perto de 700 Hz, sem os agudos do rio), com o volume balançando devagar.
     const fallSrc = ctx.createBufferSource();
@@ -285,7 +293,7 @@ export class Sfx {
     fall.gain.value = 0;
     fallSrc.connect(fbp).connect(flp).connect(roar).connect(fall).connect(bus);
     fallSrc.start(0, 0.3);
-    this.amb = { bus, wind, windF, water, fall };
+    this.amb = { bus, wind, windF, water, fall, side };
     this.addEcho(bus);
   }
 
@@ -297,6 +305,7 @@ export class Sfx {
     const night = this.mood === 'night';
     a.wind.gain.setTargetAtTime(0.05 + 0.07 * m.open + 0.1 * (1 - m.near), t, 1.2);
     a.water.gain.setTargetAtTime(0.14 * m.water * (0.35 + 0.65 * m.near), t, 0.8);
+    a.side.pan.setTargetAtTime(m.waterSide ?? 0, t, 0.25);
     // A queda ouve-se de mais longe que o rio, e some ao se afastar a câmera (a distância já entra em `fall`).
     a.fall.gain.setTargetAtTime(0.2 * m.fall * (0.4 + 0.6 * m.near), t, 0.6);
     if (t > this.nextGust) {
@@ -1067,6 +1076,19 @@ export class Sfx {
     if (!this.ready()) return;
     this.burst(0, 0.22, 'bandpass', 500, 2400, 0.15, this.sfxBus!);
     this.tone(523.25, 0.08, 0.12, 'sine', 0.05);
+  }
+
+  /** Um passo de quem passeia na rua: calçamento bate, terra e mato abafam, neve range. */
+  footstep(on: 'pedra' | 'terra' | 'neve', run: boolean) {
+    if (!this.ready()) return;
+    const v = (run ? 1.3 : 1) * (0.85 + Math.random() * 0.3), f = 0.9 + Math.random() * 0.2;
+    if (on === 'neve') {
+      this.burst(0, 0.11, 'bandpass', 1500 * f, 700 * f, 0.05 * v, this.sfxBus!);
+      this.burst(0.05, 0.08, 'bandpass', 2300 * f, 1300 * f, 0.025 * v, this.sfxBus!);
+    } else if (on === 'pedra') {
+      this.burst(0, 0.045, 'bandpass', 950 * f, 420 * f, 0.08 * v, this.sfxBus!);
+      this.burst(0.012, 0.03, 'highpass', 2600 * f, 2000 * f, 0.012 * v, this.sfxBus!);
+    } else this.burst(0, 0.09, 'lowpass', 520 * f, 180 * f, 0.09 * v, this.sfxBus!);
   }
 
   /** Três batidas de martelo (construção que sobe ao assentar a peça). */

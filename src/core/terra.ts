@@ -355,7 +355,7 @@ export interface TerraView {
 }
 
 /**
- * As manchas que a peça `t` (já posta em `w`, com o cache `cache` em dia) toca. Com `base` (o tabuleiro de antes da peça), cada uma traz a
+ * As manchas que a peça `t` (já posta em `w`, com o cache `cache` em dia) toca, e a de outro terreno, ao lado, que ela acaba de cercar. Com `base` (o tabuleiro de antes da peça), cada uma traz a
  * área anterior e quantas manchas uniu, e a mancha só dos setores da própria peça (sem emenda, sem fechar) fica de fora. O contorno vai
  * até `reach` casas da peça (a mancha pode atravessar o mapa); `onlyClosed` devolve só as que fecham.
  */
@@ -369,18 +369,27 @@ export function patchViews(
 ): PatchView[] {
   const out: PatchView[] = [];
   const done = new Set<number>();
-  const b0 = t.index * 6;
+  // Setores de onde sai cada mancha: os da peça e, encostados neles, os da vizinha de outro terreno, que a peça pode fechar sem fazer parte dela.
+  const starts: { id: number; terr: T; own: boolean }[] = [];
+  for (let s = 0; s < 6; s++) if (!isStrict(t.edges[s])) starts.push({ id: t.index * 6 + s, terr: t.edges[s], own: true });
   for (let s = 0; s < 6; s++) {
-    const terr = t.edges[s];
-    if (isStrict(terr)) continue;
-    const root = cache.find(b0 + s);
+    const nb = w.get(t.q + DIRS[s][0], t.r + DIRS[s][1]);
+    const terr = nb?.edges[opposite(s)];
+    if (nb && terr !== undefined && !isStrict(terr) && terr !== t.edges[s]) starts.push({ id: nb.index * 6 + opposite(s), terr, own: false });
+  }
+  for (const { id, terr, own } of starts) {
+    const root = cache.find(id);
     if (done.has(root)) continue;
     done.add(root);
     const area = cache.mass[root] / 6;
     const closes = cache.voids[root] === 0 && area >= TERRA.closeMin;
-    if (onlyClosed && !closes) continue;
+    if ((onlyClosed || !own) && !closes) continue;
     let before = 0, merged = 0;
-    if (base) {
+    if (!own) {
+      // A peça só tapou o último vazio dela: a área é a de antes.
+      before = area;
+      merged = 1;
+    } else if (base) {
       const seen = new Set<number>();
       for (let k = 0; k < 6; k++) {
         if (t.edges[k] !== terr) continue;

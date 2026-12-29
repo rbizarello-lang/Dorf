@@ -17,7 +17,7 @@ import { replayGame, type MoveRec } from '../src/core/replay';
 import { SPECIAL_KINDS, type SpecialKind } from '../src/core/specials';
 import { themeById } from '../src/themes/themes';
 import { cleanProgress, Progress } from '../src/ui/progress';
-import { SAVE_VERSION, gameRules, newSessionId, parseSave, restoreGame, validSave, type Save } from '../src/ui/save';
+import { SAVE_VERSION, gameRules, importableSave, newSessionId, parseSave, restoreGame, validSave, type Save } from '../src/ui/save';
 import { DEFAULT_VOYAGE, type Voyage } from '../src/ui/voyage';
 
 const FILE = 'tests/saves.json';
@@ -220,6 +220,8 @@ for (const [what, text, has, old] of cases) {
   const r = parseSave(text);
   ok((r.save !== null) === has && r.old === old, `parseSave, ${what}: save ${r.save ? 'sim' : 'não'} (esperado ${has ? 'sim' : 'não'}), aviso ${r.old} (esperado ${old})`);
 }
+// O backup leva o que o carregamento sabe tratar: a partida de hoje e a de antes (que cai com o aviso, sem barrar recordes e progresso).
+for (const [what, text, has, old] of cases) if (text !== null) ok(importableSave(text) === (has || old), `importableSave, ${what}`);
 ok(parsed(base).save?.moves.length === base.moves.length, 'parseSave devolve as jogadas do save');
 
 // ------------------------------------------------------------------ 3. replay que não fecha

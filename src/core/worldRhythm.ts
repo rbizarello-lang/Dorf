@@ -1,7 +1,8 @@
 // Ritmo do mundo (A4 da direção de arte, dezembro de 2026). Só aparência, sem save nem replay: o `World` lê daqui quando a troca
 // de estação anima, a curva das trocas e a velocidade de cada camada que o vento desenha; `tests/ritmo.ts` confere sem desenhar.
 //
-// - Estação e hora em fusão (padrão desde 21/12/2026; `?fusao=0` desliga): a estação caminha em ~5 s do mundo e a hora em ~8 s reais, com entrada e saída suaves,
+// - Estação e hora em fusão (padrão desde 21/12/2026; `?fusao=0` desliga): a estação caminha ao longo de dez jogadas (`seasonDrift`, em
+//   `seasons.ts`), cada passo em ~5 s do mundo, e a hora em ~8 s reais, com entrada e saída suaves,
 //   para os estados do meio (o outono entrando pelas copas, a neve pousando aos poucos) aparecerem. Antes: a estação trocava num
 //   quadro e a hora chegava a 95% em 1,9 s.
 // - Um vento só (padrão; `?vento=0` desliga): rajada no chão, copas, plantações, nuvens e névoa andam no rumo de `U.wind`, a uma velocidade que não
@@ -33,7 +34,7 @@ export const WIND_FREQ = { gust: 0.055, gustFine: 0.19, cloud: 1 / 42, mist: 1 /
 /** Quanto do caminho do vento a coordenada lida anda (o número que vai no material). */
 export const windSlide = (layer: keyof typeof WIND_FREQ) => WIND_SPEED[layer] * WIND_FREQ[layer];
 
-/** Estação em fusão: segundos do mundo da troca inteira. */
+/** Estação em fusão: segundos do mundo do passo que cada jogada dá. */
 export const SEASON_FADE = 5;
 /** Hora em fusão: segundos reais da troca inteira (a hora segue o tempo real, invariante 13). */
 export const HOUR_FADE = 8;
@@ -57,6 +58,43 @@ export const PASSAGE_STOPS: Record<RestHour, readonly { hour: 'dawn' | 'golden' 
  * já no escuro, a saída para o trabalho já de dia. Sem isso a rotina de `townDay.ts` não caberia nos 24 s.
  */
 export const PASSAGE_LINGER: Record<RestHour, number> = { night: 45, day: 90 };
+
+/**
+ * O dia que passa sozinho (padrão desde 26/12/2026, escolha do Roger): quanto cada metade dura, em segundos, do começo da passagem que leva
+ * a ela até o começo da próxima. Um dia inteiro tem 10 minutos. Tocar em Dia ou Noite fixa a hora.
+ */
+export const DAY_SPAN: Record<RestHour, number> = { day: 360, night: 240 };
+/** A passagem do ciclo é mais lenta que a do botão: ninguém está à espera dela, e a hora dourada merece tempo (72 s em vez de 24). */
+export const DAY_SLOW = 3;
+
+/** O relógio do ciclo: quem joga pode tê-lo parado (hora fixa), e `span` encurta a espera nas capturas e nos testes. */
+export class DayCycle {
+  private age = 0;
+  constructor(public running: boolean, private readonly span: Record<RestHour, number> = DAY_SPAN) {}
+  /** A hora acabou de ser posta (abertura, botão, volta ao automático): a metade recomeça inteira. */
+  restart() {
+    this.age = 0;
+  }
+  /** Um quadro com o mundo em `at`. Devolve a hora para onde ir quando a metade termina. */
+  step(dt: number, at: RestHour): RestHour | null {
+    if (!this.running) return null;
+    this.age += dt;
+    if (this.age < this.span[at]) return null;
+    this.age = 0;
+    return at === 'day' ? 'night' : 'day';
+  }
+  /** Quantas vezes mais lenta que a do botão é a passagem que leva a `to`: com `span` curto ela encolhe, para caber na metade dela. */
+  slow(to: RestHour): number {
+    return Math.min(DAY_SLOW, (0.6 * this.span[to]) / PASSAGE);
+  }
+}
+
+/** Os três estados do botão de hora, em roda: automático, a outra hora fixa, a de antes fixa, automático. Todo toque muda alguma coisa à vista. */
+export function nextHour(auto: boolean, flipped: boolean, at: RestHour): { auto: boolean; flipped: boolean; hour: RestHour } {
+  const other: RestHour = at === 'day' ? 'night' : 'day';
+  if (auto) return { auto: false, flipped: false, hour: other };
+  return flipped ? { auto: true, flipped: false, hour: at } : { auto: false, flipped: true, hour: other };
+}
 
 /** Em que trecho da passagem a luz está (`leg`: 0 = do céu de partida à primeira hora) e quanto dele já andou, parando de leve em cada hora. */
 export function passageAt(to: RestHour, u: number): { leg: number; k: number } {
@@ -90,33 +128,41 @@ export interface SeasonFade {
   /** Estação desenhada agora, contínua em [0, 4): 3,5 é metade do caminho do inverno para a primavera; -1 = ainda nada. */
   shown: number;
   from: number;
-  to: 0 | 1 | 2 | 3;
-  /** Segundos do mundo desde o começo da troca (`SEASON_FADE` ou mais = parada). */
+  /** Quanto falta andar de `from` a `to`, com sinal: soma os passos, então quem fica muito para trás (o filme de uma partida longa) não volta. */
+  way: number;
+  /** Aonde vai: a estação da jogada, também contínua (`seasonDrift`). */
+  to: number;
+  /** Segundos do mundo desde o começo do passo (`SEASON_FADE` ou mais = parada). */
   age: number;
   /** Peças no tabuleiro no último passo. */
   count: number;
 }
 
-export const newSeasonFade = (): SeasonFade => ({ shown: -1, from: 0, to: 0, age: SEASON_FADE, count: -1 });
+export const newSeasonFade = (): SeasonFade => ({ shown: -1, from: 0, way: 0, to: 0, age: SEASON_FADE, count: -1 });
 
-/** A troca está andando (a economia de quadros desenha a taxa cheia enquanto isso). */
+/** A estação está andando (a economia de quadros desenha a taxa cheia enquanto isso). */
 export const seasonFading = (f: SeasonFade) => f.shown >= 0 && f.age < SEASON_FADE;
 
-/**
- * A troca anima? Só na jogada que vira a estação: uma peça a mais e a estação seguinte. Carregar, desfazer, recomeçar, `?auto`
- * (várias peças de um passo) e trocar de tema põem a estação no lugar de uma vez.
- */
-export const seasonAnimates = (count0: number, season0: number, count: number, season: number) => count === count0 + 1 && season === (season0 + 1) % 4;
+/** De `a` a `b` pelo lado mais curto da volta das estações, em [-2, 2): do inverno (3) para a primavera (0) é +1, nunca pelo outono. */
+const seasonWay = (a: number, b: number) => ((b - a + 6) % 4) - 2;
 
 /**
- * Um passo da estação desenhada. `animate` falso (sem `?fusao`, reconstrução, estação forçada) põe no lugar. Sempre para a frente:
- * do inverno (3) para a primavera passa por 3,5, que o material lê como meio inverno e meio primavera, nunca pelo outono.
+ * O passo anima? Uma peça a mais ou uma a menos (desfazer), com a estação andando no máximo uma inteira. Carregar, recomeçar, `?auto`
+ * (várias peças de um passo) e trocar de tema põem a estação no lugar de uma vez.
+ */
+export const seasonAnimates = (count0: number, season0: number, count: number, season: number) => Math.abs(count - count0) === 1 && Math.abs(seasonWay(season0, season)) <= 1 + 1e-9;
+
+/**
+ * Um passo da estação desenhada. `season` é a da jogada (`seasonDrift`, contínua): cada peça posta perto da virada leva a paisagem um
+ * décimo do caminho, em `SEASON_FADE` s. `animate` falso (sem `?fusao`, reconstrução, estação forçada) põe no lugar.
  * Devolve `f.shown`.
  */
-export function stepSeason(f: SeasonFade, season: 0 | 1 | 2 | 3, count: number, dt: number, animate: boolean): number {
+export function stepSeason(f: SeasonFade, season: number, count: number, dt: number, animate: boolean): number {
   if (!animate || f.shown < 0) snapSeason(f, season);
   else if (season !== f.to) {
     if (seasonAnimates(f.count, f.to, count, season)) {
+      // Menos de uma volta de atraso: no filme de mil peças o que ficou para trás correria todo no fecho, com a neve piscando.
+      f.way = (f.way * (1 - fadeEase(f.age / SEASON_FADE)) + seasonWay(f.to, season)) % 4;
       f.from = f.shown;
       f.to = season;
       f.age = 0;
@@ -125,21 +171,19 @@ export function stepSeason(f: SeasonFade, season: 0 | 1 | 2 | 3, count: number, 
   f.count = count;
   if (f.age < SEASON_FADE) {
     f.age += dt;
-    // A soma dos passos fica um fio abaixo do fim (0,1 × 50 = 4,999…): termina exatamente na estação nova.
+    // A soma dos passos fica um fio abaixo do fim (0,1 × 50 = 4,999…): termina exatamente na estação da jogada.
     if (f.age >= SEASON_FADE - 1e-6) {
       f.age = SEASON_FADE;
       f.shown = f.to;
-    } else {
-      const goal = f.to < f.from ? f.to + 4 : f.to;
-      f.shown = (f.from + (goal - f.from) * fadeEase(f.age / SEASON_FADE)) % 4;
-    }
+    } else f.shown = (((f.from + f.way * fadeEase(f.age / SEASON_FADE)) % 4) + 4) % 4;
   }
   return f.shown;
 }
 
-function snapSeason(f: SeasonFade, season: 0 | 1 | 2 | 3) {
+function snapSeason(f: SeasonFade, season: number) {
   f.shown = season;
   f.from = season;
+  f.way = 0;
   f.to = season;
   f.age = SEASON_FADE;
 }

@@ -250,6 +250,60 @@ export function softHill(board: Board | null, def: TileDef, at?: { q: number; r:
   };
 }
 
+/** Cota do meio de uma peça no relevo suave (a mesma do `center` de `softHill`, com o platô e o ondulado dentro). */
+export function softMiddle(tile: { edges: readonly T[]; heights?: readonly number[] }, level: number, swell: number) {
+  let sum = 0;
+  const own: SoftTile = { edges: tile.edges, heights: tile.heights, level, swell: softSwell(tile.edges, swell) };
+  for (let w = 0; w < 6; w++) sum += softEdge(own, w);
+  return sum / 6;
+}
+
+/** Arrozal em patamares (`Theme.paddyFields.steps`): a encosta começa a virar degraus na primeira inclinação e é toda em degraus na segunda. */
+const STEP_SLOPE = [0.08, 0.16] as const;
+export const stepStrength = (slope: number) => ease(STEP_SLOPE[0], STEP_SLOPE[1], slope);
+
+/** Quantas bordas de lavoura seguidas há no trecho de cada borda (0 fora da lavoura). */
+export function fieldRuns(edges: readonly T[]): number[] {
+  return edges.map((t, i) => {
+    if (t !== T.Field) return 0;
+    let run = 1;
+    for (let k = 1; k < 6 && edges[(i + k) % 6] === T.Field; k++) run++;
+    for (let k = 1; k < 6 && edges[(i + 6 - k) % 6] === T.Field; k++) run++;
+    return Math.min(6, run);
+  });
+}
+
+/** Acima desta força a divisa inteira entre dois arrozais é em degraus: sem comporta, com a água vertendo de um ao outro. */
+export const STEP_SEAM = 0.5;
+
+/** Força dos patamares do arrozal na divisa da peça (orientação de origem): o meio de cada borda e cada canto (o `k` abre a borda `k`). */
+export interface StepSeams {
+  /** Setores com campo que chegue para os degraus: num retalho pequeno, um degrau solto lê como caco no chão. */
+  wide: boolean[];
+  edges: number[];
+  corners: number[];
+}
+
+/**
+ * Os patamares atravessam a emenda entre dois arrozais: a força ali sai só das cotas do meio das peças que se tocam (`mid`, a daqui; `nbs`, a
+ * das vizinhas de mundo, `undefined` onde a divisa não é de arrozal com arrozal), então é a mesma dos dois lados e nos três do canto.
+ * `round[k]`: as vizinhas `k - 1` e `k` também se encostam por arrozal. `runs`: o `fieldRuns` da peça. O campo é largo com três bordas
+ * seguidas, ou com duas que continuam em duas ou mais da vizinha (`nbs` só traz divisa assim).
+ */
+export function stepSeams(mid: number, runs: readonly number[], nbs: readonly (number | undefined)[], round: readonly boolean[]): StepSeams {
+  // O perfil da peça vai por r²: na divisa a encosta tem o dobro da inclinação média entre os dois meios.
+  const edges = nbs.map((n) => (n === undefined ? 0 : stepStrength(Math.abs(n - mid) / INR)));
+  const corners = nbs.map((b, k) => {
+    const a = nbs[(k + 5) % 6];
+    if (a === undefined || b === undefined || !round[k]) return 0;
+    const u = a - mid, v = b - mid;
+    return stepStrength((2 / (SQRT3 * INR)) * Math.sqrt(Math.max(0, u * u + v * v - u * v)));
+  });
+  const joined = (i: number) => nbs[i] !== undefined;
+  const wide = runs.map((run, i) => run > 2 || (run === 2 && (joined(i) || joined((i + (runs[(i + 1) % 6] ? 1 : 5)) % 6))));
+  return { wide, edges, corners };
+}
+
 /** Altura do relevo suave no ponto local (x, z) da peça (orientação de origem). */
 function softHeight(p: HillProfile, x: number, z: number) {
   let edge = 0, projection = -Infinity;

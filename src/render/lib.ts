@@ -1,12 +1,13 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { housesAtEra } from '../themes/progress';
+import { centerRoom, ROOMS } from './plaza';
+import { housesAtEra, kindEras } from '../themes/progress';
 import type { SiteKind } from '../core/sites';
 import { hillGeometry, peakGeometry, reliefBase } from './relief';
 import { paintCover } from './serra';
 import { atlanticGeometry, graniteGeometry } from './kits/rio';
-import { miniTree, type Lod } from './kits/arvore';
-import { bushParts, floraParts, flowerParts, grassParts, lilyParts, reedParts } from './kits/flora';
+import { miniTree, streetTree, type Lod } from './kits/arvore';
+import { bushParts, floraParts, flowerParts, fruitBush, grassParts, lilyParts, reedParts } from './kits/flora';
 import { awningRoofParts, crocodileGeometry, ibisGeometry, mesaGeometry, oxGeometry, pylonGateGeometry, shadufGeometry, terraceWallParts, TERRACE } from './kits/egito';
 import { barrowFigure, goodFigure } from './kits/carga';
 import { barqueFigure, marcherFigure } from './kits/cortejo';
@@ -20,10 +21,12 @@ import { heronGeometry, niwakiGeometry } from './kits/oriental';
 import * as rice from './kits/arrozal';
 import { millWheelGeometry, waterMillGeometry } from './kits/moinho';
 import { anteaterGeometry, coffeeBloomGeometry, colonialRoof, engenhoGeometry, macawGeometry, manedWolfGeometry, muleGeometry, oxcartGeometry, porteiraGeometry, rheaGeometry, termiteMoundGeometry, zebuGeometry, type KitTools } from './kits/brasil';
+import { coffeeBloomParts, coffeeParts, papyrusParts } from './kits/moitas';
 import { makeFoamMaterial } from './fx';
 import { flapTint } from './flap';
 import type { Foot } from './walkGrid';
 import { FALL, U, leafTint, makeDecoMaterials, makeFallMaterial, makeGroundMaterial, makeWaterMaterial, type MatKey } from './materials';
+import { plantNear, wallCode } from './streetDetail';
 import type { EggKit } from '../core/eggs';
 import { brickGateParts, bulbParts, drawbridgeParts, duckParts, dutchGableParts, goldenTulipParts, poplarParts, tjalkParts, tulipParts, windmillParts } from './kits/holanda';
 import * as inv from './kits/inverno';
@@ -33,6 +36,7 @@ import { terminusGeometry } from './kits/terminus';
 import * as seg from './kits/segredos';
 import * as ach from './kits/achados';
 import * as anc from './kits/ancias';
+import { shedGeometry } from './kits/anexos';
 import * as cid from './kits/cidade';
 import { VIA, viaductGeometry, viaductTrain, type ViaductDeck, type ViaductGeo } from './kits/viaduto';
 import type { ViaductPlan, WallPlan } from '../core/wonderSpan';
@@ -43,7 +47,10 @@ import { camaraCenterParts, matosinhosParts } from './kits/minas';
 import * as edo from './kits/edo';
 import { ianqueChimney, ianqueGables, ianqueRoof, ianqueTrim, isIanqueRoof, troncosTrim, type Chimney } from './kits/ianque';
 import { loft, sculpt, type V3 } from './kits/escultura';
-import { dairyHerd, figures, gardenStudy, ironRoads } from './boardClarity';
+import { dairyHerd, epochPieces, figures, gardenStudy, ironRoads } from './boardClarity';
+import { EPOCH_ALT, EPOCH_KEY, epochGeometry } from './kits/epoca';
+import { jardimGeometry, jardimVerde, JARDIM_KEY, VERDE_KEY } from './kits/jardins';
+import { platformGeometry } from './kits/epoca/plataforma';
 import { dairyCow } from './kits/dairyCow';
 import { beastFigure, hasFigure } from './kits/bichos';
 import { clothParts, vaneParts } from './kits/bandeiras';
@@ -63,12 +70,13 @@ import { CARVED_ROOFS, carvedParts, carvedTop, type CarvedRoof } from './kits/es
 import * as portais from './kits/portais';
 import * as aves from './kits/aves';
 import { bandCrop } from './tulipFields';
-import { cartGeometry, farmhouseGeometry, siloGeometry, tankGeometry } from './kits/fazenda';
+import { cartGeometry, celeiroKura, celeiroNilo, celeiroPaiol, celeiroStabbur, farmhouseGeometry, tankGeometry } from './kits/celeiros';
 import { dogGeometry, henGeometry, propGeometry, scarecrowGeometry } from './kits/vila';
 import { streetLightGeometry } from './kits/luzes';
 import { measureCoreMark, type CoreMark } from './villageMark';
 import { isMarco, marcoGeometry } from './kits/marcos';
-import { gatesOf, type FlagStyle, type AnimalKind, type BoatKind, type BodyStyle, type BridgeStyle, type CenterCrown, type CropStyle, type GateStyle, type HatStyle, type HouseKind, type Landmark, type PropKit, type RoofStyle, type Theme, type TreeGeo, type VehicleKind } from '../themes/types';
+import { finish } from './slices';
+import { gatesOf, type FlagStyle, type AnimalKind, type BoatKind, type BodyStyle, type BridgeStyle, type CenterCrown, type CropStyle, type EpochChoice, type EpochPiece, type GateStyle, type HatStyle, type HouseKind, type Landmark, type PropKit, type RoofStyle, type Theme, type TreeGeo, type VehicleKind } from '../themes/types';
 
 // Biblioteca de "kits": geometrias low-poly com cor por vértice, montadas por tema.
 // Cada chave vira um InstancedMesh (1 draw call para milhares de cópias).
@@ -420,7 +428,7 @@ function trapezoid(wb: number, wt: number, h: number) {
 }
 
 /** As primitivas que os kits de tema (src/render/kits/) recebem por injeção, sem import em ciclo. */
-const PRIMS: inv.Prims = {
+export const PRIMS: inv.Prims = {
   kit, box, cyl, cone, oct, ico, jitter, strut, taper, pyramid,
   get far() {
     return farCrop;
@@ -1140,6 +1148,35 @@ function houseRoof(k: HouseKind, far = false) {
   return r;
 }
 
+/** O que a casa leva no alto da cumeeira: o cata-vento, a bandeira do lugar ou a flâmula. */
+function signalParts({ pennant, flag: banner, vane }: Pick<HouseKind, 'pennant' | 'flag' | 'vane'>, ox: number, top: number, far: boolean): Part[] {
+  const parts: Part[] = [];
+  if (vane) parts.push(...vaneParts(PRIMS, ox, top - 0.012));
+  else if (pennant && banner) {
+    // Mastro na cumeeira com a bandeira do lugar (`Theme.flag`), que tremula com a casa (`clothParts`).
+    parts.push({ geo: cyl(0.0024, 0.003, 0.092, 5, ox, top - 0.012), color: '#3a3028' }, { geo: oct(0.0052).translate(ox, top + 0.083, 0), color: GOLD });
+    for (const p of clothParts(banner, 0.058, 0.034, top + 0.058, far ? 2 : 5)) parts.push({ geo: p.geo.translate(ox, 0, 0), color: p.tint ? pennant : p.color });
+  } else if (pennant) {
+    // Mastro no alto do telhado e flâmula de rabo de andorinha, parada (a casa é instância estática).
+    const px = ox, mh = 0.06;
+    parts.push({ geo: cyl(0.0022, 0.0022, mh, 4, px, top - 0.012), color: '#3a3028' });
+    const pts = [[0, 0], [0.042, -0.004], [0.03, -0.012], [0, 0], [0.03, -0.012], [0.042, -0.02], [0, 0], [0.042, -0.02], [0, -0.024]].map(([x, y]) => new THREE.Vector3(x, y, 0));
+    // As duas faces: a mesma lista na ordem inversa.
+    const flag = new THREE.BufferGeometry().setFromPoints([...pts, ...pts.slice().reverse()]).translate(px, top - 0.012 + mh, 0);
+    parts.push({ geo: flag, color: pennant });
+  }
+  return parts;
+}
+/** O telhado de perto do passeio (`streetHouses.ts`) com o que a casa tem na cumeeira, à altura `top` dele. */
+export function roofSignal(k: HouseKind, roof: THREE.BufferGeometry, top: number): THREE.BufferGeometry {
+  const size = k.scale ?? 1, parts = signalParts(k, 0, top / size, false);
+  if (!parts.length) return roof;
+  const signal = kit(parts).scale(size, size, size), both = mergeGeometries([roof, signal])!;
+  roof.dispose();
+  signal.dispose();
+  return both;
+}
+
 function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean | 'pedra', { pennant, flag: banner, vane }: Pick<HouseKind, 'pennant' | 'flag' | 'vane'> = {}, architecture?: HouseKind['architecture'], far = false): { geo: THREE.BufferGeometry; top: number; chim: [number, number, number] | null } {
   // Casa escavada da Capadócia (kits/escavadas.ts): o telhado é o alto da rocha ou o chapéu de basalto da chaminé.
   if (CARVED_ROOFS.has(style)) {
@@ -1455,20 +1492,7 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean | 'ped
     if (stone) parts.push({ geo: box(cw + 0.008, 0.004, cw + 0.008, px, mouth + 0.003, pz), color: '#5f5c57' });
     chim = [px, mouth + 0.012, pz];
   }
-  if (vane) parts.push(...vaneParts(PRIMS, ox, top - 0.012));
-  else if (pennant && banner) {
-    // Mastro na cumeeira com a bandeira do lugar (`Theme.flag`), que tremula com a casa (`clothParts`).
-    parts.push({ geo: cyl(0.0024, 0.003, 0.092, 5, ox, top - 0.012), color: '#3a3028' }, { geo: oct(0.0052).translate(ox, top + 0.083, 0), color: GOLD });
-    for (const p of clothParts(banner, 0.058, 0.034, top + 0.058, far ? 2 : 5)) parts.push({ geo: p.geo.translate(ox, 0, 0), color: p.tint ? pennant : p.color });
-  } else if (pennant) {
-    // Mastro no alto do telhado e flâmula de rabo de andorinha, parada (a casa é instância estática).
-    const px = ox, mh = 0.06;
-    parts.push({ geo: cyl(0.0022, 0.0022, mh, 4, px, top - 0.012), color: '#3a3028' });
-    const pts = [[0, 0], [0.042, -0.004], [0.03, -0.012], [0, 0], [0.03, -0.012], [0.042, -0.02], [0, 0], [0.042, -0.02], [0, -0.024]].map(([x, y]) => new THREE.Vector3(x, y, 0));
-    // As duas faces: a mesma lista na ordem inversa.
-    const flag = new THREE.BufferGeometry().setFromPoints([...pts, ...pts.slice().reverse()]).translate(px, top - 0.012 + mh, 0);
-    parts.push({ geo: flag, color: pennant });
-  }
+  parts.push(...signalParts({ pennant, flag: banner, vane }, ox, top, far));
   return { geo: kit(parts, far), top, chim };
 }
 
@@ -1630,6 +1654,7 @@ function treeGeometry(geo: TreeGeo, trunk: Col): THREE.BufferGeometry {
     case 'aleppo':
     case 'oldolive':
     case 'elm':
+    case 'oldelm':
     case 'whitepine':
     case 'sugarmaple':
     case 'openpoplar':
@@ -1748,6 +1773,7 @@ interface CropLayout {
 export const CROP_LAYOUT: Record<CropStyle, CropLayout> = {
   wheat: { rowGap: 0.05, step: 0.04, scale: [0.95, 1.2], rowColor: false },
   barley: { rowGap: 0.05, step: 0.04, scale: [0.95, 1.15], rowColor: false },
+  spelt: { rowGap: 0.05, step: 0.04, scale: [0.95, 1.15], rowColor: false },
   rice: { rowGap: 0.044, step: 0.036, scale: [0.9, 1.1], rowColor: false },
   corn: { rowGap: 0.06, step: 0.05, scale: [0.85, 1.1], rowColor: false },
   sugarcane: { rowGap: 0.065, step: 0.05, scale: [0.9, 1.15], rowColor: false },
@@ -1794,6 +1820,35 @@ function tuft(n: number, h: number, w: number, spread: number, earAt: number, dr
 }
 
 /**
+ * Espelta: cinco colmos finos, cada um com a sua espiga (uma pirâmide de 3 faces; o pé aberto não se vê de cima), escura embaixo e
+ * dourada na ponta. A lâmina em pé da cevada lia como capim-espada escuro; a espiga, com volume e a normal puxada para o céu, recebe a
+ * luz como o chão e lê como seara. 20 triângulos por planta (a cevada tem 15), no mesmo
+ * passo dela: o resto da peça sai igual. De longe sobram três espigas compridas, quase até o pé.
+ */
+function speltGeometry(): THREE.BufferGeometry {
+  const stems: Part[] = [], ears: Part[] = [];
+  let s = 29;
+  const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const n = farCrop ? 3 : 5;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + r() * 0.8, c = Math.cos(a), k = Math.sin(a), out = 0.0125 + (i % 2) * 0.004;
+    const x = c * out, z = k * out, top = 0.054 + r() * 0.014, lean = 0.005 + r() * 0.007;
+    const foot = farCrop ? 0 : top - 0.034, w = farCrop ? 0.0105 : 0.0098;
+    const tip = [x + c * lean * 1.5, top, z + k * lean * 1.5];
+    const ring = [0, 1, 2].map((j) => [x + c * lean * 0.6 + Math.cos(a + j * 2.0944) * w, foot, z + k * lean * 0.6 + Math.sin(a + j * 2.0944) * w]);
+    for (let j = 0; j < 3; j++) ears.push({ geo: tri(ring[j], tip, ring[(j + 1) % 3]), color: '#fff', tint: 1, grad: [0.95, 1.4, 0.02, 0.07] });
+    if (!farCrop) stems.push({ geo: tri([x - k * 0.0028, 0, z + c * 0.0028], [x + k * 0.0028, 0, z - c * 0.0028], [x + c * lean * 0.6, foot + 0.008, z + k * lean * 0.6]), color: '#fff', tint: 1, grad: [0.66, 1.15, 0, 0.045] });
+  }
+  const g = kit([...ears, ...stems]);
+  const nor = g.attributes.normal as THREE.BufferAttribute, v = new THREE.Vector3();
+  for (let i = 0; i < ears.length * 3; i++) {
+    v.fromBufferAttribute(nor, i).add(new THREE.Vector3(0, 2.6, 0)).normalize();
+    nor.setXYZ(i, v.x, v.y, v.z);
+  }
+  return g;
+}
+
+/**
  * Plantação leve de longe (O6 do plano de otimização): a mesma planta de `cropGeometry`, com as mesmas cores, degradês e medidas,
  * montada com as primitivas de longe (`farTree` e `farCrop`: haste em cartão, cone de 4 lados, copa em octaedro, no máximo três
  * folhas por tufo, frutos em tetraedro, menos folhas nos kits que as contam). O `World` troca o lote inteiro por ela no zoom aberto, junto
@@ -1817,6 +1872,8 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
       return kit(tinted(tuft(5, 0.105, 0.008, 0.022, 0.62, 0, 3), [0.55, 1.14, 0, 0.11]));
     case 'barley':
       return kit(tinted(tuft(5, 0.1, 0.0075, 0.022, 0.6, 0.022, 5), [0.58, 1.12, 0, 0.1]));
+    case 'spelt':
+      return speltGeometry();
     case 'rice':
       return kit(tinted(tuft(6, 0.068, 0.0055, 0.018, 0.8, 0.008, 7), [0.65, 1.14, 0, 0.07]));
     case 'corn': {
@@ -1859,24 +1916,26 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
         { geo: oct(0.007).translate(-0.014, 0.032, -0.012), color: '#5a2a5a' },
       ]);
     case 'papyrus': {
+      if (!farCrop) return kit(papyrusParts());
       const parts: Part[] = [];
       for (const [x, z, h] of [
         [0, 0, 0.13],
         [0.012, -0.008, 0.11],
         [-0.01, 0.01, 0.12],
       ]) {
-        parts.push({ geo: cyl(0.0025, 0.0035, h, 3, x, 0, z), color: '#fff', tint: 1, grad: [0.7, 1, 0, h] });
-        parts.push({ geo: cone(0.02, 0.025, 6, x, h - 0.012, z).rotateX(Math.PI).translate(0, 2 * h - 0.012 + 0.013, 0), color: '#fff', tint: 1 });
+        parts.push({ geo: cyl(0.0018, 0.0025, h, 3, x, 0, z), color: '#fff', tint: 1, grad: [0.85, 1.25, 0, h] });
+        parts.push({ geo: cone(0.0235, 0.012, 6, x, h - 0.006, z).rotateX(Math.PI).translate(0, 2 * h + 0.002, 0), color: '#fff', tint: 1, grad: [1.06, 1.12, 0, h] });
       }
       return kit(parts);
     }
     case 'tea':
       return kit([{ geo: jitter(ico(0.032, 0), 0.005, 14).scale(1.2, 0.7, 1).translate(0, 0.02, 0), color: '#fff', tint: 1, grad: [0.75, 1.1, 0, 0.04] }]);
     case 'coffeebloom':
-      return coffeeBloomGeometry(TOOLS, farCrop);
+      return farCrop ? coffeeBloomGeometry(TOOLS) : kit(coffeeBloomParts());
     case 'coffee':
+      if (!farCrop) return kit(coffeeParts());
       return kit([
-        { geo: jitter(ico(0.028, 0), 0.006, 15).scale(1, 1.3, 1).translate(0, 0.035, 0), color: '#fff', tint: 1, grad: [0.7, 1.05, 0, 0.07] },
+        { geo: jitter(ico(0.028, 0), 0.006, 15).scale(1.17, 1.24, 1.17).translate(0, 0.036, 0), color: '#fff', tint: 1, grad: [0.74, 1.12, 0, 0.065] },
         { geo: oct(0.006).translate(0.02, 0.035, 0.01), color: '#c0282a' },
         { geo: oct(0.006).translate(-0.018, 0.04, -0.012), color: '#c0282a' },
         { geo: oct(0.006).translate(0.004, 0.05, 0.022), color: '#c0282a' },
@@ -2361,13 +2420,11 @@ function stiltGeometry(walls: Col, roofs: Col, wood: Col) {
 }
 
 /** Celeiros do cultivo: cabem na clareira aberta por developBuild, com a frente voltada para +z. */
-function barnGeometry({ style, colors: [wall, roof, detail] }: Theme['barn']) {
+function barnGeometry({ style, colors: [wall, roof, detail] }: Theme['barn'], far = false) {
   const gable = (w: number, h: number, d: number, y: number) => new THREE.CylinderGeometry(1, 1, 1, 3)
     .rotateX(-Math.PI / 2).scale(w / Math.sqrt(3), h / 1.5, d).translate(0, y + h / 3, 0);
   const door = (w: number, h: number, z: number, y = 0): Part =>
     ({ geo: box(w, h, 0.003, 0, y, z), color: detail });
-  const posts = (x: number, z: number, h: number): Part[] =>
-    [-x, x].flatMap((a) => [-z, z].map((b) => ({ geo: box(0.009, h, 0.009, a, 0, b), color: detail })));
 
   switch (style) {
     case 'schuur':
@@ -2379,51 +2436,25 @@ function barnGeometry({ style, colors: [wall, roof, detail] }: Theme['barn']) {
         { geo: box(0.094, 0.004, 0.064), color: detail },
       ]);
     case 'silos':
-      // Silos abobadados de adobe sobre um único embasamento.
-      return kit([
-        { geo: box(0.112, 0.012, 0.068), color: detail },
-        ...[-0.028, 0.028].flatMap((x) => [
-          { geo: cyl(0.023, 0.025, 0.043, 8, x, 0.012), color: wall },
-          { geo: cyl(0.012, 0.023, 0.014, 8, x, 0.055), color: roof },
-          { geo: box(0.014, 0.015, 0.004, x, 0.024, 0.024), color: detail },
-        ]),
-      ]);
+      return celeiroNilo(PRIMS, [wall, roof, detail], far).scale(1.2, 1.35, 1.2);
     case 'kura':
-      return kit([
-        { geo: box(0.066, 0.053, 0.057), color: wall },
-        { geo: gable(0.097, 0.031, 0.089, 0.053), color: roof },
-        { geo: box(0.042, 0.006, 0.028, 0, 0.033, 0.035), color: roof },
-        { geo: box(0.068, 0.013, 0.059), color: roof },
-        door(0.024, 0.028, 0.030, 0.011),
-      ]);
+      return celeiroKura(PRIMS, [wall, roof, detail]);
     case 'paiol':
-      return kit([
-        ...posts(0.033, 0.023, 0.023),
-        { geo: box(0.082, 0.036, 0.057, 0, 0.023), color: wall },
-        { geo: gable(0.103, 0.033, 0.077, 0.059), color: roof },
-        door(0.016, 0.027, 0.03, 0.023),
-        { geo: box(0.085, 0.005, 0.06, 0, 0.025), color: detail },
-      ]);
+      return celeiroPaiol(PRIMS, [wall, roof, detail], far);
     case 'stabbur':
-      // Celeiro elevado, com o pavimento superior em balanço e neve no telhado.
-      return kit([
-        ...posts(0.021, 0.02, 0.026),
-        { geo: box(0.056, 0.021, 0.054, 0, 0.026), color: wall },
-        { geo: box(0.081, 0.024, 0.071, 0, 0.047), color: wall },
-        { geo: gable(0.093, 0.037, 0.083, 0.071), color: detail },
-        { geo: gable(0.096, 0.037, 0.085, 0.075), color: roof },
-        door(0.016, 0.016, 0.029, 0.026),
-      ]);
+      return celeiroStabbur(PRIMS, [wall, roof, detail]);
     case 'stolp':
-      return cid.stolpGeometry(PRIMS, [wall, roof, detail], '#2f4a38', '#f6d8a0');
+      return cid.stolpGeometry(PRIMS, [wall, roof, detail], '#2f4a38', '#f6d8a0', far);
+    // Estes quatro foram desenhados com a porta mais baixa que uma pessoa: sobem até ela passar. O celeiro vermelho, maior que a casa na Nova
+    // Inglaterra, também alarga (a folga em volta está em `livingBuild.ts`).
     case 'fenil':
-      return fenilGeometry(PRIMS, [wall, roof, detail]);
+      return fenilGeometry(PRIMS, [wall, roof, detail]).scale(1, 1.36, 1);
     case 'bergerie':
-      return prov.bergerieGeometry(PRIMS, [wall, roof, detail]);
+      return prov.bergerieGeometry(PRIMS, [wall, roof, detail]).scale(1, 1.36, 1);
     case 'gambrel':
-      return ni.gambrelGeometry(PRIMS, [wall, roof, detail]);
+      return ni.gambrelGeometry(PRIMS, [wall, roof, detail]).scale(1.2, 1.32, 1.2);
     case 'ahir':
-      return cap.ahirGeometry(PRIMS, [wall, roof, detail]);
+      return cap.ahirGeometry(PRIMS, [wall, roof, detail]).scale(1, 1.4, 1);
   }
 }
 
@@ -2906,7 +2937,7 @@ const MOSS = '#6a8a4a';
  * baú aberto com moedas e o animal do tema dormindo ao lado (a cor da instância tinge o
  * animal), relicário dourado num pedestal e torre de vigia de madeira.
  */
-function siteGeometries(theme: Theme): Record<string, THREE.BufferGeometry> {
+function siteGeometries(theme: Theme, chestKit?: THREE.BufferGeometry): Record<string, THREE.BufferGeometry> {
   const rock = theme.rock, wood = theme.trunk;
   const ruin: Part[] = [];
   const cols: [number, number, number][] = [[-0.07, -0.04, 0.12], [-0.02, -0.07, 0.07], [0.05, -0.05, 0.1], [0.07, 0.03, 0.03]];
@@ -2941,7 +2972,7 @@ function siteGeometries(theme: Theme): Record<string, THREE.BufferGeometry> {
   lookout.push({ geo: cone(0.08, 0.05, 4, 0, h + 0.05).rotateY(Math.PI / 4), color: theme.houses[0].roofs[0] });
   return {
     'site:ruin': kit(ruin),
-    'site:treasure': mergeGeometries([kit(chest), guard])!,
+    'site:treasure': mergeGeometries([chestKit ?? kit(chest), guard])!,
     'site:relic': relic,
     'site:lookout': kit(lookout),
   };
@@ -3560,20 +3591,48 @@ function workedGeometries(theme: Theme) {
     { geo: oct(0.012).scale(1.2, 0.6, 1.2).translate(0.045, 0.026, 0.05), color: '#ffffff', tint: 1, glow: 0.2 },
     { geo: cone(0.026, 0.024, 6, 0.04, 0, -0.035), color: '#ffffff', tint: 1, grad: [0.55, 0.9, 0, 0.024] },
   ]);
-  const berry = kit([
-    { geo: jitter(ico(0.042, 0), 0.008, 12).scale(1.1, 0.8, 1.1).translate(0, 0.03, 0), color: '#4e7038', grad: [0.75, 1.1, 0, 0.06] },
-    ...[0, 1, 2, 3, 4, 5].map((i) => ({ geo: oct(0.0085).translate(Math.cos(i * 1.05) * 0.036, 0.03 + (i % 3) * 0.009, Math.sin(i * 1.05) * 0.036), color: '#ffffff', tint: 1 })),
-  ]);
-  return { stump, ore, mine, berry };
+  return { stump, ore, mine };
+}
+
+/**
+ * Frutas do arbusto de frutas, para ficar por cima da moita do tema (`bush`, a mesma posição e escala): cachos pequenos pousados na
+ * casca de folhas, longe uns dos outros e só da metade para cima. Os lugares saem da própria moita, então servem a qualquer forma dela.
+ */
+function berryClusters(bush: THREE.BufferGeometry, far = false): THREE.BufferGeometry {
+  const pos = bush.getAttribute('position'), pts: THREE.Vector3[] = [];
+  bush.computeBoundingBox();
+  const { min, max } = bush.boundingBox!, mid = new THREE.Vector3((min.x + max.x) / 2, max.y * 0.35, (min.z + max.z) / 2);
+  for (let i = 0; i < pos.count; i++) if (pos.getY(i) > max.y * 0.42) pts.push(new THREE.Vector3().fromBufferAttribute(pos, i));
+  // Do mais alto em diante, sempre o ponto mais longe dos já escolhidos.
+  const spots = [pts.reduce((a, b) => (b.y > a.y ? b : a))];
+  while (spots.length < (far ? 4 : 7)) spots.push(pts.reduce((a, b) => (Math.min(...spots.map((s) => s.distanceTo(b))) > Math.min(...spots.map((s) => s.distanceTo(a))) ? b : a)));
+  return kit(spots.flatMap((s, k) => {
+    const out = s.clone().sub(mid).normalize(), c = s.clone().addScaledVector(out, -0.004);
+    if (far) return [{ geo: oct(0.0095).scale(1, 0.8, 1).translate(c.x, c.y, c.z), color: '#ffffff', tint: 1 }];
+    return [0, 1, 2].map((j) => {
+      const a = k * 1.7 + j * 2.1, r = 0.0052 - j * 0.0005;
+      return { geo: ico(r, 0).translate(c.x + Math.cos(a) * 0.0052, c.y - j * 0.0022, c.z + Math.sin(a) * 0.0052), color: '#ffffff', tint: 1, round: true, grad: [0.72, 1.15, c.y - r * 1.6, c.y + r] as [number, number, number, number] };
+    });
+  }));
 }
 
 /** Pesca (proposta 10 do docs/IDEIAS_AOE.md): o peixe do cardume, e o cais com o varal de peixes. */
 function fishingGeometries(theme: Theme) {
   const wood = theme.trunk;
-  // Peixe achatado, visto de cima na superfície (a água é opaca): corpo e rabo, tingidos pela instância.
+  // Peixe visto de cima, à flor da água (ela é opaca): corpo em fuso, com a cabeça mais cheia que o rabo, cauda aberta em V e as duas
+  // nadadeiras. A faixa clara do dorso leva metade da cor da instância: é a mancha da carpa.
+  const spindle = (at: [number, number][], y: number, flat: number) =>
+    loft(at.map(([x, r]) => Array.from({ length: 6 }, (_, k) => [x, y + Math.sin((k * Math.PI) / 3) * r * flat, Math.cos((k * Math.PI) / 3) * r] as [number, number, number])));
+  const fin = (a: number[], b: number[], c: number[]) =>
+    new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...a, ...c, ...b], 3));
+  const tinted = (geo: THREE.BufferGeometry, tint = 1) => ({ geo, color: '#ffffff', tint });
   const fish = kit([
-    { geo: oct(0.017).scale(1.5, 0.2, 0.55), color: '#ffffff', tint: 1 },
-    { geo: oct(0.01).scale(0.9, 0.2, 1).translate(-0.029, 0, 0), color: '#ffffff', tint: 1 },
+    tinted(spindle([[-0.024, 0.0015], [-0.012, 0.0055], [0.002, 0.0088], [0.014, 0.0078], [0.0225, 0.004], [0.025, 0.0008]], 0, 0.45)),
+    tinted(spindle([[-0.009, 0.0008], [0.001, 0.0042], [0.012, 0.0008]], 0.0026, 0.4), 0.5),
+    ...[1, -1].flatMap((s) => [
+      tinted(fin([-0.022, 0.0004, 0], [-0.042, 0.0004, s * 0.0105], [-0.034, 0.0004, s * 0.001])),
+      tinted(fin([0.011, -0.0004, s * 0.006], [0.0015, -0.0004, s * 0.0155], [0.002, -0.0004, s * 0.007])),
+    ]),
   ]);
   // Cais: tábuas da margem para a água (+x) sobre estacas, e o varal em A com 4 peixinhos na terra.
   const pier: Part[] = [];
@@ -3616,7 +3675,7 @@ function specialsFor(theme: Theme, walls: string, roofs: string) {
     mureta: ofi.muretaGeometry(PRIMS, MURETA_LEN),
     apiary: theme.hives ? hivesGeometry(PRIMS, theme.hives, c) : ofi.apiaryGeometry(PRIMS, c),
     granary: theme.store === 'barro' ? clayGranary(PRIMS, c) : ofi.granaryGeometry(PRIMS, c),
-    station: kit(station),
+    station: theme.platform && epochPieces ? platformGeometry(PRIMS, c, theme.platform) : kit(station),
     silo: theme.store ? storeGeometry(PRIMS, theme.store, c) : ofi.siloGeometry(PRIMS, c),
     wheel: wheelGeometry(wood),
   };
@@ -3644,7 +3703,9 @@ const packedOf = new WeakMap<THREE.BufferGeometry, { stride: number; data: Float
  * (`Buffer used in submit while destroyed`, issue #115). Os `BufferAttribute` soltos do `base` seguem compartilhados: o three só apaga a
  * entrada deles e recria no próximo quadro.
  */
-function interleaved(base: THREE.BufferGeometry) {
+/** Vértices por fatia da cópia intercalada (`packKit`). */
+const PACK = 9000;
+function* weave(base: THREE.BufferGeometry): Generator<void, Record<string, THREE.BufferAttribute | THREE.InterleavedBufferAttribute>> {
   let packed = packedOf.get(base);
   if (packed === undefined) {
     const plain = Object.entries(base.attributes).filter(([, a]) => (a as THREE.BufferAttribute).isBufferAttribute && a.array instanceof Float32Array && !(a as THREE.BufferAttribute).normalized);
@@ -3656,7 +3717,12 @@ function interleaved(base: THREE.BufferGeometry) {
       const layout: [string, number, number][] = [];
       let off = 0;
       for (const [k, a] of plain) {
-        for (let i = 0; i < count; i++) for (let c = 0; c < a.itemSize; c++) data[i * stride + off + c] = a.array[i * a.itemSize + c];
+        const from = a.array, size = a.itemSize;
+        for (let i = 0, at = off, o = 0; i < count; i++, at += stride) {
+          for (let c = 0; c < size; c++) data[at + c] = from[o++];
+          if (i % PACK === PACK - 1) yield;
+        }
+        yield;
         layout.push([k, a.itemSize, off]);
         off += a.itemSize;
       }
@@ -3672,6 +3738,61 @@ function interleaved(base: THREE.BufferGeometry) {
   return out;
 }
 
+const interleaved = (base: THREE.BufferGeometry) => finish(weave(base));
+
+/** Deixa no kit só o array intercalado: os soltos dobrariam a memória das formas grandes que ninguém mais lê (as da rua). Em fatias, como a obra delas. */
+export function* packKit(g: THREE.BufferGeometry): Generator<void, THREE.BufferGeometry> {
+  for (const [k, a] of Object.entries(yield* weave(g))) g.setAttribute(k, a);
+  return g;
+}
+/** A obra de uma forma da rua e, no fim, a cópia intercalada dela; `true` é a obra que não devolve forma. */
+export function* packed<T extends THREE.BufferGeometry | true>(job: Generator<void, T>): Generator<void, T> {
+  const made = yield* job;
+  if (made !== true) yield* packKit(made);
+  return made;
+}
+
+/**
+ * `packKit` com os vértices repetidos juntados por um índice: a folhagem é feita de tiras, e metade dos vértices dela é cópia exata de
+ * outro. Compara a linha inteira (posição, normal, cor...), então a imagem não muda.
+ */
+function weldKit(g: THREE.BufferGeometry) {
+  interleaved(g);
+  const packed = packedOf.get(g);
+  if (!packed || g.index) return finish(packKit(g));
+  const { stride, data } = packed, n = data.length / stride, bits = new Int32Array(data.buffer, data.byteOffset, data.length);
+  // A comparação é pelos bits, e o −0 das normais tem de casar com o 0.
+  for (let i = 0; i < data.length; i++) data[i] += 0;
+  let size = 1024;
+  while (size < n * 2) size *= 2;
+  const table = new Int32Array(size).fill(-1), first = new Uint32Array(n), index = new Uint32Array(n);
+  let unique = 0;
+  for (let i = 0; i < n; i++) {
+    const row = i * stride;
+    let h = 0;
+    for (let c = 0; c < stride; c++) h = Math.imul(h ^ bits[row + c], 0x9e3779b1), h ^= h >>> 15;
+    for (let at = h & (size - 1); ; at = (at + 1) & (size - 1)) {
+      const u = table[at];
+      if (u < 0) {
+        table[at] = index[i] = unique;
+        first[unique++] = i;
+        break;
+      }
+      const other = first[u] * stride;
+      let c = 0;
+      while (c < stride && bits[row + c] === bits[other + c]) c++;
+      if (c < stride) continue;
+      index[i] = u;
+      break;
+    }
+  }
+  const slim = new Float32Array(unique * stride);
+  for (let u = 0; u < unique; u++) slim.set(data.subarray(first[u] * stride, (first[u] + 1) * stride), u * stride);
+  packed.data = slim;
+  g.setIndex(new THREE.BufferAttribute(unique > 65535 ? index : Uint16Array.from(index), 1));
+  return finish(packKit(g));
+}
+
 /**
  * Geometria para um InstancedMesh: compartilha o array do kit (o buffer da GPU é de cada geometria) e acrescenta
  * `iColor`, a cor de cada instância (a mesma geometria base serve a vários meshes).
@@ -3685,6 +3806,7 @@ export function instGeometry(base: THREE.BufferGeometry, cap: number, colors?: F
     g.setDrawRange(base.drawRange.start, base.drawRange.count);
     g.setAttribute('iGraze', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4));
   }
+  if (base.userData.near !== undefined) g.userData.near = base.userData.near;
   // Figuras: o trecho do nível de detalhe é de cada lote, e a pose (pernas, pescoço, rodas) é de cada instância.
   if (base.userData.lods) {
     g.userData.lods = base.userData.lods;
@@ -3734,12 +3856,20 @@ const LAMPS: Record<string, readonly [number, number]> = {
   fire: [0.55, 0.12],
   'special:lighthouse': [0.5, 0.2],
 };
+/** A torre de época (`Theme.epoch.lighthouse`), com fogo ou lanterna: a poça do farol, mais fraca e menor, e sem o facho. */
+const TOWER_LAMP = [0.45, 0.17] as const;
 
 /** Faixa de altura em que um kit barra as pernas de quem passa (`Lib.foot`). */
 const FOOT_LOW = 0.012, FOOT_HIGH = 0.06, HEAD = 0.075;
 
 export class Lib {
   private readonly groundFlat = makeGroundMaterial();
+  /** Lote da torre de época: o do farol, quando ela o substitui, ou o dela, quando os dois convivem. */
+  private towerKey = '';
+  /** O `special:lighthouse` deste tema é farol de verdade, com o facho que gira? */
+  get beacon() {
+    return this.towerKey !== EPOCH_KEY.lighthouse;
+  }
   private groundField: ReturnType<typeof makeGroundMaterial> | null = null;
   /** Terra contínua: o chão lê o campo de terreno do mundo (material à parte, compilado só quando o fluido liga; os outros modos ficam com o chão de sempre). */
   land = false;
@@ -3761,6 +3891,8 @@ export class Lib {
   /** Era das casas nos pools e, por tipo de casa, a altura da chaminé dela sobre a do tema (fumaça). */
   era = 0;
   private chimScale: number[] = [];
+  /** O tema das casas de `eraGeos`. */
+  private eraTheme: Theme | null = null;
   /** Por era e tipo de casa: a parede e o telhado de sempre (com o acabamento de perto) e a casa leve de longe (A8). */
   private eraGeos: { wall: THREE.BufferGeometry; roof: THREE.BufferGeometry; farWall: THREE.BufferGeometry; farRoof: THREE.BufferGeometry; chimY: number }[][] = [];
   /** A casa leve da era atual, por chave (`wall:i`, `roof:i`): `lodGeo(k, 2)` a entrega junto com as árvores leves (`CloseTrees.setFarTrees`). */
@@ -3771,11 +3903,28 @@ export class Lib {
     return list[i + 1] + list[i + 4] * ((this.chimScale[list[i + 3]] ?? 1) - 1);
   }
 
-  /** Casas na era `era`: troca as geometrias `wall:i` e `roof:i` e devolve as chaves trocadas. */
+  private readonly centerRooms: (readonly number[])[] = [];
+  /** O que o Centro da era `era` ocupa no chão da praça, em volta: a distância do meio até onde ele chega em cada uma das `ROOMS` direções. */
+  centerRoom(era: number): readonly number[] {
+    const geo = this.geo(`center:${era}`);
+    return (this.centerRooms[era] ??= geo ? centerRoom(geo, this.eraTheme?.centerScale ?? 1) : new Array<number>(ROOMS).fill(0));
+  }
+
+  /** De que era é a forma de cada tipo de casa agora (`kindEras`: no meio passo entre duas eras, metade já trocou). */
+  private kindEra: number[] = [];
+  /** A era da forma que o kit `key` tem agora: a do tipo de casa, ou a do Centro. */
+  eraOf(key: string) {
+    return /^(wall|roof):/.test(key) ? this.kindEra[+key.slice(5)] ?? this.era : Math.floor(this.era);
+  }
+
+  /** Casas na era `era` (de 0 a 3, com meio passo): troca as geometrias `wall:i` e `roof:i` e devolve as chaves trocadas. */
   setEra(era: number) {
     this.era = era = Math.max(0, Math.min(3, era));
     const keys: string[] = [];
-    this.eraGeos[era]?.forEach((g, i) => {
+    this.kindEra = this.eraTheme ? kindEras(this.eraTheme, era) : [];
+    this.kindEra.forEach((e, i) => {
+      const g = this.eraGeos[e]?.[i];
+      if (!g) return;
       for (const [k, geo, far] of [[`wall:${i}`, g.wall, g.farWall], [`roof:${i}`, g.roof, g.farRoof]] as const) {
         if (this.geos.get(k) === geo) continue;
         this.geos.set(k, geo);
@@ -3798,6 +3947,7 @@ export class Lib {
     FALL.foam.value.set(theme.relief?.fall?.foam ?? '#f4f9ff');
     U.sparkle.value.set(theme.sparkle);
     U.glow.value.set(theme.window);
+    U.leafClump.value = theme.leafClumps ?? 0;
 
     for (const g of this.farGeos.values()) g.dispose();
     this.farGeos.clear();
@@ -3840,10 +3990,14 @@ export class Lib {
     });
     for (const g of this.eraGeos.flat()) g.wall.dispose(), g.roof.dispose(), g.farWall.dispose(), g.farRoof.dispose();
     this.houseFar.clear();
+    this.centerRooms.length = 0;
+    this.eraTheme = theme;
     this.eraGeos = [0, 1, 2, 3].map((e) =>
       housesAtEra(theme, e).map((k) => {
         const r = houseRoof(k);
-        return { wall: wallGeometry(k, theme.window), roof: r.geo, farWall: wallGeometry(k, theme.window, true), farRoof: houseRoof(k, true).geo, chimY: r.chim?.[1] ?? 0 };
+        const wall = wallGeometry(k, theme.window), farWall = wallGeometry(k, theme.window, true);
+        wall.userData.near = farWall.userData.near = wallCode(k);
+        return { wall, roof: r.geo, farWall, farRoof: houseRoof(k, true).geo, chimY: r.chim?.[1] ?? 0 };
       }),
     );
     // O lote precisa servir mesmo depois da virada de era e da troca de distância.
@@ -3906,7 +4060,7 @@ export class Lib {
     }
     for (const c of theme.crops) if (!this.geos.has(`crop:${c.style}`)) set(`crop:${c.style}`, cropGeometry(c.style));
     // Versão leve de longe das plantações (O6): só quando corta ao menos um quarto dos triângulos (o trigo de 15 fica com 9; a tulipa
-    // de 82, com 18). A lavanda das faixas é o mesmo kit da fileira, com as copas em octaedro. O gelo (`icefield`) fica de fora: é
+    // de 114, com 18). A lavanda das faixas é o mesmo kit da fileira, com as copas em octaedro. O gelo (`icefield`) fica de fora: é
     // chato, de discos, e a haste em cartão das primitivas de longe os poria de pé.
     for (const c of theme.crops) {
       const key = `crop:${c.style}`, full = this.geos.get(key);
@@ -3943,6 +4097,16 @@ export class Lib {
     // As moitas em tufos (`bushParts`) ficam com o alisamento das árvores de miniatura, para os lóbulos aparecerem.
     set('bush', crownVol(softCanopy(kit(bushParts(ug?.bush, false, ug?.bushAccent)), MINI_SOFT)));
     this.farGeos.set('bush', crownVol(softCanopy(kit(bushParts(ug?.bush, true, ug?.bushAccent)), MINI_SOFT)));
+    if (theme.berry) {
+      // Moita aberta (varas secas, roseta) não segura cacho: as frutas nascem numa moita redonda de folhas.
+      if (fruitBush(theme) !== 'bush') {
+        set('bush:fruta', crownVol(softCanopy(kit(bushParts(undefined, false)), MINI_SOFT)));
+        this.farGeos.set('bush:fruta', crownVol(softCanopy(kit(bushParts(undefined, true)), MINI_SOFT)));
+      }
+      const host = this.geos.get(fruitBush(theme))!;
+      set('berry', berryClusters(host));
+      this.farGeos.set('berry', berryClusters(host, true));
+    }
     set('rock', kit([{ geo: new THREE.DodecahedronGeometry(0.04, 0).scale(1, 0.6, 1).translate(0, 0.012, 0), color: '#fff', tint: 1 }]));
     this.farGeos.set('rock', kit([{ geo: new THREE.OctahedronGeometry(0.042, 0).scale(1, 0.55, 1).translate(0, 0.012, 0), color: '#fff', tint: 1 }]));
     // Relevo decorativo (Theme.relief): serra e morro, com a versão leve no mesmo molde das árvores.
@@ -3982,15 +4146,17 @@ export class Lib {
     if (theme.irrigation) set('shaduf', shadufGeometry());
     // A geometria segue o tema. A chave continua única em qualquer estágio.
     set('barn', barnGeometry(theme.barn));
+    if (theme.barn.style === 'stolp' || theme.barn.style === 'silos' || theme.barn.style === 'paiol') this.farGeos.set('barn', barnGeometry(theme.barn, true));
+    set('shed', shedGeometry(PRIMS, theme.barn));
+    this.farGeos.set('shed', shedGeometry(PRIMS, theme.barn, true));
     // Sítios de lavoura (`Theme.farmstead`): o celeiro e o curral são os kits de sempre; estes são os que só a fazenda usa.
     if (theme.farmstead) {
-      const h0 = theme.houses[0];
-      const fc = { walls: h0.walls[0], roofs: h0.roofs[0], wood: theme.trunk, window: theme.window, barn: theme.barn.colors as [string, string, string] };
-      // O silo do sítio também é o paiol da época, centrado e em escala menor que a do kit de fazenda (a peça o põe a 1,8).
-      set('farm:silo', theme.store ? storeGeometry(PRIMS, theme.store, oficioColors(theme, fc.walls, fc.roofs)).translate(-0.02, 0, 0).scale(0.66, 0.66, 0.66) : siloGeometry(TOOLS, fc));
-      set('farm:tank', tankGeometry(TOOLS, fc));
-      set('farm:cart', cartGeometry(TOOLS, fc));
-      set('farm:house', farmhouseGeometry(TOOLS, fc));
+      const h0 = theme.houses[0], fc = { walls: h0.walls[0], roofs: h0.roofs[0], wood: theme.trunk, window: theme.window };
+      // O silo do sítio é o paiol da época (tema com `farmstead` tem `store`: `tests/escala-casas.ts` cobra), centrado e em escala menor que a do kit de fazenda (a peça o põe a 1,8).
+      if (theme.store) set('farm:silo', storeGeometry(PRIMS, theme.store, oficioColors(theme, fc.walls, fc.roofs)).translate(-0.02, 0, 0).scale(0.66, 0.66, 0.66));
+      set('farm:tank', tankGeometry(PRIMS, fc));
+      set('farm:cart', cartGeometry(PRIMS, fc));
+      set('farm:house', farmhouseGeometry(PRIMS, fc));
     }
     set('flower', kit(flowerParts(ug?.flower)));
     this.farGeos.set('flower', kit(flowerParts(ug?.flower, true)));
@@ -4129,7 +4295,28 @@ export class Lib {
     }
     // Batedor do começo da partida: um aldeão montado no animal do tema (a instância tinge os dois).
     set('scout', vehicle('caravan', 'head') ?? mergeGeometries([animalGeometry(theme.animals.kind), folkKit('sack', folk, theme.trunk).translate(0, 0.022, 0)])!);
-    for (const [k, g] of Object.entries(siteGeometries(theme))) set(k, g);
+    const epoch = epochPieces ? theme.epoch : undefined, epochColors = oficioColors(theme, theme.houses[0].walls[0], theme.houses[0].roofs[0]);
+    for (const [k, g] of Object.entries(siteGeometries(theme, epoch?.treasure && epochGeometry(PRIMS, epoch.treasure.kit, epochColors)))) set(k, g);
+    // Peças de época (`Theme.epoch`): a que toma o lugar da de hoje fica com o lote dela; a que convive e a parada de estrada têm lote próprio.
+    this.towerKey = epoch?.lighthouse ? EPOCH_KEY.lighthouse + (epoch.lighthouse.both ? EPOCH_ALT : '') : '';
+    for (const [piece, choice] of Object.entries(epoch ?? {}) as [EpochPiece, EpochChoice][]) {
+      if (piece === 'treasure') continue;
+      const key = choice.both || piece === 'station' ? EPOCH_KEY[piece] + EPOCH_ALT : EPOCH_KEY[piece];
+      set(key, epochGeometry(PRIMS, choice.kit, epochColors));
+      this.farGeos.delete(key);
+      if (piece !== 'coin') this.softKeys.add(key);
+      if (choice.base) set(EPOCH_KEY[piece], epochGeometry(PRIMS, choice.base, epochColors));
+    }
+    // Casa especial com jardim (`Theme.jardim`), com a versão leve do zoom aberto.
+    this.farGeos.delete(JARDIM_KEY);
+    if (theme.jardim) {
+      set(JARDIM_KEY, weldKit(jardimGeometry(PRIMS, theme.jardim)));
+      this.farGeos.set(JARDIM_KEY, weldKit(jardimGeometry(PRIMS, theme.jardim, true)));
+      this.softKeys.add(JARDIM_KEY);
+      set(VERDE_KEY, weldKit(jardimVerde(PRIMS, theme.jardim, 1)));
+      this.farGeos.set(VERDE_KEY, weldKit(jardimVerde(PRIMS, theme.jardim, 2)));
+      this.closeGeos.set(VERDE_KEY, weldKit(jardimVerde(PRIMS, theme.jardim, 0)));
+    }
     for (const [k, g] of Object.entries(workedGeometries(theme))) set(k, g);
     for (const [k, g] of Object.entries(fishingGeometries(theme))) set(k, g);
     // Barco de pesca ancorado no cais: o casco do tema, sem a bandeira dos que viajam.
@@ -4137,6 +4324,8 @@ export class Lib {
     set('moored', boatFig('all', false) ?? (LANTERNS ? mergeGeometries([boatBody(theme.boat, theme.boatColors), kit(hangLantern(-0.04, 0.012, 0, 0.024))])! : boatBody(theme.boat, theme.boatColors)));
     // Marco do miolo da vila (A6): o mais alto do tema, acima de 1,6 vez a casa mais alta de todas as eras. Medido por último.
     const top = (g: THREE.BufferGeometry) => (g.computeBoundingBox(), g.boundingBox!.max.y);
+    // O tamanho das plantas na rua (`streetDetail.ts`); a matéria das paredes vai com a casa, acima.
+    for (const geos of [this.geos, this.farGeos]) for (const [k, g] of geos) if (plantNear(k) !== undefined) g.userData.near = plantNear(k);
     this.coreMark = measureCoreMark(theme, this.geos, this.eraGeos.map((era) => era.map((g) => Math.max(top(g.wall), top(g.roof)))));
   }
 
@@ -4194,6 +4383,38 @@ export class Lib {
   private farGeos = new Map<string, THREE.BufferGeometry>();
   /** O `peak` do tema é o maciço esculpido (material `crag`). */
   private crag = false;
+  /** A moita do tema com a folha no tamanho certo para quem anda na rua, em fatias (`CloseTrees.bushes`). */
+  *bushJob(theme: Theme): Generator<void, true> {
+    if (this.closeGeos.has('bush')) return true;
+    const ug = theme.undergrowth, parts = bushParts(ug?.bush, false, ug?.bushAccent, true);
+    yield;
+    const g = kit(parts);
+    yield;
+    this.closeGeos.set('bush', crownVol(softCanopy(g, MINI_SOFT)));
+    return true;
+  }
+  dropBush() {
+    this.closeGeos.get('bush')?.dispose();
+    this.closeGeos.delete('bush');
+  }
+  /** A árvore do tema com o tronco e a casca de quem anda na rua (`streetTree`), em fatias; falso = a espécie não tem uma. */
+  *treeJob(theme: Theme, key: string): Generator<void, true> {
+    if (this.streetGeos.has(key)) return true;
+    const f = key.slice(5) as TreeGeo, parts = yield* streetTree(f, theme.trunk);
+    yield;
+    const g = parts && kit(parts);
+    yield;
+    const soft = g && (FACETED.has(f) ? g : softCanopy(g, Math.min(SOFT[f] ?? 0.75, MINI_SOFT)));
+    yield;
+    if (soft) this.streetGeos.set(key, crownVol(soft));
+    return true;
+  }
+  /** As árvores de `treeJob` já montadas. */
+  readonly streetGeos = new Map<string, THREE.BufferGeometry>();
+  dropTrees() {
+    for (const g of this.streetGeos.values()) g.dispose();
+    this.streetGeos.clear();
+  }
   /** Versão de perto das árvores de miniatura (nível 0): só existe para a espécie que tem uma. */
   closeGeo(key: string) {
     return this.closeGeos.get(key) ?? null;
@@ -4213,7 +4434,8 @@ export class Lib {
     // A copa das árvores anciãs é a da mata: folhagem pintada, vento nas pontas e a estação (o freixo nu fica com os esculpidos).
     const leaf = key.endsWith('-ancia') ? anc.ANCIA_LEAF[key.slice(4) as keyof typeof anc.ANCIA_LEAF] : undefined;
     if (leaf) return this.mats[leaf];
-    if (key === 'bush') return this.mats.foliage;
+    if (key === 'bush' || key === 'bush:fruta') return this.mats.foliage;
+    if (key === VERDE_KEY) return this.mats.evergreen;
     if (key === 'crop:icefield' || key === 'icehole') return this.mats.ice;
     if (this.restCrop && key.startsWith(this.restCrop)) return this.mats.cropRest;
     if (key.startsWith('crop:') || key === 'grass' || key === 'reed' || key === 'flower') return this.mats.crop;
@@ -4236,6 +4458,7 @@ export class Lib {
 
   /** O kit é uma luz no chão por si (`LAMPS`)? Devolve [força, raio] da poça dele, ou undefined. */
   lamp(key: string): readonly [number, number] | undefined {
+    if (key === this.towerKey) return TOWER_LAMP;
     return Object.hasOwn(LAMPS, key) ? LAMPS[key] : undefined;
   }
 
@@ -4249,7 +4472,9 @@ export class Lib {
     let v = this.litKeys.get(key);
     if (v === undefined) {
       const g = this.geos.get(key)?.getAttribute('glow');
-      v = !!g && Array.prototype.some.call(g.array, (x: number) => x > 0.9);
+      // Por `getX`: no kit intercalado (`weldKit`) o `array` é o da forma inteira.
+      v = false;
+      for (let i = 0; g && !v && i < g.count; i++) v = g.getX(i) > 0.9;
       this.litKeys.set(key, v);
     }
     return v;

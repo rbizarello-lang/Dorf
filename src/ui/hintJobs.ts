@@ -7,6 +7,7 @@ import type { Game } from '../core/game';
 import type { Mode } from '../core/modes';
 import type { Capture } from './capture';
 import type { Hud } from './hud';
+import { type HintStock, hintsEarned, hintSource } from './hintStock';
 import { rivalLine } from './record';
 
 /** O que o "Onde encaixa" e a partida da IA usam do main.ts. */
@@ -22,6 +23,10 @@ export interface HintJobsHost {
   /** O "Onde encaixa" já foi usado nesta partida do Desafio do dia (o texto de compartilhar avisa). */
   readonly hinted: boolean;
   markHinted(): void;
+  /** As ajudas da partida (`hintStock.ts`): cada peça em que se pede gasta uma. */
+  readonly stock: HintStock;
+  /** Uma ajuda foi gasta agora: o botão mostra quantas sobram. */
+  onSpent(): void;
   isOver(): boolean;
   /** Traz as casas sugeridas para a parte livre da tela. */
   revealCells(cells: readonly { q: number; r: number }[]): void;
@@ -31,20 +36,20 @@ export interface HintJobsHost {
 export function hintJobs(h: HintJobsHost) {
   const { hud, store, special, isOver, revealCells } = h;
 
-  /** "Onde encaixa": as melhores casas da peça atual. Valem só para a jogada e o giro em que foram pedidas. */
+  /** "Onde encaixa": as melhores casas da peça atual. Valem só para a jogada em que foram pedidas; girar a peça as mantém (a etiqueta recalcula o giro). */
   let hints: { q: number; r: number; rot: number; points: number; tiles: number }[] | null = null;
   /** A conta do "Onde encaixa" em andamento (O9): anda alguns ms por quadro em `stepHints`, para não travar o quadro com o mapa grande. */
   let hintJob: ReturnType<Game['rankMovesJob']> | null = null;
   const HINT_BUDGET_MS = 8;
   let hintsKey = '';
-  const hintsKeyNow = () => `${h.moves.length}:${h.game.board.list.length}:${h.game.rot}:${h.game.stack}:${h.game.seed}`;
+  const hintsKeyNow = () => `${h.moves.length}:${h.game.board.list.length}:${h.game.stack}:${h.game.seed}`;
   function clearHints() {
     if (!hints && !hintJob) return;
     hints = null;
     hintJob = null;
     document.getElementById('btn-hints')!.setAttribute('aria-pressed', 'false');
   }
-  /** Some ao colocar a peça ou girar (a chave muda). */
+  /** Some ao colocar a peça (a chave muda). */
   function clearStaleHints() {
     if ((hints || hintJob) && hintsKey !== hintsKeyNow()) clearHints();
   }
@@ -58,6 +63,11 @@ export function hintJobs(h: HintJobsHost) {
     if (!hints.length) {
       clearHints();
       return;
+    }
+    // A ajuda se paga quando aparece, e uma vez por peça.
+    if (!h.stock.paid(h.moves.length)) {
+      h.stock.pay(h.moves.length);
+      h.onSpent();
     }
     if (h.mode.daily && !h.hinted && !special) {
       h.markHinted();
@@ -97,6 +107,8 @@ export function hintJobs(h: HintJobsHost) {
     if (hints || hintJob || !h.game.current || isOver() || hud.modalOpen || h.capture.stage !== 'play') {
       hints = null;
       hintJob = null;
+    } else if (!h.stock.paid(h.moves.length) && h.stock.left(hintsEarned(h.game.rules, h.game.board)) === 0) {
+      hud.toast(`Sem ajudas agora. ${hintSource(h.game.rules, h.game.board.era)}`.trim());
     } else {
       hintJob = h.game.rankMovesJob(3);
       hintsKey = hintsKeyNow();

@@ -49,9 +49,12 @@ export const holanda: Theme = {
   road: 'dike',
   roadBed: '#b0644a',
   roadDetail: '#7a4636',
+  // O caminho do dique em klinker, o tijolo duro do Reno e do IJssel, do ocre ao arroxeado. Vermelho liso com riscos, não se lia de que era feito.
+  roadLook: { kind: 'klinker', bed: '#b28c62', alt: '#83584a', detail: '#5d4a3e' },
   sleeper: '#5a4a3e',
   vehicle: 'cart',
   terminus: 'dikeinn',
+  epoch: { station: { kit: 'pedagio' }, ruin: { kit: 'muralha-tijolo' }, watermill: { kit: 'wipmolen', both: true } },
   store: 'hooiberg',
   hives: 'palha',
   vehicleColors: ['#6a4a34', '#c9a24a'],
@@ -82,6 +85,7 @@ export const holanda: Theme = {
   forestRows: true,
   trunk: '#5a4232',
   treesPerSector: [4, 7],
+  streetHouses: 'holandesas',
   houses: [
     // Casas de canal de tijolo (`tijolo`: cordões de arenito, janela de cruzeta, porta verde-escura), com uma fachada de
     // arenito de vez em quando; a casa baixa do campo é caiada ou de tijolo; o celeiro (anexo) é de tábua preta ou verde, do Zaan.
@@ -110,6 +114,7 @@ export const holanda: Theme = {
   // Marcos em escala (H5): o moinho de galeria da cidade (base de tijolo, corpo e boné de junco escuro) e a torre de igreja
   // de tijolo com a coroa, à maneira de De Keyser; os dois passam das cumeeiras. O moinho baixo do pôlder (`mill`) segue as
   // mesmas cores.
+  jardim: 'holanda',
   landmark: 'stellingmolen',
   landmarks: [{ kind: 'kerk', weight: 0.42, colors: ['#9a4a32', '#4d5560', '#e2d6ba'] }],
   landmarkScale: 1.5,
@@ -147,7 +152,7 @@ export const holanda: Theme = {
     // O sol de âmbar do tema pintava a neve de amarelo e ela lia como areia: no inverno a luz é clara e fria (Avercamp).
     3: { ...WINTER, fieldDrift: 0.75, light: { sun: '#f1efff', sunK: 0.8, key: 1.08, lut: 0.4 } },
   },
-  tomBefore: { seasonLook: { 3: WINTER } },
+  tomBefore: { roadLook: undefined, seasonLook: { 3: WINTER } },
   rock: '#8a847a',
   berry: '#c0283a',
   // Quintais de canal e feira das guildas: os gestos vêm primeiro; o miolo assentado ganha jardim e carga na margem.
@@ -173,6 +178,7 @@ export const holanda: Theme = {
       { kit: 'tina', where: 'margem', tier: 2, weight: 0.5, colors: ['#dbd2b8', '#52768a'] },
     ],
     stalls: ['#a34c36', '#d1b56d', '#365d72'],
+    wares: ['queijo', 'tulipa', 'peixe', 'pao', 'repolho', 'maca'],
     farmer: 0.5,
     scarecrow: { chance: 0.25, colors: ['#365d72', '#a34c36', '#d1b56d'] },
     herd: { chance: 0.2, size: [2, 3], shepherd: 0.45 },
@@ -231,11 +237,11 @@ export const holanda: Theme = {
   streetLight: { kit: 'lampiao', color: '#34443c' },
   synergy: { lumber: 'Moinho serrador', mill: 'Moinho de drenagem', pasture: 'Pasto de vacas', apiary: 'Colmeias' },
   blessingNames: { cartographers: 'Cartógrafos de Blaeu', builders: 'Mestres de obra', pilgrims: 'Mercadores da Companhia' },
-  folk: { skin: '#e8bfa0', hat: 'cap', hatColor: '#f2efe6' },
+  folk: { skin: '#e8bfa0', hat: 'cap', hatColor: '#f2efe6', dress: 'flamengo' },
   music: { scale: [0, 2, 4, 5, 7, 9, 11], timbre: 'bell' },
   // A prefeitura de Amsterdã de Van Campen (H6): arenito amarelado, ardósia e bronze.
   wonder: { name: 'Paço Municipal', core: 'stadhuis', colors: ['#e6d6ae', '#4a4f5a', '#b8923f'] },
-  eras: ['Aldeia de pôlder', 'Vila mercante', 'Cidade das guildas', 'Século de Ouro'],
+  levels: ['Aldeia de pôlder', 'Aldeia do dique', 'Vila mercante', 'Vila do porto', 'Cidade das guildas', 'Cidade dos canais', 'Século de Ouro', 'Cidade das tulipas', 'Cidade dos armazéns', 'Veneza do Norte'],
   // Regras v15: o bônus por moinho (+5 por interação) baixava o placar do tema, porque a interação estraga o cerco (docs/propostas/regras/PLANO.md, D2).
   rules: { matchBonus: { [T.Field]: 3 } },
   // Easter eggs (src/core/eggs.ts): três saem da partida (kit na peça), dois do relógio (hora e data).

@@ -50,7 +50,8 @@ export interface SeasonLook {
   ground?: { color: string; amount: number };
   /**
    * O campo em faixas (`Theme.tulipFields`) repousa nesta estação: os canteiros ficam cobertos (a cor é a da cobertura, a palha
-   * dos campos de bulbos no inverno), sem flor, e a neve fica nos corredores. Só aparência.
+   * dos campos de bulbos no inverno), sem flor, e a neve fica nos corredores. Só aparência. O tema que tem este campo ganha também o
+   * material das pétalas foscas nas faixas (`cropRest`).
    */
   fieldRest?: string;
   /** Neve soprada em manchas sobre a cobertura do campo em repouso (0 a 1; padrão 0). */
@@ -111,6 +112,9 @@ export type RoofStyle =
   | 'colonial'; // colonial brasileiro: quatro águas de cumeeira comprida, tacaniças curtas, contrafeito baixo, beiral curto e cachorrada
 
 export type TrimStyle = 'laft' | 'enxaimel' | 'caiado' | 'faixa' | 'tabuado' | 'koshi' | 'tijolo' | 'chale' | 'esgrafito' | 'pedra' | 'batente' | 'rotula' | 'machiya' | 'persiana' | 'ianque' | 'troncos';
+
+/** Famílias de casas de perto do passeio (`Theme.streetHouses`). */
+export type StreetHousesStyle = 'holandesas' | 'egipcias' | 'japonesas' | 'mineiras' | 'nordicas' | 'alpinas' | 'provencais' | 'ianques' | 'escavadas';
 
 export interface HouseKind {
   weight: number;
@@ -212,6 +216,8 @@ type WonderCore =
   | 'matosinhos' // santuário do Bom Jesus de Matosinhos (Congonhas): igreja de duas torres no alto do adro murado, a escadaria com os doze profetas e as capelas dos Passos na ladeira
   | 'uchisar'; // mosteiro-fortaleza escavado num pico de tufo: fileiras de celas, igreja na base, escada e cruz
 
+/** Roupa da gente no passeio na rua, do lugar e da época do tema. */
+export type FolkDress = 'flamengo' | 'nilo' | 'edo' | 'sertao' | 'nordico' | 'alpino' | 'provencal' | 'colonial' | 'bizantino';
 /** Chapéu dos aldeões. */
 export type HatStyle =
   | 'straw' // palha de aba larga
@@ -275,6 +281,7 @@ export type Landmark =
 export type CropStyle =
   | 'wheat' // trigo dourado, balança com o vento
   | 'barley' // cevada, espiga curvada
+  | 'spelt' // espelta: a seara baixa de montanha, de colmo fino e espiga dourada
   | 'corn' // milho alto com pendão
   | 'rice' // arroz baixo sobre lâmina d'água
   | 'tulip' // tulipas em faixas de cor
@@ -398,6 +405,9 @@ export interface DetailSpec {
   scale?: number;
 }
 
+/** Mercadoria de banca de feira (`ThemeDetails.wares`). `seco` = peixe seco. */
+export type Ware = 'queijo' | 'tulipa' | 'peixe' | 'seco' | 'pao' | 'repolho' | 'maca' | 'laranja' | 'roma' | 'caqui' | 'damasco' | 'cebola' | 'tamara' | 'especiaria' | 'banana' | 'manga' | 'abacaxi' | 'milho' | 'abobora' | 'melao' | 'uva' | 'nabo' | 'louca' | 'lavanda' | 'azeite' | 'mel' | 'la';
+
 /**
  * Detalhes vivos (onda V do plano visual). Tudo opcional e só aparência: sai de geradores à parte da semente da peça, depois de
  * tudo o mais, então o resto da peça não muda e o tema sem `details` fica como sempre foi.
@@ -415,6 +425,8 @@ interface ThemeDetails {
   scatter?: DetailSpec[];
   /** Bancas na pracinha (peça com vila em 3 ou mais bordas e o poço no meio): as cores dos toldos. Uma na camada 0, outra e o vendedor na 1. */
   stalls?: string[];
+  /** O que essas bancas vendem, visto de perto no passeio na rua (`kits/feiraDaRua.ts`): três por banca, na ordem da lista. Todo tema do catálogo tem ao menos quatro (`tests/street-things.ts`); sem o campo, maçã, pão e repolho. */
+  wares?: readonly Ware[];
   /** Lavrador de enxada na lavoura: chance por peça com plantação (um segundo na camada 3). */
   farmer?: number;
   /** Espantalho na lavoura: chance por peça com plantação e as cores da camisa. */
@@ -477,7 +489,7 @@ interface FaunaSpec {
   weight: number;
   /** Cores do corpo (sorteadas por bicho). */
   colors: string[];
-  /** Quando aparece: 'dia' (amanhecer ao pleno dia), 'tarde' (hora dourada e entardecer) ou 'noite', ou uma lista. Omitir = sempre. A tarde é só a passagem entre dia e noite (cerca de um minuto): sozinha, o bicho quase não é visto. Fora da hora o bicho some (escala 0) e volta sozinho. */
+  /** Quando aparece: 'dia' (amanhecer ao pleno dia), 'tarde' (hora dourada e entardecer) ou 'noite', ou uma lista. Omitir = sempre. A tarde é só a passagem entre dia e noite (um ou dois minutos): sozinha, o bicho quase não é visto. Fora da hora o bicho some (escala 0) e volta sozinho. */
   time?: DayPhase | readonly DayPhase[];
   /** Onde aparece. Padrão: 'prado'. */
   where?: FaunaWhere;
@@ -544,6 +556,52 @@ type MillStyle =
 
 /** Construção do fim de linha (peça com uma só borda de estrada ou trilho): `dikeinn` estalagem de dique, `khan` caravançarai de adobe, `chaya` casa de chá do Tokaido, `venda` venda de beira de estrada, `sleighshed` abrigo de trenó, `chalet` estação de chalé, `relais` posto de muda de pedra, `store` armazém geral, `seljukhan` han seljúcida. */
 export type TerminusStyle = 'dikeinn' | 'khan' | 'chaya' | 'venda' | 'sleighshed' | 'chalet' | 'relais' | 'store' | 'seljukhan';
+
+/** Jardim da casa especial (`Theme.jardim`), um por paisagem: `kits/jardins/`. A casa é uma das do tema (`Jardim.casa`). */
+export type GardenKit =
+  | 'oriente' // lago de carpas, ponte em arco, corredor coberto e pavilhão
+  | 'holanda' // lago de espelho, parterre de buxo e tulipas, casa de chá e laranjeiras em caixa (Het Loo)
+  | 'egito' // tanque em T de lótus e tilápias, tamareiras, sicômoros e parreira (Nebamun)
+  | 'brasil' // chafariz de pedra-sabão, jabuticabeira, bananeiras e primavera
+  | 'inverno' // poça de água quente em anel de pedra, fumegando na neve (Snorralaug), e horto de angélica
+  | 'alpes' // Bauerngarten: canteiros em cruz e tronco escavado com bica
+  | 'provenca' // tanque com carranca, lavanda, buxo em bola e ciprestes
+  | 'novainglaterra' // lago de ninfeias com ponte e píer, cerca de estacas e hortênsias
+  | 'capadocia'; // pátio bizantino murado com a fíale de pinha, quatro canais, romãzeiras e rosas
+
+/** O que era igual em todos os temas e pode ter o desenho do lugar (`Theme.epoch`). */
+export type EpochPiece = 'well' | 'station' | 'terminus' | 'ruin' | 'treasure' | 'coin' | 'watermill' | 'lighthouse';
+/** Os desenhos (`kits/epoca/`). */
+export type EpochKit =
+  // poços e fontes
+  | 'cisterna-adobe' | 'poco-ido' | 'chafariz' | 'cocho' | 'fonte-praca' | 'cisterna-tufo'
+  // o que brilha sobre quem parou no mercado, e os baús
+  | 'anel-espiral' | 'moeda-furada' | 'argola' | 'alabastro' | 'senryobako' | 'cofre-bizantino'
+  // paradas de estrada (`pedagio` casa de pedágio com a cancela) e o posto fortificado do Egito (fim de linha)
+  | 'pedagio' | 'toldo' | 'kosatsu' | 'rancho' | 'abrigo-toras' | 'bebedouro' | 'diligencia' | 'fonte-arco' | 'migdol'
+  // ruínas
+  | 'muralha-tijolo' | 'obelisco' | 'torii' | 'lavra' | 'pedra-runica' | 'torre-medieval' | 'aqueduto' | 'porao' | 'abside'
+  // no lugar do moinho de água: `wipmolen` moinho de vento de drenagem, `suisha` casa de roda japonesa, `fuba` moinho de fubá com monjolo, `naust` casa de barcos, `kvernhus` moinho de toras norueguês
+  | 'wipmolen' | 'shaduf-duplo' | 'suisha' | 'fuba' | 'naust' | 'kvernhus' | 'moinho-calcario' | 'moinho-tabuas' | 'moinho-tufo'
+  // no lugar do farol
+  | 'torre-arenito' | 'lanterna-edo' | 'pira' | 'mirante' | 'mirante-alpino' | 'torre-sinal' | 'torre-bizantina';
+export interface EpochChoice {
+  kit: EpochKit;
+  /** As duas aparecem, sorteadas pela semente da peça. Omitir = a nova no lugar da de hoje. */
+  both?: true;
+  /** Com `both`: a de hoje também ganha este desenho (o enxaimel que não cabia no lugar). */
+  base?: EpochKit;
+  /** Nome da peça especial nos avisos, quando só a nova aparece (`watermill`, `lighthouse`). */
+  name?: string;
+}
+/** A plataforma da parada (`Theme.platform`): o piso e as cores. */
+export interface PlatformLook {
+  deck: 'laje' | 'tabua';
+  wall: string;
+  wood: string;
+  roof: string;
+  trim: string;
+}
 
 /** Portal sobre a estrada na entrada da vila. */
 export type GateStyle =
@@ -795,6 +853,14 @@ export interface Theme {
   roadBed: string;
   /** Trilho, sulco ou pedra, conforme o estilo. */
   roadDetail: string;
+  /**
+   * De que a via é feita, para ela se ler no mapa e de perto (sem isto, sai o leito liso com `roadBed` e `roadDetail`, que ainda tinge a vila):
+   *  - `klinker` (sobre `road: 'dike'`): tijolo em espinha de peixe com fiada de borda. `bed` e `alt` são os dois tons do tijolo; `detail`, a junta;
+   *  - `terra` (sobre `road: 'dirt'`): terra batida que se desfaz no chão, com dois sulcos de roda (`detail`), a crista de capim no meio (`alt`) e
+   *    folhas ou lascas de pedra na beira (`litter`), e montinhos de pedra solta na margem (`stones`).
+   *    `wander` (0 a 1) tira a régua dos sulcos e da beira: serpenteiam, somem aos trechos, mudam de largura e ganham desvios.
+   */
+  roadLook?: { kind: 'klinker' | 'terra'; bed: string; alt: string; detail: string; litter?: string[]; stones?: string[]; wander?: number };
   /** Dormente (só em 'rail'). */
   sleeper: string;
   vehicle: VehicleKind;
@@ -846,6 +912,8 @@ export interface Theme {
    */
   orchard?: { geo: TreeGeo; colors: string[]; chance: number; pitch?: number; scale?: number };
   trunk: string;
+  /** Força (0 a 1) dos tufos de folha na copa vista de longe: claro e escuro dentro da copa e a base mais fechada (`decoMaterial`). Ausente = copa lisa. */
+  leafClumps?: number;
   treesPerSector: [number, number];
   /**
    * Mata em fileiras: as árvores de uma peça de floresta se alinham em 2 ou 3 fileiras retas e paralelas (alamedas e
@@ -855,6 +923,8 @@ export interface Theme {
 
   // --- vila
   houses: HouseKind[];
+  /** A família das casas de perto no passeio na rua (`kits/casasDaRua.ts`). Omitir = as mesmas do mapa. */
+  streetHouses?: StreetHousesStyle;
   /** Máximo de casas adicionais nas esquinas livres ao redor do marco central. */
   cornerHomes?: number;
   landmark: Landmark;
@@ -892,6 +962,15 @@ export interface Theme {
   gates?: { style: GateStyle; colors: [string, string] }[];
   /** Construção do fim de linha no lugar do kit genérico `station`. Omitir = a `station` de sempre. Sem sorteio; cores do tema (`houses[0]`, `houses[1]`, `rock`, `trunk`, `window`). */
   terminus?: TerminusStyle;
+  /**
+   * Peças de época: o desenho do lugar para o que era igual em todos os temas. Só aparência, sem mexer no sorteio do resto da peça. A parada
+   * (`station`) vale na estrada; onde a via é de trilho fica a plataforma. Omitir uma peça = a de sempre. `?epoca=base` volta.
+   */
+  epoch?: Partial<Record<EpochPiece, EpochChoice>>;
+  /** Casa especial com jardim, água e as plantas do lugar no meio de algumas peças de vila (`core/gardens.ts` diz quais). */
+  jardim?: GardenKit;
+  /** Plataforma da parada com o desenho do lugar, onde a via é de trilho. Omitir = a laje com cobertura chata. */
+  platform?: PlatformLook;
   /** Paiol da lavoura na beira da estrada, no lugar do silo de aduelas (fim do século XIX). Omitir = o silo. `barro` troca também o celeiro da interação (`mill: 'granary'`). */
   store?: StoreStyle;
   /** Colmeias da interação de antes da caixa de quadros. Omitir = caixas pintadas e cortiços. */
@@ -922,8 +1001,16 @@ export interface Theme {
    * material (`U.paddyField`): o chão do campo vira `water` (fosco de longe, com o brilho do céu pela rugosidade baixa) e as
    * taipas são fios de `bund` numa grade do mundo, a `pitch` (padrão 0,34) por talhão, que atravessam as emendas. Sem geometria.
    * `life` é a vida do arrozal, como em `terraces.paddy`: quem planta e a garça no alagado, o varal de secagem no maduro.
+   * `steps` (pedido do Roger em 25/12/2026): na encosta o arrozal vira patamares em curva de nível; no plano, segue o campo alagado.
    */
-  paddyFields?: { water: string; bund: string; pitch?: number; life?: PaddyLife };
+  paddyFields?: {
+    water: string;
+    bund: string;
+    pitch?: number;
+    life?: PaddyLife;
+    /** Patamares na encosta, só em campo largo (`stepSeams`). As cores: a terra do barranco, o capim que o cobre e o topo da taipa. */
+    steps?: { bank: string; grass: string; bund: string };
+  };
   /**
    * Lago congelado no campo grande (pedido do Roger em 05/12/2026: a lâmina plana do `glaze` aparecia em lóbulos azuis de piscina
    * onde o chão curvo descia, e os buracos de pesca carimbavam o lago inteiro): a peça cuja lavoura é `icefield` leva o gelo no
@@ -936,7 +1023,7 @@ export interface Theme {
   /** As cores do gelo de antes da segunda rodada (`?lago=base`). */
   lakeBefore?: Partial<Theme>;
   /**
-   * Armazém do cultivo desenvolvido, com paleta [parede, cobertura, detalhe]. `bergerie` é o aprisco de pedra do mas provençal,
+   * Armazém do cultivo desenvolvido, com paleta [parede, cobertura, detalhe]; o anexo do quintal (`kits/anexos.ts`) segue o mesmo estilo. `bergerie` é o aprisco de pedra do mas provençal,
    * `gambrel` o celeiro vermelho de telhado de duas inclinações da Nova Inglaterra e `ahir` o depósito escavado num morrote de
    * tufo da Capadócia (paleta [tufo, madeira, pedra escura]).
    */
@@ -1165,6 +1252,8 @@ export interface Theme {
      * um valor menor dá mais peças com relevo, nunca menos. O país de morros de mata usa um valor baixo.
      */
     peaks?: number;
+    /** Só com 'serra': a serra sorteada numa peça que tem vila não nasce (ao lado das casas ficava menor que a igreja). O morro fica. */
+    peaksOutOfTown?: boolean;
     /**
      * O morro do tema: `tall` multiplica a altura (padrão 1) e `trees` é o arvoredo que sobe por ele mesmo, com ou sem borda
      * de mata na peça (padrão 0: sem mata, só moitas, como sempre), com as árvores de `slopeTrees`. Vale para todo morro da peça,
@@ -1269,8 +1358,8 @@ export interface Theme {
   /** Nomes das interações entre bordas neste tema. */
   synergy: { lumber: string; mill: string; pasture: string; apiary: string };
   rules?: Partial<Rules>;
-  /** Nomes das 4 eras da vila (padrão: Aldeia, Vila, Burgo, Cidade). */
-  eras?: [string, string, string, string];
+  /** Nomes dos dez níveis da vila (`core/levels.ts`). O 1º, o 3º, o 5º e o 7º abrem uma era e dão o nome dela. Sem isto, os de `levelNames`. */
+  levels?: readonly string[];
   /** Nomes próprios do tema para as cartas da virada de era (src/core/blessings.ts). */
   blessingNames?: Partial<Record<BlessingId, string>>;
   /**
@@ -1323,7 +1412,7 @@ export interface Theme {
   /** Escala da música (semitons a partir da tônica, em ordem) e timbre da melodia; a fanfarra de era também usa. */
   music?: { scale: number[]; timbre: MusicTimbre };
   /** Aldeões: cor da pele, chapéu e cor do chapéu (padrão: sem chapéu). A camisa usa as cores dos telhados. */
-  folk?: { skin: string; hat: HatStyle; hatColor: string };
+  folk?: { skin: string; hat: HatStyle; hatColor: string; /** A roupa vista de perto, no passeio na rua (`kits/genteDeRua.ts`). */ dress?: FolkDress };
   ruleNote?: string;
 }
 

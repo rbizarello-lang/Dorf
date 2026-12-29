@@ -21,6 +21,7 @@ export interface NoteContext {
   questLabel(q: Quest): string;
   routeLabel(rt: RouteHit): string;
   eraName(i: number): string;
+  levelName(i: number): string;
   siteName(kind: SiteKind): string;
   specialName(kind: SpecialKind): string;
   wonderName: string;
@@ -63,7 +64,7 @@ export function placeNotes(res: PlaceResult, c: NoteContext): Note[] {
   else if (res.water?.spring) good('Nascente: a água começa a correr');
   if (res.water && res.water.seas > 0) good(`A água chegou ao mar · +${R.seaPoints * res.water.seas}${back(R.seaTiles * res.water.seas)}`);
   if (res.site) good(`${c.siteName(res.site.kind)}: ${siteText(res.site.kind, grows ? res.siteTiles : 0)}`);
-  if (res.eraUp !== null) good(`Nova era: ${c.eraName(res.eraUp)}${back(R.eraTiles * res.erasUp)}`);
+  if (res.levelUp !== null) good(`Nível ${res.levelUp + 1} da vila: ${c.levelName(res.levelUp)}${back(R.eraTiles * res.erasUp + res.levelTiles)}`);
   if (res.wonder?.started) good(`Canteiro: ${c.wonderName} (${R.wonderStages} etapas)`);
   else if (res.wonder?.done) good(`${c.wonderName} pronta: +${R.wonderPoints}${back(R.wonderTiles)}`);
   if (res.special) {

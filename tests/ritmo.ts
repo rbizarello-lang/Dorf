@@ -5,8 +5,9 @@ import { gustAt } from '../src/render/gust';
 import { FLAP_H0, flapTint } from '../src/render/flap';
 import { Lib } from '../src/render/lib';
 import { themeById } from '../src/themes/themes';
-import { PASSAGE, PASSAGE_LINGER, PASSAGE_STOPS, passageAt, passageHour, restHour } from '../src/core/worldRhythm';
+import { DAY_SLOW, DAY_SPAN, DayCycle, PASSAGE, PASSAGE_LINGER, PASSAGE_STOPS, nextHour, passageAt, passageHour, restHour } from '../src/core/worldRhythm';
 import { hourOf } from '../src/render/townDay';
+import { SEASON_DRIFT, seasonAt, seasonDrift } from '../src/core/seasons';
 import { GROW, HOUR_FADE, SEASON_FADE, growDelay, growEase, growMix, onlyMoved, seedShape, WIND_FREQ, WIND_SPEED, fadeEase, newSeasonFade, seasonAnimates, seasonFading, seasonIndex, stepSeason, windAngle, windSlide } from '../src/core/worldRhythm';
 
 let fails = 0;
@@ -31,6 +32,46 @@ ok(near(fadeEase(0.5), 0.5), 'fadeEase não é simétrica');
 
 // Dia e noite: a passagem corre pelas horas do meio, na ordem, sem salto, e a vila vive cada uma delas.
 ok(['dawn', 'aurora', 'day', 'golden'].every((h) => restHour(h) === 'day') && ['dusk', 'night'].every((h) => restHour(h) === 'night') && restHour('lixo') === 'day', 'restHour');
+
+// --- O dia que passa sozinho ---------------------------------------------------
+{
+  // Cada metade comporta a passagem lenta, a vila na última hora dela e ainda sobra luz parada: senão o dia seria só entardecer.
+  for (const to of ['day', 'night'] as const) ok(DAY_SPAN[to] > PASSAGE * DAY_SLOW + PASSAGE_LINGER[to] + 60, `a metade ${to} não comporta a passagem`);
+  // Duas voltas inteiras, com passos de tamanhos diferentes: as trocas caem no mesmo instante e alternam.
+  for (const dt of [1 / 60, 0.25]) {
+    const c = new DayCycle(true), at: number[] = [];
+    let hour: 'day' | 'night' = 'day', t = 0;
+    for (; t < 1200 + dt; t += dt) {
+      const n = c.step(dt, hour);
+      if (n) {
+        ok(n !== hour, 'o ciclo pediu a hora em que já estava');
+        hour = n;
+        at.push(t);
+      }
+    }
+    ok(at.length === 4 && [360, 600, 960, 1200].every((x, i) => Math.abs(at[i] - x) < 1), `trocas em ${at.map((x) => x.toFixed(1))}`);
+  }
+  // Fixo, não anda; posto na hora, a metade recomeça inteira.
+  const still = new DayCycle(false);
+  let moved = false;
+  for (let i = 0; i < 4000; i++) moved ||= still.step(0.25, 'day') !== null;
+  ok(!moved, 'a hora fixa andou');
+  const c = new DayCycle(true, { day: 10, night: 10 });
+  for (let i = 0; i < 36; i++) c.step(0.25, 'day');
+  c.restart();
+  ok(c.step(5, 'day') === null && c.step(5, 'day') === 'night', 'a espera não recomeçou');
+  ok(new DayCycle(true).slow('night') === DAY_SLOW && c.slow('day') * PASSAGE < 10, 'a passagem não cabe na metade');
+  // O botão dá a volta em três toques, partindo do dia ou da noite, e nenhum estado se repete no caminho.
+  for (const from of ['day', 'night'] as const) {
+    let s = { auto: true, flipped: false, hour: from as 'day' | 'night' };
+    const seen: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      s = nextHour(s.auto, s.flipped, s.hour);
+      seen.push(s.auto ? 'auto' : s.hour);
+    }
+    ok(seen.join() === `${from === 'day' ? 'night,day' : 'day,night'},auto`, `botão a partir de ${from}: ${seen}`);
+  }
+}
 for (const to of ['night', 'day'] as const) {
   let at = 0;
   for (let i = 0; i <= 2400; i++) {
@@ -97,17 +138,17 @@ for (const a of [0, 1, 2, 3] as const) {
   ok(near(a[a.length - 1], b[b.length - 1]), `a troca depende do passo: ${a[a.length - 1]} × ${b[b.length - 1]}`);
 }
 
-// Quando NÃO anima: sem a chave, carregar ou `?auto` (várias peças de um passo), desfazer (a estação volta), pular estação.
+// Quando NÃO anima: sem a chave, carregar ou `?auto` (várias peças de um passo), voltar muitas peças, pular estação.
 {
   const off = run(1, 2, 40, 0.05, 1, false).out;
   ok(off.every((v) => v === 2), 'sem a fusão a estação não trocou de uma vez');
   const f = newSeasonFade();
   stepSeason(f, 0, 2, 0, true);
   ok(stepSeason(f, 2, 50, 0.05, true) === 2 && !seasonFading(f), 'carregar partida (muitas peças de uma vez) animou');
-  ok(stepSeason(f, 1, 49, 0.05, true) === 1 && !seasonFading(f), 'desfazer (estação volta) animou');
-  ok(stepSeason(f, 3, 50, 0.05, true) === 3 && !seasonFading(f), 'pular duas estações numa peça animou');
+  ok(stepSeason(f, 1, 40, 0.05, true) === 1 && !seasonFading(f), 'voltar várias peças animou');
+  ok(stepSeason(f, 3, 41, 0.05, true) === 3 && !seasonFading(f), 'pular duas estações numa peça animou');
   // Uma peça a mais sem trocar de estação não mexe em nada.
-  ok(stepSeason(f, 3, 51, 0.05, true) === 3 && !seasonFading(f), 'peça sem troca de estação animou');
+  ok(stepSeason(f, 3, 42, 0.05, true) === 3 && !seasonFading(f), 'peça sem troca de estação animou');
   ok(seasonAnimates(41, 1, 42, 2) && !seasonAnimates(41, 1, 43, 2) && !seasonAnimates(41, 1, 42, 3) && seasonAnimates(79, 3, 80, 0), 'seasonAnimates');
   // A primeira chamada (mapa novo) põe no lugar.
   const g = newSeasonFade();
@@ -125,6 +166,37 @@ for (const a of [0, 1, 2, 3] as const) {
 }
 
 ok(seasonIndex(0) === 0 && seasonIndex(3.6) === 0 && seasonIndex(2.4) === 2 && seasonIndex(2.6) === 3, 'seasonIndex');
+// A troca é gradual (pedido do Roger, 28/12/2026): dez jogadas de uma estação cheia à seguinte, com a virada da regra (a do bônus) no meio.
+{
+  const span = 2 * SEASON_DRIFT;
+  for (let i = 0; i < 400; i++) {
+    const v = seasonDrift(i), next = seasonDrift(i + 1), rule = Math.floor(i / 20) % 4;
+    ok(v >= 0 && v < 4 && seasonAt(i) === rule, `jogada ${i}: estação ${v}`);
+    const step = (next - v + 4) % 4;
+    ok(step < 1 / span + 1e-9, `jogada ${i}: a paisagem anda ${step.toFixed(3)} de estação numa peça só`);
+    // A paisagem nunca discorda da regra por mais de meia estação, e na virada está a meio caminho.
+    ok(Math.abs(((v - rule + 6) % 4) - 2) <= 0.5 + 1e-9, `jogada ${i}: desenho em ${v}, regra em ${rule}`);
+    ok(seasonIndex(v) === rule, `jogada ${i}: quem decide por estação leria ${seasonIndex(v)}`);
+  }
+  const still = Array.from({ length: 400 }, (_, i) => seasonDrift(i)).filter((v) => Number.isInteger(v)).length;
+  ok(still >= 200, `estação cheia em só ${still} de 400 jogadas`);
+  ok([0, 1, 2, 3, 4].every((i) => seasonDrift(i) === 0), 'a partida começa na primavera cheia, sem resto de inverno');
+  ok(near(seasonDrift(20), 0.5) && near(seasonDrift(80), 3.5), 'a virada não caiu no meio da passagem');
+  for (const lock of [0, 1, 2, 3]) ok([0, 19, 20, 57].every((i) => seasonDrift(i, lock) === lock), `estação travada em ${lock} andou`);
+  // Jogada a jogada, com a pressa de 2 s por peça: o desenho nunca salta, e o desfazer volta pelo mesmo caminho.
+  const f = newSeasonFade();
+  let last = stepSeason(f, seasonDrift(10), 12, 0, true);
+  const walk = (i: number) => {
+    for (let t = 0; t < 2; t += 0.1) {
+      const v = stepSeason(f, seasonDrift(i), i + 2, 0.1, true);
+      ok(Math.abs(((v - last + 6) % 4) - 2) < 0.02, `jogada ${i}: salto de ${last} para ${v}`);
+      last = v;
+    }
+  };
+  for (let i = 11; i <= 90; i++) walk(i);
+  for (let i = 89; i >= 60; i--) walk(i);
+}
+
 ok(SEASON_FADE >= 3 && SEASON_FADE <= 8 && HOUR_FADE >= 5 && HOUR_FADE <= 12, 'durações fora do que o plano pede (~5 s e ~8 s)');
 
 // Vento: toda camada anda no rumo do vento (velocidade positiva) e nenhuma mais depressa que a rajada larga do chão, que o
@@ -133,6 +205,22 @@ for (const [k, v] of Object.entries(WIND_SPEED)) ok(v > 0 && v <= WIND_SPEED.gus
 ok(near(windSlide('gust'), 0.0275, 1e-12) && near(windSlide('gustFine'), 0.057, 1e-12), 'rajada do chão mudou de velocidade');
 ok(near(windSlide('mist'), 0.012, 1e-12), 'névoa mudou de velocidade');
 ok(near(WIND_FREQ.cloud * 42, 1), 'frequência das nuvens');
+// O filme de uma partida longa põe várias peças por segundo: a estação desenhada fica para trás, mas só anda para a frente, chega, e nunca
+// corre mais que uma volta por passagem, nem no fecho, com o mapa parado.
+for (const [pieces, gap] of [[700, 6], [1000, 4], [1500, 2]] as const) {
+  const f = newSeasonFade(), FPS = 30;
+  let last = stepSeason(f, seasonDrift(0), 2, 0, true);
+  const go = (n: number) => {
+    const s = stepSeason(f, seasonDrift(n), n + 2, 1 / FPS, true), d = ((s - last + 6) % 4) - 2;
+    ok(d > -1e-9, `filme de ${pieces}: a estação voltou ${(-d).toFixed(3)} na peça ${n}`);
+    ok(d * FPS < (4 * 1.6) / SEASON_FADE, `filme de ${pieces}: a estação correu ${(d * FPS).toFixed(2)} por segundo na peça ${n}`);
+    last = s;
+  };
+  for (let n = 1; n <= pieces; n++) for (let k = 0; k < gap; k++) go(n);
+  for (let k = 0; k < 200; k++) go(pieces);
+  ok(last === seasonDrift(pieces), `filme de ${pieces}: não chegou à estação do fim`);
+}
+
 // A direção gira devagar e fica dentro da faixa de sempre, também depois de horas de mundo (não acelera com a sessão).
 for (const t of [0, 60, 300, 600, 1200, 36000]) {
   const a = windAngle(t), b = windAngle(t + 1);

@@ -279,7 +279,7 @@ export class GhostLayer {
     const placed = after.placeRaw(q, r, def, rot);
     const living = this.h.vivaOn ? livingPreview(after, placed, this.h.stageMap()) : null;
     const grow = living?.grown ?? new Set<number>();
-    for (const p of this.h.channelNeighbors(placed, after)) {
+    if (this.h.vivaOn) for (const p of this.h.channelNeighbors(placed, after)) {
       const before = this.h.widthsAt(p.q, p.r, p.def, p.rot, board);
       const next = this.h.widthsAt(p.q, p.r, p.def, p.rot, after);
       if (next.some((width, side) => width !== before[side])) grow.add(p.key);

@@ -4,7 +4,27 @@ Tudo o que espera a placa do Roger, num lugar só. Em 22/12/2026 ele decidiu que
 
 Mudança que espera a placa entra aqui **no mesmo PR dela**, com a chave de volta; se for de custo por quadro, entra também em `BENCH_KEYS` (`src/benchKeys.ts`), e a série a mede sozinha.
 
-**Feito em 23/12/2026:** a parte 1. A série das chaves saiu em três temas (Holanda, Nova Inglaterra e Capadócia); 1.000 peças e o Ultra com 61, em Holanda e Capadócia; o `?bench` completo, só em Capadócia ([medidas](BENCH.md)). Da parte 2 saíram o clima, o Auto e a primeira ativação da Maquete (falta só o WebGL2 na Alta). Em 24/12, com o painel escondido, 16 jogadas sem nenhum programa compilado ([medida](rtx-2026-12-24/pouso.md)). **Falta:** a fluidez ao pôr peça com o painel à mostra; uma vila com fumaça em 4K, zoom de 3 a 4,5, antes e depois do #319; e as linhas de baixo que pedem um build de antes ou estão fora da série.
+**Feito em 23/12/2026:** a parte 1. A série das chaves saiu em três temas (Holanda, Nova Inglaterra e Capadócia); 1.000 peças e o Ultra com 61, em Holanda e Capadócia; o `?bench` completo, só em Capadócia ([medidas](BENCH.md)). Da parte 2 saíram o clima, o Auto e a primeira ativação da Maquete (falta só o WebGL2 na Alta). Em 24/12, com o painel escondido, 16 jogadas sem nenhum programa compilado ([medida](rtx-2026-12-24/pouso.md)). **Falta:** as linhas de baixo que pedem um build de antes ou estão fora da série.
+
+**Feito em 26/12/2026** (pelo Gemini, no computador do Roger, [medidas](BENCH.md)): a fluidez ao pôr peça com a janela à mostra, a Nova Inglaterra de perto (12,4 ms, com folga), o entorno de perto e a vila com fumaça.
+
+## Próxima sessão, nesta ordem
+
+1. **Depois dos cortes de GPU**, no jogo publicado: `?bench=grande&theme=holanda` e a Nova Inglaterra com 300 peças, Alta em 4K, contra a tabela de 26/12. Junto com os cortes entraram as peças de época (#361): meça também com `&epoca=base`, para não misturar as duas mudanças.
+2. **O que nenhuma sessão mediu desde as levas 11 a 23 do visual:** noite (`time=night`), Relevo, Egito e Provença, 300 peças, Alta em 4K, mapa inteiro e de perto.
+3. **Um par antes e depois na Nova Inglaterra**, `90ddee30` contra a versão do dia, no mesmo protocolo: o de 26/12 só tem a versão de hoje.
+4. **O 1% low pede repetição:** pelo menos três rodadas de cada caso, em alternância. Uma rodada só não separa nada.
+
+5. **WebGL2 com e sem os cortes de 26/12**, em alternância, três rodadas de cada: Holanda com 1.000 peças na Alta em 4K e o perfil de celular (`?celular=1&webgl`, 300 peças, Alta, de perto), anotando a memória dedicada. Uma rodada só deu mais memória e um caso mais lento.
+6. **A versão final da sombra do Ultra e da CPU da vida** (a que está no jogo), 1.000 peças na Holanda, Alta e Ultra, contra o commit `3e9ba349` (a `main` logo antes dela; não há chave de volta, porque a imagem é a mesma): o esperado é ~7,7 e ~8,7 ms de CPU.
+
+7. **O zoom até a vila depois do preparo dos estandartes:** o mesmo zoom contínuo de 27/12 (22 a 4,5 em 5 s; Holanda com 1.000 peças e Nova Inglaterra com 300), num perfil novo do Chrome, porque o navegador guarda os programas já compilados de uma rodada para a outra. O esperado é nenhum quadro acima de 50 ms. Se a pausa continuar, repita com `document.getElementById('markers').hidden = true` antes do zoom: se sumir, ainda são os estandartes.
+
+8. **Borda da lavoura na encosta (#385):** Relevo e Terra contínua, 300 peças, Alta e Ultra em 4K, de perto sobre lavoura de encosta (Provença ou Capadócia), `ccc8d643` contra `63436bd1`. São 8 leituras de textura a mais por pixel do chão na borda; triângulos e draw calls iguais, sem chave de volta.
+
+9. **Plantas fora da tela, de média distância e de longe:** câmera parada no centro (`__goto(0, 0, d)` com `d` = 28, 22, 16 e 10,5) na Holanda com 1.000 peças e na Nova Inglaterra com 300, Alta em 4K, com e sem `?plantas=base`, em alternância. A 22 a chave tira uns 2 a 2,6 milhões de triângulos; o esperado é de 2 a 3 ms de GPU a menos e até 1 ms de CPU a mais com a câmera andando. Meça também com a câmera andando (o zoom de 22 a 4,5) e, quando houver celular à mão, nele: a lista refeita custa envio de memória. A 10,5 `plantas=base` também desliga o recorte de perto, que já existia.
+
+O resto da lista vem depois, na ordem que sobrar tempo.
 
 ## Antes
 
@@ -51,7 +71,12 @@ Na série das chaves, a primeira e a última linha são o padrão. Se a GPU das 
 | `vida=leva3` | passo natural da gente, figuras maiores de longe, esteira, poeira e vapor | pedido de 23/12 e segunda auditoria |
 | `vida=leva4` | barcos, aves e o cortejo do Egito maiores de longe, roupas mais vivas, poeira das filas | terceira auditoria (25/12) |
 | `trilho=base` | ferrovia que chega na terceira era: Brasil, Provença e Nova Inglaterra | três lotes de trem e dormentes no lugar das pedras |
+| `arrozal=plano` | os patamares do arrozal nas encostas do Oriente | triângulos do chão recortado e o fio de água entre degraus, de perto |
 | `bandeiras=base` | a bandeira de cada época, no lugar da flâmula lisa | triângulos do pano nos mastros, no Centro, nos barcos e nos telhados dos Alpes |
+| `epoca=base` | poço, parada, ruína, baú, moeda, moinho e farol com o desenho de cada lugar | até ~700 triângulos por poço e parada, ~2.200 por torre e moinho; um lote a mais onde duas peças convivem |
+| `vazio=base` | ruído do chão das casas vazias e desenho do entorno de perto (folhas, névoa, espuma); medir na Nova Inglaterra, nos Alpes, no Brasil e na Capadócia | #347 e #353, levas 19 e 21 do visual |
+| `passeio=0` | o passeio na rua e as casas de perto do tabuleiro (para separar, compare com `casas=base`): com o mapa aberto, o código de `streetDetail.ts` nos shaders do chão, das paredes, das plantas e das figuras (o ramo não roda, mas é compilado) | auditoria de 26/12: +0,7 a +1,1 ms de perto, a confirmar na Holanda (1.000 peças) e na Nova Inglaterra (300) |
+| `casas=base` | as até 40 casas mais próximas da câmera com a forma da rua no tabuleiro (Alta e Ultra, câmera a menos de 12) | medir de perto (zoom 6 a 9) com 300 e 1.000 peças, e de longe, onde só sobra o `Discard` nos materiais de casa e telhado; por software +0,5 milhão de triângulos por quadro, o dobro no que refaz a sombra |
 | `lotes=talhoes`, `lotes=verdes`, `blocos=faixas`, `preparo=zoom` | ensaios **desligados** por padrão: a linha diz se vale ligar | #273 |
 
 Se pesar, a ordem sugerida pela frente visual para desligar é `longe`, `vilachao`, `falesia`.
@@ -85,6 +110,8 @@ Se pesar, a ordem sugerida pela frente visual para desligar é `longe`, `vilacha
 - **Relevo na vista de jogo** (#345, leva 18 do visual). Prioridade baixa: a laje das casas vazias cercadas de peças lê uma textura a mais, sem objeto novo. Nova Inglaterra e Egito no Relevo, 60 peças, Alta em 4K; `?arte=base` e `?tom=base` voltam.
 - **Entorno seco de perto** (#347, leva 19 do visual). **Prioridade alta entre as visuais:** duas leituras de ruído a mais por pixel do entorno seco, dentro de um ramo, só de perto, onde a folga em 4K era de menos de 1 ms. Brasil e Capadócia, Alta em 4K, câmera de perto e a abertura da partida (6 peças, a câmera já abre perto), com e sem `?vazio=base`. Triângulos e draw calls iguais. Se pesar de perto, é a primeira chave a desligar.
 - **Brilho do rio de perto** (#349, leva 20 do visual). Holanda e Provença, Alta em 4K, de dia, câmera de perto sobre um rio com sol, com e sem `?cintilo=base`. O custo novo é aritmética por pixel da água de perto, sem leitura de textura nem draw call a mais.
+- **Egito e Provença** (#357, leva 22 do visual). Prioridade baixa: 300 peças, Alta em 4K, mapa inteiro e de perto. O custo novo é só de geometria: por software, +1,4% de triângulos na ilha do Egito, pombal de 2.050 para 2.514 de perto, nenhum draw call a mais. Sem chave; o build de antes é `ad9ad562`.
+- **Copas da Nova Inglaterra e cantos das peças** (#358, leva 23 do visual). Três senos por pixel nas copas e uma segunda leitura de costura só perto dos cantos; menos triângulos na lavoura. Nova Inglaterra e Capadócia, 300 peças, Alta em 4K, mapa inteiro e de perto, com e sem `?arte=base` e `?tom=base`. As duas chaves voltam também outras levas: dizem o custo somado, não só o desta. O build de antes é `ef5bcb00`. A Nova Inglaterra sai junto com o item 2 lá de cima (`arte=base` está na série; `tom=base`, à mão).
 - **Clima em frente e fumaça** (`docs/propostas/clima-e-ar/`, ligados por padrão). Contra `?ar=base`, Alta em 4K, 61 e 300 peças, mapa inteiro e de perto: com tempo seco (está no `?bench=chaves`) e com o clima em curso (`__weather('rain', 32)`, `'fog'` no lugar da chuva na Nova Inglaterra). O chão molhado lê ruído e calcula anéis por pixel, então o custo que importa é o da vista de perto; só a placa responde.
 - **Auto e resolução dinâmica em 4K**: jogar uns 2 minutos no Auto com 300 peças e ver em `?debug` se a escala desce até o piso.
 - **Ampliação nítida** (A9, `?amplia=fsr&quality=medium`): Média em 4K com e sem a chave. Ligar por padrão é do Roger, e pede também uma placa integrada.

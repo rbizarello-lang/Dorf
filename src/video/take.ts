@@ -11,7 +11,7 @@ export type TakeEvent =
   | { t: number; kind: 'place'; q: number; r: number; rot: number; picks?: number[] }
   /** Escolha de era feita depois da jogada (a carta muda a pontuação, e a pontuação, as eras). */
   | { t: number; kind: 'choose'; pick: number }
-  | { t: number; kind: 'time'; tod: string }
+  | { t: number; kind: 'time'; tod: string; slow?: number }
   /** Clima chamado (ou já passando quando a gravação começa, com os segundos andados); null = desligado. */
   | { t: number; kind: 'weather'; wx: PassingWeather | null; age: number }
   | { t: number; kind: 'ghost'; q: number; r: number; rot: number; angle: number }

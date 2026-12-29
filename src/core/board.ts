@@ -1,5 +1,6 @@
 import { BLESSING, SYN_BLESSING, type BlessingId } from './blessings';
 import { DIRS, hexDistance, hkey, opposite } from './hex';
+import { hasLevels, opensEra } from './levels';
 import { riverPath, voyage, type ChartId, type FreightContractId, type Port } from './ports';
 import { LOOKOUT_MOVES, SITE_REWARD, type Site, type SiteKind } from './sites';
 import { SPECIALS, type SpecialKind } from './specials';
@@ -9,7 +10,7 @@ import { payRoutes, type RouteHit, type RoutePost } from './routes';
 import { STARTER_PROFILE, heightFit, tileProfile, worldHeights } from './relief';
 import { PatchCache, TERRA, patchViews, continuity, fitPoints, moistAffected, moistureAt, rotComp, seamPoints, smearComp, tileMix, type Comp, type PatchField, type PatchView, type TerraView } from './terra';
 import { hiddenSpringAt, isSpring, springEligible, springRevealed, waterState, type SpringSite, type WaterState, type WaterTile } from './water';
-import { T, isStrict, rotateEdges, type QuestKind, type TileDef } from './tiles';
+import { LAND, T, isStrict, rotateEdges, type QuestKind, type QuestSpec, type TileDef } from './tiles';
 
 export interface Rules {
   startTiles: number;
@@ -31,6 +32,13 @@ export interface Rules {
   eraScores: number[];
   /** Peças ganhas a cada era nova. */
   eraTiles: number;
+  /**
+   * Pontuação que abre cada nível da vila (a primeira é 0; `src/core/levels.ts`). As pontuações de `eraScores` estão entre elas: a era é um
+   * nível que também troca o Centro, dá carta e mais peças. Os outros níveis mudam a vila e dão `levelTiles`.
+   */
+  levelScores: number[];
+  /** Peças ganhas a cada nível que não abre era (escolha do Roger, 28/12/2026; medida em docs/propostas/niveis/PROPOSTA.md). */
+  levelTiles: number;
   /** Bônus do tema: pontos extras por borda encaixada de um terreno. */
   matchBonus: Partial<Record<T, number>>;
   /** Bônus do tema: pontos extras por interação de um tipo. */
@@ -124,6 +132,10 @@ export interface Rules {
   flags: boolean;
   flagTiles: number;
   flagPoints: number;
+  /** Hipótese H1 (BANDEIRAS-2.md): a missão "feche o grupo" vira peça com bandeira, que a finca ao pousar e não conta nas vagas de missão. */
+  flagPiece: boolean;
+  /** Hipótese H3 (BANDEIRAS-2.md): cada virada de era finca uma bandeira no maior grupo aberto de mata, plantação ou vila que ainda não tem uma. */
+  flagEras: boolean;
 }
 
 export const DEFAULT_RULES: Rules = {
@@ -138,6 +150,8 @@ export const DEFAULT_RULES: Rules = {
   synergyPoints: 5,
   eraScores: [0, 500, 1500, 3000],
   eraTiles: 3,
+  levelScores: [0, 200, 500, 900, 1500, 2200, 3000, 4000, 5500, 7000],
+  levelTiles: 1,
   matchBonus: {},
   synergyBonus: {},
   seasonBonus: true,
@@ -184,7 +198,14 @@ export const DEFAULT_RULES: Rules = {
   flags: false,
   flagTiles: 3,
   flagPoints: 10,
+  flagPiece: false,
+  flagEras: false,
 };
+
+const SECTORS = [0, 1, 2, 3, 4, 5];
+
+/** H1 (`Rules.flagPiece`): a missão de fechar desta peça vira bandeira, e por isso não ocupa vaga. */
+export const isFlagPiece = (rules: Rules, quest: QuestSpec) => rules.flags && rules.flagPiece && quest.kind === 'close';
 
 export interface Placed {
   q: number;
@@ -338,8 +359,12 @@ export interface PlaceResult {
   siteTiles: number;
   /** Era alcançada nesta jogada (índice a partir de 0), ou null. */
   eraUp: number | null;
+  /** Nível a que a vila chegou nesta jogada, ou null (a jogada que abre uma era também sobe de nível). */
+  levelUp: number | null;
   /** Quantas eras esta jogada abriu (cada uma traz `Rules.eraTiles` peças). */
   erasUp: number;
+  /** Peças dos níveis abertos nesta jogada, fora as das eras (já contadas em `tilesGained`). */
+  levelTiles: number;
   /** Maravilha: começou nesta peça (etapa 0), avançou ou ficou pronta nesta jogada; null se nada mudou. */
   wonder: { stage: number; started: boolean; done: boolean } | null;
   /** Exploradores: pontos pelas peças que sobraram quando o último sítio foi achado. */
@@ -379,6 +404,8 @@ export class Board {
   production = 0;
   /** Era atual da vila (0 = primeira). */
   era = 0;
+  /** Nível da vila (de 0 a 9; `levels.ts`): sobe com a pontuação, entre as eras e depois da última. */
+  level = 0;
   /** Era cujo marco espera a próxima peça com vila, ou null. */
   markPending: number | null = null;
   /** Sítios do mapa (preenchidos pelo Game a partir da semente). */
@@ -615,6 +642,7 @@ export class Board {
     for (const k of SYN_KINDS) b.synergyCount[k] = this.synergyCount[k];
     b.production = this.production;
     b.era = this.era;
+    b.level = this.level;
     b.markPending = this.markPending;
     b.lookout = this.lookout;
     b.questSeq = this.questSeq;
@@ -902,6 +930,10 @@ export class Board {
 
     let newQuest: Quest | null = null;
     let spec = def.quest;
+    if (spec && isFlagPiece(R, spec)) {
+      this.plantFlag(flags.born, SECTORS.filter((s) => edges[s] === spec!.terrain).map((s) => [placed, s]));
+      spec = null;
+    }
     if (spec && R.questGrowth > 0 && spec.kind !== 'close') spec = { ...spec, delta: spec.delta + Math.floor(this.questsCompleted / R.questGrowth) };
     if (spec && (spec.kind === 'group' || spec.kind === 'close')) {
       const sector = this.bestSector(placed, spec.terrain);
@@ -967,8 +999,17 @@ export class Board {
       tilesGained += R.eraTiles;
       eraUp = this.era;
       this.markPending = this.era;
+      if (R.flags && R.flagEras) this.plantFlag(flags.born, this.list.flatMap((t) => SECTORS.filter((s) => t.edges[s] !== T.Grass && LAND.includes(t.edges[s])).map((s): [Placed, number] => [t, s])));
     }
-    return { placed, points, matches: c.matches, neighbors: c.neighbors, steps: c.steps, falls: c.falls, terra, water, perfect, closed, closedBack, synergies: c.synergies, synergyGains, tilesGained, questsDone, questTiles, questsFailed, newQuest, site, siteTiles, eraUp, erasUp: this.era - eraBefore, wonder, special, influence: c.influence, produced, flagsBorn: flags.born, flagsDone: flags.done, flagPoints: flags.points, flagTiles: flags.tiles, routes, deliveries };
+    // Níveis: a mesma pontuação abre os degraus da vila, entre as eras e depois da última.
+    const levelBefore = this.level;
+    let levelTiles = 0;
+    if (hasLevels(R)) while (this.level + 1 < R.levelScores.length && this.score >= R.levelScores[this.level + 1]) {
+      this.level++;
+      if (!opensEra(R, this.level)) levelTiles += R.levelTiles;
+    }
+    tilesGained += levelTiles;
+    return { placed, points, matches: c.matches, neighbors: c.neighbors, steps: c.steps, falls: c.falls, terra, water, perfect, closed, closedBack, synergies: c.synergies, synergyGains, tilesGained, questsDone, questTiles, questsFailed, newQuest, site, siteTiles, eraUp, erasUp: this.era - eraBefore, levelUp: this.level > levelBefore ? this.level : null, levelTiles, wonder, special, influence: c.influence, produced, flagsBorn: flags.born, flagsDone: flags.done, flagPoints: flags.points, flagTiles: flags.tiles, routes, deliveries };
   }
 
   /** Bandeiras, depois dos grupos e das missões da jogada: junta as que caíram no mesmo grupo, paga as fechadas e finca as das missões cumpridas. */
@@ -1003,6 +1044,27 @@ export class Board {
       born.push(flag);
     }
     return { born, done, points, tiles: done.length * this.rules.flagTiles };
+  }
+
+  /** Finca uma bandeira no maior grupo dos setores dados que está aberto e ainda não tem uma (empate: o primeiro da lista). Sem nenhum, nada nasce. */
+  private plantFlag(born: Flag[], sectors: readonly (readonly [Placed, number])[]) {
+    const seen = new Set(this.flags.filter((f) => f.state === 'active').map((f) => this.find(f.anchor.index * 6 + f.sector)));
+    let best: Flag | null = null;
+    let bestSize = 0;
+    for (const [anchor, sector] of sectors) {
+      const root = this.find(anchor.index * 6 + sector);
+      if (seen.has(root)) continue;
+      seen.add(root);
+      const size = this.groupSize(anchor, sector);
+      if (size <= bestSize) continue;
+      const open = this.openEdges(anchor, sector);
+      if (open === 0) continue;
+      bestSize = size;
+      best = { id: this.flags.length + 1, terrain: anchor.edges[sector], anchor, sector, open, state: 'active' };
+    }
+    if (!best) return;
+    this.flags.push(best);
+    born.push(best);
   }
 
   blessed(id: BlessingId) {

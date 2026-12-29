@@ -42,10 +42,10 @@ export const chamonix: Theme = {
   terrainColors: ['#a3c05c', '#295840', '#d8c25a', '#87665a', '#3fa7ae', '#594d46'],
   bg: '#bfcdd3',
   voidFill: '#d9dfd4',
-  voidLine: '#edf0e8',
+  voidLine: '#d6dee1',
   surroundLook: { relief: 0.15, scale: 4.5, stretch: 2, angle: 70, tint: '#f4f6f4', patch: 0.9, byHeight: true, drift: 0.006, wash: '#b3c2cc' },
   // Sem a grade no entorno inteiro (`U.grade`), as casas livres precisam se ler sozinhas sobre a névoa clara do vale.
-  surroundGrid: '#74848f',
+  surroundGrid: '#8593a0',
   sun: '#fff1d6',
   sunIntensity: 2.45,
   sunDir: [-0.48, 0.76, -0.4],
@@ -66,6 +66,8 @@ export const chamonix: Theme = {
   sleeper: '#5f4939',
   vehicle: 'steam',
   terminus: 'chalet',
+  platform: { deck: 'tabua', wall: '#efe4cf', wood: '#6b4630', roof: '#6d6a68', trim: '#b5402f' },
+  epoch: { well: { kit: 'cocho' }, ruin: { kit: 'torre-medieval' }, lighthouse: { kit: 'mirante-alpino', name: 'Torre-mirante' } },
   store: 'paiol',
   vehicleColors: ['#9e3d32', '#34373c'],
   forest: [
@@ -92,6 +94,7 @@ export const chamonix: Theme = {
   treesPerSector: [6, 9],
   // Uma casa de cada região (docs/propostas/arquitetura/ALPES.md, opção A): o chalé do Oberland e da Saboia, a casa engadina
   // de esgrafito e a casa de pedra do Vale de Aosta e do Ticino.
+  streetHouses: 'alpinas',
   houses: HOUSES,
   // Entre as casas, terra clara de saibro e quintal verde de pasto: com o chão, a rua e metade dos telhados no mesmo cinza, a vila virava uma mancha.
   villageGround: { base: '#e4dac0', yard: '#94b650', path: '#f0e6cc', pave: '#d2c8b0', litter: ['#dccc98', '#cbb68a'], cover: 0.05, tuft: 0.16 },
@@ -108,9 +111,9 @@ export const chamonix: Theme = {
     center: 'spire', centerScale: undefined, landmark: 'church', landmarks: undefined, landmarkScale: undefined, landmarkColors: ['#e0dac8', '#535d68', '#ad946e'],
     wonder: { name: 'Ponte do Montenvers', core: 'trestle', colors: ['#827163', '#424c54', '#9e3d32'] },
     barn: { style: 'schuur', colors: ['#79573e', '#474f58', '#9a876d'] }, fauna: FAUNA_BEFORE,
-    eras: ['Povoado', 'Vila do vale', 'Estação alpina', 'Chamonix'],
   },
   // A igreja de torre de bulbo, em escala: passa de duas vezes a cumeeira de um chalé.
+  jardim: 'alpes',
   landmark: 'bulbo',
   cornerHomes: 2,
   // O campanário românico de pedra do lado italiano (Aosta, Ticino) divide as vilas com a torre de bulbo.
@@ -125,7 +128,7 @@ export const chamonix: Theme = {
   // As hastes baixas e os tons do capim maduro representam as parcelas de feno.
   fieldRows: { depth: 0.6 },
   crops: [
-    { style: 'barley', weight: 1, colors: ['#c8b267', '#d7bf7a', '#b3ad63', '#cfc383'], soil: '#9da15c' },
+    { style: 'spelt', weight: 1, colors: ['#e8bc52', '#f0ca66', '#dcae46', '#f2d27c'], soil: '#b5984e' },
   ],
   barn: { style: 'fenil', colors: ['#6f4630', '#9a9ea0', '#a9a69c'] },
   grass: ['#86a653', '#a3bd62', '#bccb74'],
@@ -178,6 +181,7 @@ export const chamonix: Theme = {
       { kit: 'rede', where: 'margem', tier: 2, weight: 0.4, colors: ['#6a7468', '#8a8a6a'] },
     ],
     stalls: ['#a83a2f', '#2f5f4a'],
+    wares: ['queijo', 'pao', 'mel', 'maca', 'la'],
     farmer: 0.4,
     scarecrow: { chance: 0.3, colors: ['#a83a2f', '#3f5f8a', '#8a6a4a'] },
     herd: { chance: 0.4, size: [3, 5], shepherd: 0.6 },
@@ -228,7 +232,7 @@ export const chamonix: Theme = {
   atmos: { haze: 1.1, hazeColor: '#c8d8df', wind: 0.68, filter: [0.99, 1, 1.05] },
   season: 1,
   // Na encosta só sobem o cembro e o lariço (o andar subalpino); o abeto fica na mata de baixo.
-  relief: { amp: 0.83, style: 'serra', form: 'alpina', tall: 1.3, snow: true, rock: '#727c83', levels: 2, villageStep: 0.19, crest: 0.4, slopeTrees: ['arolla', 'larch'], range: { height: 6.4, density: 0.72, treeline: 1.0, pasture: 1.55, snowline: 2.15, forest: '#3d5a40', stone: '#8d949a' } },
+  relief: { amp: 0.83, style: 'serra', peaksOutOfTown: true, form: 'alpina', tall: 1.3, snow: true, rock: '#727c83', levels: 2, villageStep: 0.19, crest: 0.4, slopeTrees: ['arolla', 'larch'], range: { height: 6.4, density: 0.72, treeline: 1.0, pasture: 1.55, snowline: 2.15, forest: '#3d5a40', stone: '#8d949a' } },
   // Onde a vila encosta no pé de uma serra, o ombro dela ganha um marco de pedras e uma cordada sobe do chalé até ele.
   ascent: { colors: ['#e8341c', '#f5c518', '#f08a24'], cairn: '#7d817f' },
   eggs: [
@@ -260,10 +264,10 @@ export const chamonix: Theme = {
   blessingNames: { cartographers: 'Guias do maciço', builders: 'Mestres carpinteiros', pilgrims: 'Hospedeiros do vale' },
   // A désalpe: no meio dos rebanhos, um desce do alpe enfeitado, de vacas ruças, malhadas e pardas.
   fete: { kind: 'desalpe', coats: ['#e6d8c0', '#9a6a48', '#cdb08a', '#6b5245', '#efe4d0', '#a8825f', '#8a7a6c'] },
-  folk: { skin: '#daba9d', hat: 'cap', hatColor: '#4f5558' },
+  folk: { skin: '#daba9d', hat: 'cap', hatColor: '#4f5558', dress: 'alpino' },
   music: { scale: [0, 2, 4, 5, 7, 9, 11], timbre: 'bell' },
   wonder: { name: 'Viaduto de Landwasser', core: 'landwasser', colors: ['#857f76', '#5a5e62', '#b3352b'], span: 'viaduto' },
-  eras: ['Alpe de verão', 'Vila do vale', 'Estação alpina', 'Grande hotel'],
+  levels: ['Alpe de verão', 'Aldeia dos pastores', 'Vila do vale', 'Vila dos guias', 'Estação alpina', 'Estação dos hotéis', 'Grande hotel', 'Estação de inverno', 'Cidade da montanha', 'Capital do alpinismo'],
   center: 'alpe',
   centerScale: 2,
 };

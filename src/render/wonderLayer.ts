@@ -160,9 +160,13 @@ export class WonderLayer {
     if (!keep.length) return;
     const out = (x: number, z: number) => keep.some(([kx, kz, r2]) => (x - kx) ** 2 + (z - kz) ** 2 < r2);
     tb.decos = tb.decos.filter((d) => !out(d.x, d.z));
-    const ch: number[] = [];
-    for (let i = 0; i < tb.chimneys.length; i += CHIM) if (!out(tb.chimneys[i], tb.chimneys[i + 2])) ch.push(...tb.chimneys.slice(i, i + CHIM));
+    const ch: number[] = [], yard: number[] = [];
+    for (let i = 0; i < tb.chimneys.length; i += CHIM) if (!out(tb.chimneys[i], tb.chimneys[i + 2])) {
+      if (tb.yardSmoke?.includes(i)) yard.push(ch.length);
+      ch.push(...tb.chimneys.slice(i, i + CHIM));
+    }
     tb.chimneys = ch;
+    if (tb.yardSmoke) tb.yardSmoke = yard;
   }
 
   /** Cria a maravilha quando o canteiro assenta e acompanha a etapa; com `animate`, a obra sobe aos poucos e a conclusão é festejada. */

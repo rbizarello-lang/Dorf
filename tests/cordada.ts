@@ -2,6 +2,7 @@
 // o resto da peça sai igual, a peça sem serra não muda, e a trilha pisa no chão ou na face da serra (nunca abaixo, nunca solta).
 import { edgeMid } from '../src/core/hex';
 import { T } from '../src/core/tiles';
+import { villageBy } from '../src/render/ascentLayer';
 import { peakTop } from '../src/render/relief';
 import { BODY } from '../src/render/lib';
 import { buildTile, FOOT_HALF, type TileBuild } from '../src/render/tileBuilder';
@@ -21,6 +22,7 @@ const theme = THEMES.find((t) => t.id === 'chamonix')!;
 ok(!!theme.ascent && theme.relief?.style === 'serra', 'Chamonix tem a cordada e serras');
 const shape = { snow: !!theme.relief?.snow, crown: theme.relief?.crown, form: theme.relief?.form };
 const base = { detail: 0.4, houses: [] };
+const edges6 = (v: number) => [0, 1, 2, 3, 4, 5].map((i) => (i === v ? T.Village : T.Grass));
 const G = T.Grass, F = T.Forest, V = T.Village;
 const layouts: T[][] = [[G, G, G, F, F, G], [F, F, G, G, G, G], [G, G, G, G, G, G], [F, F, F, F, G, G], [G, V, G, G, F, G], [V, V, G, G, F, G]];
 
@@ -93,6 +95,13 @@ for (const edges of layouts) {
 ok(peaks > 50 && routes > 100, `amostra com serras (${peaks} serras, ${routes} trilhas)`);
 // As casas da própria peça raramente fecham todas as saídas (85% das serras da amostra ficam com todas): a cordada continua frequente.
 ok(full > peaks * 0.8, `quase toda serra tem todas as trilhas (${full} de ${peaks})`);
+
+// A vila ao pé da borda: na encostada e nas duas ao lado dela, nunca nas de trás (só a encostada deixava o segredo em 12 de 60 partidas).
+for (let e = 0; e < 6; e++) for (let v = 0; v < 6; v++) {
+  const far = Math.min((v - e + 6) % 6, (e - v + 6) % 6);
+  ok(villageBy({ edges: edges6(v) }, e) === far <= 1, `vila na borda ${v} vista da borda ${e}`);
+}
+ok(!villageBy(undefined, 0), 'casa vazia não tem vila');
 
 // Outros temas: a mesma opção não faz nada (o mecanismo é dado do tema).
 for (const th of THEMES) {

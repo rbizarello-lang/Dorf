@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { Part } from '../lib';
 import type { TreeGeo } from '../../themes/types';
+import { type Casca, barkCode, barkOf, stem } from './casca';
 import { loft, sweep, type V3 } from './escultura';
 import { folhosa } from './arvores-folhosas';
 import { florida } from './arvores-floridas';
@@ -25,6 +26,12 @@ import { palmeira } from './arvores-palmeiras';
 // e o vento olham para essas partes); o resto tem cor fixa. O pé fica na origem e a altura de referência é a da
 // conífera antiga (0,47; teto de 0,7). `round: true` dá normais suaves à parte (o `kit()` as calcula por posição) e o
 // atributo `shade` da geometria (um fator por vértice) entra na cor: é assim que o vão entre os tufos escurece.
+
+/** A casca da árvore que `streetTree` está montando; nula fora do passeio na rua. */
+let casca: Casca | null = null;
+/** Os tufos dela, que `streetTree` desenha um por fatia: uma copa de folha miúda leva mais que um quadro. */
+let copa: (() => void)[] = [];
+const VAZIA = new THREE.BufferGeometry();
 
 export type Lod = 0 | 1 | 2;
 export type Col = THREE.ColorRepresentation;
@@ -66,6 +73,8 @@ function farBlob(r: number, seed: number, broad: boolean, small: boolean): THREE
 }
 
 export interface TuftOpts {
+  /** Até onde a casca de folhas desce abaixo do equador, em raios (padrão 0,5). */
+  low?: number;
   /** Achatamento ou esticão da massa [x, y, z] (padrão 1, 1, 1). */
   s?: V3;
   /** Quanto os lóbulos saem e entram (0 a 0,4; padrão 0,26). Só no nível 0 a massa tem faces para mostrá-los todos. */
@@ -85,6 +94,10 @@ export interface TuftOpts {
   leaves?: number;
   /** O mesmo na vista de jogo (padrão 1): a folha encolhe na proporção, e a massa passa de 8 a 20 faces. */
   mid?: number;
+  /** Folha curta, larga e rente à massa, sem ponta saindo da silhueta: a copa que se vê grande ou de muito perto não vira lasca. */
+  blunt?: boolean;
+  /** Calo de madeira (a cabeça do salgueiro podado): a um palmo, sem folhas. */
+  burl?: boolean;
   /** Ombros largos para preservar o volume de uma copa em taça. */
   broad?: boolean;
 }
@@ -100,7 +113,7 @@ const CONTRAST = [0.5, 0.34, 0.13];
 
 /** A esfera de partida do tufo: 80 faces (massa de perto), 20 (raminho de perto), 20 (massa na vista de jogo) ou 8. */
 function blob(r: number, lod: Lod, small: boolean): THREE.BufferGeometry {
-  if (lod === 0) return new THREE.IcosahedronGeometry(r, small ? 0 : 1);
+  if (lod === 0) return new THREE.IcosahedronGeometry(r, casca ? 3 : small ? 0 : 1);
   // Na vista de jogo a massa pequena (raio abaixo de `MID_BLOB`) tem 8 faces: com 40 pixels de árvore, não se vê a diferença.
   return lod === 1 && !small && r >= MID_BLOB ? new THREE.IcosahedronGeometry(r, 0) : new THREE.OctahedronGeometry(r, 0);
 }
@@ -145,12 +158,14 @@ const massLight = (gap: number, y: number, contrast: number, l0: number, l1: num
  * silhueta da folhagem; a cor e a normal são as da massa no lugar onde a folha nasce (`massNormal`), porque folha com luz própria lê como
  * lasca de papel quando a câmera chega perto (auditoria de 22/12/2026).
  */
-function leafShell(r: number, at: V3, seed: number, n: number, s: V3, flat: number, [l0, l1]: [number, number], amp: number, contrast: number, size: number): THREE.BufferGeometry {
-  const v = new Float32Array(n * 9), nor = new Float32Array(n * 9), M = new THREE.Vector3(), sh = new Float32Array(n * 3), tall = s[1] > s[0] * 1.4;
+function leafShell(r: number, at: V3, seed: number, n: number, s: V3, flat: number, [l0, l1]: [number, number], amp: number, contrast: number, size: number, blunt = false, low = 0.5): THREE.BufferGeometry {
+  // Na rua a folha tem as duas metades (losango): `F` vértices por folha.
+  const F = casca ? 6 : 3;
+  const v = new Float32Array(n * F * 3), nor = new Float32Array(n * F * 3), M = new THREE.Vector3(), sh = new Float32Array(n * F), tall = s[1] > s[0] * 1.4;
   const N = new THREE.Vector3(), T = new THREE.Vector3(), B = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   for (let i = 0; i < n; i++) {
     // De cima até um pouco abaixo do equador: por baixo a copa é sombra e a vista não chega.
-    const y = 1 - ((i + 0.5) / n) * 1.5, a = i * 2.39996 + seed * 1.7, q = Math.sqrt(Math.max(0, 1 - y * y));
+    const y = 1 - ((i + 0.5) / n) * (1 + low), a = i * 2.39996 + seed * 1.7, q = Math.sqrt(Math.max(0, 1 - y * y));
     N.set(Math.cos(a) * q, y, Math.sin(a) * q).normalize();
     T.crossVectors(Y, N);
     if (T.lengthSq() < 1e-4) T.set(1, 0, 0);
@@ -158,19 +173,25 @@ function leafShell(r: number, at: V3, seed: number, n: number, s: V3, flat: numb
     B.crossVectors(N, T);
     // Direção da ponta no plano da superfície: para baixo e para os lados (a folha pende); na copa em chama, para cima.
     const w = (tall ? Math.PI / 2 : -Math.PI / 2) + (rnd(i, seed + 3) - 0.5) * (tall ? 1.1 : 2.8), c = Math.cos(w), d = Math.sin(w);
-    const len = size * (0.78 + rnd(i + 50, seed) * 0.5), half = len * 0.36, k = swell(N.x, N.y, N.z, seed, amp) * 0.95, lift = 0.05 + rnd(i + 90, seed) * 0.09;
+    const len = size * (0.78 + rnd(i + 50, seed) * 0.5), half = len * (blunt ? 0.54 : 0.36), tip = len * (blunt ? 0.42 : 0.6), k = swell(N.x, N.y, N.z, seed, amp) * 0.95;
+    const lift = blunt ? 0.008 + rnd(i + 90, seed) * 0.024 : (0.05 + rnd(i + 90, seed) * 0.09) * (casca ? 1.15 : 1);
     massNormal(N, seed, amp, s, flat, M);
     const tone = massLight(gapAt(N.x, N.y, N.z, seed), N.y, contrast, l0, l1) * (0.95 + rnd(i + 130, seed) * 0.1);
     const put = (j: number, along: number, side: number, out: number, f: number) => {
-      const o = i * 9 + j * 3, ax = T.x * (c * along - d * side) + B.x * (d * along + c * side) + N.x * (k + out);
+      const o = (i * F + j) * 3, ax = T.x * (c * along - d * side) + B.x * (d * along + c * side) + N.x * (k + out);
       const ay = T.y * (c * along - d * side) + B.y * (d * along + c * side) + N.y * (k + out), az = T.z * (c * along - d * side) + B.z * (d * along + c * side) + N.z * (k + out);
       v[o] = at[0] + ax * r * s[0]; v[o + 1] = at[1] + (ay < 0 ? ay * (1 - flat) : ay) * r * s[1]; v[o + 2] = at[2] + az * r * s[2];
       M.toArray(nor, o);
-      sh[i * 3 + j] = tone * f;
+      sh[i * F + j] = tone * f;
     };
+    if (casca) {
+      const e = 0.74 + rnd(i + 170, seed) * 0.4;
+      [[0, 0], [2, 0], [1, 0], [0, 1], [1, 1], [2, 1]].forEach(([at, right], j) => (at === 0 ? put(j, -len * 0.55, 0, 0.005, e * 0.86) : at === 1 ? put(j, 0, right ? -half : half, lift * 0.4, e * (right ? 0.94 : 1.04)) : put(j, tip, 0, lift, e * 1.12)));
+      continue;
+    }
     put(0, -len * 0.4, half, 0.01, 0.94);
     put(1, -len * 0.4, -half, 0.01, 0.94);
-    put(2, len * 0.6, 0, lift, 1.13);
+    put(2, tip, 0, lift, 1.13);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(v, 3));
@@ -187,7 +208,7 @@ function leafShell(r: number, at: V3, seed: number, n: number, s: V3, flat: numb
  */
 function mass(r: number, at: V3, seed: number, lod: Lod, o: TuftOpts, core = 0): Part {
   const [sx, sy, sz] = o.s ?? [1, 1, 1], amp = o.lobes ?? 0.26, flat = o.flat ?? 0.35, [l0, l1] = o.light ?? [0.78, 1.1];
-  const g = lod === 2 ? farBlob(r, seed, !!o.broad, !!o.small) : core === 20 ? new THREE.IcosahedronGeometry(r, 0) : core ? new THREE.OctahedronGeometry(r, 0) : blob(r, lod, !!o.small);
+  const g = lod === 2 ? farBlob(r, seed, !!o.broad, !!o.small) : core === 20 ? new THREE.IcosahedronGeometry(r, casca ? 2 : 0) : core ? new THREE.OctahedronGeometry(r, 0) : blob(r, lod, !!o.small);
   const coarse = g.attributes.position.count <= 24;
   const pos = g.attributes.position as THREE.BufferAttribute;
   const shade = new Float32Array(pos.count), nor = core ? new Float32Array(pos.count * 3) : null, dir = new THREE.Vector3(), M = new THREE.Vector3();
@@ -218,12 +239,26 @@ function mass(r: number, at: V3, seed: number, lod: Lod, o: TuftOpts, core = 0):
 
 /** Um tufo de copa: de longe, a massa lisa; na vista de jogo e de perto, o miolo em lóbulos com a casca de folhas (`leafShell`), numa parte só. */
 export function tuft(r: number, at: V3, seed: number, lod: Lod, o: TuftOpts = {}): Part {
+  if (casca && o.burl) return mass(r * 0.88, at, seed, lod, { ...o, s: [1, 0.94, 1], lobes: 0.3 }, 20);
   if (lod === 2 || o.leaf === 0) return mass(r, at, seed, lod, o);
+  if (!casca) return shell(r, at, seed, lod, o);
+  const part: Part = { geo: VAZIA, color: o.color ?? '#fff', tint: o.color ? (o.tint ?? 0) : 1 }, bark = casca;
+  copa.push(() => {
+    casca = bark;
+    try {
+      part.geo = shell(r, at, seed, lod, o).geo;
+    } finally {
+      casca = null;
+    }
+  });
+  return part;
+}
+function shell(r: number, at: V3, seed: number, lod: 0 | 1, o: TuftOpts): Part {
   const small = !!o.small || (lod === 1 && r < MID_BLOB), amp = (o.lobes ?? 0.26) * 0.45;
-  const inner = mass(r * 0.89, at, seed, lod, { ...o, lobes: amp }, !small && (lod === 0 || o.mid) ? 20 : 8);
-  const more = (lod === 0 ? o.leaves : o.mid) ?? 1, n = Math.round(LEAVES[lod][small ? 1 : 0] * more);
+  const inner = mass(r * (casca ? 0.85 : 0.89), at, seed, lod, { ...o, lobes: amp, light: casca ? (o.light ?? [0.78, 1.1]).map((k) => k * 0.72) as [number, number] : o.light }, !small && (lod === 0 || o.mid) ? 20 : 8);
+  const more = ((lod === 0 ? o.leaves : o.mid) ?? 1) * (casca ? (small ? 3.5 : 5) : 1), n = Math.round(LEAVES[lod][small ? 1 : 0] * more);
   const size = ((o.leaf ?? 1) * LEAF_SIZE[lod][small ? 1 : 0]) / Math.sqrt(more);
-  const b = leafShell(r, at, seed, n, o.s ?? [1, 1, 1], o.flat ?? 0.35, o.light ?? [0.78, 1.1], amp, CONTRAST[lod], size);
+  const b = leafShell(r, at, seed, n, o.s ?? [1, 1, 1], o.flat ?? 0.35, o.light ?? [0.78, 1.1], amp, CONTRAST[lod], size, o.blunt, casca ? 0.95 : o.low);
   const a = inner.geo.index ? inner.geo.toNonIndexed() : inner.geo, geo = new THREE.BufferGeometry();
   for (const k of ['position', 'shade', 'nrm'] as const) {
     const x = a.attributes[k], y = b.attributes[k], arr = new Float32Array(x.array.length + y.array.length);
@@ -308,21 +343,27 @@ export function bole(path: V3[], r0: number, r1: number, color: Col, lod: Lod, o
     const [x1, y1, z1] = pts[1];
     const run = Math.hypot(x1 - x, z1 - z);
     const drop = r0 * (1 + flare) * run / (Math.hypot(run, y1) || 1);
-    pts[0] = [x, -drop - 0.001, z];
+    // Na encosta, quem anda na rua vê o pé pelo lado de baixo: lá ele desce mais fundo.
+    pts[0] = [x, -drop - (casca ? 0.03 : 0.001), z];
   }
   const fork = !!o.fork && lod < 2, body = pts.length - 1;
   if (fork) {
     const e = pts[body], q = pts[body - 1], l = Math.hypot(e[0] - q[0], e[1] - q[1], e[2] - q[2]) || 1, k = (r1 * 0.6) / l;
     pts.push([e[0] + (e[0] - q[0]) * k, e[1] + (e[1] - q[1]) * k, e[2] + (e[2] - q[2]) * k]);
   }
-  const g = sweep(pts, (u) => {
+  const radius = (u: number): [number, number] => {
     const t = (u * (pts.length - 1)) / body;
     if (t > 1.001) return [r1 * 0.35, r1 * 0.35];
     const r = (r0 + (r1 - r0) * t) * (1 + flare * Math.exp(-t * 9)) * (fork ? 1 + 0.12 * THREE.MathUtils.smoothstep(t, 0.55, 1) : 1);
     return [r, r];
-  }, lod === 0 ? 7 : lod === 1 ? 4 : 3, 2, [false, false]);
-  const pos = g.attributes.position as THREE.BufferAttribute;
+  };
   const y0 = path[0][1], y1 = path[path.length - 1][1];
+  if (casca) {
+    const rows = Math.min(52, Math.max(8, Math.round((y1 - y0) / (casca === 'anel' ? 0.0066 : 0.0105))));
+    return { geo: stem(pts, (u) => radius(u)[0], r0 > 0.012 ? 26 : 16, rows, casca, (y) => l0 + (l1 - l0) * THREE.MathUtils.clamp((y - y0) / (y1 - y0 || 1), 0, 1), r0 * 900), color, round: true, glow: barkCode(casca) };
+  }
+  const g = sweep(pts, radius, lod === 0 ? 7 : lod === 1 ? 4 : 3, 2, [false, false]);
+  const pos = g.attributes.position as THREE.BufferAttribute;
   const shade = new Float32Array(pos.count);
   for (let i = 0; i < pos.count; i++) {
     if (y0 === 0 && pos.getY(i) < -0.009) pos.setY(i, -0.009);
@@ -356,9 +397,18 @@ export function limb(a: V3, to: V3 | V3[], r0: number, r1: number, color: Col, l
   ];
   // Só o braço grosso paga a curva inteira: no fino, os pontos já bastam.
   const path = lod === 0 && r0 > 0.0105 ? (ends.length > 1 ? curve(pts, 6) : r0 > 0.0152 ? curve(pts, 4) : pts) : pts;
-  const g = sweep(path, (t) => { const r = (r0 + (r1 - r0) * t) * (t === 0 ? 0.85 : 1 + 0.42 * Math.exp(-t * 4.5)) * (t > 0.99 ? 0.3 : 1); return [r, r]; }, lod === 0 ? (o.sides ?? 5) : 3, 2, [false, false]);
+  const radius = (t: number) => (r0 + (r1 - r0) * t) * (t === 0 ? 0.85 : 1 + 0.42 * Math.exp(-t * 4.5)) * (t > 0.99 ? 0.3 : 1);
+  if (casca && !o.tint) {
+    const [g0, g1, ga, gb] = o.grad ?? [1, 1, 0, 1];
+    return { geo: stem(path, radius, r0 > 0.01 ? 14 : 8, r0 > 0.01 ? 12 : 7, casca, (y) => g0 + (g1 - g0) * THREE.MathUtils.clamp((y - ga) / (gb - ga || 1), 0, 1), a[0] * 700 + b[2] * 900), color, round: true, glow: barkCode(casca) };
+  }
+  const g = sweep(path, (t) => { const r = radius(t); return [r, r]; }, lod === 0 ? (o.sides ?? 5) : 3, 2, [false, false]);
   return { geo: g, color, tint: o.tint, grad: o.grad, round: lod === 0 };
 }
+
+/** O galho das espécies que têm o seu próprio (palmeira), com a casca da rua: afina um pouco nas duas pontas, para a borda não aparecer no cotovelo. Nulo fora do passeio. */
+export const rind = (path: V3[], r0: number, r1: number, color: Col, light: (y: number) => number): Part | null =>
+  (casca ? { geo: stem(path, (t) => (r0 + (r1 - r0) * t) * Math.min(1, 0.8 + t * 1.6, 0.6 + (1 - t) * 8), 12, Math.min(36, Math.ceil(path.reduce((l, p, i) => (i ? l + Math.hypot(p[0] - path[i - 1][0], p[1] - path[i - 1][1], p[2] - path[i - 1][2]) : 0), 0) / 0.0066)), casca, light, path[path.length - 1][0] * 900), color, round: true, glow: barkCode(casca) } : null);
 
 /** Galho comum: o `limb` de perto; no nível 2 só ficam os braços estruturais, em haste reta, se houver espaço no orçamento. */
 export function bough(a: V3, b: V3 | V3[], r0: number, r1: number, color: Col, lod: Lod, sag = 0.012): Part | null {
@@ -377,7 +427,9 @@ export function roots(n: number, r: number, reach: number, color: Col, lod: Lod,
   return Array.from({ length: n }, (_, i) => {
     const a = (i / n) * Math.PI * 2 + rnd(i, seed) * 0.9, len = reach * (0.75 + rnd(i + 9, seed) * 0.5);
     // O alto do cordão começa fino e dentro do tronco: a raiz sai da casca aos poucos, sem ponta cortada à mostra.
-    const p: V3[] = [[Math.cos(a) * r * 0.42, r * 2.6, Math.sin(a) * r * 0.42], [Math.cos(a) * len * 0.5, r * 0.75, Math.sin(a) * len * 0.5], [Math.cos(a) * len, -0.004, Math.sin(a) * len]];
+    const p: V3[] = [[Math.cos(a) * r * 0.42, r * 2.6, Math.sin(a) * r * 0.42], [Math.cos(a) * len * 0.5, r * (casca ? 0.42 : 0.75), Math.sin(a) * len * 0.5], [Math.cos(a) * len, casca ? -0.012 : -0.004, Math.sin(a) * len]];
+    // De perto a raiz alarga aos poucos e entra na terra.
+    if (casca) return { geo: stem(p, (t) => r * (0.62 - 0.45 * t) * Math.min(1, 0.4 + t * 3), 10, 12, casca === 'anel' ? 'sulco' : casca, (y) => 0.72 + Math.min(0.3, y * 9), i + seed), color, round: true, glow: barkCode(casca) };
     return { geo: sweep(p, (t) => { const w = r * (t < 0.25 ? 0.26 : t < 0.75 ? 0.52 : 0.2); return [w, w]; }, 3, 2, [false, false]), color, round: true };
   });
 }
@@ -529,8 +581,8 @@ export function miniTree(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
   if (lod === 2 && geo === 'sugarmaple') {
     return parts(
       bole([[0, 0, 0], [0.005, 0.232, 0]], 0.024, 0.012, trunk, lod, { flare: 0.8 }),
-      tuft(0.105, [0, 0.239, 0], 161, lod, { s: [1, 1.14, 1], flat: 0.22 }),
-      tuft(0.082, [0.006, 0.318, 0.004], 162, lod, { s: [1.1, 0.95, 1.1], color: '#d8452c', tint: 0.3, light: [0.84, 1.14] }),
+      tuft(0.105, [0, 0.239, 0], 161, lod, { s: [1, 1.14, 1], flat: 0.22, light: [0.6, 1.08] }),
+      tuft(0.082, [0.006, 0.318, 0.004], 162, lod, { s: [1.1, 0.95, 1.1], color: '#d8452c', tint: 0.3, light: [0.8, 1.24] }),
       tuft(0.05, [-0.07, 0.29, 0.03], 163, lod, { s: [1.1, 0.8, 1.1], color: '#e2702c', tint: 0.3 }),
     );
   }
@@ -538,7 +590,7 @@ export function miniTree(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
   if (!list || lod !== 2) return list;
   // O olmo e o pinheiro-branco já chegam simplificados. Cada vara do salgueiro guarda seu penacho.
   const volumes = list.filter((p) => !FAR_BOUGH.has(p));
-  const out = geo === 'whitepine' || geo === 'pollard' || geo === 'elm' ? volumes : lean(volumes);
+  const out = geo === 'whitepine' || geo === 'pollard' || geo === 'elm' || geo === 'oldelm' ? volumes : lean(volumes);
   if (geo === 'conifer' || geo === 'spire' || geo === 'arolla') {
     // A primeira saia nunca chega ao chão nestas espécies.
     out.push(bole([[0, 0, 0], [0, 0.16, 0]], geo === 'arolla' ? 0.024 : 0.016, 0.008, trunk, lod));
@@ -546,7 +598,7 @@ export function miniTree(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
   const faces = (p: Part) => (p.geo.index?.count ?? p.geo.attributes.position.count) / 3;
   // Um galho só, o mais grosso: três por árvore custavam 8% dos triângulos do mapa inteiro de 300 peças, a uma distância em que não se veem.
   // O olmo é o único que se reconhece pela forquilha: fica com os dois.
-  let room = Math.min(geo === 'elm' ? 12 : 6, 110 - out.reduce((n, p) => n + faces(p), 0));
+  let room = Math.min(geo === 'elm' || geo === 'oldelm' ? 12 : 6, 110 - out.reduce((n, p) => n + faces(p), 0));
   const branches = list.filter((p) => FAR_BOUGH.has(p)).sort((a, b) => FAR_BOUGH.get(b)! - FAR_BOUGH.get(a)!);
   for (const branch of branches) {
     const cost = faces(branch);
@@ -604,4 +656,26 @@ function lean(list: Part[]): Part[] {
     });
   }
   return out;
+}
+
+/** A árvore de perto com a casca de quem anda na rua (`kits/casca.ts`). As cintas do mapa (risca da bétula, anel da palmeira) saem: a casca já as tem. */
+export function* streetTree(geo: TreeGeo, trunk: Col): Generator<void, Part[] | null> {
+  casca = barkOf(geo);
+  let parts: Part[] | null, todo: (() => void)[];
+  try {
+    // O nó da oliveira também: o relevo do tronco já o conta, e a bola inteira ali lia como abóbora.
+    parts = miniTree(geo, trunk, 0)?.filter((p) => p.geo.type !== 'CylinderGeometry' && !(casca === 'sulco' && p.geo.type === 'IcosahedronGeometry' && !p.tint && !p.geo.attributes.shade)) ?? null;
+    const code = barkCode('lisa'), wood = new Set(parts?.filter((p) => p.glow).map((p) => p.color));
+    // O calo da forquilha e o nó são massas na cor do tronco: casca de cicatriz, sem sulco (a volta da bola juntaria os sulcos nos polos).
+    for (const p of parts ?? []) if (!p.tint && !p.glow && wood.has(p.color)) p.glow = code;
+  } finally {
+    todo = copa;
+    copa = [];
+    casca = null;
+  }
+  for (const draw of todo) {
+    yield;
+    draw();
+  }
+  return parts;
 }

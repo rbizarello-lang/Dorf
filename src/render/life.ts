@@ -5,6 +5,7 @@ import { TRAINS } from './kits/trens';
 import { ROLL, TOW_HITCH, TRAIN, vehicleScale } from './kits/veiculos';
 import { flagField } from './kits/bandeiras';
 import { TOW_MAST } from './kits/barcos';
+import { balloonInWay } from './balloonClear';
 import { packPose } from './materials';
 import { clearLife, easyGait, figures, ironRoads, livelyBoard, townDay, townTrade } from './boardClarity';
 import { AR } from './front';
@@ -32,6 +33,7 @@ import type { TowChain } from '../core/towpath';
 import { TowPath } from './tow';
 import { FETES } from './fete';
 import { BARQUE_BACK, FILE, PARADE, Procession } from './parade';
+import { RondaSearch, roundAt, type Trail } from './ronda';
 import { BEARER_SIDE } from './kits/cortejo';
 import { DROVE_PARTS, DROVES, type DrovePart } from './kits/tropa';
 import { planVoyage } from './traffic';
@@ -98,6 +100,7 @@ let lifeSent = 0;
 type Gait = { stride: number; swing: number; leg?: number } | { radius: number };
 /** O `dt` do mundo neste quadro: 0 (foto, pausa) mantém a pose. */
 let gaitDt = 0;
+let gaitExp7 = 0;
 const WALK = { stride: 0.052, swing: 0.55 };
 /** Quem anda a pé pela vila: `leg` = altura do quadril; com ela o corpo também se mexe (`AnimPool.sway`). */
 const AFOOT: Gait = { ...WALK, leg: 0.0238 };
@@ -178,6 +181,28 @@ export class AnimPool {
     else old.dispose();
   }
 
+  /** A forma do lote (`Lib`), sem os atributos de instância. */
+  get form() { return this.geo; }
+
+  /** A hora do passo da instância i, para o joelho do passeio na rua: o cosseno da fase × a força do passo (0 = parada). */
+  pace(i: number) {
+    if (!this.gait || !('stride' in this.gait)) return 0;
+    return Math.cos((((this.walked[i] ?? 0) / this.gait.stride) % 1) * Math.PI * 2) * (this.stride[i] ?? 0);
+  }
+
+  /** Troca a forma do lote, com as mesmas instâncias (as pás de perto do passeio na rua). */
+  reshape(geo: THREE.BufferGeometry) {
+    if (geo === this.geo) return;
+    const old = this.mesh, count = old.count;
+    this.geo = geo;
+    this.mesh = this.make(this.cap, old.geometry.getAttribute('iColor').array as Float32Array);
+    (this.mesh.instanceMatrix.array as Float32Array).set(old.instanceMatrix.array as Float32Array);
+    this.mesh.count = count;
+    this.parent.remove(old);
+    old.geometry.dispose();
+    retire(old);
+  }
+
   /**
    * O corpo de quem anda, direto na matriz `e`: o quadril desce quando as pernas se abrem (assim os pés ficam no chão), o peso vai
    * para a perna de apoio e o tronco se inclina um pouco à frente. Parado, o peso passa devagar de uma perna à outra. É um cisalhamento:
@@ -195,19 +220,40 @@ export class AnimPool {
     const a = this.mesh.instanceMatrix.array as Float32Array, o = i * 16;
     let step = 0;
     if (this.gait) {
-      const size = Math.hypot(e[0], e[2]) || 1, d = Math.hypot(e[12] - a[o + 12], e[14] - a[o + 14]);
-      // Salto de lugar (o lote mudou de dono, a rota recomeçou) não é passo.
-      let went = d < 0.12 && i < this.count ? d / size : 0;
-      // Quem vira troca as patas, mesmo sem sair do lugar.
-      if (went < 0.12 && i < this.count && 'swing' in this.gait) went += Math.abs(Math.atan2(e[2] * a[o] - e[0] * a[o + 2], e[0] * a[o] + e[2] * a[o + 2])) * 0.03;
+      const dx = e[12] - a[o + 12], dz = e[14] - a[o + 14];
+      const samePos = dx === 0 && dz === 0;
+      const sameRot = e[0] === a[o] && e[2] === a[o + 2];
+      let went = 0;
+      if (i < this.count && (!samePos || !sameRot)) {
+        if (!samePos) {
+          const d2 = dx * dx + dz * dz;
+          if (d2 < 0.0144) {
+            const size = Math.hypot(e[0], e[2]) || 1;
+            went = Math.sqrt(d2) / size;
+          }
+        }
+        // Quem vira troca as patas, mesmo sem sair do lugar.
+        if (went < 0.12 && !sameRot && 'swing' in this.gait) {
+          went += Math.abs(Math.atan2(e[2] * a[o] - e[0] * a[o + 2], e[0] * a[o] + e[2] * a[o + 2])) * 0.03;
+        }
+      }
       // Cada um começa num ponto do passo: com todos no mesmo, quem sai junto marcha em coro.
-      this.walked[i] = (this.walked[i] ?? ('leg' in this.gait ? Math.random() * this.gait.stride : 0)) + went;
-      if ('radius' in this.gait) step = this.walked[i] / this.gait.radius;
+      const prevWalk = this.walked[i];
+      const walked = (prevWalk ?? ('leg' in this.gait ? Math.random() * this.gait.stride : 0)) + went;
+      this.walked[i] = walked;
+      if ('radius' in this.gait) step = walked / this.gait.radius;
       else {
-        const goal = gaitDt > 0 ? Math.min(1, went / gaitDt / 0.012) : this.stride[i] ?? 0;
-        this.stride[i] = (this.stride[i] ?? 0) + (goal - (this.stride[i] ?? 0)) * (1 - Math.exp(-gaitDt * 7));
-        step = Math.sin((this.walked[i] / this.gait.stride) * Math.PI * 2) * this.gait.swing * this.stride[i];
-        if (this.gait.leg) this.sway(i, e, step, this.gait.leg);
+        const curStride = this.stride[i] ?? 0;
+        if (went === 0 && curStride < 1e-4) {
+          this.stride[i] = 0;
+          if (this.gait.leg) this.sway(i, e, 0, this.gait.leg);
+        } else {
+          const goal = gaitDt > 0 ? Math.min(1, went / gaitDt / 0.012) : curStride;
+          const nextStride = curStride + (goal - curStride) * gaitExp7;
+          this.stride[i] = nextStride;
+          step = Math.sin((walked / this.gait.stride) * Math.PI * 2) * this.gait.swing * nextStride;
+          if (this.gait.leg) this.sway(i, e, step, this.gait.leg);
+        }
       }
     }
     const pose = this.mesh.geometry.getAttribute('iPose').array as Float32Array, k = i * 4;
@@ -325,12 +371,26 @@ interface Spinner {
   /** Onde o eixo pousa no chão (a base do moinho): a encosta sob ele dá a altura. */
   sx: number;
   sz: number;
+  rise?: number;
+  riseGen?: number;
 }
 
 // Dentro do cercado, a vaca precisa de espaço para fazer a volta sem tocar a cerca.
 const HERD_RADIUS = 0.009;
 /** Quanto cada família cresce com a câmera longe (`Life.grow`). */
 const BEAST_GROW = livelyBoard ? 0.8 : 0.4, FOLK_GROW = livelyBoard ? 1.25 : 0.6, PARADE_GROW = 1.1, BOAT_GROW = clearLife ? 0.8 : livelyBoard ? 0.45 : 0.3, CART_GROW = livelyBoard ? 0.4 : 0.18;
+
+/** O chão sob quem anda, medido em volta de (x, z) na versão `gen` do chão (`Life.groundGen`): altura e subida por unidade em x e em z. */
+interface Foot {
+  x: number;
+  z: number;
+  gen: number;
+  rise: number;
+  gx: number;
+  gz: number;
+}
+/** Quanto se anda sobre o mesmo plano antes de medir outro, e a meia largura da medida (o corpo de um bicho). */
+const FOOT_REACH = 0.012, FOOT_SPAN = 0.025;
 
 interface Animal {
   /** Meia abertura e direção do giro perto de uma parede (`Deco.herdArc`). */
@@ -351,6 +411,7 @@ interface Animal {
   when?: DayPhase | readonly DayPhase[];
   vis: number;
   x: number;
+  foot?: Foot;
   z: number;
   y: number;
   hx: number;
@@ -373,6 +434,8 @@ interface Worker {
   base: THREE.Matrix4;
   color: THREE.Color;
   phase: number;
+  rise?: number;
+  riseGen?: number;
 }
 
 /** Kits de quem fica parado no lugar: pastor, lavadeira, vendedor, pescador, o cão de quintal e, no arrozal, quem planta e a garça. */
@@ -388,6 +451,8 @@ interface Idler {
   base: THREE.Matrix4;
   color: THREE.Color;
   phase: number;
+  rise?: number;
+  riseGen?: number;
 }
 
 interface Fish {
@@ -415,7 +480,7 @@ interface Bobber {
 }
 
 /** Teto de peixes (os cardumes de lagos e remansos). */
-const FISH_MAX = 60;
+const FISH_MAX = 100;
 /** Duração de um salto de peixe, em segundos. */
 const JUMP_T = 0.7;
 
@@ -578,6 +643,10 @@ interface Balloon {
   /** Velocidade própria (fração do vento). */
   v: number;
   color: THREE.Color;
+  /** Na frente da câmera (`balloonClear.ts`): se deve sair, quanto já saiu (0 a 1) e para que lado da tela. */
+  away: boolean;
+  gone: number;
+  side: number;
 }
 
 /** Bando de arribação em V (`Theme.migration`): sai de fora do tabuleiro e o cruza em linha reta. */
@@ -677,6 +746,12 @@ interface Passage {
   /** Solta fumaça da frente da fila (locomotiva), a cada `puff` segundo, a esta altura. */
   smokeY?: number;
   puff: number;
+  /** Em vez da reta, a trilha em terra (`ronda.ts`): a fila anda por ela na altura do chão e cresce com a câmera longe, como a gente da vila. */
+  trail?: Trail;
+  /** Uma peça da trilha foi refeita (encosta, rio mais largo, casa nova): conferir se ainda dá para passar. */
+  check?: boolean;
+  /** Fechou o caminho: a fila apaga aos poucos. De 1 a 0. */
+  fade?: number;
 }
 
 const smooth01 = (a: number, b: number, x: number) => {
@@ -689,6 +764,11 @@ export class Life {
   levelOf: (q: number, r: number) => number = () => 0;
   /** Encostas: quanto o chão sobe no ponto (x, z) do mundo; o World põe a dele. Quem se move (pás, bichos, aldeões, trilhos) soma isto na hora. */
   groundRise: (x: number, z: number) => number = () => 0;
+  /** Versão das superfícies de encosta: sobe quando uma peça entra, sai ou é refeita para invalidar as alturas cacheadas. */
+  private groundGen = 0;
+  invalidateGround() {
+    this.groundGen++;
+  }
   /** Encaixe fluido: o deslocamento do desenho das peças (o World põe o dele); barcos e trens andam pela água e pelo trilho deslocados. */
   warp: Warp | null = null;
 
@@ -813,7 +893,7 @@ export class Life {
   /** Centros (x, z) das pontes baixas do mapa: o barco baixa o mastro ao passar sob elas (`boat:rig`). */
   private bridges: { x: number; y: number; z: number; owner?: number }[] = [];
   /** Respingo quando um peixe sai ou volta para a água (o World desenha as gotas). */
-  onSplash: (x: number, z: number) => void = () => {};
+  onSplash: (x: number, y: number, z: number) => void = () => {};
   /** Fumaça da locomotiva do easter egg (o World solta o rolo de fumaça). */
   onSmoke: (x: number, y: number, z: number, k?: number) => void = () => {};
   /** Poeira da roda, no tamanho `k`. */
@@ -884,12 +964,14 @@ export class Life {
     this.town?.setGround(key, g);
     this.tow?.touch();
     this.parade?.touch(key);
+    for (const p of this.passages) if (p.trail?.tiles.some((o) => o.key === key)) p.check = true;
   }
 
   /** O que barra o caminho numa peça (ou em todas) mudou de forma sem ela ser refeita: virada de era, monumento, maravilha. */
   refit(key?: number) {
     this.town?.refit(key);
     this.parade?.touch(key);
+    for (const p of this.passages) if (p.trail && (key === undefined || p.trail.tiles.some((o) => o.key === key))) p.check = true;
   }
 
   /** O que o tema dá ao elenco: as camisas, o bicho que o pastor leva e as cores dele. */
@@ -951,6 +1033,7 @@ export class Life {
     for (const p of this.pools.values()) p.commit(0);
     this.festEnd = 0;
     this.passages = [];
+    this.ronda = null;
     this.passageKeys.clear();
     this.ropes = [];
     this.ropeLive = false;
@@ -975,6 +1058,17 @@ export class Life {
       this.pools.set(key, p);
     }
     return p;
+  }
+
+  /** Os lotes de figuras por chave, para o passeio na rua emprestar as mais próximas (`StreetFigures`). */
+  *figures(): Iterable<[string, AnimPool]> {
+    for (const e of this.pools) if (e[1].figure) yield e;
+  }
+
+  /** As pás dos moinhos com a forma `geo`; sem ela, a do mapa. */
+  shapeSails(geo: THREE.BufferGeometry | null) {
+    const shape = geo ?? this.lib.geo('sails');
+    if (shape) this.pools.get('sails')?.reshape(shape);
   }
 
   /** Peça que está pondo os itens fixos de agora (`World.bake`); quem não tem dono (rotas, bandos) fica de fora de `dropOwner`. */
@@ -1610,9 +1704,13 @@ export class Life {
     return { x: s.sx, z: s.sz, fx: e[8] / l, fz: e[10] / l, deg: (a * 180) / Math.PI, omega: s.omega, festa: s.joy !== undefined };
   }
 
+  /** A câmera deste quadro, posta pelo `World` antes do `update` (hoje só os balões a usam). `dt` é o do relógio. */
+  view: { camera: THREE.PerspectiveCamera; target: THREE.Vector3; dt: number; snap: boolean } | null = null;
+
   update(dt: number, distance = 10) {
     this.time += dt;
     gaitDt = dt;
+    gaitExp7 = 1 - Math.exp(-dt * 7);
     gaitTime = this.time;
     this.near = distance;
     for (const p of this.pools.values()) if (p.figure) selectDetail(p.mesh.geometry, distance);
@@ -1639,7 +1737,11 @@ export class Life {
       q4.setFromAxisAngle(s.axis, s.angle);
       m4.makeRotationFromQuaternion(q4);
       m4b.copy(s.base).multiply(m4);
-      m4b.elements[13] += this.groundRise(s.sx, s.sz);
+      if (s.riseGen !== this.groundGen) {
+        s.rise = this.groundRise(s.sx, s.sz);
+        s.riseGen = this.groundGen;
+      }
+      m4b.elements[13] += s.rise!;
       p.set(i, m4b);
     }
     for (const [k, c] of Object.entries(counts)) this.pools.get(k)!.commit(c + 1);
@@ -1648,17 +1750,22 @@ export class Life {
     if (this.animals.length || this.town?.herds.length) {
       const used = this.animalCount;
       for (const k of used.keys()) used.set(k, 0);
+      const beastGrow = this.grow(BEAST_GROW);
+      const exp3 = 1 - Math.exp(-dt * 3), exp4 = 1 - Math.exp(-dt * 4), visStep = Math.min(1, dt * 1.2);
+      const folkNear = this.folkNear;
       for (const a of this.animals) {
+        const small = a.key === 'yard:hen';
+        // Galinhas só aparecem de perto (`updateIdlers` esconde o lote quando `!folkNear`).
+        if (small && !folkNear) continue;
         const ap = this.pools.get(a.key);
         if (!ap) continue;
-        if (!used.has(a.key)) used.set(a.key, 0);
-        a.vis += ((outIn(a.when, this.phase) ? 1 : 0) - a.vis) * Math.min(1, dt * 1.2);
         const i = used.get(a.key) ?? 0;
+        a.vis += ((outIn(a.when, this.phase) ? 1 : 0) - a.vis) * visStep;
         const dairy = !!ap.mesh.geometry.userData.herd;
         const pen = dairy || (ap.figure && a.key === 'animal');
-        const small = a.key === 'yard:hen', oldX = a.x, oldZ = a.z;
+        const oldX = a.x, oldZ = a.z;
         // A galinha corre da frente de quem passa.
-        const crowd = this.town && a.key === 'yard:hen' && this.folkNear ? this.town.passing(a.x, a.z, 0.06) : null;
+        const crowd = this.town && small && folkNear ? this.town.passing(a.x, a.z, 0.06) : null;
         if (a.fright && (a.fright.t -= dt) <= 0) a.fright = undefined;
         const scare = crowd ?? a.fright;
         if (scare) {
@@ -1678,7 +1785,7 @@ export class Life {
           // Cercado, com um palmo de chão: troca de lugar em poucos passos, vira devagar para onde vai e volta a pastar.
           const n = (a.next ??= this.graspNext(a)), dx = n.x - a.x, dz = n.z - a.z, d = Math.hypot(dx, dz);
           const faces = steer(a, n.aim, 0, dt);
-          a.speed += ((d > 0.0015 && dx * Math.cos(a.heading) + dz * Math.sin(a.heading) > 0 ? 0.025 * a.reach * faces ** 4 : 0) - a.speed) * (1 - Math.exp(-dt * 4));
+          a.speed += ((d > 0.0015 && dx * Math.cos(a.heading) + dz * Math.sin(a.heading) > 0 ? 0.025 * a.reach * faces ** 4 : 0) - a.speed) * exp4;
           n.t -= dt;
           if (n.t <= 0 || (faces > 0.995 && a.speed < 0.0008 && n.t < 6)) (a.next = undefined), (a.pause = 3 + Math.random() * 6);
         } else {
@@ -1712,20 +1819,20 @@ export class Life {
         if (ap.figure) {
           // Cabeça no pasto quando para; o corpo acompanha a encosta e as pernas saem do caminho andado (`AnimPool.pose`).
           const goal = a.pause > 0 ? 1.12 + 0.07 * Math.sin(this.time * 2.6 + a.phase) : 0.05 * Math.sin(this.time * 3 + a.phase);
-          a.graze = (a.graze ?? 0) + (goal - (a.graze ?? 0)) * (1 - Math.exp(-dt * 3));
-          this.seat(a, a.s * a.vis * this.grow(BEAST_GROW));
+          a.graze = (a.graze ?? 0) + (goal - (a.graze ?? 0)) * exp3;
+          this.seat(a, a.s * a.vis * beastGrow);
           ap.set(i, m4, a.color, a.graze);
           used.set(a.key, i + 1);
           continue;
         }
         q4.setFromAxisAngle(UP, -a.heading);
-        m4.compose(v3.set(a.x, a.y + bob + this.groundRise(a.x, a.z), a.z), q4, s3.setScalar(a.s * a.vis));
+        m4.compose(v3.set(a.x, a.y + bob + this.footing(a), a.z), q4, s3.setScalar(a.s * a.vis));
         if (graze && !dairy) m4.multiply(m4b.makeRotationZ(graze));
         ap.set(i, m4, a.color);
         if (dairy) {
           const prev = a.graze ?? 0;
           const goal = a.pause > 0 ? 1.12 + 0.07 * Math.sin(this.time * 4 + a.phase) : 0;
-          a.graze = prev + (goal - prev) * (1 - Math.exp(-dt * 4));
+          a.graze = prev + (goal - prev) * exp4;
           ap.mesh.geometry.getAttribute('iGraze').setXYZW(i, m4.elements[0], m4.elements[2], a.graze, prev);
         }
         used.set(a.key, i + 1);
@@ -1806,17 +1913,33 @@ export class Life {
     }
   }
 
-  /** Assenta o bicho em `m4`: em pé no ponto dele, com o corpo inclinado como a encosta (medida no focinho, na garupa e nos lados). */
-  private seat(a: { x: number; y: number; z: number; heading: number }, scale: number) {
-    const c = Math.cos(a.heading), s = Math.sin(a.heading), l = 0.026 * scale, w = 0.012 * scale;
-    const f = this.groundRise(a.x + c * l, a.z + s * l), b = this.groundRise(a.x - c * l, a.z - s * l);
-    const r = this.groundRise(a.x - s * w, a.z + c * w), k = this.groundRise(a.x + s * w, a.z - c * w);
+  /**
+   * Altura do chão sob quem anda. O chão em volta fica guardado como um plano: girar no lugar, pastar ou dar um passo não o mede de novo,
+   * e a altura segue a encosta sem degrau. Vale até a pessoa ou o bicho andar `FOOT_REACH` ou alguma peça mudar (`invalidateGround`).
+   */
+  private footing(a: { x: number; z: number; foot?: Foot }): number {
+    const f = (a.foot ??= { x: 0, z: 0, gen: -1, rise: 0, gx: 0, gz: 0 });
+    const dx = a.x - f.x, dz = a.z - f.z;
+    if (f.gen === this.groundGen && dx * dx + dz * dz <= FOOT_REACH * FOOT_REACH) return f.rise + f.gx * dx + f.gz * dz;
+    const e = this.groundRise(a.x + FOOT_SPAN, a.z), w = this.groundRise(a.x - FOOT_SPAN, a.z);
+    const s = this.groundRise(a.x, a.z + FOOT_SPAN), n = this.groundRise(a.x, a.z - FOOT_SPAN);
+    f.x = a.x;
+    f.z = a.z;
+    f.gen = this.groundGen;
+    f.gx = (e - w) / (2 * FOOT_SPAN);
+    f.gz = (s - n) / (2 * FOOT_SPAN);
+    return (f.rise = (e + w + s + n) / 4);
+  }
+
+  /** Assenta o bicho em `m4`: em pé no ponto dele, com o corpo inclinado como a encosta. */
+  private seat(a: { x: number; y: number; z: number; heading: number; foot?: Foot }, scale: number) {
+    const rise = this.footing(a), { gx, gz } = a.foot!, c = Math.cos(a.heading), s = Math.sin(a.heading);
     q4.setFromAxisAngle(UP, -a.heading);
-    m4.compose(v3.set(a.x, a.y + (f + b + r + k) / 4, a.z), q4, s3.setScalar(scale));
+    m4.compose(v3.set(a.x, a.y + rise, a.z), q4, s3.setScalar(scale));
     // Cisalha em vez de girar: as patas ficam a prumo e o casco, no chão.
     const e = m4.elements;
-    e[1] = THREE.MathUtils.clamp((f - b) / (2 * l), -0.6, 0.6) * scale;
-    e[9] = THREE.MathUtils.clamp((r - k) / (2 * w), -0.6, 0.6) * scale;
+    e[1] = THREE.MathUtils.clamp(c * gx + s * gz, -0.6, 0.6) * scale;
+    e[9] = THREE.MathUtils.clamp(c * gz - s * gx, -0.6, 0.6) * scale;
   }
 
   private updateFish(dt: number) {
@@ -1844,25 +1967,27 @@ export class Life {
         f.next -= dt;
         if (f.next <= 0) {
           f.jump = 0;
-          this.onSplash(x, z);
+          this.onSplash(x, f.y, z);
         }
       } else {
         f.jump += dt / JUMP_T;
         if (f.jump >= 1) {
           f.jump = -1;
           f.next = 18 + Math.random() * 18;
-          this.onSplash(x, z);
+          this.onSplash(x, f.y, z);
         } else {
           y += Math.sin(Math.PI * f.jump) * 0.06;
           pitch = (0.5 - f.jump) * 1.8;
         }
       }
+      // De longe o peixe não aparece, mas o respingo do salto sim: a conta segue e só a matriz fica para depois.
+      if (!this.fineNear) return;
       q4.setFromAxisAngle(UP, -heading);
       m4.compose(v3.set(x, y, z), q4, s3.setScalar(1));
       if (pitch) m4.multiply(m4b.makeRotationZ(pitch));
       p.set(i, m4, f.color);
     });
-    p.commit(this.fish.length);
+    if (this.fineNear) p.commit(this.fish.length);
   }
 
   private updateScout(dt: number) {
@@ -1901,6 +2026,9 @@ export class Life {
   nearMeshes() {
     const sizes = new Map<string, number>();
     const add = (key: string) => sizes.set(key, (sizes.get(key) ?? 0) + 1);
+    // De longe a vida não enche os lotes de peixe e de galinha: o tamanho deles sai daqui.
+    sizes.set('fish', this.fish.length);
+    for (const a of this.animals) if (a.key === 'yard:hen') add(a.key);
     for (const w of this.workers) add(w.key);
     for (const w of this.idlers) add(w.key);
     for (const v of this.villagers) add(v.kit);
@@ -1911,7 +2039,7 @@ export class Life {
     }
     const result: THREE.InstancedMesh[] = [];
     for (const [key, p] of this.pools) {
-      if (!sizes.has(key) && key !== 'fish' && key !== 'yard:hen') continue;
+      if (!sizes.has(key) && key !== 'yard:hen') continue;
       p.ensure((sizes.get(key) ?? 0) - 1);
       p.mesh.visible = false;
       result.push(p.mesh);
@@ -1964,7 +2092,15 @@ export class Life {
       }
       const k = s * this.sheltered(w.base);
       if (k !== 1) m4.multiply(m4b.makeScale(k, k, k));
-      m4.elements[13] += this.groundRise(m4.elements[12], m4.elements[14]);
+      if (w.anim === 'carry') {
+        m4.elements[13] += this.groundRise(m4.elements[12], m4.elements[14]);
+      } else {
+        if (w.riseGen !== this.groundGen) {
+          w.rise = this.groundRise(w.base.elements[12], w.base.elements[14]);
+          w.riseGen = this.groundGen;
+        }
+        m4.elements[13] += w.rise!;
+      }
       p.set(n[w.key]++, m4, w.color);
     }
     const sack = pools['folk:sack'];
@@ -2159,7 +2295,11 @@ export class Life {
       }
       const k = w.key.startsWith('folk:') ? s * this.sheltered(w.base) : s;
       if (k !== 1) m4.multiply(m4b.makeScale(k, k, k));
-      m4.elements[13] += this.groundRise(m4.elements[12], m4.elements[14]);
+      if (w.riseGen !== this.groundGen) {
+        w.rise = this.groundRise(w.base.elements[12], w.base.elements[14]);
+        w.riseGen = this.groundGen;
+      }
+      m4.elements[13] += w.rise!;
       // A garça pesca de vez em quando; o cão fareja o chão.
       const peck = w.key === 'wade:heron' ? 1.1 * Math.max(0, Math.sin((t + w.phase) * 0.5) - 0.8) * 5 : w.key === 'yard:dog' ? 0.5 * Math.max(0, Math.sin((t + w.phase) * 0.7)) : 0;
       p.set(n[w.key]++, m4, w.color, peck);
@@ -2170,8 +2310,9 @@ export class Life {
       q4.setFromAxisAngle(UP, -o.heading);
       m4.compose(v3.set(o.x, o.y, o.z), q4, s3.setScalar(s * o.vis));
       if (!o.fete) man?.set(n['folk:staff']++, m4, this.house);
-      q4.setFromAxisAngle(UP, -o.dog.heading);
-      m4.compose(v3.set(o.dog.x, o.dog.y + this.groundRise(o.dog.x, o.dog.z), o.dog.z), q4, s3.setScalar(s * o.vis));
+      const d = o.dog;
+      q4.setFromAxisAngle(UP, -d.heading);
+      m4.compose(v3.set(d.x, d.y + this.footing(d), d.z), q4, s3.setScalar(s * o.vis));
       dog?.set(n['yard:dog']++, m4, DOG);
     }
     for (const k of IDLER_KEYS) this.pools.get(k)?.commit(n[k]);
@@ -2292,7 +2433,8 @@ export class Life {
       const b = this.bobbers[i];
       return b ? { x: b.base.elements[12], z: b.base.elements[14] } : null;
     }
-    const f = this.fish[i * 3];
+    // Um por peça: o cardume do rio tem três peixes, o lago do jardim tem de três a cinco.
+    const f = this.fish.filter((f, k, all) => all.findIndex((o) => o.owner === f.owner) === k)[i];
     return f ? { x: f.cx, z: f.cz } : null;
   }
 
@@ -2865,6 +3007,29 @@ export class Life {
     this.passages.push({ key, n, x0: from[0], z0: from[1], dx: (to[0] - from[0]) / len, dz: (to[1] - from[1]) / len, len, speed, spacing, y, t: 0, color: color.clone(), bob, rise, smokeY, puff: 0 });
   }
 
+  /** A fila de lanternas que ainda procura por onde andar. */
+  private ronda: { search: RondaSearch; color: THREE.Color } | null = null;
+  /** Cinco aldeões de lanterna em fila perto de (x, z), só por terra (`ronda.ts`). Sem chão seco por perto, ninguém sai. */
+  lanterns(x: number, z: number, color: THREE.Color) {
+    if (!this.town || !this.board || !this.pool('egg:folk')) return;
+    this.ronda = { search: new RondaSearch(this.town, this.board, x, z), color: color.clone() };
+  }
+
+  /** O meio da fila de lanternas (captura de conferência), ou null. */
+  lanternPos(): { x: number; z: number } | null {
+    const p = this.passages.find((o) => o.trail);
+    if (!p?.trail) return null;
+    const { x, z } = roundAt(p.trail, p.t * p.speed - 2 * p.spacing);
+    return { x, z };
+  }
+
+  private stepRonda() {
+    const trail = this.ronda!.search.step();
+    if (trail === undefined) return;
+    if (trail) this.passages.push({ key: 'egg:folk', n: 5, x0: 0, z0: 0, dx: 1, dz: 0, len: trail.cum[trail.cum.length - 1], speed: 0.07, spacing: 0.085, y: 0, t: 0, color: this.ronda!.color, bob: 0.004, rise: 0, puff: 0, trail });
+    this.ronda = null;
+  }
+
   /**
    * Cordada (`Theme.ascent`): dois montanhistas presos a uma corda seguem a trilha `pts` (x, y, z do mundo, já na altura do chão ou
    * da face da serra), mais devagar onde ela sobe, param no fim (ao lado do marco) por um tempo e somem. Só visual (passa pelo `dt`).
@@ -2963,6 +3128,16 @@ export class Life {
   }
 
   private updatePassages(dt: number) {
+    if (this.ronda) this.stepRonda();
+    // Tirada uma peça do caminho, a fila sai de cena na hora (andaria no ar); refeita uma e fechado o caminho, ela se apaga.
+    this.passages = this.passages.filter((p) => !p.trail || (p.fade !== 0 && p.trail.tiles.every((o) => this.board?.tiles.has(o.key))));
+    for (const p of this.passages) {
+      if (p.fade !== undefined) p.fade = Math.max(0, p.fade - dt / 1.5);
+      if (!p.check || !this.town) continue;
+      const open = p.trail!.pts.map(([x, , z]) => this.town!.passable(x, z));
+      p.check = open.includes(null);
+      if (open.includes(false)) p.fade ??= 1;
+    }
     if (!this.passages.length && !this.passageKeys.size) return;
     const idx = new Map<string, number>();
     for (const p of this.passages) {
@@ -2971,11 +3146,19 @@ export class Life {
       if (!pool) continue;
       this.passageKeys.add(p.key);
       const heading = Math.atan2(p.dz, p.dx);
+      const grow = p.trail ? this.grow(FOLK_GROW) : 1;
       for (let k = 0; k < p.n; k++) {
-        const d = p.t * p.speed - k * p.spacing;
+        const d = p.t * p.speed - k * p.spacing * grow;
         if (d < 0 || d > p.len) continue;
         const i = idx.get(p.key) ?? 0;
         idx.set(p.key, i + 1);
+        if (p.trail) {
+          const at = roundAt(p.trail, d), bob = Math.abs(Math.sin(this.time * 6 + k)) * p.bob;
+          q4.setFromAxisAngle(UP, -at.heading);
+          // Surge e some aos poucos nas pontas da trilha; a altura é a do chão de agora, que a encosta pode ter refeito.
+          pool.set(i, m4.compose(v3.set(at.x, (this.town?.footY(at.x, at.z) ?? at.y) + bob, at.z), q4, s3.setScalar(grow * (p.fade ?? 1) * smooth01(0, 0.12, Math.min(d, p.len - d)))), p.color);
+          continue;
+        }
         q4.setFromAxisAngle(UP, -heading);
         m4.compose(v3.set(p.x0 + p.dx * d, p.y + p.rise * d + Math.abs(Math.sin(this.time * 6 + k)) * p.bob, p.z0 + p.dz * d), q4, s3.setScalar(1));
         pool.set(i, m4, p.color);
@@ -2989,7 +3172,7 @@ export class Life {
         }
       }
     }
-    this.passages = this.passages.filter((p) => p.t * p.speed - (p.n - 1) * p.spacing <= p.len);
+    this.passages = this.passages.filter((p) => p.t * p.speed - (p.n - 1) * p.spacing * (p.trail ? this.grow(FOLK_GROW) : 1) <= p.len);
     for (const k of this.passageKeys) this.pools.get(k)?.commit(idx.get(k) ?? 0);
     if (!this.passages.length) this.passageKeys.clear();
   }
@@ -3025,7 +3208,7 @@ export class Life {
     for (let k = 0; k < n; k++) {
       // Já sobre o tabuleiro, cada um perto de uma peça: ninguém espera o primeiro chegar da borda.
       const [tx, tz] = this.balloonTiles[Math.floor(Math.random() * this.balloonTiles.length)];
-      this.balloons.push({ x: tx + (Math.random() - 0.5) * 0.8, z: tz + (Math.random() - 0.5) * 0.8, h: 1.1 + Math.random() * 1.2, ph: Math.random() * 6.28, spin: (Math.random() - 0.5) * 0.12, size: 1.8 + Math.random() * 0.7, v: 0.8 + Math.random() * 0.4, color: new THREE.Color(spec.colors[k % spec.colors.length]) });
+      this.balloons.push({ x: tx + (Math.random() - 0.5) * 0.8, z: tz + (Math.random() - 0.5) * 0.8, h: 1.1 + Math.random() * 1.2, ph: Math.random() * 6.28, spin: (Math.random() - 0.5) * 0.12, size: 1.8 + Math.random() * 0.7, v: 0.8 + Math.random() * 0.4, color: new THREE.Color(spec.colors[k % spec.colors.length]), away: false, gone: 0, side: 1 });
     }
   }
 
@@ -3055,12 +3238,40 @@ export class Life {
       // À noite descem e encolhem até sumir (pousam longe, fora da vista).
       const vis = this.balloonVis;
       const y = b.h * (0.55 + 0.45 * vis) + Math.sin(b.ph * 0.4) * 0.05;
+      const k = this.balloonAside(b, y);
+      if (k >= 1) continue;
       q4.setFromAxisAngle(UP, b.ph * b.spin);
-      const s = b.size * vis;
-      m4.compose(v3.set(b.x, y, b.z), q4, s3.set(s, s, s));
+      const s = b.size * vis * (1 - k);
+      // Encolhe em volta do meio do envelope (não do cesto, senão parece cair) e desliza para o lado, saindo da frente.
+      v3.set(b.x, y + 0.19 * (b.size * vis - s), b.z);
+      if (k > 0) {
+        const e = this.view!.camera.matrixWorld.elements;
+        v3.x += e[0] * b.side * k * 0.5;
+        v3.z += e[2] * b.side * k * 0.5;
+      }
+      m4.compose(v3, q4, s3.set(s, s, s));
       bp.set(i++, m4, b.color);
     }
     bp.commit(i);
+  }
+
+  /**
+   * Quanto o balão já saiu da frente da câmera (0 = inteiro, 1 = fora). Segue o tempo real, como a câmera: na foto, com o
+   * mundo parado, o balão sai do mesmo jeito. Com "menos movimento" (`snap`) vai direto, sem transição.
+   */
+  private balloonAside(b: Balloon, y: number) {
+    const view = this.view;
+    if (!view) return 0;
+    const cam = view.camera;
+    v3.set(b.x, y + 0.19 * b.size, b.z).applyMatrix4(cam.matrixWorldInverse);
+    const depth = -v3.z;
+    v3.applyMatrix4(cam.projectionMatrix);
+    const was = b.away;
+    b.away = balloonInWay(was, { size: (0.15 * b.size * cam.projectionMatrix.elements[5]) / Math.max(depth, 0.1), x: v3.x, y: v3.y, depth, focus: cam.position.distanceTo(view.target) });
+    if (b.away && !was && b.gone === 0) b.side = v3.x < 0 ? -1 : 1;
+    const goal = b.away ? 1 : 0;
+    b.gone = view.snap ? goal : THREE.MathUtils.clamp(b.gone + (b.away ? view.dt / 1.1 : -view.dt / 1.6), 0, 1);
+    return b.gone * b.gone * (3 - 2 * b.gone);
   }
 
   private syncMigration(board: Board) {

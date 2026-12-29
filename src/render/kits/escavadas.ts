@@ -38,9 +38,9 @@ export interface CarvedOpts {
 }
 
 /** Medidas de cada casa: a altura do ombro (onde a parede vira telhado) e o topo. */
-const ROCHA = { ys: [0, 0.035, 0.075, 0.105, 0.13, 0.148, 0.158], rx: [0.082, 0.077, 0.066, 0.054, 0.04, 0.024, 0], zf: 0.045, k: 0.88, split: 3 };
-const PATIO = { ys: [0, 0.04, 0.08, 0.11, 0.13, 0.145, 0.152], rx: [0.13, 0.125, 0.114, 0.1, 0.08, 0.055, 0], zf: 0.028, k: 0.62, split: 3 };
-const CHAMINE = { r: 0.058, H: 0.2, neck: 0.82 };
+export const ROCHA = { ys: [0, 0.035, 0.075, 0.105, 0.13, 0.148, 0.158], rx: [0.082, 0.077, 0.066, 0.054, 0.04, 0.024, 0], zf: 0.045, k: 0.88, split: 3 };
+export const PATIO = { ys: [0, 0.04, 0.08, 0.11, 0.13, 0.145, 0.152], rx: [0.13, 0.125, 0.114, 0.1, 0.08, 0.055, 0], zf: 0.028, k: 0.62, split: 3 };
+export const CHAMINE = { r: 0.058, H: 0.2, neck: 0.82 };
 
 /** Altura do topo de cada casa escavada (para a fumaça, a flâmula e o lote). */
 export function carvedTop(style: CarvedRoof): number {

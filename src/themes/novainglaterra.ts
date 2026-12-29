@@ -67,6 +67,17 @@ export const novainglaterra: Theme = {
   surroundLook: { relief: 0.2, scale: 3.4, stretch: 1.4, angle: 35, tint: '#b3bfb4', patch: 0.38, tint2: '#b47a48', detail: 0.4, leaves: true, wash: '#cdd5d3', night: 0.7 },
   surroundGrid: '#6f7a7a',
   tomBefore: {
+    roadLook: undefined,
+    // A mata de um amarelo só e a copa lisa de longe.
+    forest: [
+      { geo: 'sugarmaple', weight: 0.34, colors: ['#e08a2a', '#d9741e', '#e0b02b', '#c8521f'] },
+      { geo: 'whitepine', weight: 0.24, colors: ['#2f4a3a', '#38553f', '#2a4436'] },
+      { geo: 'elm', weight: 0.14, colors: ['#e0b02b', '#d9a02b', '#e8c040'] },
+      { geo: 'oak', weight: 0.16, colors: ['#b3321f', '#c8421f', '#a82a1a'] },
+      { geo: 'birch', weight: 0.12, colors: ['#e0b02b', '#e8c040'] },
+    ],
+    squareTree: { geo: 'oldelm', colors: ['#e0b02b', '#d9a02b'], scale: 2.1 },
+    leafClumps: undefined,
     ground: GROUND_BEFORE,
     fieldRows: undefined,
     crops: CROPS.map((c) => (c.style === 'pumpkin' ? { ...c, soil: '#5e4a34' } : c)),
@@ -93,22 +104,28 @@ export const novainglaterra: Theme = {
   road: 'dirt',
   roadBed: '#9a8a6a',
   roadDetail: '#6a5a46',
+  // Estrada de condado: terra e cascalho, com o meio abaulado, os sulcos das carroças e as folhas do bordo varridas para a beira.
+  roadLook: { kind: 'terra', bed: '#bba486', alt: '#8f8644', detail: '#6b5038', litter: ['#c8641f', '#a8321c', '#d8972c'], wander: 1 },
   sleeper: '#5f4939',
   vehicle: 'oxcart',
   // Na era da Vila da praça chega a ferrovia, como em Vermont em 1848: locomotiva de chaminé em balão e carros amarelos.
   railway: { era: 2, min: [4, 3], train: 'ianque', bed: '#8f8473', rail: '#6b6864', sleeper: '#5a4636', colors: ['#24405c', '#b5332a', '#d9a93c'], depot: ['#c9a25a', '#7a3b2a', '#5a5550'] },
   terminus: 'store',
+  platform: { deck: 'tabua', wall: '#c9a25a', wood: '#7a3b2a', roof: '#5a5550', trim: '#f4efe2' },
+  epoch: { station: { kit: 'diligencia' }, ruin: { kit: 'porao' }, watermill: { kit: 'moinho-tabuas' } },
   store: 'espigueiro',
   vehicleColors: ['#8e2f22', '#6a5f55'],
   // Mata do estudo da vegetação: o bordo-açucareiro com o outono subindo pela copa (a base na cor da instância, o alto já
   // vermelho), o pinheiro-branco de bandejas escuras, o olmo em vaso do largo da vila, o carvalho e a bétula.
   forest: [
-    { geo: 'sugarmaple', weight: 0.34, colors: ['#e08a2a', '#d9741e', '#e0b02b', '#c8521f'] },
+    { geo: 'sugarmaple', weight: 0.34, colors: ['#cf7f34', '#c26a2c', '#c79a38', '#b4501f'] },
     { geo: 'whitepine', weight: 0.24, colors: ['#2f4a3a', '#38553f', '#2a4436'] },
-    { geo: 'elm', weight: 0.14, colors: ['#e0b02b', '#d9a02b', '#e8c040'] },
+    // O olmo e a bétula têm a copa mais larga e clara: ouro queimado, âmbar, ferrugem e um verde que ainda não virou.
+    { geo: 'elm', weight: 0.14, colors: ['#c29a3c', '#b5802f', '#a9602c', '#878c40'] },
     { geo: 'oak', weight: 0.16, colors: ['#b3321f', '#c8421f', '#a82a1a'] },
-    { geo: 'birch', weight: 0.12, colors: ['#e0b02b', '#e8c040'] },
+    { geo: 'birch', weight: 0.12, colors: ['#cfa63c', '#d4b450', '#a3a046'] },
   ],
+  leafClumps: 1,
   // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
   floraBefore: {
     forest: [
@@ -125,6 +142,7 @@ export const novainglaterra: Theme = {
   // persianas (`trimStyle: 'ianque'`) em quatro plantas da época, e o celeiro de tábuas vermelhas. Antes de 1830 muita casa
   // ficava sem pintura ou em cor de terra; o branco veio com o Revival Grego, então a Cape e a saltbox têm a paleta mais
   // velha e o frontão, a nova. Molduras e cunhais brancos; persianas e porta verde-escuras ou pretas.
+  streetHouses: 'ianques',
   houses: HOUSES,
   paletteBefore: {
     houses: HOUSES.map((h, i) => ({ ...h, roofs: ROOFS_BEFORE[i] })),
@@ -136,6 +154,7 @@ export const novainglaterra: Theme = {
   archBefore: { houses: HOUSES_BEFORE, early: EARLY_BEFORE, eraHouses: false, pennants: undefined },
 
   // Marco: a casa de reunião congregacional de tábuas brancas, com a torre de campanário, lanterna e agulha, em escala e esculpida.
+  jardim: 'novainglaterra',
   landmark: 'meetinghouse',
   // Em parte das vilas, a escola vermelha de uma sala, com o campanário.
   landmarks: [{ kind: 'schoolhouse', weight: 0.35, colors: ['#8e2f22', '#857f78', '#ede8dc'] }],
@@ -161,7 +180,7 @@ export const novainglaterra: Theme = {
   forestOpen: { dry: 0.86, wet: 1 },
   // Arrumação (onda 4 do estudo da vegetação): os bordos na beira da estrada e o olmo do largo da vila.
   hedgerows: [{ geo: 'sugarmaple', colors: ['#e08a2a', '#d9741e', '#c8521f'], along: 'via', chance: 0.45, gap: 0.22 }],
-  squareTree: { geo: 'elm', colors: ['#e0b02b', '#d9a02b'], scale: 2.1 },
+  squareTree: { geo: 'oldelm', colors: ['#c9992f', '#bd8630'], scale: 2.1 },
   // Pomar de macieiras da fazenda, já amarelando no outono, com as maçãs à vista.
   orchard: { geo: 'apple', colors: ['#9aae52', '#a8a84a', '#8aa24a'], chance: 0.35, pitch: 0.19, scale: 0.6 },
   rock: '#8c8a82',
@@ -207,6 +226,7 @@ export const novainglaterra: Theme = {
       { kit: 'rede', where: 'margem', tier: 2, weight: 0.4, colors: ['#6a7468', '#8a8a6a'] },
     ],
     stalls: ['#a83a2f', '#2f5f4a'],
+    wares: ['abobora', 'maca', 'milho', 'mel', 'pao'],
     farmer: 0.4,
     scarecrow: { chance: 0.3, colors: ['#a83a2f', '#3f5f8a', '#8a6a4a'] },
     herd: { chance: 0.4, size: [3, 5], shepherd: 0.6 },
@@ -259,11 +279,11 @@ export const novainglaterra: Theme = {
   streetLight: { kit: 'poste', color: '#f0ece2' },
   synergy: { lumber: 'Serraria do riacho', mill: 'Moinho de cidra', pasture: 'Pasto murado', apiary: 'Colmeias do pomar' },
   blessingNames: { cartographers: 'Agrimensores', builders: 'Mestres carpinteiros', pilgrims: 'Viajantes da diligência' },
-  folk: { skin: '#daba9d', hat: 'cap', hatColor: '#4f5558' },
+  folk: { skin: '#daba9d', hat: 'cap', hatColor: '#4f5558', dress: 'colonial' },
   music: { scale: [0, 2, 4, 5, 7, 9, 11], timbre: 'bell' },
   // Maravilha: o Celeiro Redondo de Pedra dos Shakers (Hancock, 1826).
   wonder: { name: 'Celeiro Redondo dos Shakers', core: 'roundbarn', colors: ['#aaa496', '#5a5048', '#ede8dc'] },
-  eras: ['Clareira', 'Povoado', 'Vila da praça', 'Cidade do moinho'],
+  levels: ['Clareira', 'Colônia', 'Povoado', 'Povoado da capela', 'Vila da praça', 'Vila do correio', 'Cidade do moinho', 'Cidade da estação', 'Cidade do colégio', 'Cidade na colina'],
   // Centro da vila: da clareira de troncos ao "green" da cidade do moinho, o dobro das casas.
   center: 'green',
   centerScale: 2,

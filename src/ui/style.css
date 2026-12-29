@@ -11,6 +11,8 @@
   --shadow: 0 6px 22px rgb(60 30 20 / 0.14), 0 1px 3px rgb(60 30 20 / 0.12);
   --font-display: 'Caprasimo', 'Georgia', 'Times New Roman', serif;
   --font-body: 'Nunito', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  /* Números de placar: na Caprasimo o 3 tem o topo reto e se confunde com o 5 (Roger, 26/12/2026). Sempre com peso 800. */
+  --font-number: var(--font-body);
   --gutter: 16px;
   /* Escala do texto escolhida em Aa (`data-text`): largura em `vw` dentro de um cartão com `zoom` divide por ela. */
   --ui-zoom: 1;
@@ -159,7 +161,8 @@ kbd {
 }
 
 .score {
-  font-family: var(--font-display);
+  font-family: var(--font-number);
+  font-weight: 800;
   font-size: 40px;
   font-variant-numeric: tabular-nums;
 }
@@ -626,7 +629,8 @@ kbd {
 }
 
 .stack-count output {
-  font-family: var(--font-display);
+  font-family: var(--font-number);
+  font-weight: 800;
   font-size: 24px;
   font-variant-numeric: tabular-nums;
 }
@@ -800,7 +804,7 @@ body.capture .over-chip {
   display: none;
 }
 
-.tip b {
+.tip > b {
   grid-column: 1 / -1;
   font-family: var(--font-display);
   font-weight: 400;
@@ -1090,8 +1094,9 @@ body.capture .over-chip {
   position: absolute;
   left: 0;
   top: 0;
-  font-family: var(--font-display);
-  font-size: 24px;
+  font-family: var(--font-number);
+  font-weight: 800;
+  font-size: 25px;
   color: var(--panel);
   -webkit-text-stroke: 5px var(--ink);
   paint-order: stroke fill;
@@ -1159,6 +1164,19 @@ body.capture .over-chip {
 .marker {
   transition: opacity 0.2s ease;
   transform-origin: 1px 64px;
+}
+
+/* Na tela de abertura: a sombra, o recorte e o desenho dos estandartes pedem programas ao navegador, que os compila quando o primeiro
+   aparece e segura a imagem enquanto isso. Há um com desenho e um com a bolinha, na escala e na fração de pixel do jogo (`updateMarkers`),
+   porque as duas mudam os programas. Com opacidade 0 eles não seriam desenhados. */
+.marker.warm {
+  opacity: 0.004;
+  transform: translate(20.3px, 90.7px) scale(0.62);
+}
+@media (max-width: 520px) {
+  .marker.warm {
+    transform: translate(20.3px, 90.7px) scale(0.5);
+  }
 }
 
 .marker::before {
@@ -1313,6 +1331,9 @@ body.capture .over-chip {
   margin: 10px 0;
 }
 
+.sheet .level {
+  margin: 0 0 8px;
+}
 .sheet .muted {
   color: var(--soft);
   font-size: 13.5px;
@@ -1453,8 +1474,8 @@ body.capture .over-chip {
 }
 
 .final b {
-  font-family: var(--font-display);
-  font-weight: 400;
+  font-family: var(--font-number);
+  font-weight: 800;
   font-size: 24px;
   font-variant-numeric: tabular-nums;
 }
@@ -1718,6 +1739,79 @@ body.capture #floaters {
   display: none;
 }
 
+/* A virada de nível da vila: o passeio da câmera, com o título embaixo (o véu também segura os cliques). */
+.moment {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  display: grid;
+  align-items: end;
+  touch-action: none;
+}
+
+.moment[hidden] {
+  display: none;
+}
+
+.moment > div {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 72px var(--gutter) calc(env(safe-area-inset-bottom, 0px) + 30px);
+  background: linear-gradient(transparent, rgb(20 14 6 / 0.62));
+  color: #fff8e8;
+  text-align: center;
+  text-shadow: 0 1px 6px rgb(20 14 6 / 0.7);
+  animation: moment-in 1.2s 0.5s ease both;
+}
+
+.moment b {
+  font: 400 clamp(26px, 4vw, 44px) / 1.15 var(--font-display);
+  text-wrap: balance;
+}
+
+.moment span {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.moment small {
+  margin-top: 8px;
+  opacity: 0.75;
+}
+
+.moment.flash {
+  animation: moment-flash 0.6s ease-out;
+}
+
+@keyframes moment-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes moment-flash {
+  from {
+    background: rgb(255 250 235 / 0.5);
+  }
+}
+
+/* O cartão-postal da virada, nas cartas da era e no cartão do marco. */
+.postcard {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.postcard img {
+  width: 100%;
+  height: auto;
+  max-height: 32vh;
+  object-fit: contain;
+}
+
 /* O vídeo é 16:9: durante a exportação o canvas mostra o quadro inteiro, sem esticar. */
 #scene.letterbox {
   object-fit: contain;
@@ -1779,6 +1873,11 @@ body.capture #floaters {
   pointer-events: none;
 }
 
+.capture-bar.walk {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
 .capture-bar.export {
   width: min(520px, calc(100vw - 2 * var(--gutter)));
   flex-wrap: nowrap;
@@ -1790,6 +1889,12 @@ body.capture #floaters {
   font-weight: 800;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 720px) {
+  .capture-bar.walk .label {
+    display: none;
+  }
 }
 
 .capture-bar .bar {
@@ -2475,6 +2580,22 @@ html.min-ui .crest {
   color: #fff3c4;
   -webkit-text-stroke: 4px var(--ink);
 }
+/* As ajudas do "Onde encaixa": quantas sobram; sem nenhuma, o botão esmaece (o clique diz de onde vem mais). */
+#btn-hints.spent > * {
+  opacity: 0.45;
+}
+#hints-n.up {
+  animation: hints-up 0.9s ease-out;
+}
+@keyframes hints-up {
+  40% {
+    scale: 1.5;
+  }
+}
+html.calm #hints-n.up {
+  animation: none;
+}
+#btn-hints small,
 #btn-undo small {
   font-size: 12px;
   opacity: 0.7;
@@ -2852,7 +2973,7 @@ html.poster .sheet {
     transform: none;
     animation-name: tip-pop;
   }
-  .tip:not(.anchored) b {
+  .tip:not(.anchored) > b {
     font-size: 16px;
   }
   .tip:not(.anchored) p {

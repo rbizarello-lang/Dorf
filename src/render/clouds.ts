@@ -150,14 +150,26 @@ const FLAT = -0.16;
 /** Altura de uma forma, em raios. */
 const TALL = 0.95;
 
-/** Superfície única das esferas: para cada direção, a saída mais distante (união macia). `shade` escurece os vincos e o pé. */
+/** Calombos de couve-flor por cima das esferas: rumos espalhados por igual na esfera e o alcance (ângulo) de cada um. */
+const LUMPS = Array.from({ length: 74 }, (_, i) => {
+  const y = 1 - (2 * i + 1) / 74, a = i * 2.39996, r = Math.sqrt(1 - y * y);
+  return { at: new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r), reach: 0.29 + 0.1 * Math.abs(Math.sin(i * 12.9898)) };
+});
+/** Quanto o calombo sobressai, em partes do raio. */
+const LUMP = 0.3;
+
+/**
+ * Superfície única das esferas: para cada direção, a saída mais distante (união macia), com os calombos por cima. `shade` escurece os
+ * vincos e o pé; `body` é a normal sem os calombos, que pesa metade na opacidade (só com a dos calombos, cada um abriria um anel transparente).
+ */
 function puffGeometry(balls: [number, number, number, number][]) {
-  const ico = new THREE.IcosahedronGeometry(1, 5);
+  const ico = new THREE.IcosahedronGeometry(1, 8);
   ico.deleteAttribute('normal');
   ico.deleteAttribute('uv');
   const g = mergeVertices(ico);
   const pos = g.attributes.position as THREE.BufferAttribute;
   const shade = new Float32Array(pos.count);
+  const lump = new Float32Array(pos.count);
   const d = new THREE.Vector3();
   const K = 16;
   for (let i = 0; i < pos.count; i++) {
@@ -173,11 +185,25 @@ function puffGeometry(balls: [number, number, number, number][]) {
       if (t > first) [first, second] = [t, first];
       else second = Math.max(second, t);
     }
+    for (const { at, reach } of LUMPS) {
+      const k = Math.acos(Math.min(1, d.dot(at))) / reach;
+      if (k < 1) lump[i] = Math.max(lump[i], Math.sqrt(1 - k * k));
+    }
     d.multiplyScalar(sum ** (1 / K));
-    if (d.y < FLAT) d.y = FLAT + (d.y - FLAT) * 0.12;
+    if (d.y < FLAT) d.y = FLAT + (d.y - FLAT) * 0.34;
     pos.setXYZ(i, d.x, d.y, d.z);
     const crease = THREE.MathUtils.smoothstep(second / first, 0.8, 1);
     shade[i] = (1 - crease * 0.12) * (0.84 + 0.16 * THREE.MathUtils.smoothstep(d.y, FLAT, 0.55));
+  }
+  g.computeVertexNormals();
+  g.setAttribute('body', (g.getAttribute('normal') as THREE.BufferAttribute).clone());
+  for (let i = 0; i < pos.count; i++) {
+    d.fromBufferAttribute(pos, i);
+    // A barriga fica lisa: calombo ali recorta a beira em dentes.
+    const k = THREE.MathUtils.lerp(0.4, lump[i], THREE.MathUtils.smoothstep(d.y, FLAT - 0.1, FLAT + 0.3));
+    d.multiplyScalar(1 + LUMP * (k - 0.4));
+    pos.setXYZ(i, d.x, d.y, d.z);
+    shade[i] *= 0.6 + 0.4 * lump[i];
   }
   g.setAttribute('shade', new THREE.BufferAttribute(shade, 1));
   g.computeVertexNormals();
@@ -189,11 +215,15 @@ function puffGeometry(balls: [number, number, number, number][]) {
 const PLACE = uniformArray(Array.from({ length: CLOUD_SLOTS }, () => new THREE.Vector4()), 'vec4');
 const POWER = uniformArray(new Array<number>(CLOUD_SLOTS).fill(0), 'float');
 
+/** Opacidade do miolo da nuvem inteira: rala no entorno seco (`update`). */
+const BODY = uniform(0.97);
+
 /** Todas as nuvens numa geometria só, já giradas e na proporção: o vértice sabe a sombra (x), o tom (y) e o lugar (z) da nuvem dele. */
 function skyGeometry(spots: readonly CloudSpot[]) {
   const shapes = SHAPES.map(puffGeometry);
   const parts = spots.map((s, i) => {
     const g = shapes[i % shapes.length].clone().scale(1, TALL, 1).rotateY(s.yaw);
+    (g.getAttribute('body') as THREE.BufferAttribute).applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(new THREE.Matrix4().makeRotationY(s.yaw)));
     const shade = g.getAttribute('shade');
     const cloud = new Float32Array(shade.count * 3);
     for (let v = 0; v < shade.count; v++) cloud.set([shade.getX(v), s.tone, i], v * 3);
@@ -213,20 +243,25 @@ function puffMaterial() {
   const power = varying(POWER.element(slot) as N) as N;
   m.colorNode = Fn(() => {
     const n = normalize(normalWorld);
+    const body = normalize(normalize(attribute('body', 'vec3') as N).add(n.mul(0.9)));
     const view = normalize(cameraPosition.sub(positionWorld));
     const cloud = attribute('cloud', 'vec3') as N;
     // Pinceladas largas: o ruído quebra a passagem do sol para a sombra, como tinta.
     const dab = texture(noiseTex, positionWorld.xz.add(positionWorld.y).mul(0.23)).a.sub(0.5);
-    // A nuvem é translúcida: o sol atravessa e o lado de sombra guarda quase metade da luz. Sem isso, com o sol atrás dela, ela ficava
+    // A nuvem é translúcida: o sol atravessa e o lado de sombra guarda mais de um terço da luz. Sem isso, com o sol atrás dela, ela ficava
     // mais escura que o entorno e lia como uma mancha azul (Alpes, Nova Inglaterra, Capadócia).
-    const lit = smoothstep(-0.6, 0.8, dot(n, U.sunDir.normalize()).add(dab.mul(0.35))).mul(0.56).add(0.44);
+    const lit = smoothstep(-0.6, 0.8, dot(n, U.sunDir.normalize()).add(dab.mul(0.35))).mul(0.62).add(0.38);
     const sky = vec3(0.92, 0.97, 1.06).mul(CL.sky as N).mul(n.y.mul(0.3).add(1));
     const bounce = CL.ground.mul(smoothstep(0.2, -0.7, n.y));
-    // De noite, um azul escuro discreto.
-    const col = sky.add(vec3(1.1, 1, 0.9).mul(CL.sun as N).mul(lit.mul(1.1).add(0.05))).add(bounce).mul(cloud.x).mul(cloud.y).mul(dab.mul(0.07).add(1)).mul(mix(vec3(1), CL.night as N, U.night));
+    // De noite, um azul escuro discreto. O todo fica abaixo do ombro da curva de tom (0,92): com sol e céu somados por inteiro, o lado de
+    // luz e o de sombra estouravam no mesmo branco e a nuvem lia como um disco chapado; o vinco entre os calombos também pesa mais.
+    const col = sky.add(vec3(1.02, 1, 1).mul(CL.sun as N).mul(lit.mul(1.1).add(0.05))).add(bounce).mul(cloud.x.pow(1.5)).mul(0.92).mul(cloud.y).mul(dab.mul(0.07).add(1)).mul(mix(vec3(1), CL.night as N, U.night));
     // Borda macia pelo ângulo com a vista e um véu leve no corpo todo.
-    const soft = smoothstep(0.02, 0.68, max(dot(n, view), 0));
-    return vec4(col as N, soft.mul(power).mul(float(1).sub(U.night.mul(0.45))));
+    // A nuvem que se recolhe perde a beira primeiro e guarda o miolo: com a opacidade caindo por igual, ela virava um disco leitoso e
+    // chapado por cima das montanhas do entorno.
+    const thin = float(1).sub(power).mul(0.72);
+    const soft = smoothstep(thin.add(0.02), thin.mul(0.6).add(0.55), max(dot(body, view), 0).add(dab.mul(thin).mul(0.8)));
+    return vec4(col as N, soft.mul(smoothstep(0, 0.3, power)).mul(mix(power, BODY, 0.8)).mul(float(1).sub(U.night.mul(0.45))));
   })();
   return m;
 }
@@ -254,11 +289,13 @@ export class CloudSky {
   }
 
   /**
-   * Um quadro, depois de `CL.fade`. `dry` = entorno de areia ou chapada (poucas e ralas); `isle` = o círculo das peças.
+   * Um quadro, depois de `CL.fade`. `dry` = entorno de areia ou chapada (poucas e ralas); `isle` = o círculo das peças; sem `on` (Baixa,
+   * maquete na mesa) a malha nem é montada.
    * O movimento sai do vento do mundo, então a foto e o vídeo congelam e repetem as nuvens junto com o resto.
    */
-  update(dt: number, camera: THREE.Camera, target: THREE.Vector3, dist: number, isle: { x: number; z: number; r: number } | null, cells: readonly { x: number; z: number }[], dry: boolean) {
+  update(on: boolean, dt: number, camera: THREE.Camera, target: THREE.Vector3, dist: number, isle: { x: number; z: number; r: number } | null, cells: readonly { x: number; z: number }[], dry: boolean) {
     if (!this.volumeMesh && !this.sky) {
+      if (!on) return;
       this.build();
       if (!NIGHT_FRAME.on) CL.night.value.setRGB(0.45, 0.58, 0.85);
     }
@@ -283,6 +320,7 @@ export class CloudSky {
     // Chuva e neve fecham um pouco o céu; o sol aberto limpa (`U.clouds`, o clima do World).
     const cover = U.clouds.value;
     const count = (dry ? 8 : 15) + THREE.MathUtils.clamp((cover - 0.16) / 0.14, 0, 1);
+    BODY.value = dry ? 0.62 : 0.97;
     const strength = Math.sqrt(fade) * Math.min(1, cover / 0.16) * (dry ? 0.6 : 0.95);
     let shown = false;
     // A vaga mais longe fica a uma casa (1,73) da peça mais longe; `c.r` já tem uma unidade de folga.

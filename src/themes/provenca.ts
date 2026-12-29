@@ -37,6 +37,7 @@ const DETAILS_BEFORE: NonNullable<Theme['details']> = {
     { kit: 'rede', where: 'margem', tier: 2, weight: 0.4, colors: ['#7a8070', '#9a9a7a'] },
   ],
   stalls: ['#6f7faf', '#c8362a', '#e8c84a'],
+  wares: ['lavanda', 'melao', 'azeite', 'uva', 'pao'],
   farmer: 0.45,
   scarecrow: { chance: 0.2, colors: ['#6f7faf', '#c8362a', '#8a6a4a'] },
   herd: { chance: 0.45, size: [3, 5], shepherd: 0.6 },
@@ -91,6 +92,7 @@ export const provenca: Theme = {
   surroundColors: ['#e4d6bd', '#cbb39c'],
   paletteBefore: { surroundColors: undefined },
   tomBefore: {
+    roadLook: undefined,
     surroundGrid: undefined,
     surroundLook: { relief: 0.24, scale: 3.8, stretch: 1.7, angle: -30, tint: '#b3a071', patch: 0.4, tint2: '#c2b08e', trail: 0.15, detail: 0.6 },
     surroundColors: ['#9dab92', '#ab9a80'],
@@ -104,11 +106,14 @@ export const provenca: Theme = {
   road: 'dirt',
   roadBed: '#dccaa2',
   roadDetail: '#a8946e',
+  roadLook: { kind: 'terra', bed: '#efe6d0', alt: '#d9cba6', detail: '#a48f6c', litter: ['#fbf6e8', '#d8ccb0', '#c4b594'], stones: ['#f4ecd8', '#e2d6bc'], wander: 1 },
   sleeper: '#5f4939',
   vehicle: 'cart',
   // Na era do Burgo do mercado chega a linha métrica de Nice a Digne (1892 a 1911), a do Trem das Pinhas.
   railway: { era: 2, min: [4, 3], train: 'pinhas', bed: '#c3b594', rail: '#75716a', sleeper: '#6b5236', colors: ['#33543f', '#1f2422', '#6f8f86'], depot: ['#ecd9ae', '#7f9c9a', '#c47a4e'] },
   terminus: 'relais',
+  platform: { deck: 'laje', wall: '#ecd9ae', wood: '#5f8583', roof: '#c47a4e', trim: '#f6edd6' },
+  epoch: { well: { kit: 'fonte-praca', both: true }, station: { kit: 'bebedouro' }, ruin: { kit: 'aqueduto' }, watermill: { kit: 'moinho-calcario' }, lighthouse: { kit: 'torre-sinal', both: true } },
   vehicleColors: ['#6f7faf', '#b5643c'],
   // Mata do estudo da vegetação: a oliveira velha de tronco torcido e copa prateada, o pinheiro-de-alepo deitado pelo mistral, o
   // cipreste de quebra-vento e o plátano podado da praça e da estrada; o pinheiro-manso fica de resto.
@@ -134,6 +139,7 @@ export const provenca: Theme = {
   // Estudo da arquitetura (docs/propostas/arquitetura/PROVENCA.md): a cor da casa provençal está nas persianas de madeira e na
   // porta, não em cunhais pintados; a moldura das janelas é de pedra clara (`trimStyle: 'persiana'`). Tons de persiana pela época:
   // verde-acinzentado, cinza-azulado e castanho-avermelhado (o azul-lavanda é raro, mais do turismo do século XX).
+  streetHouses: 'provencais',
   houses: [
     // Casa de aldeia (village perché): três andares estreitos de reboco ocre, uma janela por andar, a trave da polia no sótão, em
     // fileira parede com parede (`rows`).
@@ -156,6 +162,7 @@ export const provenca: Theme = {
   // As casas de antes do estudo da arquitetura: `?arquitetura=base` as devolve, com os enfeites de rua de antes.
   archBefore: { houses: HOUSES_BEFORE, rows: undefined, details: DETAILS_BEFORE },
   // Marco: a igreja românica de pedra com o campanário de parede de dois sinos (Saint-Gabriel, Gordes), em escala e esculpida.
+  jardim: 'provenca',
   landmark: 'romanica',
   // Em parte das vilas, o pombal de torre do campo, com a faixa de azulejo verde contra os ratos.
   landmarks: [{ kind: 'pigeonnier', weight: 0.35, colors: ['#dccfb2', '#b5643c', '#4f7d66'] }],
@@ -244,17 +251,17 @@ export const provenca: Theme = {
   atmos: { haze: 0.9, hazeColor: '#d8e2e8', wind: 1.2, filter: [1.0, 0.995, 1.02] },
   season: 1,
   // Os Alpilles: serras baixas de calcário claro, com pinheiros-de-alepo e ciprestes subindo a encosta.
-  relief: { amp: 0.55, style: 'serra', form: 'cuesta', canopy: ['#7d8a52', '#5d7044'], levels: 1, villageStep: 0.11, rock: '#ddd3bd', slopeTrees: ['cypress', 'aleppo'], range: { height: 2.8, density: 0.5, spread: 1.5, treeline: 1.25, pasture: 0, snowline: 99, forest: '#56683f', stone: '#e6d7b3' } },
+  relief: { amp: 0.55, style: 'serra', peaksOutOfTown: true, form: 'cuesta', canopy: ['#7d8a52', '#5d7044'], levels: 1, villageStep: 0.11, rock: '#ddd3bd', slopeTrees: ['cypress', 'aleppo'], range: { height: 2.8, density: 0.5, spread: 1.5, treeline: 1.25, pasture: 0, snowline: 99, forest: '#56683f', stone: '#e6d7b3' } },
   // Flamingos da Camargue indo e vindo do delta do Ródano, rosa com as rêmiges pretas.
   migration: { kit: 'flamingo', colors: ['#f4b8bc', '#1c1a18', '#e0606e'], n: [7, 11] },
   // Luz de rua (estudo da luz, onda 2): a lanterna de ferro batido em pilar de calcário.
   streetLight: { kit: 'ferragem', color: '#d6c9ae' },
   synergy: { lumber: 'Oficina do tanoeiro', mill: 'Moinho de óleo', pasture: 'Aprisco de pedra', apiary: 'Colmeias da lavanda' },
   blessingNames: { cartographers: 'Felibres', builders: 'Mestres pedreiros', pilgrims: 'Romeiros de Saintes-Maries' },
-  folk: { skin: '#dcb896', hat: 'straw', hatColor: '#d8c088' },
+  folk: { skin: '#dcb896', hat: 'straw', hatColor: '#d8c088', dress: 'provencal' },
   music: { scale: [0, 2, 4, 5, 7, 9, 10], timbre: 'reed' },
   wonder: { name: 'Palácio dos Papas', core: 'papas', colors: ['#dccfb2', '#8a7a62', '#b5643c'] },
-  eras: ['Mas', 'Aldeia', 'Burgo do mercado', 'Cidade das fontes'],
+  levels: ['Mas', 'Lugarejo', 'Aldeia', 'Aldeia do campanário', 'Burgo do mercado', 'Burgo das oliveiras', 'Cidade das fontes', 'Cidade dos plátanos', 'Cidade das feiras', 'Capital da Provença'],
   // Centro da vila: a praça dos plátanos, da fonte entre cabanons à prefeitura com a torre do relógio (kits/provenca.ts).
   center: 'praca',
   centerScale: 2,

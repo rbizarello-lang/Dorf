@@ -265,19 +265,21 @@ export function greenCenterParts(P: Prims, era: number, c: GreenColors): { parts
   const add = (geo: THREE.BufferGeometry, color: Col, extra: Partial<SPart> = {}) => parts.push({ geo, color, ...extra });
   const lit = { glow: 1 };
   const grass = '#8a9a4a', bark = '#5a4a3c';
+  // O Centro é desenhado ao dobro: folha miúda e rente, senão cada uma lê como uma faceta da copa.
+  const FINE = { blunt: true, leaf: 0.9, leaves: 1.8 };
   /** Olmo em vaso: o tronco que se abre em galhos e a copa larga em guarda-chuva, que fazia a sombra das ruas da região. */
   const elm = (x: number, z: number, h = 0.17, r = 0.055, leaf: Col = '#d99a2e') => {
     add(P.cyl(0.005, 0.008, h * 0.5, 6, x, 0, z), bark);
     [0.4, 2.5, 4.6].forEach((a, i) => {
       const c = Math.cos(a), s = Math.sin(a);
       add(P.strut([x, h * 0.42, z], [x + c * r * 0.45, h * 0.7, z + s * r * 0.45], 0.0032), bark);
-      parts.push(tuft(r * 0.68, [x + c * r * 0.42, h * (0.77 + 0.025 * i), z + s * r * 0.42], 60 + i, 0, { color: leaf, s: [1, 0.66, 1], light: [0.74, 1.12] }));
+      parts.push(tuft(r * 0.68, [x + c * r * 0.42, h * (0.77 + 0.025 * i), z + s * r * 0.42], 60 + i, 0, { ...FINE, color: leaf, s: [1, 0.72, 1], light: [0.62, 1.16] }));
     });
   };
   /** Bordo jovem: copa redonda vermelha, mais baixa que o olmo. */
   const maple = (x: number, z: number, h = 0.11) => {
     add(P.cyl(0.004, 0.006, h * 0.5, 6, x, 0, z), bark);
-    parts.push(tuft(0.036, [x, h * 0.68, z], 70, 0, { color: '#c8452a', s: [1, 0.92, 1], light: [0.76, 1.1] }));
+    parts.push(tuft(0.036, [x, h * 0.68, z], 70, 0, { ...FINE, color: '#c8452a', s: [1, 0.92, 1], light: [0.64, 1.16] }));
   };
   /** Janela de guilhotina com as duas persianas, na face +z de um prédio cuja fachada está em `fz`. */
   const sash = (x: number, y: number, fz: number, w = 0.012, h = 0.022) => {

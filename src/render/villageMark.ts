@@ -2,9 +2,11 @@
 // miolo, o kit mais alto do tema numa escala que passa de `MARK_MIN` vezes a casa mais alta; as casas da borda da vila ficam mais baixas
 // (`rhythm`). Só aparência. `?miolo=base` volta à vila de antes (`setCoreBase`).
 import type * as THREE from 'three/webgpu';
+import { gardenTile } from '../core/gardens';
 import type { CoreCell } from '../core/villageCore';
 import { T } from '../core/tiles';
 import type { Landmark, Theme } from '../themes/types';
+import { jardinsLigados } from './kits/jardins';
 import { marcoSails } from './kits/marcos';
 
 /**
@@ -23,6 +25,8 @@ export const MARK_SPAN: Partial<Record<Landmark, number>> = { stellingmolen: 0.2
 export const MARK_MIN = 1.6;
 /** Escala de todo marco sobre o kit (a mesma `LANDMARK_SCALE` do `tileBuilder`). */
 const MARK_BASE = 1.25;
+/** A escala do marco do tema no tabuleiro. */
+export const markScale = (theme: Theme) => MARK_BASE * (theme.landmarkScale ?? 1);
 /** Teto do sorteio de lote e de altura da casa dominante no `tileBuilder` (que lê daqui); o corpo comprido sai × 0,9. */
 export const HOUSE_LOT_MAX = 1.95, HOUSE_HEIGHT_MAX = 1.12;
 const HOUSE_TOP = HOUSE_LOT_MAX * HOUSE_HEIGHT_MAX;
@@ -67,7 +71,7 @@ export function measureCoreMark(theme: Theme, geos: ReadonlyMap<string, THREE.Bu
   const all: [string, Landmark][] = [['landmark', theme.landmark], ...(theme.landmarks ?? []).map((m, i) => [`landmark:${i}`, m.kind] as [string, Landmark])];
   const marks = theme.coreMark && all.some(([, k]) => k === theme.coreMark) ? all.filter(([, k]) => k === theme.coreMark) : all;
   let best: CoreMark | null = null;
-  const base = MARK_BASE * (theme.landmarkScale ?? 1);
+  const base = markScale(theme);
   for (const [key, kind] of marks) {
     const b = box(key);
     if (!b) continue;
@@ -85,7 +89,7 @@ export function measureCoreMark(theme: Theme, geos: ReadonlyMap<string, THREE.Bu
 
 /** O que a regra do marco lê de uma peça além das bordas: `Placed` serve; o fantasma passa o que a jogada ergueria. */
 export interface CoreHost extends CoreCell {
-  readonly def: { readonly special?: unknown };
+  readonly def: { readonly special?: unknown; readonly seed?: number };
   readonly index?: number;
   readonly eraMark?: number;
   readonly site?: unknown;
@@ -94,10 +98,11 @@ export interface CoreHost extends CoreCell {
 
 /**
  * A peça pode levar o marco do miolo: sem rio nem trilho (a água e a via passam pelo meio), não é o Centro nem peça especial e não tem
- * marco de era, sítio ou canteiro de maravilha (que já ocupam o meio). Só da peça, nunca da ordem das jogadas.
+ * marco de era, sítio, canteiro de maravilha ou casa com jardim (que já ocupam o meio). Só da peça, nunca da ordem das jogadas.
  */
 export const canHostCore = (c: CoreHost) =>
-  c.index !== 0 && !c.def.special && !c.eraMark && !c.site && !c.wonder && !c.edges.includes(T.Water) && !c.edges.includes(T.Rail);
+  c.index !== 0 && !c.def.special && !c.eraMark && !c.site && !c.wonder && !c.edges.includes(T.Water) && !c.edges.includes(T.Rail) &&
+  !(jardinsLigados() && gardenTile(c.edges, c.def.seed ?? 0));
 
 /**
  * Ritmo de alturas: a casa de peça com poucas bordas de vila (a borda da vila) e a da beira da peça ficam mais baixas; o miolo fica na

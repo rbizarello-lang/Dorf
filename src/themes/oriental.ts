@@ -92,6 +92,7 @@ export const oriental: Theme = {
   sleeper: '#5a4a3a',
   vehicle: 'oxcart',
   terminus: 'chaya',
+  epoch: { well: { kit: 'poco-ido' }, station: { kit: 'kosatsu' }, ruin: { kit: 'torii' }, treasure: { kit: 'senryobako' }, coin: { kit: 'moeda-furada' }, watermill: { kit: 'suisha' }, lighthouse: { kit: 'lanterna-edo' } },
   store: 'paiol',
   hives: 'tronco',
   vehicleColors: ['#7a5238', '#b23a2e'],
@@ -126,6 +127,7 @@ export const oriental: Theme = {
   treesPerSector: [4, 7],
   // Japão de Edo (decisão D3 do estudo da arquitetura): a rua de casas de comerciante. Madeira escura de cedro, reboco de terra
   // e a telha cinza de forno, de vários tons; o vermelhão fica no santuário e no pagode. Na primeira era, a aldeia é de colmo.
+  streetHouses: 'japonesas',
   houses: housesWith(SUGI, KAWARA, BACK_STREET, NAGAYA),
   // Antes do acerto de tom: a telha cinza-azulada em todas as casas e o véu claro fechado no pé das montanhas.
   tomBefore: { houses: housesWith(SUGI, KAWARA_GRAY), relief: { ...RELIEF, range: { ...RELIEF.range!, shore: false } } },
@@ -146,10 +148,10 @@ export const oriental: Theme = {
       { style: 'paifang', colors: ['#a8362a', '#3f6b5a'] },
     ],
     center: 'pagoda', centerScale: undefined,
-    eras: ['Mura', 'Vila de mercado', 'Cidade murada', 'Capital'],
     wonder: { name: 'Grande Pagode', core: 'pagoda', colors: ['#9a4a34', '#3f4650', '#d9b45a'], stories: 9 },
   },
   // O pagode de cinco andares do templo domina a vila; em parte delas, o santuário xintoísta com o grande torii.
+  jardim: 'oriente',
   landmark: 'gojunoto',
   landmarks: [{ kind: 'jinja', weight: 0.35, colors: ['#b8402c', '#86705e', '#d9b45a'] }],
   landmarkScale: 1.5,
@@ -174,6 +176,8 @@ export const oriental: Theme = {
   // ao lado dos outros oito temas): a água é o chão do próprio campo, com as taipas finas numa grade que atravessa as peças.
   paddyFields: {
     water: '#44706a', bund: '#6c774d',
+    // Tanada: na encosta, o arrozal sobe em patamares de curva de nível, com barranco de terra e capim.
+    steps: { bank: '#86683f', grass: '#7f9a50', bund: '#93a262' },
     life: { planter: 0.4, heron: { chance: 0.3, colors: ['#f4f6f2', '#eef2ee'] }, racks: ['#46301e', '#744c14'] },
   },
   // Bichos e marcos que sumiam no chão na vista de jogo (leva 4); `?bichos=base` repõe estas cores de antes.
@@ -252,6 +256,7 @@ export const oriental: Theme = {
       { kit: 'barris', where: 'margem', tier: 2, weight: 0.4, colors: ['#e8dfc8', '#d8cfb4'] },
     ],
     stalls: ['#b8322a', '#2f4f7a'],
+    wares: ['nabo', 'caqui', 'peixe', 'louca', 'cebola'],
     farmer: 0.5,
     scarecrow: { chance: 0.35, colors: ['#3f5f8a', '#8a6a4a', '#b8452f'] },
     herd: { chance: 0.25, size: [2, 3], shepherd: 0.5 },
@@ -360,13 +365,13 @@ export const oriental: Theme = {
   streetLight: { kit: 'andon', color: '#4a3528' },
   synergy: { lumber: 'Oficina de bambu', mill: 'Armazém kura', pasture: 'Curral de búfalos', apiary: 'Colmeias' },
   blessingNames: { surveyors: 'Agrimensores imperiais', cartographers: 'Cartógrafos da corte', pilgrims: 'Monges itinerantes' },
-  folk: { skin: '#e3b890', hat: 'straw', hatColor: '#b8975a' },
+  folk: { skin: '#e3b890', hat: 'straw', hatColor: '#b8975a', dress: 'edo' },
   // Escala iwato (Edo), de som mais escuro; o timbre é a corda dedilhada do koto e do guzheng.
   music: { scale: [0, 1, 5, 7, 8], timbre: 'pluck' },
   // Da China fica só a maravilha (D3): a Torre de Porcelana de Nanquim, o pagode Ming de nove andares. Com ela nasce a Muralha (pedido
   // do Roger em 04/12/2026), em outro ponto do mapa: a passagem fortificada num vale e os braços pelos altos, de tijolo cinza Ming.
   wonder: { name: 'Torre de Porcelana', core: 'porcelana', colors: ['#f3f0e8', '#4f8a64', '#d9b45a'], stories: 9, span: 'muralha', spanColors: ['#8e8a82', '#4b5056', '#9b3326'] },
-  eras: ['Mura', 'Vila de mercado', 'Vila de posta', 'Cidade de castelo'],
+  levels: ['Mura', 'Aldeia dos arrozais', 'Vila de mercado', 'Vila dos artesãos', 'Vila de posta', 'Vila do templo', 'Cidade de castelo', 'Cidade das pontes', 'Cidade das lanternas', 'Grande Edo'],
   // Da aldeia de colmo à torre do castelo; o prédio da praça passa das casas.
   center: 'joka',
   centerScale: 2.4,

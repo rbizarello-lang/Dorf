@@ -96,13 +96,26 @@ export class QualityControl {
     return true;
   }
 
+  /** O degrau de resolução do mapa, guardado enquanto se passeia na rua. */
+  private mapStep: number | null = null;
+
+  /** O passeio na rua pesa mais que o mapa: ali só a resolução cede (nunca o nível), e o mapa volta no degrau em que estava. */
+  walking(on: boolean) {
+    if (on === (this.mapStep !== null)) return;
+    const step = on ? this.dynres.step : this.mapStep!;
+    this.mapStep = on ? step : null;
+    this.dynres.reset(step);
+    if (this.mode === 'auto') this.world.setResolutionScale(this.dynres.scale);
+    this.updateTitle();
+  }
+
   /** Modo Auto: com o quadro lento, a resolução cede um degrau por vez; no menor degrau, o nível desce. */
   adapt(dt: number, now: number) {
     if (this.mode !== 'auto' || document.hidden || !this.playing()) return;
     const ev = this.dynres.push(dt, now / 1000);
     if (ev === 'up' || ev === 'down') this.world.setResolutionScale(this.dynres.scale);
     const lower = this.phone ? phoneLower(this.autoLevel) : LOWER[this.autoLevel];
-    if (ev === 'floor' && lower !== this.autoLevel) {
+    if (ev === 'floor' && lower !== this.autoLevel && this.mapStep === null) {
       this.autoLevel = lower;
       this.dynres.reset(this.phone ? PHONE.mediumStep : 0);
       this.world.setResolutionScale(this.dynres.scale);

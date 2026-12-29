@@ -89,6 +89,8 @@ A mediana não muda com 60 em nenhum jogador; o teto só corta a cauda das parti
 
 Fechar o grupo de uma missão já cumprida paga peças e pontos. A regra está no código com `flags: false` e não muda o jogo. Quem planeja fecha muito mais bandeiras, e o cerco quase não muda; o ganho de placar de quem planeja ainda cabe no erro. Com 5 peças alonga demais as partidas longas, com 3 fica no limite. Resultado, recomendação e o que falta em [BANDEIRAS.md](BANDEIRAS.md).
 
+Em 26/12 foram medidas duas outras origens, também desligadas: a peça que já chega com a bandeira (`flagPiece`, descartada) e a bandeira a cada virada de era (`flagEras`, a recomendada, com 3 peças). Em [BANDEIRAS-2.md](BANDEIRAS-2.md).
+
 ## Como foi medido
 
 - **Painel do repositório** (`npm run balance -- 80`): 80 partidas por modo e por tema, quatro jogadores. Tabela em [dados/painel-base.md](dados/painel-base.md).

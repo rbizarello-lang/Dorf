@@ -1,13 +1,14 @@
 import type { V3 } from './escultura';
+import { birdNear, fourLegsNear } from './bichosDeRua';
 import { Figure, type Detail, type Paint } from './figura';
 
 // Bichos do mapa. Os de quatro patas saem de um molde só: tronco em anéis, pescoço e cabeça num corpo contínuo, patas com joelho e
 // jarrete, e o que faz a espécie (chifre, corcova, lã, manchas) por cima. Cabeça e patas um pouco maiores que o natural, como
 // miniatura de maquete. Medidas em milésimos; `lib.ts` aplica a escala de cada bicho (`BEAST_SCALE`, `BEAST_CAPS`).
 
-type P5 = [number, number, number, number, number];
+export type P5 = [number, number, number, number, number];
 
-interface Beast {
+export interface Beast {
   /** Tronco, do quadril ao peito: [x, barriga, dorso, meia largura]. */
   trunk: [number, number, number, number][];
   /** Do peito à nuca e ao focinho: [x, y, z, meia largura, meia altura]. O primeiro ponto (dentro do peito) é o eixo do pasto. */
@@ -29,6 +30,11 @@ interface Beast {
   tailPaint?: Paint;
   /** Altura do focinho no pasto (0 = no chão). */
   reach?: number;
+  /** Só no passeio na rua: casco fendido (o comum), inteiro ou pata de dedos; pelo curto ou lã, com o tamanho dos caracóis. */
+  foot?: 'fendido' | 'inteiro' | 'dedos';
+  wool?: number;
+  /** Corcova ou cupim, que ali nasce do dorso (no mapa é uma bola em `extra`). */
+  hump?: P5[];
   extra?: (f: Figure) => void;
   /** O que acompanha a cabeça (chifres, crina, barba). */
   crown?: (f: Figure) => void;
@@ -47,10 +53,13 @@ export const horns = (f: Figure, path: V3[], r: number, c = HORN, n = 3) => {
 };
 /** Crina ou barbela: uma lâmina de dois lados no plano do corpo. */
 const mane = (f: Figure, top: [number, number][], base: [number, number][], c: Paint, tint = 0) => {
+  // De perto a crina tem corpo: uma crista de pelo, e não uma lâmina.
+  if (f.street) return void f.limb(top.map(([x, y], i) => [(x + base[i][0]) / 2, (y + base[i][1]) / 2 - 0.6, 0, i % (top.length - 1) ? 1.3 : 0.7, Math.hypot(x - base[i][0], y - base[i][1]) / 2]), 6, c, { tint, soft: 80, of: 'cabelo' });
   for (let i = 0; i + 1 < top.length; i++) f.leaf([[top[i][0], top[i][1], 0], [top[i + 1][0], top[i + 1][1], 0], [base[i + 1][0], base[i + 1][1], 0], [base[i][0], base[i][1], 0]], c, { tint });
 };
 
 function fourLegs(f: Figure, b: Beast) {
+  if (f.street) return fourLegsNear(f, b);
   const [px, py] = b.neck[0];
   f.trunk(b.trunk, b.coat ?? coat, { soft: 62, tint: 1, grad: [0.84, 1.04, b.trunk[1][1], b.trunk[1][2]] });
   // Patas em diagonal: a da frente de um lado anda com a de trás do outro.
@@ -107,7 +116,7 @@ const OX_NECK: P5[] = [[17, 39, 0, 8, 10], [28, 43, 0, 6.8, 8.6], [36, 44, 0, 6.
 const HORSE: Beast = {
   trunk: [[-29, 34, 47, 5.5], [-26, 28, 51, 9.4], [-15, 28, 51, 10.2], [-3, 27, 48.5, 10.6], [10, 27, 50, 10], [19, 30, 52, 8.4], [24, 35, 49, 5]],
   neck: [[15, 44, 0, 6, 10], [24, 55, 0, 4.6, 7.6], [31, 67, 0, 3.9, 5.4], [35, 70, 0, 4.2, 5], [44, 63, 0, 3.5, 3.9], [51, 57.5, 0, 3, 3]],
-  legs: [16, -22, 34, 5.8], leg: [4.2, 2.3, 1.7],
+  legs: [16, -22, 34, 5.8], leg: [4.2, 2.3, 1.7], foot: 'inteiro',
   legPaint: (_x, y) => (y < 9 ? ['#8a8078', 0.4] : COAT),
   ear: [[33, 73, 2.6], [32.6, 81, 3.8], 1.6], eye: [38, 69, 4], muzzle: '#4a4040',
   tail: [[-28, 48, 0, 2, 2], [-34, 43, 0, 2.8, 2.8], [-36, 28, 0, 3, 3], [-35, 14, 0, 1, 1]], tailPaint: '#2a2220',
@@ -124,8 +133,9 @@ const FOUR: Record<string, Beast> = {
     coat: (x) => (x > 27.5 ? '#3a302b' : COAT), ear: [[27, 43, 4], [24.5, 39.5, 13], 2.2], earPaint: '#3a302b', eye: [33.4, 41, 4.5],
     tail: [[-25, 37, 0, 2.6, 2.6], [-28.5, 30, 0, 2.9, 2.9], [-28, 23, 0, 1.4, 1.4]],
     // Lã em tufos: gomos por cima do tronco e o topete.
+    wool: 1.5,
     extra: (f) => {
-      if (f.far) return;
+      if (f.far || f.street) return;
       const c: [number, number, number, number][] = f.near ? [[-18, 38, 8, 9], [-6, 40, -9, 9.6], [6, 39, 8, 9.2], [-17, 38, -8, 8.6], [-6, 41, 8, 8.4], [7, 38, -8.4, 9], [-20, 27, 0, 11.6]] : [[-14, 38, 6, 10], [2, 39, -6, 10]];
       for (const [x, y, z, r] of c) f.ball(x, y, z, r, r * 0.82, r * 0.8, coat, { soft: 80, tint: 1, grad: [0.82, 1.06, 26, 48] });
     },
@@ -141,7 +151,7 @@ const FOUR: Record<string, Beast> = {
       horns(f, [[24, 56, 2], [21, 63, 4], [15, 65, 6], [11, 61, 7.4]], 1.7, '#6f5d4c');
       if (!f.far) f.limb([[35, 43, 0, 1.6, 1.4], [34.6, 34, 0, 0.3, 0.3]], 3, coat, { tint: 1 });
     },
-    extra: (f) => { if (f.near) mane(f, [[-20, 44], [-6, 44.4], [10, 45]], [[-20, 40], [-6, 40], [10, 40]], () => ['#d9d0c4', 1]); },
+    extra: (f) => { if (f.near && !f.street) mane(f, [[-20, 44], [-6, 44.4], [10, 45]], [[-20, 40], [-6, 40], [10, 40]], () => ['#d9d0c4', 1]); },
   },
   horse: HORSE,
   donkey: {
@@ -153,7 +163,7 @@ const FOUR: Record<string, Beast> = {
     tail: [[-24, 43, 0, 1.3, 1.3], [-28, 34, 0, 0.9, 0.9], [-28, 20, 0, 1.9, 1.9]], tailPaint: (_x, y) => (y < 28 ? '#3a302a' : COAT),
     crown: (f) => mane(f, [[28, 63], [22, 60], [14, 51], [9, 46]], [[27, 58], [23, 55], [17, 46], [12, 42]], '#3a302a'),
     // A cruz escura na cernelha, a marca do jumento.
-    extra: (f) => { if (!f.far) f.limb([[-20, 45.2, 0, 1.2, 0.6], [12, 45, 0, 1.2, 0.8]], 3, '#3a302a'); },
+    extra: (f) => { if (!f.far && !f.street) f.limb([[-20, 45.2, 0, 1.2, 0.6], [12, 45, 0, 1.2, 0.8]], 3, '#3a302a'); },
   },
   buffalo: {
     ...COW, neck: OX_NECK, coat, muzzle: '#4a4646', legPaint: (_x, y) => (y < 9 ? ['#b8b0a4', 0.5] : COAT),
@@ -163,9 +173,9 @@ const FOUR: Record<string, Beast> = {
   },
   ox: { ...COW, neck: OX_NECK, muzzle: '#cf9a88', extra: undefined, coat: (x, y, z) => (spot(x, y, z, 0.9) && x < 24 ? ['#c9b7a4', 1] : COAT), crown: (f) => horns(f, [[35, 49, 3.6], [34, 55, 11], [37, 66, 13], [40, 72, 9]], 2.1) },
   zebu: {
-    ...COW, neck: OX_NECK, muzzle: '#55504c', extra: (f) => {
+    ...COW, neck: OX_NECK, muzzle: '#55504c', hump: [[9, 50, 0, 4.6, 6], [14, 52.5, 0, 4.6, 7]], extra: (f) => {
       // O cupim e a barbela: é por eles que o nelore se reconhece.
-      f.ball(13, 51.5, 0, 7.4, 8, 5.4, coat, { soft: 80, tint: 1 });
+      if (!f.street) f.ball(13, 51.5, 0, 7.4, 8, 5.4, coat, { soft: 80, tint: 1 });
       mane(f, [[22, 34], [33, 38], [40, 36]], [[17, 14], [30, 21], [38, 33]], () => ['#e6ddd2', 1]);
     },
     ear: [[33, 46, 5], [31, 38, 13], 2.8], crown: (f) => horns(f, [[34, 50, 3.4], [31, 57, 6], [28, 63, 7]], 1.8, '#7a6e60'),
@@ -173,16 +183,17 @@ const FOUR: Record<string, Beast> = {
   camel: {
     trunk: [[-25, 44, 54, 5], [-22, 38, 58, 9.4], [-12, 35, 60, 11.4], [0, 34, 60, 11.6], [11, 37, 57, 10], [19, 44, 54, 5]],
     neck: [[14, 48, 0, 5, 7], [25, 45, 0, 4, 5.4], [33, 55, 0, 3.4, 4.2], [35, 72, 0, 3.2, 3.8], [39, 77, 0, 4, 4], [50, 73, 0, 3.4, 3.2]],
-    legs: [14, -18, 42, 6.4], leg: [4, 2.5, 2.2], hoof: '#8a6d50', reach: 4, legPaint: coat,
+    legs: [14, -18, 42, 6.4], leg: [4, 2.5, 2.2], foot: 'dedos', hoof: '#8a6d50', reach: 4, legPaint: coat,
     ear: [[36, 80, 2.8], [33, 84, 5], 1.3], eye: [42, 78.4, 3.8], muzzle: '#d8c2a4',
     tail: [[-24, 54, 0, 1.2, 1.2], [-28, 44, 0, 0.9, 0.9], [-28, 33, 0, 1.8, 1.8]], tailPaint: (_x, y) => (y < 38 ? '#6a4e36' : COAT),
-    extra: (f) => f.ball(-5, 62, 0, 12.4, 13.4, 7.6, () => ['#e9d9c4', 1], { soft: 80, tint: 1 }),
+    hump: [[-11, 60, 0, 6.4, 8], [-5, 66, 0, 5.6, 9], [2, 59, 0, 6, 8]],
+    extra: (f) => { if (!f.street) f.ball(-5, 62, 0, 12.4, 13.4, 7.6, () => ['#e9d9c4', 1], { soft: 80, tint: 1 }); },
     crown: (f) => { if (!f.far) f.limb([[26, 38, 0, 1.8, 2], [33, 45, 0, 2, 2.4], [36, 60, 0, 1.4, 1.8]], 3, '#7a5a3e', { soft: 70 }); },
   },
   llama: {
     trunk: [[-19, 31, 43, 5.4], [-16, 25, 47, 9.6], [-6, 23, 48, 11], [5, 24, 47, 10.4], [13, 29, 45, 6]],
     neck: [[8, 40, 0, 5.4, 7], [14, 52, 0, 4.6, 5.4], [17, 66, 0, 4.2, 4.8], [18.5, 76, 0, 4.4, 5], [27, 74, 0, 2.9, 3]],
-    legs: [9, -12, 29, 5.6], leg: [4, 2.4, 1.8], ear: [[17, 80, 2.4], [16, 88, 3.4], 1.5], eye: [22, 77, 3.6], muzzle: '#7a6250',
+    legs: [9, -12, 29, 5.6], leg: [4, 2.4, 1.8], foot: 'dedos', wool: 0.7, ear: [[17, 80, 2.4], [16, 88, 3.4], 1.5], eye: [22, 77, 3.6], muzzle: '#7a6250',
     tail: [[-18, 44, 0, 2.4, 2.4], [-22, 40, 0, 2.8, 2.8], [-22, 33, 0, 1, 1]],
   },
   deer: {
@@ -193,7 +204,7 @@ const FOUR: Record<string, Beast> = {
     tail: [[-21, 45, 0, 2, 1.8], [-25, 42, 0, 1.8, 1.8], [-25.6, 38, 0, 0.6, 0.6]], tailPaint: '#f4ecdf',
     crown: (f) => antlers(f, 22.5, 65, 1),
     // O sarapintado do dorso (gamo e sika), só de perto.
-    extra: (f) => { if (f.near) for (const s of [1, -1]) for (const [x, y] of [[-14, 42], [-8, 38.6], [-2, 42], [4, 38], [9, 41.6]]) f.leaf([[x - 1, y, s * 9.1], [x, y - 0.9, s * 9.3], [x + 1, y, s * 9.1], [x, y + 0.9, s * 8.9]], '#f0e4d0'); },
+    extra: (f) => { if (f.near) for (const s of [1, -1]) for (const [x, y] of [[-14, 42], [-8, 38.6], [-2, 42], [4, 38], [9, 41.6]]) if (f.street) f.ball(x, y, s * 8.9, 1.05, 0.95, 0.5, '#f0e4d0', { soft: 80, of: 'pelo' }); else f.leaf([[x - 1, y, s * 9.1], [x, y - 0.9, s * 9.3], [x + 1, y, s * 9.1], [x, y + 0.9, s * 8.9]], '#f0e4d0'); },
   },
   reindeer: {
     trunk: [[-24, 29, 40, 5], [-21, 23, 44, 9.4], [-10, 21, 45, 10.4], [3, 21, 45, 10.6], [14, 23, 46, 9.4], [20, 29, 44, 5.4]],
@@ -222,7 +233,7 @@ const FOUR: Record<string, Beast> = {
   fox: {
     trunk: [[-17, 15, 24, 4], [-14, 11, 26, 6.6], [-4, 10.4, 26, 7.2], [6, 10.6, 27, 7], [13, 14, 27, 4.6]],
     neck: [[7, 21, 0, 5, 6], [14, 27, 0, 5.4, 5.8], [19, 31, 0, 6.8, 5.8], [24, 29.4, 0, 4.4, 4], [29, 27, 0, 2.2, 2]],
-    legs: [9, -11, 14.4, 4.2], leg: [2.8, 1.7, 1.5], hoof: '#2a211d', legPaint: (_x, y) => (y < 8 ? '#2f2521' : COAT), reach: 3,
+    foot: 'dedos', legs: [9, -11, 14.4, 4.2], leg: [2.8, 1.7, 1.5], hoof: '#2a211d', legPaint: (_x, y) => (y < 8 ? '#2f2521' : COAT), reach: 3,
     coat: (x, y) => (x > 9.4 && y < 13 + (x - 9.4) * 1.5 && y < 30.4 ? '#f6efe4' : COAT), muzzle: (x, y) => (x > 28.6 ? '#1d1714' : y > 30 ? COAT : '#f6efe4'),
     ear: [[18.6, 34.6, 4.2], [17.4, 43.4, 6], 2.9], earPaint: (_x, y) => (y > 40.4 ? '#2f2521' : COAT), eye: [23.2, 31.8, 4.9],
     // A cauda é meia raposa.
@@ -232,7 +243,7 @@ const FOUR: Record<string, Beast> = {
     trunk: [[-18, 36, 45, 4], [-15, 32, 48, 6.4], [-5, 31, 48, 7], [6, 31, 50, 7], [13, 36, 49, 4.4]],
     neck: [[8, 43, 0, 4.4, 6.6], [15, 51, 0, 4.2, 5.8], [20, 56, 0, 5.8, 5.2], [26, 53.6, 0, 3.6, 3.4], [33, 51, 0, 1.9, 1.8]],
     // As pernas compridas de meia preta são o lobo-guará.
-    legs: [9, -12, 36, 4], leg: [2.8, 1.6, 1.4], hoof: '#1f1815', legPaint: (_x, y) => (y < 23 ? '#241c18' : COAT), reach: 6,
+    foot: 'dedos', legs: [9, -12, 36, 4], leg: [2.8, 1.6, 1.4], hoof: '#1f1815', legPaint: (_x, y) => (y < 23 ? '#241c18' : COAT), reach: 6,
     ear: [[19, 59, 3.4], [17, 71, 6], 3], eye: [23.8, 56.6, 4.5], muzzle: (x) => (x > 31.6 ? '#1d1714' : '#efe3d2'),
     tail: [[-16, 45, 0, 2, 2], [-22, 40, 0, 3.4, 3.4], [-26, 32, 0, 3, 3], [-28, 26, 0, 0.6, 0.6]], tailPaint: (_x, y) => (y < 31 ? '#f2eadc' : COAT),
     crown: (f) => mane(f, [[17, 63], [11, 58], [4, 53]], [[19, 58], [13, 51], [6, 47]], '#241c18'),
@@ -271,7 +282,7 @@ function antlers(f: Figure, x: number, y: number, k: number, c = ANTLER) {
 
 // ---------------------------------------------------------------- aves
 
-interface Bird {
+export interface Bird {
   /** Corpo: do rabo ao peito, [x, y, meia largura, meia altura]. */
   body: [number, number, number, number][];
   neck: P5[];
@@ -299,7 +310,13 @@ const BIRDS: Record<string, Bird> = {
     body: [[-11, 15, 2, 3], [-7, 12, 5.4, 5.6], [0, 11, 6.6, 6.4], [6, 13, 4.6, 5]], neck: [[4, 14, 0, 3.8, 4.4], [7, 20, 0, 2.6, 3], [8.4, 24, 0, 2.8, 2.8]],
     bill: [[10.6, 24, 0], [14.4, 22.8, 0], 1.2], billPaint: '#e0a030', legs: [7, 2.6, 0.7, 1], legPaint: '#d99a3a', eye: [9.6, 24.8, 2.4], reach: 1,
     tail: [[-8, 15, 0], [-17, 25, 0], [-11, 26, 0], [-5, 18, 0]], wing: () => ['#dccbb4', 1],
-    extra: (f) => { f.leaf([[5.4, 26, 0], [6, 30, 0], [8, 28, 0], [9.4, 30, 0], [10.6, 26, 0]], '#c8382c'); if (f.near) f.leaf([[10.4, 23, 0], [11.4, 19.6, 0], [9.6, 21, 0]], '#c8382c'); },
+    extra: (f) => {
+      if (f.street) {
+        for (const [x, y, r] of [[5.6, 26.6, 1.2], [7.2, 27.7, 1.5], [9, 27.5, 1.3], [10.3, 26.4, 0.9]]) f.ball(x, y, 0, r * 0.8, r * 1.25, 0.45, '#c8382c', { soft: 80, of: 'couro' });
+        for (const s of [1, -1]) f.ball(10.3, 21.2, s * 0.6, 0.7, 1.5, 0.4, '#c8382c', { soft: 80, of: 'couro' });
+        return;
+      }
+      f.leaf([[5.4, 26, 0], [6, 30, 0], [8, 28, 0], [9.4, 30, 0], [10.6, 26, 0]], '#c8382c'); if (f.near) f.leaf([[10.4, 23, 0], [11.4, 19.6, 0], [9.6, 21, 0]], '#c8382c'); },
   },
   // Peru: a carúncula vermelha, a cabeça azulada e a cauda baixa de ponta clara (o leque aberto é do peru velho, `kits/perus.ts`).
   turkey: {
@@ -328,6 +345,7 @@ const BIRDS: Record<string, Bird> = {
 };
 
 function bird(f: Figure, b: Bird) {
+  if (f.street) return birdNear(f, b);
   const n = f.pick(5, 6, 8);
   const body = (f.far ? [b.body[0], b.body[Math.floor(b.body.length / 2)], b.body[b.body.length - 1]] : b.body).map(([x, y, w, h]): P5 => [x, y, 0, w, h]);
   f.limb(body, n, b.coat ?? coat, { soft: 70, tint: 1, grad: [0.82, 1.05, b.body[1][1] - b.body[1][3], b.body[1][1] + b.body[1][3]] });
@@ -412,7 +430,7 @@ function dog(f: Figure) {
   fourLegs(f, {
     trunk: [[-16, 15, 25, 4.2], [-13, 11, 27, 6.8], [-4, 10, 27, 7.6], [6, 10, 28, 7.4], [13, 14, 27, 4.8]],
     neck: [[7, 22, 0, 5.4, 6.4], [13, 28, 0, 5.4, 6], [18, 32.6, 0, 6.4, 6], [23.6, 30.4, 0, 4, 3.8], [28.6, 28.6, 0, 3, 2.7]],
-    legs: [9, -11, 15.4, 4.4], leg: [3.1, 1.9, 1.8], hoof: W, legPaint: (_x, y) => (y < 7 ? W : COAT), reach: 4,
+    foot: 'dedos', legs: [9, -11, 15.4, 4.4], leg: [3.1, 1.9, 1.8], hoof: W, legPaint: (_x, y) => (y < 7 ? W : COAT), reach: 4,
     coat: (x, y, z) => ((x > 9 && x < 16 && y < 31) || (x > 19 && Math.abs(z) < 1.9) ? W : COAT), muzzle: (x) => (x > 29.4 ? '#1d1714' : W),
     ear: [[17.4, 37, 3.8], [15.4, 31.6, 9], 2.6], eye: [22, 33, 4.9], tail: [[-15, 24, 0, 2, 2], [-21, 27, 0, 2.8, 2.8], [-25, 33, 0, 2.4, 2.4], [-25, 38, 0, 0.6, 0.6]], tailPaint: (_x, y) => (y > 33 ? W : COAT),
   });
@@ -428,7 +446,11 @@ export function drawBeast(f: Figure, kind: string, pied = false) {
   if (pied && kind === 'cow') fourLegs(f, friesian);
   else if (Object.hasOwn(FOUR, kind)) fourLegs(f, FOUR[kind]);
   else if (Object.hasOwn(BIRDS, kind)) bird(f, BIRDS[kind]);
-  else OTHERS[kind](f);
+  else {
+    f.stuff = 'pelo';
+    OTHERS[kind](f);
+    f.stuff = null;
+  }
   return f;
 }
 /** Bicho enfeitado: `dress` é o que acompanha a cabeça dele, além dos chifres (coroa, coleira e sino); `look` troca pelo, chifres ou orelha. */

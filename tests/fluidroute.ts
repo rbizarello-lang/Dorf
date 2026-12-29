@@ -167,6 +167,20 @@ ok(without >= 2 * (total - within), `sem deslocar o barco sai da água bem mais 
   g.add(B.b, B.m, color);
   ok(same(ref, snap(g)), 'desfazer a pré-visualização e pintar de verdade dá o mesmo que pintar direto');
 
+  // Encosta de 70 graus no chão da peça: no encaixe fluido ela entra no mapa (sem isso, furo oval sem terreno nem normal); nos outros modos,
+  // mesmo com os pesos já alocados por uma partida de Relevo, tudo segue como era. A de 80 graus é parede e nunca entra.
+  const slope = (deg: number, steep: boolean) => {
+    const h = 0.4 * Math.tan((deg * Math.PI) / 180);
+    const m = new GroundMap();
+    m.steep = steep;
+    const pos = new Float32Array([0, 0, 0, 0, 0, 0.4, 0.4, h, 0]);
+    const wall = { ...A.b, pos, col: new Float32Array(9).fill(0.5), splat: new Float32Array(12).fill(0.25), groundEnd: 9, terraceStart: 9, mound: undefined, water: new Float32Array(0) };
+    m.add(wall, new THREE.Matrix4(), color);
+    return m.cover.some((v) => v > 0);
+  };
+  ok(slope(70, true) && !slope(70, false), 'a encosta de 70 graus só entra no mapa com o encaixe fluido');
+  ok(!slope(80, true) && slope(50, false), 'a parede de 80 graus fica fora e a encosta de 50 entra sempre');
+
   const sea = new SeaMap();
   sea.add(0, 0, 0, (x, z) => warp.inverse(x, z));
   const seaBase = sea.data.slice();

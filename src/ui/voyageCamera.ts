@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { CameraRig } from '../render/cameraRig';
 
 /** Enquadra a vila e os cais entre os controles. Só roda na abertura e ao pedir a vista da carta. */
-export function frameVoyage(rig: CameraRig, source: THREE.PerspectiveCamera, marks: readonly THREE.Vector3[]) {
+export function frameVoyage(rig: CameraRig, source: Pick<THREE.PerspectiveCamera, 'fov' | 'near' | 'far'>, marks: readonly THREE.Vector3[]) {
   const w = innerWidth, h = innerHeight;
   const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
   const panel = box('#voyage'), stack = box('.stack');

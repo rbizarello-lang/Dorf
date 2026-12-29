@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, abs, atan, cameraPosition, exp, float, mix, normalize, positionWorld, smoothstep, texture, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, abs, atan, cameraPosition, exp, float, mix, normalize, positionWorld, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { U, noiseTex } from './materials';
 
 // Aurora boreal (Theme.skyFx = 'aurora'): uma cortina verde e violeta que ondula no céu da noite.
@@ -50,6 +50,12 @@ export const auroraHaze = (rd: N): N => {
   return auroraSky(mirror).mul(0.6).add(glow);
 };
 
+/**
+ * Quanto a cúpula aparece: 1 no mapa. No passeio na rua ela some e quem desenha a cortina é o céu da rua (`street.ts`),
+ * atrás das casas: a cúpula não testa a profundidade, e da altura dos olhos a luz passava por cima das fachadas.
+ */
+export const AURORA_DOME = uniform(1);
+
 /** Cúpula do céu que desenha a cortina: segue a câmera, soma luz à imagem e não recebe névoa. */
 export function makeAuroraDome() {
   const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: false, side: THREE.BackSide });
@@ -62,7 +68,7 @@ export function makeAuroraDome() {
   m.blendDstAlpha = THREE.OneFactor;
   m.colorNode = Fn(() => {
     const rd = normalize(positionWorld.sub(cameraPosition));
-    return vec4(auroraSky(rd), 0);
+    return vec4(auroraSky(rd).mul(AURORA_DOME), 0);
   })();
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), m);
   mesh.frustumCulled = false;

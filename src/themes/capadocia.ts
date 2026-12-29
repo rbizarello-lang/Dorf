@@ -14,6 +14,7 @@ import type { Theme } from './types';
 // A cor de antes da leva 6 do estudo visual, quando casa, chão da vila, falésia e deserto eram o mesmo rosa-bege;
 // `?tom=base` a devolve (`restoreTones`).
 const TOM_BEFORE: Partial<Theme> = {
+  roadLook: undefined,
   fieldRows: undefined,
   bg: '#ead8c4',
   voidFill: '#e2c8aa',
@@ -69,11 +70,13 @@ export const capadocia: Theme = {
   road: 'dirt',
   roadBed: '#d8bc98',
   roadDetail: '#a88a6a',
+  roadLook: { kind: 'terra', bed: '#e8b997', alt: '#f0d2b2', detail: '#a0604a', litter: ['#f6dcc0', '#c98662', '#a85a40'], stones: ['#f0cba8', '#d89a78'], wander: 1 },
   sleeper: '#5f4939',
   vehicle: 'oxcart',
   // A caravana da Rota da Seda, de um caravançarai seljúcida ao outro: camelos de carga atrás do jumento do guia.
   drove: { kind: 'camelos', beasts: [5, 7], coats: ['#b98d5e', '#a57a4c', '#c9a373', '#8a6240', '#d4b588'] },
   terminus: 'seljukhan',
+  epoch: { well: { kit: 'cisterna-tufo' }, station: { kit: 'fonte-arco' }, ruin: { kit: 'abside' }, treasure: { kit: 'cofre-bizantino' }, watermill: { kit: 'moinho-tufo' }, lighthouse: { kit: 'torre-bizantina', name: 'Torre de sinal' } },
   store: 'barro',
   hives: 'tubos',
   vehicleColors: ['#8a5a44', '#5e4c42'],
@@ -105,6 +108,7 @@ export const capadocia: Theme = {
   // pátio de fachada em arcos cegos de ferradura (Çanlı Kilise, Selime, Açıksaray); a cela numa chaminé de fada; e a casa de
   // cantaria de terraço, a única construída (de fonte não conferida, [C] no estudo). O casario de pedra lavrada de Ürgüp e
   // Mustafapaşa é dos séculos XVIII e XIX e ficou de fora, como a casa de cúpula, que não tem fonte.
+  streetHouses: 'escavadas',
   houses: [
     { weight: 0.42, body: 'cube', roof: 'rocha', walls: ['#f2dab0', '#ecd0a4', '#f4e0b8', '#ecbc9c'], roofs: ['#f4dcb0', '#f0d8ac', '#f6e2ba'], trim: '#a83a24', door: '#84382a' },
     { weight: 0.22, body: 'long', roof: 'patio', walls: ['#ecd2a8', '#f2dab0', '#ecc0a0'], roofs: ['#f4dcb0', '#f0d8ac'], trim: '#a83a24', door: '#84382a' },
@@ -121,6 +125,7 @@ export const capadocia: Theme = {
     ],
   },
   // Marco: a igreja bizantina de cruz inscrita, de cantaria de tufo com tambor e cúpula (Karagedik, Çanlı Kilise), em escala e esculpida.
+  jardim: 'capadocia',
   landmark: 'bizantina',
   // Em parte das vilas, a igreja que se cavava em vez de se construir, na chaminé de fada.
   landmarks: [{ kind: 'kilise', weight: 0.4, colors: ['#e2c4a2', '#8a5a44', '#2f4c8c'] }],
@@ -191,6 +196,7 @@ export const capadocia: Theme = {
       { kit: 'rede', where: 'margem', tier: 2, weight: 0.3, colors: ['#6a7468', '#8a8a6a'] },
     ],
     stalls: ['#8e4a3a', '#2f4c8c'],
+    wares: ['uva', 'especiaria', 'louca', 'damasco', 'roma'],
     farmer: 0.4,
     scarecrow: { chance: 0.25, colors: ['#8e4a3a', '#2f4c8c', '#8a6a4a'] },
     herd: { chance: 0.4, size: [3, 5], shepherd: 0.6 },
@@ -249,12 +255,12 @@ export const capadocia: Theme = {
   streetLight: { kit: 'nicho', color: '#d9c4a0' },
   synergy: { lumber: 'Carpintaria do vale', mill: 'Lagar de pedra', pasture: 'Pasto das cabras', apiary: 'Colmeias do vale' },
   blessingNames: { cartographers: 'Guias de caravana', builders: 'Talhadores de tufo', pilgrims: 'Hospedeiros dos peregrinos' },
-  folk: { skin: '#cfa888', hat: 'scarf', hatColor: '#8e4a3a' },
+  folk: { skin: '#cfa888', hat: 'scarf', hatColor: '#8e4a3a', dress: 'bizantino' },
   // Modo frígio com a terça maior (o som das melodias da Anatólia), na flauta.
   music: { scale: [0, 1, 4, 5, 7, 8, 10], timbre: 'flute' },
   // Maravilha: o mosteiro-fortaleza escavado num pico de tufo, como o de Uçhisar.
   wonder: { name: 'Mosteiro de Uçhisar', core: 'uchisar', colors: ['#e2c4a2', '#8a5a44', '#2f4c8c'] },
-  eras: ['Celas de eremitas', 'Aldeia de tufo', 'Vila dos pombais', 'Cidade das igrejas'],
+  levels: ['Celas de eremitas', 'Refúgio escavado', 'Aldeia de tufo', 'Aldeia dos vinhedos', 'Vila dos pombais', 'Vila dos mosteiros', 'Cidade das igrejas', 'Cidade subterrânea', 'Cidade dos afrescos', 'Metrópole bizantina'],
   // Centro da vila: das celas escavadas nas chaminés de fada à cidade das igrejas, o dobro das casas.
   center: 'patio',
   centerScale: 2,

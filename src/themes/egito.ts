@@ -69,6 +69,7 @@ export const egito: Theme = {
   sleeper: '#8a6a3e',
   vehicle: 'caravan',
   terminus: 'khan',
+  epoch: { well: { kit: 'cisterna-adobe' }, station: { kit: 'toldo' }, terminus: { kit: 'migdol', both: true }, ruin: { kit: 'obelisco' }, treasure: { kit: 'alabastro' }, coin: { kit: 'anel-espiral' }, watermill: { kit: 'shaduf-duplo', name: 'Shaduf' }, lighthouse: { kit: 'torre-arenito', name: 'Torre do braseiro' } },
   store: 'barro',
   hives: 'tubos',
   waterwheels: false,
@@ -94,6 +95,7 @@ export const egito: Theme = {
   },
   trunk: '#7a5a3a',
   treesPerSector: [3, 5],
+  streetHouses: 'egipcias',
   houses: [
     // Casa de Deir el-Medina: tijolo de barro caiado, a cor só na porta (vermelha, com o batente azul), janelas em fenda e o
     // terraço de barro batido com o parapeito em volta. A de dois corpos tem a escada externa, a sala de cima e o toldo de esteira.
@@ -112,6 +114,7 @@ export const egito: Theme = {
     center: 'pyramid', centerScale: undefined,
   },
   // O templo de pilone em escala domina a vila; em parte das vilas, a capela de túmulo com a pirâmide de tijolo (Deir el-Medina).
+  jardim: 'egito',
   landmark: 'pilone',
   landmarks: [{ kind: 'capela', weight: 0.35, colors: ['#f4eede', '#c9ad7c', '#3a3632'] }],
   landmarkScale: 1.7,
@@ -179,6 +182,7 @@ export const egito: Theme = {
       { kit: 'cestos', where: 'margem', tier: 2, weight: 0.5, colors: ['#9ab0b8', '#b8c4c8'] },
     ],
     stalls: ['#2f6f8f', '#b8452f', '#d9a53a'],
+    wares: ['tamara', 'roma', 'pao', 'cebola', 'peixe', 'uva'],
     farmer: 0.45,
     herd: { chance: 0.3, size: [3, 4], shepherd: 0.6 },
     washer: 0.55,
@@ -252,10 +256,10 @@ export const egito: Theme = {
   streetLight: { kit: 'braseiro', color: '#7a5a3a' },
   synergy: { lumber: 'Oficina de palmeira', mill: 'Celeiro real', pasture: 'Curral de gado', apiary: 'Colmeias de barro' },
   blessingNames: { cartographers: 'Escribas do faraó', builders: 'Construtores de pirâmides', pilgrims: 'Peregrinos de Karnak' },
-  folk: { skin: '#a8714a', hat: 'scarf', hatColor: '#f2ead6' },
+  folk: { skin: '#a8714a', hat: 'scarf', hatColor: '#f2ead6', dress: 'nilo' },
   music: { scale: [0, 1, 4, 5, 7, 8, 10], timbre: 'flute' },
   wonder: { name: 'Pilone de Karnak', core: 'pylon', colors: ['#e8d3a0', '#c9b088', '#3a5a8a'] },
-  eras: ['Pré-dinástico', 'Antigo Império', 'Médio Império', 'Novo Império'],
+  levels: ['Pré-dinástico', 'Primeiras Dinastias', 'Antigo Império', 'Nomos do Nilo', 'Médio Império', 'Celeiros do Faium', 'Novo Império', 'Cidade dos templos', 'Cidade dos obeliscos', 'Tebas das cem portas'],
   // O centro da vila é o templo, não um castelo: do santuário de junco ao templo de pilone.
   center: 'templo',
   centerScale: 2,

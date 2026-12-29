@@ -130,7 +130,7 @@ export const guanabara: Theme = {
   synergy: { lumber: 'Marcenaria', mill: 'Armazém sobre estacas', pasture: 'Pátio cercado', apiary: 'Apiário' },
   blessingNames: { cartographers: 'Cartógrafos da baía', builders: 'Mestres de cantaria', pilgrims: 'Visitantes da orla' },
   folk: { skin: '#a77960', hat: 'straw', hatColor: '#d8c59e' },
-  eras: ['Povoado', 'Vila', 'Bairro', 'Cidade'],
+  levels: ['Povoado', 'Arraial', 'Vila', 'Vila do porto', 'Bairro', 'Bairro do bonde', 'Cidade', 'Cidade dos morros', 'Cidade das praias', 'Cidade Maravilhosa'],
   wonder: { name: 'Paço da Baía', core: 'civic', colors: ['#f8e9d5', '#ab674e', '#80918a'] },
   music: { scale: [0, 2, 4, 7, 9], timbre: 'pluck' },
   // Segredo causado por quem joga (J5.2): o canal comprido que chega à mata cria um mangue na beira d'água, e os

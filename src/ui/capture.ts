@@ -15,9 +15,10 @@ import { drawPhotoFrame, type PhotoFrameSpec } from './photoFrame';
 // O jogo entra pelo `CaptureHost`; daqui só sai o estado da tela (`stage`) e a gravação.
 
 /** O que a tela está fazendo: o jogo, o modo foto, ou um vídeo sendo desenhado (o laço não desenha). */
-type Stage = 'play' | 'photo' | 'export';
+/** `walk`: o passeio na rua (`ui/passeio.ts`); o jogo espera como na foto. */
+type Stage = 'play' | 'walk' | 'photo' | 'export';
 /** O estado do jogo quando a gravação começou. */
-type TakeStart = Pick<Script, 'theme' | 'seed' | 'rules' | 'specials' | 'prefix' | 'tod' | 'passageAge'>;
+type TakeStart = Pick<Script, 'theme' | 'seed' | 'rules' | 'specials' | 'prefix' | 'tod' | 'passageAge' | 'passageSlow'>;
 
 interface CaptureHost {
   canvas: HTMLCanvasElement;
@@ -88,7 +89,14 @@ const PHONE_QUALITIES = ['high'] as const;
 const CAMERAS: Record<Smoothing, string> = { off: 'Como gravada', light: 'Suave', cinematic: 'Cinematográfica' };
 
 export class Capture {
-  stage: Stage = 'play';
+  private at: Stage = 'play';
+  /** A tela mudou de dono (jogo, passeio, foto, vídeo). */
+  onStage: (() => void) | null = null;
+  get stage() { return this.at; }
+  set stage(s: Stage) {
+    this.at = s;
+    this.onStage?.();
+  }
   /** Gravação em andamento (tecla V). */
   take: Take | null = null;
   /** A foto está sendo desenhada (o laço não desenha). */
@@ -97,6 +105,8 @@ export class Capture {
   /** A última gravação, para exportar (de novo, em outro tamanho ou câmera). */
   private pendingTake: { take: Take; start: TakeStart } | null = null;
   private exportCancel = false;
+  /** De onde a foto saiu: do tabuleiro ou do passeio, para onde ela volta. */
+  private back: 'play' | 'walk' = 'play';
   private photoSize: PhotoSize;
   private photoFrozen = false;
   /** A foto sai com a moldura do tema (só vale onde o caderno a liberou). Preferência em `retalhos.photoFrame`. */
@@ -221,16 +231,27 @@ export class Capture {
     <button type="button" data-photo="exit" title="Sair do modo foto (Esc)" aria-label="Sair do modo foto">✕</button>`;
   }
 
+  /** Entra no passeio ou sai dele; falso se a tela é de outra coisa (foto, vídeo, gravação, diálogo). */
+  walk(on: boolean) {
+    if (on ? this.stage !== 'play' || this.take || this.h.hud.modalOpen : this.stage !== 'walk') return false;
+    this.stage = on ? 'walk' : 'play';
+    this.setCaptureUi(on);
+    if (!on) this.h.updateGhost();
+    return true;
+  }
+
   enterPhoto() {
     const { hud, world } = this.h;
-    if (this.stage !== 'play' || hud.modalOpen) return;
+    if ((this.stage !== 'play' && this.stage !== 'walk') || hud.modalOpen) return;
     if (this.take) {
       hud.toast('Pare a gravação antes (V).');
       return;
     }
+    this.back = this.stage;
     this.stage = 'photo';
     this.setCaptureUi(true);
     world.timeScale = this.photoFrozen ? 0 : 1;
+    world.holdDay(true);
     this.renderPhotoBar();
     this.photoBar.hidden = false;
     hud.toast('Modo foto · Espaço pausa · Enter salva · Esc sai');
@@ -238,9 +259,11 @@ export class Capture {
 
   exitPhoto() {
     if (this.stage !== 'photo' || this.shooting) return;
-    this.stage = 'play';
+    this.stage = this.back;
     this.photoBar.hidden = true;
     this.h.world.timeScale = 1;
+    this.h.world.holdDay(false);
+    if (this.stage === 'walk') return;
     this.setCaptureUi(false);
     this.h.updateGhost();
   }
@@ -333,7 +356,7 @@ export class Capture {
     this.take = new Take();
     const wx = world.weatherNow;
     if (wx) this.take.event({ kind: 'weather', ...wx });
-    this.takeStart = { theme: this.h.theme(), seed: game.seed, rules: game.rules, specials: game.specials, prefix: this.h.moves().slice(), tod: world.timeOfDay, passageAge: world.passageAge };
+    this.takeStart = { theme: this.h.theme(), seed: game.seed, rules: game.rules, specials: game.specials, prefix: this.h.moves().slice(), tod: world.timeOfDay, passageAge: world.passageAge, passageSlow: world.passageSlow };
     // A peça que já está flutuando entra na gravação desde o começo.
     this.h.updateGhost();
     this.updateCameraBtn();
@@ -376,7 +399,7 @@ export class Capture {
       }
     </form>
     <p class="muted">Cada quadro é desenhado com calma, então o vídeo sai liso mesmo numa placa lenta. ${this.h.phone ? 'Leva um bom tempo' : '1080p na Alta é o mais rápido; em 4K no Cinema leva um bom tempo'}; dá para cancelar.</p>
-    <div class="row"><button class="primary" type="button" data-act="export">Exportar MP4</button><button class="secondary" type="button" data-act="close">${kind === 'take' ? 'Descartar' : 'Cancelar'}</button></div>`);
+    <div class="row"><button class="primary" type="button" data-act="export-video">Exportar MP4</button><button class="secondary" type="button" data-act="close">${kind === 'take' ? 'Descartar' : 'Cancelar'}</button></div>`);
   }
 
   /** Botão Exportar do diálogo: lê as escolhas (só valores das listas fixas) e desenha o vídeo. */
@@ -432,7 +455,7 @@ export class Capture {
     const script = this.buildScript(kind, cam, tod, size.fps);
     if (!script) return null;
     const rig = world.rig;
-    const live = { tod: world.timeOfDay, goal: rig.goal.clone(), target: rig.target.clone(), dist: rig.goalDist, yaw: rig.goalYaw, tilt: rig.goalTilt };
+    const live = { tod: world.timeOfDay, age: world.passageAge, slow: world.passageSlow, goal: rig.goal.clone(), target: rig.target.clone(), dist: rig.goalDist, yaw: rig.goalYaw, tilt: rig.goalTilt };
     this.stage = 'export';
     this.exportCancel = false;
     this.setCaptureUi(true);
@@ -470,7 +493,8 @@ export class Capture {
       exportBar.hidden = true;
       canvas.classList.remove('letterbox');
       world.setFixedSize(null);
-      world.setTimeOfDay(live.tod, true);
+      if (live.age) world.resumePassage(live.tod, live.age, live.slow);
+      else world.setTimeOfDay(live.tod, true);
       world.setQuality(this.h.liveQuality());
       world.setTheme(this.h.theme(), this.h.game().board);
       rig.goal.copy(live.goal);

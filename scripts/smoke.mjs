@@ -106,6 +106,11 @@ const cases = [
   // Pouso da peça (A3, landing.ts): os efeitos e o som saem no quadro do contato com o chão (aos 0,27 s), uma vez só, e a jogada
   // desfeita antes do contato não dá nenhum. Com o mundo parado pelo `__drop`, quadro a quadro.
   { name: 'pouso-webgl', q: 'theme=holanda&seed=3&auto=6&quality=low&mode=zen&webgl', backend: 'webgl2', tiles: 7, pouso: true },
+  // Passeio na rua (`src/ui/passeio.ts`): descer pelo botão, andar, sair pela tecla e descer de novo, nos dois backends. No WebGPU, lento por
+  // software, com menos movimento: a descida vira um corte. No WebGL2, na Partida rápida, que não tem sítio: a malha dos carimbos é vazia, e o
+  // passeio, que a esconde na rua, já a tinha deixado à vista no mapa.
+  { name: 'passeio', q: 'theme=holanda&seed=5&auto=8&quality=high&ciclo=0', backend: 'webgpu', tiles: 9, passeio: true, page: { viewport: { width: 640, height: 400 }, reducedMotion: 'reduce' } },
+  { name: 'passeio-webgl', q: 'theme=inverno&seed=5&auto=8&quality=high&mode=rapida&ciclo=0&webgl', backend: 'webgl2', tiles: 9, passeio: true, page: { viewport: { width: 640, height: 400 } } },
 ];
 
 // Orçamentos de desempenho (O4, docs/propostas/otimizacao/PLANO.md, e ponto 5 da auditoria): o que se conta sem GPU e não depende da
@@ -134,6 +139,11 @@ const BUDGET = {
   // mais contando a sombra: os tetos foram de 168 a 198 draw calls, de 378 a 394 mil triângulos e de 14 a 26 KB de vida.
   // Em 22/12/2026 a memória passou de 81 a 86 MB na CI (92 no ensaio `preparo=zoom`, que reserva o outro nível de detalhe): as figuras
   // esculpidas (docs/propostas/figuras/RELATORIO.md) guardam três níveis cada uma e somam 4,4 MB de arrays na Holanda. O teto foi a 96.
+  // Em 26/12/2026 as casas de jardim (docs/propostas/jardins/RELATORIO.md) somaram 22 mil triângulos (+6%) e 5 MB nesta cena: a casa, o lago, os muros
+  // e as plantas podadas são uma forma só de até 7.500 triângulos, com a de longe ao lado. Os tetos foram a 418 mil e a 102 MB.
+  // Em 28/12/2026 a medida passou a ser a exata (`--enable-precise-memory-info`, scripts/browser.mjs). Até ali o Chrome arredondava para o
+  // degrau de cima, de ~6% cada: com o mesmo jogo a CI dava 97 ou 103 conforme a rodada, e 103 estourava o teto. A oscilação de 4 MB
+  // anotada em 21/12 era isso. Exata, a mesma cena dá 95, 132 (300 peças na Alta) e 112 (na Baixa); os tetos ficaram.
   base: {
     // 59 desde o ponto 4 da auditoria (11/12/2026): os 4 programas do que só aparece de perto (metade fina das plantas, enfeites e a
     // sombra deles) compilam no aquecimento (`World.warmNear`), não no primeiro zoom. Não são programas a mais na sessão.
@@ -144,11 +154,12 @@ const BUDGET = {
     // crescer com o número de lotes, algum voltou a ser `THREE.InstancedMesh` ou o three mudou a chave do cache.
     'montagens de material': [62, 70],
     'draw calls': [183, 198],
-    'triângulos desenhados': [365693, 394000],
+    // De 418 para 432 mil: as plantas dos jardins com folha de verdade (`verde:jardim`), +3,4% nesta cena, com as sombras; a casa ficou mais leve.
+    'triângulos desenhados': [420170, 432000],
     'instâncias': [15920, 18300],
     'triângulos de chão por peça': [1106, 1270],
     'bytes de chão por peça': [61513, 70700],
-    'memória JS (MB)': [86, 96],
+    'memória JS (MB)': [95, 102],
     cortes: [0, 0],
     // O que os lotes visíveis da vida (barcos, bichos, gente, moinhos) mandam à GPU por quadro, em KB, na cena deste caso, com o que
     // nela anda (ponto 5 da auditoria, 11/12/2026): só a faixa das instâncias que mudaram (`AnimPool.commit` em life.ts). Antes iam os
@@ -164,22 +175,25 @@ const BUDGET = {
     'draw calls': [185, 213],
     'triângulos desenhados': [1557574, 1791000],
     'instâncias': [31973, 36800],
-    'memória JS (MB)': [117, 146],
+    'memória JS (MB)': [132, 146],
     cortes: [0, 0],
     // Baixados em 21/12/2026, quando o recorte justo dos blocos virou padrão: na mesma `main`, 244 → 234 chamadas e 3,22 → 3,09 milhões.
-    'draw calls de perto': [234, 269],
+    // Em 26/12/2026 as até 40 casas mais próximas da câmera, a igreja e o Centro passaram a usar no tabuleiro a forma da rua (escolha do
+    // Roger, docs/propostas/passeio/RELATORIO.md): 244 → 268 chamadas e 3,06 → 4,08 milhões de triângulos no quadro que refaz a sombra
+    // guardada; no quadro comum a conta sobe a metade disso. Os lotes de perto já vão só até a última casa (`Pool.trim`). De longe nada muda.
+    'draw calls de perto': [268, 308],
     // Em 22/12/2026 (docs/propostas/figuras/RELATORIO.md) gente, bichos, barcos, veículos, árvores, flores e ofícios foram esculpidos, a
     // pedido do Roger: de perto, 3,05 → 3,83 milhões (+25%) na mesma cena, e o mapa inteiro 1,40 → 1,54 milhão (+10%, dentro do teto de
     // antes). Em 23/12/2026 já eram 3,96 milhões, e a lavoura, o capim e as flores passaram a ir à placa só com as plantas do quadro
     // (`viewLots.ts`): 3,05 milhões. O teto desceu junto, de 4,1 para 3,5, para o ganho não se gastar sem ninguém ver.
-    'triângulos de perto': [3049630, 3500000],
+    'triângulos de perto': [4082212, 4690000],
   },
   baixa300: {
     'programas de shader': [29, 34],
     'draw calls': [102, 118],
     'triângulos desenhados': [993927, 1143000],
     'instâncias': [24817, 28500],
-    'memória JS (MB)': [97, 121],
+    'memória JS (MB)': [112, 121],
     cortes: [0, 0],
   },
   // O `dist/index.html` que vai ao ar (arquivo único), em KB de 1000 bytes; o comprimido é o gzip padrão do Node (nível 6), perto do que o
@@ -189,10 +203,32 @@ const BUDGET = {
   // margem e ofícios em cadeia) soma 9 e 23. À noite o three passou a ir das fontes, só com o que o jogo usa (scripts/three-plugin.mjs): de 2923 para 2775 e de 964 para 925.
   // O teto ficou, para a folga ir para o jogo. Em 25/12 o jogo já tinha comido 63 KB dela, e saíram do three a gravação em JSON e a realidade
   // virtual: de 2838 para 2778 e de 948 para 935. O teto ficou onde estava. Antes de subir de novo, procure o que tirar com
-  // `node scripts/tamanho.mjs`.
+  // `node scripts/tamanho.mjs`. Em 26/12, de 2960 para 3000 e de 975 para 1015: os 47 desenhos das peças de época, escolhidos pelo Roger tema a tema
+  // (`kits/epoca/`), somam 109 KB crus e 38 comprimidos; é geometria escrita em números, sem repetição que valha tirar (as ajudas em comum dão ~1 KB).
+  // No mesmo dia, de 3000 para 3030 e de 1015 para 1025: o passeio na rua (`street*.ts`, 24 crus e 9 comprimidos) e a cena da virada de nível
+  // (`ui/levelMoment.ts`, 10 e 3) juntos dão 3003 e 1016. O levantamento do `tamanho.mjs` não mostra nada sem uso a tirar.
+  // Ainda em 26/12, de 3030 para 3045 e de 1025 para 1035: as casas da rua da Holanda (`streetHouses.ts`, `kits/fachada.ts`, `kits/casasHolanda.ts`),
+  // pedidas pelo Roger, somam 24 e 10. É receita em código (a primeira casa gravada em malha dava 836 KB), e a oficina serve aos outros temas.
+  // E de 3045 para 3115 e de 1035 para 1060: as casas da rua dos outros oito temas (`kits/casas*.ts`, 67 formas) somam 70 e 23, e as peças comuns
+  // (`kits/esquadrias.ts`) já evitam a repetição entre elas.
+  // E para 3130 e 1068: igreja, moinho, pás e Centro da rua (`kits/acabamento.ts`, `kits/pasDaRua.ts`) somam 18 e 11, uma oficina para as 64 formas.
+  // E para 3175 e 1100: a gente e os bichos da rua (`kits/genteDeRua.ts`, `kits/bichosDeRua.ts`, `kits/pele.ts`, `streetFigures.ts`) somam 41 e 27:
+  // rosto, mãos e nove trajes de época, e a pele que serve a todos os bichos de quatro patas e às aves.
+  // E para 3215 e 1115: a feira da rua (`kits/feiraDaRua.ts`, `streetThings.ts`) soma 38 e 15: bancas com 27 mercadorias, barris, cestos, horta,
+  // serraria e a moita de folha miúda. Peças comuns (torneado, folhagem, cesto, tábua) servem a todas as formas.
+  // E para 3305 e 1138: as nove casas de jardim (`kits/jardins/`) somam 88 e 33: cada tema tem a casa, o lago, os canteiros e as plantas podadas do
+  // lugar dele. As ferramentas são de todos (`oficina.ts`), e o que o jogo já tinha (peixe, água, árvores do tema) não se repete ali.
+  // E para 3325 (o comprimido fica): as plantas desses jardins, folha por folha (`kits/jardins/folhagem.ts`), somam 18 e 5 com o replantio dos nove temas.
+  // E para 3365 e 1153: troncos com casca, pontes e poços da rua (`kits/casca.ts`, `kits/obrasDaRua.ts`) somam 36 e 14: sete poços e quatro pontes, com a
+  // alvenaria, a viga e o telhado em comum; as 45 árvores usam a receita que já existia, com a casca ligada.
+  // E para 3370 e 1156: o cafeeiro e o papiro folha por folha (`kits/moitas.ts`), a corredeira e a luz que atravessa a pétala somam 3 e 1.
+  // E para 3379 e 1160: os dez níveis da vila (`core/levels.ts`, `render/plaza.ts`) somam 8 e 4: os noventa nomes, o texto dos cartões e a arrumação da
+  // praça do Centro, que usa só kits que já existiam.
+  // E para 1162 no comprimido: as linhas irregulares das estradas de terra (`roadLook.wander`, em `tileBuilder.ts`) somam 1,0, já sem a via regular à parte;
+  // com as casas no tamanho novo do #400, a 1.159,2, o pacote dá 1.160,2.
   pacote: {
-    'pacote (KB)': [2778.3, 2960],
-    'pacote comprimido (KB)': [935, 975],
+    'pacote (KB)': [3368, 3379],
+    'pacote comprimido (KB)': [1160, 1162],
   },
 };
 // Zoom da câmera de perto nos orçamentos de 300 peças (o de jogo fica entre 9 e 12; 7 já põe árvores e enfeites no anel de perto).
@@ -237,12 +273,16 @@ const countPrograms = () => {
 // no console. `__groundShader` devolve os shaders do chão vistos (pela semente do talhão do arrozal, 7919) e os que têm o defeito.
 const watchGroundShader = () => {
   const P = WebGL2RenderingContext.prototype, shaderSource = P.shaderSource;
-  const seen = { n: 0, bad: [] };
+  const seen = { n: 0, bad: [], branch: [] };
   P.shaderSource = function (shader, src) {
     if (src.includes('+ 7919.0')) {
       seen.n++;
       const m = /\b(NORMAL_\w+) = mix\( \1,/.exec(src);
       if (m) seen.bad.push(m[1]);
+      // Derivada tirada dentro de um ramo (`readWhen`, materials.ts): na placa ela é indefinida e pega o mipmap errado na beira. O
+      // three recua uma tabulação por ramo, e o corpo do `main` tem uma.
+      const d = /^\t{2,}(\w+ = dFd[xy]\(.*)/m.exec(src);
+      if (d) seen.branch.push(d[1]);
     }
     return shaderSource.call(this, shader, src);
   };
@@ -256,14 +296,16 @@ const warmed = (page, errors = null) => page.waitForFunction(() => { const w = w
 // triângulos). O raio do entorno que ainda anda (`vazio`) não muda o que se conta: com 300 peças ele leva mais de um minuto.
 async function settle(page) {
   await warmed(page);
-  for (let i = 0; i < 60; i++) {
-    const idle = await page.evaluate(() => ['', 'vazio'].includes(window.__stats?.settling) && (window.__pending?.().queue ?? 0) === 0);
-    if (idle) return;
+  // As casas de perto são montadas em fatias, um pouco por quadro: por software, a 1 quadro por segundo, isso passa de 30 s.
+  for (let i = 0, casas = false; i < (casas ? 240 : 60); i++) {
+    const why = await page.evaluate(() => (window.__pending?.().queue ?? 0) ? 'fila' : window.__stats?.settling);
+    if (why === '' || why === 'vazio') return;
+    casas = why === 'casas';
     await page.waitForTimeout(500);
   }
   // Não falha (o teto é que diz se a conta passou), mas avisa: uma medida com a cena andando pode oscilar entre rodadas.
   const why = await page.evaluate(() => `settling "${window.__stats?.settling}", fila ${window.__pending?.().queue ?? 0}`);
-  console.log(`  aviso: a cena não assentou em 30 s (${why}); medida tirada assim mesmo`);
+  console.log(`  aviso: a cena não assentou a tempo (${why}); medida tirada assim mesmo`);
 }
 
 // Draw calls e triângulos mudam com o quadro: o que refaz a sombra guardada (~1 em cada 6) tem uns 50% a mais. Vale o maior, e a
@@ -386,12 +428,12 @@ for (const c of chosen) {
   const page = await browser.newPage(c.page ?? { viewport: { width: 960, height: 600 } });
   const errors = [];
   page.on('console', (m) => {
-    if (c.freightDialog && m.type() === 'warning' && m.text().includes('THREE.AttributeNode: Vertex attribute')) errors.push(m.text());
+    if ((c.freightDialog || c.passeio) && m.type() === 'warning' && m.text().includes('THREE.AttributeNode: Vertex attribute')) errors.push(m.text());
     if (m.type() === 'error' && !IGNORE.test(m.text())) errors.push(m.text());
   });
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('response', (r) => r.status() >= 400 && r.url().startsWith(base) && errors.push(`${r.status()} ${r.url()}`));
-  if (c.budget || c.maquete || c.zoomUltra || c.taau || c.celular) await page.addInitScript(countPrograms);
+  if (c.budget || c.maquete || c.zoomUltra || c.taau || c.celular || c.passeio) await page.addInitScript(countPrograms);
   if (c.vbuf) await page.addInitScript(watchGroundShader);
   const t0 = Date.now();
   // A carga pode passar de 30 s (o padrão do Playwright) quando o `?auto=` monta muitas peças com as Encostas no WebGL por software:
@@ -490,6 +532,43 @@ for (const c of chosen) {
     if (!returned || again < want(c)) errors.push(`celular: depois de perder a placa a página devia voltar sozinha (voltou: ${returned}, peças: ${again})`);
     if (!card) errors.push('celular: a segunda perda seguida devia mostrar o cartão, sem recarregar de novo');
     console.log(`  celular: quadro ${full.w}×${full.h}, cena a ${Math.round(full.upscale * 100)}%, foto ${photo.width}×${photo.height}, voltou sozinha: ${returned}, cartão na segunda: ${card}`);
+  }
+  if (c.passeio && stats?.tiles >= want(c) && !errors.length) {
+    // O passo do mundo por quadro tem teto, então por software a descida de 2,6 s leva uns 40 quadros.
+    const street = () => page.evaluate(() => { const s = window.__passeio(); return s && { x: s.x, z: s.z, bar: !document.querySelector('.capture-bar.walk').hidden, ui: document.body.classList.contains('capture') }; });
+    const until = (t) => page.waitForFunction((v) => window.__passeio()?.t === v, t, { timeout: TIMEOUT }).catch(() => errors.push(`passeio: a descida não chegou a ${t}`));
+    const dist = () => page.evaluate(() => window.__visualState().pose.goal?.[2] ?? window.__visualState().pose.at[2]);
+    const draw = async (n) => {
+      const at = await page.evaluate(() => window.__ticks());
+      await page.waitForFunction((v) => window.__ticks() >= v, at + n, { timeout: TIMEOUT });
+    };
+    if (c.backend === 'webgl2') await warmed(page, errors);
+    const high = await dist(), lens = () => page.evaluate(() => window.__visualState().pose.camera.slice(7));
+    const mapLens = await lens();
+    await page.evaluate(() => document.getElementById('btn-walk').click());
+    await until(1);
+    const a = await street();
+    if (!a?.bar || !a.ui) errors.push('passeio: a barra não apareceu ou a interface do jogo não saiu');
+    // Um dos quatro rumos está livre: anda em cada um até sair do lugar.
+    for (const k of ['w', 'a', 's', 'd']) {
+      await page.keyboard.down(k);
+      await draw(4);
+      await page.keyboard.up(k);
+    }
+    const walked = await street();
+    if (walked.x === a.x && walked.z === a.z) errors.push('passeio: nenhuma das teclas WASD saiu do lugar');
+    const p0 = c.backend === 'webgl2' ? await page.evaluate(() => window.__programs()) : 0;
+    await page.keyboard.press('Escape');
+    await until(0);
+    const back = await street();
+    if (back.bar || back.ui) errors.push('passeio: a interface do jogo não voltou');
+    if (JSON.stringify(await lens()) !== JSON.stringify(mapLens)) errors.push('passeio: a lente do mapa não voltou');
+    if (Math.abs((await dist()) - high) > 0.5) errors.push('passeio: a câmera não voltou à altura do mapa');
+    await page.keyboard.press('g');
+    await until(1);
+    const made = c.backend === 'webgl2' ? (await page.evaluate(() => window.__programs())) - p0 : 0;
+    if (made > 0) errors.push(`passeio: a segunda descida compilou ${made} programas`);
+    console.log(`  passeio: desceu, andou ${Math.hypot(walked.x - a.x, walked.z - a.z).toFixed(3)}, voltou e desceu de novo com ${made} programas novos`);
   }
   if (c.maquete && stats?.tiles >= want(c) && !errors.length) {
     const toggle = () => page.evaluate(() => {
@@ -676,6 +755,7 @@ for (const c of chosen) {
       const ground = await page.evaluate(() => window.__groundShader());
       if (!ground.n) problems.push('nenhum shader do chão reconhecido (a marca do arrozal, 7919, mudou em `makeGroundMaterial`?)');
       for (const v of ground.bad) problems.push(`a normal do chão monta a cor numa cópia (${v}): tulipas, arrozal e gelo somem (invariante 9)`);
+      if (ground.branch.length) problems.push(`o chão tira derivada dentro de um ramo (${ground.branch[0]}): ver readWhen em materials.ts`);
       const over = await page.evaluate(() => window.__vbuf?.(9) ?? null);
       if (over === null) problems.push('o gancho __vbuf não existe');
       else for (const r of over) problems.push(`malha ${r.key} (${r.material}) usa ${r.n} buffers de vértice (pior caso ${r.pior}), o WebGPU aceita 8: ${r.attrs.join(',')}`);

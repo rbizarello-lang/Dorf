@@ -4,6 +4,8 @@ import { Sfx } from './audio';
 import { ambience } from './ambience';
 import { SEASON_NAME, seasonAt } from './core/seasons';
 import { type PlaceResult, type Rules } from './core/board';
+import { hasLevels, isTopLevel } from './core/levels';
+import { eraNameOf, levelNames } from './themes/progress';
 import { Game } from './core/game';
 import { MODES, dailyRule, dailySeed, modeById, type Mode, type ModeId } from './core/modes';
 import { replayGame, type MoveRec } from './core/replay';
@@ -13,7 +15,7 @@ import { VOLUME_STEP, parseVolumes, volumeText, type Volumes } from './ui/volume
 import type { SiteKind } from './core/sites';
 import { SPECIAL_KINDS, type SpecialKind } from './core/specials';
 import { T, rotateEdges } from './core/tiles';
-import { DIRS, hexDistance, HEX_R, hexToWorld, hkey, unkey } from './core/hex';
+import { DIRS, hexDistance, HEX_R, hexToWorld, hkey, opposite, unkey } from './core/hex';
 import { routeMarks, type RouteHit, type RouteMark } from './core/routes';
 import { PITCH_MAX, PITCH_MIN } from './render/cameraRig';
 import { RefreshMeter, capFor, dtCap, isEconomy, shouldRender, targetFps } from './render/framePacing';
@@ -32,6 +34,7 @@ import { setSeamOff } from './render/placeEffects';
 import { setArrozalBase, setForestBase, setRowBase, setStreetBase, setYardBase } from './render/tileBuilder';
 import { setCloudsBase } from './render/clouds';
 import { NIGHT_FRAME } from './render/nightLight';
+import { setJardins } from './render/kits/jardins';
 import { setCoreBase } from './render/villageMark';
 import { setMarkLightsBase } from './render/kits/luzes';
 import { setPeakBase } from './render/relief';
@@ -47,22 +50,28 @@ import { cleanFieldbook, marcosGot, marcosOf, rewardsFor, type Fieldbook } from 
 import { EMBLEM_NAME, EMBLEM_SVG, FRAME_PALETTE, frameColors } from './ui/frames';
 import type { PhotoFrameSpec } from './ui/photoFrame';
 import { Capture, download } from './ui/capture';
+import { LevelMoment, type LevelInfo } from './ui/levelMoment';
 import { quadroFinish, quadroForTheme, quadroPng } from './ui/quadroFim';
 import { plural, pluralWord } from './ui/plural';
-import { Hud, TIME_LABEL } from './ui/hud';
+import { Hud } from './ui/hud';
 import { edgeArrow, lastPieceNote, peekLines, questMarker, sceneryLabels } from './ui/questText';
 import { siteText, stackGrows } from './ui/placeNotes';
 import { edgeTint } from './ui/edgeTint';
-import { bindInput } from './ui/input';
+import { bindPasseio } from './ui/passeio';
+import { POSTER_KEYS, bindInput } from './ui/input';
 import type { ScreenCell } from './ui/keyCells';
 import { persist as requestPersistence, safeWrite, once, SAVE_FAIL_NOTICE } from './ui/storage';
-import { Progress, SPECIAL_NAME } from './ui/progress';
+import { Progress, specialName } from './ui/progress';
 import { bestAfterUndo, ownBest, parseBest } from './ui/record';
 import { modeTip } from './ui/tutorial';
 import { BLOOM } from './ui/guide';
 import { blessingCard } from './ui/eraChoice';
 import { rewards } from './ui/rewards';
 import { hintJobs } from './ui/hintJobs';
+import { HintStock, hintLabel, hintsEarned, hintSource } from './ui/hintStock';
+import { Milestones, levelTiles, type MilestoneState } from './ui/milestones';
+import { cropName } from './ui/cropNames';
+import { tileCrop } from './render/tileBuilder';
 import { coach } from './ui/coach';
 import { Minimap, type TurnNote } from './ui/minimap';
 import { SAVE_VERSION, gameRules, newSessionId, parseSave, validSave, type Save } from './ui/save';
@@ -89,7 +98,7 @@ import { frameBoard, hudBoxes } from './ui/frameBoard';
 import './ui/style.css';
 import './ui/voyage.css';
 import { UI_MODES, setRetalho } from './ui/retalho';
-import { CLIFF, LAVOURAS, setLavoura, type Lavoura } from './render/tileBuilder';
+import { CHAO_CAMPO, CLIFF, LAVOURAS, RIO, setLavoura, type Lavoura } from './render/tileBuilder';
 
 // ------------------------------------------------------------------ estado
 
@@ -124,7 +133,7 @@ function visitBloom(enter: boolean) {
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#bench=grande`, `#benchlevel=ultra`, `#benchtiles=300`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo', 'grande'], benchlevel: ['low', 'medium', 'high', 'ultra'], benchtiles: ['45', '60', '300', '1000'], gpu: [''], debug: [''], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], chao: ['egito-base'], vilachao: ['base'], campo: ['base'], grade: ['base'], vazio: ['base'], barranco: ['base'], luar: ['base'], cintilo: ['base'], marco: ['brasil-base'], clareira: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], camadas: ['0', '1', '2', '3'], lavoura: ['base'], quadra: ['base'], miolo: ['base'], realce: ['0'], pouso: ['base', 'curto'], fachada: ['base'], vidro: ['base'], serra: ['base'], falesia: ['base'], nuvens: ['base'], noite: ['base'], poente: ['base'], paleta: ['base'], bichos: ['base'], neve: ['base'], tom: ['base'], vida: ['base', 'leva1', 'leva2', 'leva3', 'leva4'], pilha: ['base'], quina: ['base'], tinta: ['base'], taau: ['0'], longe: ['base'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], celular: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar'], gelo: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], fusao: ['0', '1'], vento: ['0', '1'], arte: ['', 'base', '1', 'tudo', 'pintor', 'traco', '1,pintor', '1,traco', 'pintor,traco', '1,pintor,traco'], foco: ['base'], brisa: ['0', '1'], cresce: ['0', '1'], ui: [...UI_MODES], quadro: ['', 'pintura'], amplia: ['fsr'] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo', 'grande'], benchlevel: ['low', 'medium', 'high', 'ultra'], benchtiles: ['45', '60', '300', '1000'], gpu: [''], debug: [''], passeio: ['0'], casas: ['base'], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], chao: ['egito-base'], vilachao: ['base'], campo: ['base'], ciclo: ['0', '20', '60'], rio: ['base'], grade: ['base'], vazio: ['base'], barranco: ['base'], luar: ['base'], cintilo: ['base'], marco: ['brasil-base'], clareira: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], camadas: ['0', '1', '2', '3'], lavoura: ['base', 'sorteada'], momento: ['0'], quadra: ['base'], miolo: ['base'], jardim: ['base'], realce: ['0'], pouso: ['base', 'curto'], fachada: ['base'], vidro: ['base'], serra: ['base'], falesia: ['base'], nuvens: ['base'], noite: ['base'], poente: ['base'], paleta: ['base'], bichos: ['base'], neve: ['base'], tom: ['base'], vida: ['base', 'leva1', 'leva2', 'leva3', 'leva4'], pilha: ['base'], quina: ['base'], tinta: ['base'], taau: ['0'], longe: ['base'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], celular: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar', 'plano'], gelo: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], fusao: ['0', '1'], vento: ['0', '1'], arte: ['', 'base', '1', 'tudo', 'pintor', 'traco', '1,pintor', '1,traco', 'pintor,traco', '1,pintor,traco'], foco: ['base'], brisa: ['0', '1'], cresce: ['0', '1'], ui: [...UI_MODES], quadro: ['', 'pintura'], amplia: ['fsr'] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
@@ -140,6 +149,7 @@ if (params.get('ui') !== 'base') setRetalho(true);
 // e as flores sob a neve no inverno), para capturas antes e depois com o mesmo build.
 if (params.get('tulipas') === 'base') {
   U.tulipCarpet.value = 0;
+  U.tulipMatte.value = 0;
   // Também na volta do `?tom=base`, que as duas chaves podem vir juntas.
   for (const th of THEMES) for (const look of [th.seasonLook, th.tomBefore?.seasonLook].flatMap((s) => Object.values(s ?? {}))) if (look) delete look.fieldRest;
 }
@@ -192,6 +202,9 @@ const phone = phoneProfile(params.get('celular'), { vendor: navigator.vendor ?? 
 // `#arte=base`) não compila o pacote: o jogo de antes dele, para comparar.
 const arteBase = params.get('arte') === 'base';
 if (!arteBase) enableArte();
+CHAO_CAMPO.continuo = !arteBase;
+// `?rio=base` (ou `#rio=base`): o rio de antes, com a correnteza cortada na emenda e a ilhota no canto de três peças de rio.
+RIO.continuo = params.get('rio') !== 'base';
 async function createWorld(): Promise<World> {
   try {
     // ?webgl força o backend WebGL2 (para comparar com o WebGPU).
@@ -281,7 +294,11 @@ INK_SOFT.on = params.get('tinta') !== 'base';
 // `?bichos=base` (ou `#bichos=base`): as cores de antes dos bichos, marcos e soltos (`Theme.coresBefore`). Vem antes de `paleta`.
 if (params.get('bichos') === 'base') restoreColors(THEMES);
 // `?tom=base` (ou `#tom=base`): a cor, a luz e o material de antes do acerto de tom (`Theme.tomBefore`). Vem antes de `neve` e `paleta`.
-if (params.get('tom') === 'base') restoreTones(THEMES);
+if (params.get('tom') === 'base') {
+  restoreTones(THEMES);
+  U.tulipMatte.value = 0;
+  U.silkKnee.value = 0;
+}
 // `?neve=base` (ou `#neve=base`): a luz, os telhados e o chão de vila de antes do Inverno (`Theme.neveBefore`). Vem antes de `paleta`,
 // que também troca os telhados dele.
 if (params.get('neve') === 'base') restoreSnow(THEMES);
@@ -289,7 +306,7 @@ if (params.get('neve') === 'base') restoreSnow(THEMES);
 // das outras chaves de tema (chão, vegetação, arquitetura), que continuam valendo por cima.
 if (params.get('paleta') === 'base') restorePalette(THEMES);
 // Campos que as ondas 3 e 4 do estudo da vegetação acrescentaram aos temas: a chave de volta os tira.
-const FLORA_OFF = { undergrowth: undefined, seasonLook: undefined, forestOpen: undefined, hedgerows: undefined, squareTree: undefined, orchard: undefined } satisfies Partial<Theme>;
+const FLORA_OFF = { undergrowth: undefined, leafClumps: undefined, seasonLook: undefined, forestOpen: undefined, hedgerows: undefined, squareTree: undefined, orchard: undefined } satisfies Partial<Theme>;
 // `?vegetacao=base` (ou `#vegetacao=base`): a mata, o capim, as flores e a lavoura de antes do estudo da vegetação (`Theme.floraBefore`,
 // docs/propostas/vegetacao/), para capturas antes e depois com o mesmo build.
 if (params.get('vegetacao') === 'base') {
@@ -332,6 +349,8 @@ setYardBase(params.get('vila') === 'base');
 {
   const a = params.get('arrozal');
   if (a === 'base' || a === 'patamar') for (const th of THEMES) if (th.arrozalBefore) Object.assign(th, th.arrozalBefore);
+  // `?arrozal=plano`: o campo alagado sem os patamares da encosta (`Theme.paddyFields.steps`).
+  if (a === 'plano') for (const th of THEMES) if (th.paddyFields) th.paddyFields = { ...th.paddyFields, steps: undefined };
   setArrozalBase(a === 'base');
 }
 // `?lago=base`: o gelo sob o véu de neve e de cores de antes da segunda rodada (`lakeStudy`), para capturas antes e depois.
@@ -352,6 +371,8 @@ setTreeBase(params.get('arvores') === 'base');
 setRowBase(params.get('quadra') === 'base');
 // Vila com centro (A6): `?miolo=base` volta à vila sem o marco do miolo, sem o ritmo de alturas e com a terra escura sob as casas.
 setCoreBase(params.get('miolo') === 'base');
+// Casas especiais com jardim e lago (`Theme.jardim`): `?jardim=base` volta à vila sem elas.
+setJardins(params.get('jardim') !== 'base');
 setSeamOff(params.get('realce') === '0');
 // `?pouso=curto` (sem a antecipação) e `?pouso=base` (o pouso de antes, efeitos no clique): o ritmo do pouso lado a lado (landing.ts).
 {
@@ -367,7 +388,7 @@ if (params.get('vilachao') === 'base') U.vilaChao.value = 0;
 // `?campo=base`: o entorno seco liso de antes, sem relevo pintado nem textura do lugar (`Theme.surroundLook`).
 if (params.get('campo') === 'base') U.campo.value = 0;
 if (params.get('barranco') === 'base') U.topSlope.value.set(0.55, 0.9);
-// `?luar=base`: a copa à noite com o luar igual em todas as faces. `?cintilo=base`: o brilho do sol forte nos lagos vistos de longe.
+// `?luar=base`: a copa à noite com o luar igual em todas as faces. `?cintilo=base`: o brilho do sol na água de antes, de longe (forte) e de perto (sem as cintilas).
 if (params.get('luar') === 'base') U.leafNight.value = 0;
 if (params.get('cintilo') === 'base') {
   U.farGlint.value.set(0.28, 8, 32);
@@ -709,7 +730,7 @@ function revealCells(cells: readonly { q: number; r: number }[], maxGrow?: numbe
     pts.push(new THREE.Vector3(c.x, y + 0.4, c.z), new THREE.Vector3(c.x, y + 1.3, c.z));
     for (let i = 0; i < 6; i++) pts.push(new THREE.Vector3(c.x + HEX_R * 0.7 * Math.cos(i * Math.PI / 3), y + 0.4, c.z + HEX_R * 0.7 * Math.sin(i * Math.PI / 3)));
   }
-  return frameBoard(world.rig, world.camera, pts, undefined, maxGrow);
+  return frameBoard(world.rig, world.mapLens, pts, undefined, maxGrow);
 }
 /** A câmera acompanha a ilha (opção em Aa, ligada por padrão; `?segue=0` ou `?segue=1` força). */
 let followOn = params.has('segue') ? params.get('segue') !== '0' : followWanted(store.get('follow'));
@@ -804,9 +825,27 @@ let bestAtStart = 0;
 let bestSeedAtStart = 0;
 let recordCheered = false;
 const special = bloomTour || params.has('stress') || params.has('auto') || params.has('demo') || params.has('bench');
+// As ajudas do "Onde encaixa" (src/ui/hintStock.ts). As partidas de teste não gravam o gasto.
+const hintStock = new HintStock(special ? { get: () => null, set: () => {} } : store);
+const hintsLeft = () => hintStock.left(hintsEarned(game.rules, game.board));
+const hintNote = () => hintLabel(hintsLeft(), hintSource(game.rules, game.board.era));
+function showHintStock() {
+  const left = hintsLeft();
+  hud.setHints(left, hintNote(), left === 0 && !hintStock.paid(moves.length));
+}
+// Os cartões de marco da partida (src/ui/milestones.ts).
+const milestones = new Milestones();
+const milestoneState = (): MilestoneState => ({
+  rules: game.rules, theme, placed: game.placedCount, score: game.board.score, level: game.board.level, levelName, groups: game.board.largestGroups(), production: game.board.production,
+});
 // "Onde encaixa" e a partida da IA (src/ui/hintJobs.ts): as contas que andam alguns ms por quadro.
 const { clearHints, clearStaleHints, stepHints, toggleHints, shownHints, startRival, rivalText, stepRival, rival, rivalDone } = hintJobs({
-  hud, store, special, isOver, revealCells,
+  hud, store, special, isOver, revealCells, stock: hintStock,
+  onSpent() {
+    showHintStock();
+    hud.say(hintNote());
+    offerTip('ajuda');
+  },
   get game() { return game; },
   get moves() { return moves; },
   get mode() { return mode; },
@@ -842,8 +881,8 @@ const linkedFreight = freightId(params.get('freight') ?? hashParams.get('freight
 let mode: Mode = modeById(linkedMode ?? store.get('mode'));
 let voyageSettings: Voyage = DEFAULT_VOYAGE;
 let undone = 0;
-const ERA_NAMES = ['Aldeia', 'Vila', 'Burgo', 'Cidade'];
-const eraName = (i: number) => (theme.eras ?? ERA_NAMES)[i] ?? ERA_NAMES[ERA_NAMES.length - 1];
+const levelName = (i: number) => levelNames(theme)[i];
+const eraName = (i: number) => eraNameOf(theme, i);
 const SITE_LABEL: Record<SiteKind, { name: string; icon: string }> = {
   ruin: { name: 'Ruína', icon: '⌂' },
   treasure: { name: 'Tesouro', icon: '◆' },
@@ -873,10 +912,16 @@ function newGame(seed = mode.daily ? dailySeed() : 1 + Math.floor(Math.random() 
   if (expectScore !== undefined && g.board.score !== expectScore) return false;
   // A gravação vale para uma partida só (desfazer refaz a partida pelo replay).
   if (capture.take) capture.stopTake('A gravação terminou aqui: o vídeo não acompanha o desfazer nem uma partida nova.');
+  // O cartaz do fim pode abrir com quem joga na rua: a partida nova começa no mapa.
+  passeio?.quit();
   clearTimeout(overTimer);
+  moment.cancel();
+  if (!undoing) dropShot();
   for (const t of synTimers.splice(0)) clearTimeout(t);
   game = g;
   sessionId = resumeId ?? newSessionId();
+  hintStock.open(sessionId);
+  milestones.open(milestoneState(), undoing);
   // Os níveis de altura (relevo) saem só da semente: o mundo os lê daqui até a próxima partida.
   world.reliefSeed = seed;
   // Modo Relevo: a altura é da peça (perfil sorteado com ela), não da casa.
@@ -1024,6 +1069,7 @@ function undo() {
   const left = mode.undos - undone;
   if (left <= 0 || !moves.length || hud.modalOpen) return;
   const keep = moves.slice(0, -1);
+  moment.settle(true);
   // A partida é refeita pelo replay, e o `newGame` reenquadra a ilha: quem desfaz continua olhando para onde estava.
   const rig = world.rig;
   const cam = { goal: rig.goal.clone(), dist: rig.goalDist };
@@ -1031,6 +1077,7 @@ function undo() {
   const before = bestAtStart, beforeSeed = bestSeedAtStart;
   if (!newGame(game.seed, keep, undefined, undone + 1, game.specials, sessionId, true)) return;
   guideUndone(moves.length);
+  for (const key of tutorial.recheckMarks()) milestones.forget(key);
   rig.goal.copy(cam.goal);
   rig.target.copy(cam.goal);
   rig.dist = rig.goalDist = cam.dist;
@@ -1068,7 +1115,7 @@ function frameMaquete(instant: boolean) {
     rim.push(new THREE.Vector3(base.x + base.radius * Math.cos(a), base.y, base.z + base.radius * Math.sin(a)));
   }
   framedForMaquete = true;
-  frameBoard(rig, world.camera, rim, undefined, 1.45, rig.maxDist, true);
+  frameBoard(rig, world.mapLens, rim, undefined, 1.45, rig.maxDist, true);
   if (instant) {
     rig.target.copy(rig.goal);
     rig.dist = rig.goalDist;
@@ -1086,20 +1133,21 @@ function refreshHud(instant = false) {
   voyagePanel.render(game.board.ports, voyageSettings, !moves.length && !game.over, (p) => !!game.board.get(p.q, p.r));
   hud.setScore(game.board.score, bestAtStart, instant);
   hud.setStack(game.stack, game.rules.infinite);
-  const b = game.board, es = game.rules.eraScores;
-  const nextAt = es[b.era + 1];
+  const b = game.board, R = game.rules, at = R.levelScores[b.level], nextAt = R.levelScores[b.level + 1];
   const seasonNow = seasonAt(Math.max(0, b.list.length - 2), game.rules.seasonLock);
   const season = theme.seasonLook?.[seasonNow]?.name ?? SEASON_NAME[seasonNow];
-  const showsEra = es.length > 1 && !game.rules.riverTrade;
-  // A linha diz só a era (J3.5); a estação e o modo ficam na dica de contexto dela. Sem eras, a linha é o modo.
-  const eraLeft = showsEra && nextAt !== undefined ? ` Faltam ${(nextAt - b.score).toLocaleString('pt-BR')} pontos para a próxima era, que traz peças.` : '';
+  const showsLevel = hasLevels(R) && !R.riverTrade;
+  // A linha diz só o nível da vila (J3.5); a estação e o modo ficam na dica de contexto dela. Sem níveis, a linha é o modo.
+  const nextTiles = levelTiles(R, b.level + 1);
+  const levelLeft = showsLevel && nextAt !== undefined ? ` Faltam ${(nextAt - b.score).toLocaleString('pt-BR')} pontos para o próximo nível da vila${nextTiles && `, que traz ${nextTiles}`}.` : '';
   hud.setEra(
-    showsEra ? `Era ${['I', 'II', 'III', 'IV', 'V', 'VI'][b.era] ?? b.era + 1} · ${eraName(b.era)}` : modeLabel(),
-    !showsEra || nextAt === undefined ? null : Math.min(1, (b.score - es[b.era]) / (nextAt - es[b.era])),
-    `${modeLabel()} · ${season}.${eraLeft}`,
+    showsLevel ? `Nível ${b.level + 1} · ${levelName(b.level)}` : modeLabel(),
+    !showsLevel || nextAt === undefined ? null : Math.min(1, (b.score - at) / (nextAt - at)),
+    `${modeLabel()} · ${season}.${levelLeft}`,
     modeLabel(),
   );
-  hud.setBlessings(game.board.blessings.map((id) => blessingCard(id, theme)));
+  hud.setBlessings(game.board.blessings.map((id) => blessingCard(id, theme, game.rules)));
+  showHintStock();
   hud.setUndo(Math.min(mode.undos - undone, moves.length > (bloomTour ? BLOOM.start.length : 0) ? 99 : 0));
   // Com 1 peça na pilha, a "próxima" só entraria se a jogada render peças: não mostra.
   hud.renderNext(game.stack <= 1 && !game.rules.infinite ? null : game.next, theme, game.board.lookout > 0 ? game.upcoming(3) : [], game.board.lookout);
@@ -1141,7 +1189,6 @@ function updateGhost() {
 function rotate(dir: 1 | -1) {
   if (!game.current) return;
   game.rotate(dir);
-  clearHints();
   guideRotated();
   rotSteps += dir;
   sfx.rotate(dir);
@@ -1162,8 +1209,9 @@ function place(q: number, r: number) {
   lastInput = performance.now();
   if (!game.current || ended || hud.modalOpen) return;
   // A escolha de era fica na mesa até a vila escolher: a próxima peça espera.
+  moment.settle();
   if (game.offers.length) {
-    showChoice();
+    if (!moment.busy && !hud.modalOpen) showChoice();
     return;
   }
   clearHints();
@@ -1195,6 +1243,10 @@ function place(q: number, r: number) {
   refreshTradeMarks();
   minimap.add(res.placed);
   capture.take?.event({ kind: 'place', q, r, rot });
+  // O passeio da câmera é das eras e do último nível: nos outros a praça muda e o cartão conta, sem tirar a câmera de quem joga.
+  const levelUp = res.levelUp, turnsEra = levelUp !== null && res.eraUp !== null;
+  const tour = levelUp !== null && (turnsEra || isTopLevel(game.rules, levelUp)) && momentOn && !special && !game.over && capture.stage === 'play' && !capture.take;
+  if (tour) startMoment(levelUp);
   world.placeAnimated(res.placed);
   world.updateFrontier(game.board);
   world.follow(null);
@@ -1202,6 +1254,8 @@ function place(q: number, r: number) {
   rotSteps = 0;
   hud.confirm.hidden = true;
   announce(res, fairConnected);
+  // Na virada com cartas, o diálogo delas já conta o que mudou.
+  for (const m of milestones.next(milestoneState())) if (!m.key.startsWith('nivel:') || (!tour && !(turnsEra && game.rules.blessings))) markCard(m.key);
   if (!special) {
     for (const k of progress.unlockLive(game.board, sessionId)) unlockedToast(k);
     const wonder = game.board.wonder;
@@ -1217,8 +1271,8 @@ function place(q: number, r: number) {
   if (discarded) hud.toast(discarded === 1 ? 'Uma peça não cabia em lugar nenhum e foi descartada.' : `${discarded} peças sem encaixe foram descartadas.`, 'bad');
   const sp = game.current?.special;
   if (sp) {
-    hud.toast(`Peça especial: ${SPECIAL_NAME[sp]}. ${specialRule(sp)}`, 'good');
-    offerTip('especial', { special: { name: SPECIAL_NAME[sp], rule: specialRule(sp) } });
+    hud.toast(`Peça especial: ${specialName(sp, theme)}. ${specialRule(sp)}`, 'good');
+    offerTip('especial', { special: { name: specialName(sp, theme), rule: specialRule(sp) } });
   }
   noteBest();
   // Passar do recorde é um momento: comemora uma vez por partida (não na primeira partida).
@@ -1237,15 +1291,13 @@ function place(q: number, r: number) {
   const deliveries = res.deliveries.map((p) => `${HARBORS[p.id].name}: entrega concluída, mais ${p.reward} peças. `).join('');
   hud.say(`${deliveries}${res.points > 0 ? `Mais ${res.points} pontos. ` : ''}Total ${game.board.score.toLocaleString('pt-BR')}. ${game.rules.infinite ? '' : game.stack === 1 ? 'Última peça da pilha.' : `${game.stack} peças na pilha.`}`);
   persist();
-  if (res.eraUp !== null && game.offers.length && !game.over) {
-    scheduleChoice();
-  }
+  if (res.eraUp !== null && game.offers.length && !game.over && !tour) scheduleChoice();
   scheduleGameOver();
 }
 
 // As cartas da era e os avisos de coisa liberada (src/ui/rewards.ts).
 const { showChoice, scheduleChoice, chooseBlessing, specialRule, unlockedToast, monumentToast, specialsLine } = rewards({
-  hud, sfx, progress, eraName, shownTheme, refreshHud, persist,
+  hud, sfx, progress, eraName, shownTheme, refreshHud, persist, levelPhoto,
   get game() { return game; },
   get moves() { return moves; },
   get theme() { return theme; },
@@ -1290,7 +1342,6 @@ function ensureTurns() {
 // O caderno de campo, as marcas e o Desafio do dia do fim de partida (src/ui/endNotes.ts).
 const { fieldNames, noteFieldbook, resetMarks, settleEnd, marksLine, dailyLogHtml, dailyBlock, dailyNote } = endNotes({
   store, hud, special, readBook, hasSecrets, foundSecrets,
-  eraNames: ERA_NAMES,
   get game() { return game; },
   get mode() { return mode; },
   get theme() { return theme; },
@@ -1365,6 +1416,17 @@ function refreshTradeMarks() {
   tradeMarks = routeMarks(game.board);
 }
 
+/** Duas lavouras se encostam na casa do fantasma: é a hora de dizer que a peça toma a cultura do campo e que todas valem o mesmo (dica `lavoura`). */
+function askCrops(q: number, r: number) {
+  if (tutorial.has('lavoura') || game.rules.riverTrade) return;
+  const def = game.current!, edges = rotateEdges(def.edges, game.rot);
+  const joins = DIRS.some(([dq, dr], i) => edges[i] === T.Field && game.board.get(q + dq, r + dr)?.edges[opposite(i)] === T.Field);
+  if (!joins) return;
+  const crops = [cropName(tileCrop(theme, def.seed)), cropName(world.cropAt(def, { q, r, rot: game.rot }))] as const;
+  // No tema de uma cultura só (as tulipas da Holanda), a dúvida é a das cores.
+  if (crops[0] !== crops[1] || theme.crops.length === 1) offerTip('lavoura', { crops });
+}
+
 /** Prévia dos pontos na casa do fantasma. Só recalcula quando a casa ou o giro mudam. */
 function refreshRoutePeek() {
   if (!hover || !game.current) {
@@ -1382,6 +1444,7 @@ function refreshRoutePeek() {
   routePeekAt = key;
   const peek = game.preview(hover.q, hover.r);
   scorePeek = peek ? peek.points : null;
+  if (peek) askCrops(hover.q, hover.r);
   sourcePeek = peek && !game.rules.terra ? { matches: peek.matches, perfect: peek.perfect, synergies: peek.synergies.length } : { matches: 0, perfect: false, synergies: 0 };
   // Depois dos pontos, o que decide a jogada é a pilha: as peças que ela devolve e a missão que cumpre. E a missão
   // "exatamente N" estourava sem aviso. Fora dos modos em que a pilha não cresce (Zen, Partida rápida) e dos que já
@@ -1416,7 +1479,7 @@ function refreshRoutePeek() {
 
 // Os avisos de uma jogada (src/ui/announce.ts): sons no pouso, textos e etiquetas, dicas e o rótulo das rotas.
 const { placeSounds, announce, routeLabel } = announcements({
-  hud, sfx, world, synTimers, buzz, screenOf, eraName, shownTheme, offerTip,
+  hud, sfx, world, synTimers, buzz, screenOf, eraName, levelName, shownTheme, offerTip,
   siteLabel: SITE_LABEL,
   get game() { return game; },
   get theme() { return theme; },
@@ -1436,7 +1499,6 @@ const { showAlmanac, tabsHtml } = almanac({
   get rulesTheme() { return rulesTheme; },
   get game() { return game; },
   get sessionId() { return sessionId; },
-  eraNames: ERA_NAMES,
   siteLabel: SITE_LABEL,
   bestKey, readBook, sceneOf, readScenes, hasSecrets, fieldNames, specialRule, foundSecrets, dailyLogHtml,
 });
@@ -1451,7 +1513,7 @@ const { showHelp } = help({
 
 // O placar final e o compartilhar do desafio (src/ui/gameOver.ts).
 const { showGameOver, shareResult } = gameOver({
-  hud, sfx, params, special, ensureTurns, noteBest, startRival, rivalText, eraName, modeLabel, shownTheme, marksLine, dailyBlock, specialsLine,
+  hud, sfx, params, special, ensureTurns, noteBest, startRival, rivalText, levelName, modeLabel, shownTheme, marksLine, dailyBlock, specialsLine,
   get game() { return game; },
   get mode() { return mode; },
   get theme() { return theme; },
@@ -1514,6 +1576,7 @@ hud.modal.addEventListener('click', (e) => {
     }
     return;
   }
+  if (act === 'level-photo') return saveLevelPhoto();
   if (act === 'bless') {
     chooseBlessing(Number(btn?.dataset.pick));
     return;
@@ -1552,6 +1615,10 @@ hud.modal.addEventListener('click', (e) => {
     capture.showExportDialog('film');
     return;
   }
+  if (act === 'export-video') {
+    capture.submitExport();
+    return;
+  }
   if (act === 'share') {
     void shareResult();
     return;
@@ -1575,7 +1642,7 @@ hud.modal.addEventListener('click', (e) => {
     world.rig.manual++;
     return;
   }
-  if (act === 'export') {
+  if (act === 'export-progress') {
     exportProgress();
     return;
   }
@@ -1631,9 +1698,7 @@ hud.modal.addEventListener('click', (e) => {
     startFresh(next);
   } else if (act === 'theme') {
     hud.hideModal();
-    hud.openThemeMenu(theme, pickTheme);
-  } else if (act === 'export') {
-    capture.submitExport();
+    openThemes();
   }
 });
 
@@ -1687,15 +1752,15 @@ function pickTheme(t: Theme) {
 // ------------------------------------------------------------------ qualidade
 
 const qualityBtn = document.getElementById('btn-quality')!;
-const quality = new QualityControl(world, qualityBtn, hud, startQuality, coarsePointer, params.get('nativa'), params.get('taau'), phone, () => capture.stage === 'play');
+const quality = new QualityControl(world, qualityBtn, hud, startQuality, coarsePointer, params.get('nativa'), params.get('taau'), phone, () => capture.stage === 'play' || capture.stage === 'walk');
 const { gpuLabel, dynres } = quality;
 
 // ------------------------------------------------------------------ entrada
 
 /** Foto, gravação e vídeo (src/ui/capture.ts): o estado da tela e a gravação em andamento. */
 /** A moldura da foto do tema à vista (painel e tinta do material dele), se o caderno já a liberou. */
-function photoFrame(): PhotoFrameSpec | null {
-  if (!earned().frames.has(theme.id)) return null;
+const photoFrame = () => (earned().frames.has(theme.id) ? frameSpec() : null);
+function frameSpec(): PhotoFrameSpec {
   const ui = shownTheme().ui, c = frameColors(ui);
   const score = game.board.score.toLocaleString('pt-BR');
   return { panel: c.panel, ink: c.ink, accent: FRAME_PALETTE[ui.frame]?.accent ?? ui.accent, title: theme.name, sub: `${mode.name} · ${score} ${pluralWord(game.board.score, 'ponto', 'pontos')}`, emblem: EMBLEM_SVG[ui.emblem], font: getComputedStyle(document.body).fontFamily || 'sans-serif' };
@@ -1713,7 +1778,7 @@ async function saveQuadro() {
   // O placar fica clicável durante a foto: o que vai escrito sai já, antes de qualquer espera, para uma partida nova
   // ou outro tema aberto nesse meio-tempo não pôr a pontuação de uma na foto da outra.
   const b = game.board;
-  const info = { score: b.score, line: `${mode.name} · Era ${eraName(b.era)} · ${plural(game.placedCount, 'peça', 'peças')}` };
+  const info = { score: b.score, line: `${mode.name} · ${levelName(b.level)} · ${plural(game.placedCount, 'peça', 'peças')}` };
   const name = `retalhos-quadro-${theme.id}-${game.seed}.png`;
   hud.toast('Pintando o quadro…');
   let photo: ImageBitmap | null = null;
@@ -1753,6 +1818,65 @@ const capture = new Capture({
   refreshHud,
   photoFrame,
   phone,
+});
+
+// A virada de nível da vila (src/ui/levelMoment.ts): o passeio da câmera e a foto. `?momento=0` (ou `#momento=0`) volta à onda sozinha.
+const momentOn = params.get('momento') !== '0';
+/** A foto da última virada: o nível dela, o endereço da imagem e o arquivo. */
+let shot: { level: number; url: string; blob: Blob; name: string } | null = null;
+function startMoment(level: number) {
+  dropShot();
+  moment.begin(levelInfo(level));
+}
+function dropShot() {
+  if (shot) URL.revokeObjectURL(shot.url);
+  shot = null;
+}
+function levelInfo(level: number): LevelInfo {
+  return {
+    title: `Nível ${level + 1} de ${game.rules.levelScores.length} · ${levelName(level)}`,
+    sub: `${plural(game.placedCount, 'peça encaixada', 'peças encaixadas')} · ${plural(game.board.score, 'ponto', 'pontos')}`,
+    village: game.board.list.filter((p) => p.edges.includes(T.Village)),
+  };
+}
+const moment = new LevelMoment({
+  canvas, world, hud,
+  frame: () => frameCamera(false),
+  clearHover: () => (hover = null),
+  updateGhost,
+  spec: (info) => ({ ...frameSpec(), title: info.title, sub: info.sub }),
+  blocked: () => capture.stage !== 'play' || capture.take !== null || isOver(),
+  done(photo) {
+    const level = game.board.level;
+    if (photo) {
+      shot = { level, url: URL.createObjectURL(photo), blob: photo, name: `retalhos-${theme.id}-nivel-${level + 1}-${game.seed}.jpg` };
+    }
+    // No modo foto, ou com um diálogo na frente, as cartas esperam a próxima jogada, que as abre.
+    if (game.offers.length) {
+      // Passeio pulado: as cartas esperam um instante, para o segundo toque de um duplo clique não escolher uma.
+      if (!hud.modalOpen && capture.stage === 'play') scheduleChoice(photo ? 0 : 350);
+    } else if (!isOver()) markCard(`nivel:${level}`);
+  },
+});
+/**
+ * O cartão-postal do nível, com o botão de guardar: entra nas cartas da era e no cartão do marco. A jogada que cruza dois níveis tira uma
+ * foto só, a do maior, e as cartas da era que veio junto a aceitam (`orAbove`).
+ */
+function levelPhoto(level: number, orAbove = false) {
+  return shot && (shot.level === level || (orAbove && shot.level > level)) ? `<span class="postcard"><img src="${shot.url}" width="16" height="9" alt="Foto da ilha neste nível"><button type="button" class="secondary" data-act="level-photo">Guardar a foto</button></span>` : '';
+}
+function saveLevelPhoto() {
+  if (shot) download(shot.blob, shot.name);
+}
+/** Põe um cartão de marco na fila das dicas (`milestones.ts`); o do nível leva a foto. */
+function markCard(key: string) {
+  tutorial.mark(key, () => {
+    const m = milestones.card(key, milestoneState());
+    return m && { title: m.title, html: m.html + (key.startsWith('nivel:') ? levelPhoto(Number(key.slice(6))) : '') };
+  });
+}
+document.getElementById('tip')!.addEventListener('click', (e) => {
+  if ((e.target as HTMLElement).closest('[data-act="level-photo"]')) saveLevelPhoto();
 });
 
 function setHover(h: { q: number; r: number } | null) {
@@ -1827,6 +1951,10 @@ function ride(x: number, y: number, reach: number, peek = false) {
   return true;
 }
 
+// Passeio na rua (src/ui/passeio.ts): botão, tecla G ou dois cliques numa peça. No toque ainda não há como andar.
+const passeio = coarsePointer || params.get('passeio') === '0' ? null : bindPasseio({ world, canvas, hud, sfx, capture, cycleTime: () => cycleTime(), settle: () => moment.settle(), onWalk: (on) => quality.walking(on) });
+world.walks = !!passeio;
+
 const input = bindInput({
   canvas,
   world,
@@ -1883,21 +2011,20 @@ document.getElementById('btn-a11y')!.addEventListener('click', () => showA11y())
 document.getElementById('btn-new')!.addEventListener('click', requestNewGame);
 document.getElementById('btn-undo')!.addEventListener('click', undo);
 document.getElementById('btn-hints')!.addEventListener('click', toggleHints);
-hud.themeBtn.addEventListener('click', () => {
-  if (hud.themeMenu.hidden) {
-    // Cada tema diz quantos segredos dele já foram achados (J5.1); tema sem segredos não diz nada.
-    const found = foundSecrets();
-    const note = (t: Theme) => {
-      const { got, total } = secretCount(t.id, t.eggs, found);
-      return total ? `${got} de ${total} ${total === 1 ? 'segredo' : 'segredos'}` : '';
-    };
-    const e = earned();
-    // O rodapé só aparece enquanto o caderno ainda tem cor ou móvel a liberar.
-    const more = e.colors.length < THEMES.length || e.charges.length < THEMES.length ? 'O caderno de campo, no Almanaque, libera mais cores e móveis.' : '';
-    hud.openThemeMenu(theme, pickTheme, { color: house, banner, themeAccent: themeById(theme.id).ui.accent, colors: e.colors, charges: e.charges, more, onChange: setHouse }, note);
-  }
-  else hud.closeThemeMenu();
-});
+/** O menu de temas, com a casa e os segredos achados: o do botão do topo e o do fim da partida. */
+function openThemes() {
+  // Cada tema diz quantos segredos dele já foram achados (J5.1); tema sem segredos não diz nada.
+  const found = foundSecrets();
+  const note = (t: Theme) => {
+    const { got, total } = secretCount(t.id, t.eggs, found);
+    return total ? `${got} de ${total} ${total === 1 ? 'segredo' : 'segredos'}` : '';
+  };
+  const e = earned();
+  // O rodapé só aparece enquanto o caderno ainda tem cor ou móvel a liberar.
+  const more = e.colors.length < THEMES.length || e.charges.length < THEMES.length ? 'O caderno de campo, no Almanaque, libera mais cores e móveis.' : '';
+  hud.openThemeMenu(theme, pickTheme, { color: house, banner, themeAccent: themeById(theme.id).ui.accent, colors: e.colors, charges: e.charges, more, onChange: setHouse }, note);
+}
+hud.themeBtn.addEventListener('click', () => (hud.themeMenu.hidden ? openThemes() : hud.closeThemeMenu()));
 qualityBtn.addEventListener('click', () => {
   if (capture.stage !== 'play') return;
   const items = QUALITIES.map((q) => ({
@@ -1915,29 +2042,38 @@ qualityBtn.addEventListener('click', () => {
   });
 });
 // Os botões de hora, tempo e som (src/ui/skyButtons.ts): restaurados e ligados aqui.
-const { cycleTime, syncHour, setWeather, cycleWeather, syncWeatherBtn, weatherShown, soundMode } = skyButtons({ world, sfx, params, store, capture });
+const { cycleTime, stepCycle, hourNote, syncHour, setWeather, cycleWeather, syncWeatherBtn, weatherShown, soundMode } = skyButtons({
+  world, sfx, params, store, capture, fixed: special || params.has('perf') || import.meta.env.MODE === 'ferramentas', span: numQ('ciclo', 0, 3600), notify: (text) => hud.toast(text),
+});
 document.getElementById('btn-more')!.addEventListener('click', () => {
   const btn = document.getElementById('btn-more')!;
+  // O que a barra já mostra (no computador: onde encaixa, hora, clima e câmera) não se repete aqui; no toque só há o ⋯.
+  const onBar = (id: string) => !!document.getElementById(`btn-${id}`)?.offsetWidth;
+  // Os atalhos só ajudam quem tem teclado à mão, e com o cartaz do fim aberto só alguns respondem.
+  const key = (k: string) => (matchMedia('(pointer: coarse)').matches || (hud.posterOpen && !POSTER_KEYS.has(k.toLowerCase())) ? undefined : k);
   hud.toggleMenu(
     btn,
     [
-      { id: 'time', label: 'Dia ou noite', note: TIME_LABEL[world.timeOfDay] },
+      { id: 'time', label: 'Dia ou noite', note: hourNote(), key: key('L') },
       { id: 'quality', label: 'Qualidade', note: qualityLabel[quality.mode] },
-      { id: 'camera', label: 'Foto e vídeo' },
+      { id: 'camera', label: 'Foto e vídeo', key: key('P') },
+      ...(passeio ? [{ id: 'walk', label: 'Passear na rua', key: key('G') }] : []),
       { id: 'weather', label: 'Clima', note: WEATHER_LABEL[world.passingWeather ?? 'none'] },
       { id: 'sound', label: 'Som', note: SOUND[soundMode()].note },
-      { id: 'hints', label: 'Onde encaixa' },
-      { id: 'help', label: 'Como jogar' },
-      { id: 'almanac', label: 'Almanaque' },
-      { id: 'new', label: 'Nova partida' },
+      { id: 'hints', label: 'Onde encaixa', note: plural(hintsLeft(), 'ajuda', 'ajudas'), key: key('O') },
+      { id: 'frame', label: 'Enquadrar a ilha', key: key('C') },
+      { id: 'help', label: 'Como jogar', key: key('H') },
+      { id: 'almanac', label: 'Almanaque', key: key('I') },
+      { id: 'new', label: 'Nova partida', key: key('N') },
       ...(special ? [] : [{ id: 'link', label: 'Copiar o link da partida' }]),
       ...(canEnd() ? [{ id: 'end', label: 'Encerrar e ver o resumo' }] : []),
       { id: 'a11y', label: 'Acessibilidade' },
-    ],
+    ].filter((it) => !onBar(it.id)),
     (id) => {
       if (id === 'a11y') showA11y();
       else if (id === 'link') void copyGameLink();
       else if (id === 'end') endGame();
+      else if (id === 'frame') frameCamera(false);
       else if (id === 'almanac') showAlmanac();
       else document.getElementById(`btn-${id}`)?.click();
     },
@@ -2004,7 +2140,7 @@ function mapFrame() {
   }
   minimap.frame({
     quests,
-    sites: game.board.sites.filter((s) => s.found).map((s) => ({ q: s.q, r: s.r, kind: s.kind })),
+    sites: game.board.sites,
     nodes: tradeMarks,
     harbors: game.board.ports.map((p) => ({ ...p, color: HARBORS[p.id].color })),
     corners: world.viewOnGround(),
@@ -2062,7 +2198,7 @@ function step(now: number) {
   if (capture.stage === 'export') sfx.weather(null);
   // A foto e o vídeo desenham por conta própria.
   if (capture.stage === 'export' || capture.shooting) return;
-  tutorial.tick(hud.modalOpen || capture.stage !== 'play' || capture.take !== null || currentGuide() !== null);
+  tutorial.tick(hud.modalOpen || moment.busy || capture.stage !== 'play' || capture.take !== null || currentGuide() !== null);
   const c0 = performance.now();
   input.moveCamera(dt);
   noteManual(now);
@@ -2071,10 +2207,14 @@ function step(now: number) {
     scoutPending = false;
     world.scout(game.board);
   }
+  moment.step(realDt * timeScale);
   world.tick(dt);
+  moment.shoot();
   tintEdges?.(now);
   eggClock(now);
   if (world.passingWeather !== weatherShown()) syncWeatherBtn();
+  // O ciclo do dia só anda jogando: na foto e no vídeo a hora é a de quem os faz. Uma aba que dormiu não pula a tarde.
+  if (capture.stage === 'play' || capture.stage === 'walk') stepCycle(Math.min(realDt, 0.25) * timeScale);
   syncHour();
   if (world.weatherLevel !== null) sfx.weatherLevel(world.weatherLevel);
   watchScene(dt);
@@ -2126,7 +2266,7 @@ function step(now: number) {
     const dim = hover?.q === p.q && hover?.r === p.r;
     markers.push({ id: -100 - p.id, x: s.x + 4, y: s.y + 13, visible: s.visible, text: `${flag} ${harbor.name}`, color: harbor.color, dim, kind: 'harbor' });
   }
-  // Onde encaixa: some ao colocar a peça ou girar (a chave muda).
+  // Onde encaixa: some ao colocar a peça (a chave muda).
   clearStaleHints();
   stepHints();
   stepRival();
@@ -2434,6 +2574,7 @@ installDebugHooks({
   world,
   hud,
   capture,
+  moment,
   autoPlace,
   chooseBlessing,
   newGame,

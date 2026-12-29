@@ -1,4 +1,5 @@
 // Contas puras das nuvens esculpidas: a volta em torno da ilha sem salto à vista e a regra de não cobrir o tabuleiro na tela.
+import { mulberry32 } from '../src/core/rng';
 import { CLOUD_SLOTS, boardClear, cloudLayout, edgeFade, screenClear, wrapUnit } from '../src/render/cloudLayout';
 
 let fails = 0;
@@ -53,6 +54,20 @@ const bound = { x: 0, z: 0, r: 12 };
 const top = { x: 0, y: 40, z: 0.01 };
 ok(boardClear(top, { x: 3, y: 4, z: 3 }, 1.5, 1, bound, cells, 2) === 1, 'a enseada fica livre');
 ok(boardClear(top, { x: -6, y: 4, z: -1 }, 1.5, 1, bound, cells, 2) === 0, 'sobre uma casa some');
+
+// A conta com a rejeição por distância dá o mesmo que a regra casa a casa.
+const rnd = mulberry32(5);
+let mixed = 0;
+for (let i = 0; i < 4000; i++) {
+  const eye = { x: rnd() * 40 - 20, y: 3 + rnd() * 30, z: rnd() * 40 - 20 }, at = { x: rnd() * 40 - 20, y: 3 + rnd() * 2, z: rnd() * 40 - 20 };
+  const r = 0.8 + rnd() * 2, h = 0.5 + rnd(), soft = 1 + rnd() * 3, some = cells.slice(0, Math.floor(rnd() * (cells.length + 1)));
+  const round = screenClear(eye, at, r, h, bound, soft);
+  const want = round === 1 || !some.length ? round : Math.min(...some.map((c) => screenClear(eye, at, r, h, { ...c, r: 1.15 }, soft)));
+  const got = boardClear(eye, at, r, h, bound, some, soft);
+  if (want > 0 && want < 1) mixed++;
+  if (Math.abs(got - want) > 1e-9) ok(false, `casa a casa ${want}, com a rejeição ${got}`);
+}
+ok(mixed > 100, `a faixa de passagem apareceu na amostra (${mixed})`);
 
 ok(screenClear({ x: 0, y: 5.2, z: 0 }, { x: 30, y: 5, z: 0 }, 1, 1, circle, 3) === 0, 'câmera na altura das nuvens: somem');
 

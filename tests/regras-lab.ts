@@ -66,6 +66,8 @@ interface Rec {
   era: number;
   /** Jogada em que cada era abriu (índice 1 = segunda era). */
   eraAt: number[];
+  /** Placar depois de cada jogada (índice 0 = primeira): serve para medir em que jogada uma pontuação qualquer é alcançada (`--resumo` não o usa). */
+  placar: number[];
   wonderAt: number;
   perfects: number;
   syn: number;
@@ -247,6 +249,7 @@ function play(seed: number, nome: string, modo: string, tema: string, jogador: P
   const pts: Record<string, number> = { bordas: 0, perfeitos: 0, interacoes: 0, influencia: 0, missoes: 0, cercados: 0, sitios: 0, maravilha: 0, agua: 0, degraus: 0, terra: 0, rotas: 0, sobras: 0, bandeiras: 0, demais: 0 };
   const dec = { n: 0, valid: 0, gapMed: 0, gap2: 0, best: 0 };
   const eraAt: number[] = [];
+  const placar: number[] = [];
   const stack: number[] = [];
   const placeN = [0, 0, 0, 0, 0, 0, 0];
   const perfN = [0, 0, 0, 0, 0, 0, 0];
@@ -322,6 +325,7 @@ function play(seed: number, nome: string, modo: string, tema: string, jogador: P
     const res = game.place(move.q, move.r);
     if (!res) break;
     const turn = game.placedCount;
+    placar.push(game.board.score);
     placeN[res.neighbors]++;
     const cl = cls[def.edges.includes(T.Water) ? 'rio' : def.edges.includes(T.Rail) ? 'trilho' : 'terra'];
     cl.n++;
@@ -365,7 +369,7 @@ function play(seed: number, nome: string, modo: string, tema: string, jogador: P
       const b = game.board;
       const tq = res.questsDone.reduce((a, q) => a + q.reward + (b.blessed('pilgrims') ? BLESSING.quest : 0), 0);
       const tc = res.closedBack.reduce((a, n) => a + n, 0);
-      const te = res.eraUp !== null ? R.eraTiles : 0;
+      const te = R.eraTiles * res.erasUp + res.levelTiles;
       const ts = res.site ? SITE_REWARD[res.site.kind].tiles + (b.blessed('cartographers') ? BLESSING.site : 0) : 0;
       const tw = res.wonder?.done ? R.wonderTiles : 0;
       const tsp = res.special?.tiles ?? 0;
@@ -427,7 +431,7 @@ function play(seed: number, nome: string, modo: string, tema: string, jogador: P
   }
   for (const q of game.board.quests) if (q.state === 'active') quests[qkind(q)].open++;
   flags.merged = game.board.flags.filter((f) => f.state === 'merged').length;
-  return { nome, modo: mode.id, tema: theme.id, jogador, seed, score: game.board.score, tiles: game.placedCount, capped, discards: game.discarded, era: game.board.era, eraAt, wonderAt, perfects: game.board.perfects, syn, closed, quests, flags, tilesFrom, pts, dec, stack, placeN, perfN, active, ql, cls, sites: game.board.sites.filter((x) => x.found).length, cais: game.board.ports.filter((x) => x.delivered).length, goal: game.finalSupplyBonus > 0 || (rules.endOnSites && game.board.sites.length > 0 && game.board.sitesLeft() === 0) || (rules.riverTrade && game.board.ports.length > 0 && game.board.ports.every((x) => x.delivered)) };
+  return { nome, modo: mode.id, tema: theme.id, jogador, seed, score: game.board.score, tiles: game.placedCount, capped, discards: game.discarded, era: game.board.era, eraAt, placar, wonderAt, perfects: game.board.perfects, syn, closed, quests, flags, tilesFrom, pts, dec, stack, placeN, perfN, active, ql, cls, sites: game.board.sites.filter((x) => x.found).length, cais: game.board.ports.filter((x) => x.delivered).length, goal: game.finalSupplyBonus > 0 || (rules.endOnSites && game.board.sites.length > 0 && game.board.sitesLeft() === 0) || (rules.riverTrade && game.board.ports.length > 0 && game.board.ports.every((x) => x.delivered)) };
 }
 
 // ------------------------------------------------------------------ resumo

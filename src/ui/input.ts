@@ -5,6 +5,7 @@ import type { Capture } from './capture';
 import type { Hud } from './hud';
 import { TwoFingers, type GestureStep } from './gesture';
 import { stepCell, type ScreenCell } from './keyCells';
+import { SideWheel } from './sideWheel';
 
 // Entrada no tabuleiro: mouse, toque (um dedo; dois dedos em `gesture.ts`) e teclado.
 // Os botões da interface ficam no main.ts; aqui só o canvas e as teclas.
@@ -55,7 +56,7 @@ interface Input {
 
 /** As teclas que valem com o cartaz do fim aberto: câmera (WASD, setas, Q/E, PageUp/PageDown, zoom, Home), hora, mapa, enquadrar e o FPS.
  *  A foto (`P`) fica de fora: o modo foto não abre com um diálogo à vista (`Capture.enterPhoto`). */
-const POSTER_KEYS = new Set(['w', 'a', 's', 'd', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'q', 'e', 'pageup', 'pagedown', '+', '=', '-', 'home', 'l', 'm', 'c', 'f']);
+export const POSTER_KEYS = new Set(['w', 'a', 's', 'd', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'q', 'e', 'pageup', 'pagedown', '+', '=', '-', 'home', 'l', 'm', 'c', 'f']);
 /** Direção de cada seta na tela (y para baixo). */
 const ARROWS: Record<string, readonly [number, number]> = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
 /** Com a seta segurada, o fantasma anda uma casa a cada tanto (a repetição do teclado chega a 30 por segundo). */
@@ -66,7 +67,7 @@ const CONTROL = 'button, a[href], summary, select, [role="button"], [role="menui
 export function bindInput(h: InputHost): Input {
   const { canvas, world, hud, sfx, capture } = h;
   const pointers = new Map<number, { x: number; y: number }>();
-  let drag: { button: number; x: number; y: number; moved: boolean; ground: THREE.Vector3 | null; touch: boolean } | null = null;
+  let drag: { button: number; x: number; y: number; moved: boolean; rolled?: boolean; ground: THREE.Vector3 | null; touch: boolean } | null = null;
   /** Dois dedos no mapa: o que eles pedem sai de `gesture.ts`. */
   let two: TwoFingers | null = null;
 
@@ -111,6 +112,12 @@ export function bindInput(h: InputHost): Input {
   canvas.addEventListener('pointerdown', (e) => {
     sfx.unlock();
     hud.closeThemeMenu();
+    if (e.pointerType === 'mouse' && (e.button === 1 || (e.button === 0 && e.ctrlKey))) {
+      // Apertar a roda gira para a esquerda, o par do botão direito. Gira ao apertar: a roda não arrasta nada. O Ctrl+clique vai
+      // junto: programa de mouse que troca a roda apertada por "abrir em nova guia" pode mandá-lo, e ele poria a peça.
+      if (capture.stage === 'play' && !hud.modalOpen) h.rotate(-1);
+      return;
+    }
     if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 2) return;
     // Um evento sintético não tem ponteiro ativo; no dedo de verdade a captura funciona.
     try { canvas.setPointerCapture(e.pointerId); } catch { /* segue o gesto mesmo assim */ }
@@ -126,6 +133,7 @@ export function bindInput(h: InputHost): Input {
   canvas.addEventListener('pointermove', (e) => {
     if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (two && pointers.size === 2) return; // `moveCamera`, uma vez por quadro
+    if (drag?.rolled) return; // o botão direito está girando a peça com a roda: a câmera fica
     if (drag) {
       if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > (drag.touch ? 10 : 5)) drag.moved = true;
       if (drag.moved) {
@@ -191,12 +199,30 @@ export function bindInput(h: InputHost): Input {
     if (e.pointerType === 'mouse' && !drag) h.setHover(null);
   });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  // Sem isto o navegador pode abrir a rolagem automática ao apertar a roda.
+  canvas.addEventListener('mousedown', (e) => {
+    if (e.button === 1) e.preventDefault();
+  });
+  /** A roda lateral gira a peça; a de cima fica com o zoom, e com o botão direito seguro também gira. */
+  const side = new SideWheel();
+  const top = new SideWheel(90, 30);
   canvas.addEventListener(
     'wheel',
     (e) => {
       e.preventDefault();
       if (capture.stage === 'export') return;
-      world.rig.zoom(Math.exp(e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015)));
+      // Com o botão direito seguro a roda gira a peça; quem já arrastava a câmera com ele segue com o zoom.
+      const grip = capture.stage === 'play' && drag?.button === 2 && (drag.rolled || !drag.moved) ? drag : null;
+      const rolling = !!grip && !!e.deltaY;
+      // O zoom também passa por `top`: a roda que ainda corre solta dele não gira a peça de quem aperta o botão direito.
+      const way = top.read(rolling ? e.deltaY : 0, rolling ? 0 : e.deltaY, e.deltaMode, e.timeStamp);
+      const turn = rolling ? way : side.read(e.deltaX, e.deltaY, e.deltaMode, e.timeStamp);
+      if (turn && capture.stage === 'play' && !hud.modalOpen) {
+        h.rotate(turn);
+        if (grip) grip.moved = grip.rolled = true; // ao soltar, o clique do botão direito não gira de novo
+      }
+      if (rolling) return;
+      if (e.deltaY) world.rig.zoom(Math.exp(e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015)));
     },
     { passive: false },
   );

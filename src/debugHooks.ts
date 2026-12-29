@@ -3,10 +3,13 @@
 // a casa sob o mouse, o giro) chega por `DebugCtx`, com leitura e escrita ao vivo.
 import * as THREE from 'three/webgpu';
 import type { Game } from './core/game';
+import { DEFAULT_RULES } from './core/board';
+import { levelOfEra } from './core/levels';
 import type { MoveRec } from './core/replay';
 import type { SpecialKind } from './core/specials';
 import { T, rotateEdges } from './core/tiles';
 import { DIRS, edgeMid, hexToWorld, hkey, unkey } from './core/hex';
+import { ASCENT_FOOT, villageBy } from './render/ascentLayer';
 import { ARTE_ON, parseArte } from './render/arte';
 import { groundMap } from './render/groundMap';
 import { U } from './render/materials';
@@ -15,6 +18,7 @@ import { WX } from './render/skyPalette';
 import { LUZ, type Luz, type LuzSpec, type PassingWeather, type Quality, type TimeOfDay, type World } from './render/world';
 import type { Theme } from './themes/themes';
 import { VIDEO_QUALITIES, type Capture } from './ui/capture';
+import type { LevelMoment } from './ui/levelMoment';
 import type { Hud } from './ui/hud';
 import { MONUMENT_KINDS } from './ui/progress';
 import { setRetalho } from './ui/retalho';
@@ -64,6 +68,7 @@ export interface DebugWindow {
   __tempo?: (s: number) => unknown;
   __plaza?: (zoom?: number) => string[];
   __era?: (era: number, age?: number, zoom?: number) => void;
+  __nivel?: (level: number, age?: number, zoom?: number) => void;
   __mark?: (zoom?: number) => boolean;
   __site?: (zoom?: number) => string | null;
   __relief?: (i?: number, zoom?: number, frente?: boolean) => string | null;
@@ -72,9 +77,16 @@ export interface DebugWindow {
   __cordadaPose?: (i?: number) => unknown;
   __bridge?: (i?: number, zoom?: number) => number | null;
   __step?: (kind?: 'rail' | 'water' | 'field', i?: number, zoom?: number) => unknown;
+  __patamar?: (i?: number, zoom?: number, giro?: number) => unknown;
   __sluice?: (i?: number, idade?: number, zoom?: number) => unknown;
   __fall?: (i?: number, zoom?: number) => unknown;
   __mill?: (i?: number, zoom?: number) => unknown;
+  __passeio?: () => unknown;
+  __casas?: () => unknown;
+  __vida?: () => unknown;
+  __gente?: () => unknown;
+  __banca?: () => unknown;
+  __enterStreet?: (x: number, z: number, yaw?: number) => boolean;
   __goto?: (q: number, r: number, zoom?: number, dx?: number, dz?: number, yaw?: number) => void;
   __tiles?: () => { q: number; r: number; level: number; edges: number[] }[];
   __isle?: () => [number, number][][];
@@ -93,6 +105,7 @@ export interface DebugWindow {
   __oficio?: (what?: string, i?: number, zoom?: number) => { x: number; z: number; n: number } | null;
   __rebanho?: (i?: number, zoom?: number) => { x: number; z: number; heading: number; resting: boolean; fete: boolean; formed: boolean } | null;
   __elenco?: (seconds?: number) => { gente: number; rebanhos: number } | null;
+  __lanternas?: (seconds?: number, zoom?: number) => { x: number; z: number } | null;
   __rua?: (i?: number, zoom?: number, tilt?: number) => { x: number; z: number; n: number } | null;
   __feira?: (zoom?: number) => { x: number; z: number; gente: number } | null;
   __bando?: (i?: number, zoom?: number, alto?: boolean) => { x: number; y: number; z: number } | null;
@@ -101,6 +114,7 @@ export interface DebugWindow {
   __folk?: (i?: number, zoom?: number, kind?: string) => boolean;
   __fishing?: (i?: number, pier?: boolean, zoom?: number) => boolean;
   __deco?: (prefix: string, i?: number, zoom?: number) => string | null;
+  __jardim?: (i?: number, zoom?: number, giro?: number, tilt?: number) => { x: number; z: number } | null;
   __fauna?: (i?: number, zoom?: number) => string | null;
   __pasto?: (i?: number, zoom?: number) => { x: number; z: number; n: number } | null;
   __spur?: () => boolean;
@@ -114,6 +128,7 @@ export interface DebugWindow {
   __living?: () => unknown;
   __arvores?: () => unknown;
   __placeBest?: () => boolean;
+  __momento?: () => { phase: string; t: number };
   __ghostSynergy?: (commit?: boolean) => number;
   __video?: (o?: { kind?: string; height?: number; quality?: string }) => Promise<unknown>;
   __photo?: (o?: { size?: string }) => Promise<unknown>;
@@ -146,6 +161,7 @@ export interface DebugCtx {
   readonly world: World;
   readonly hud: Hud;
   readonly capture: Capture;
+  readonly moment: LevelMoment;
   readonly game: Game;
   readonly moves: readonly (readonly number[])[];
   readonly undone: number;
@@ -167,11 +183,21 @@ export interface DebugCtx {
 
 /** Põe os ganchos em `window`. Roda uma vez, no fim do main.ts, antes de a partida abrir (o `start` usa alguns). */
 export function installDebugHooks(ctx: DebugCtx) {
-  const { world, hud, capture, autoPlace, chooseBlessing, newGame, place, rotate, screenOf, setWeather, showGameOver, shownTheme, undo, updateGhost } = ctx;
+  // Passeio: o objeto vivo, para capturas na altura da rua.
+  dbg.__passeio = () => ctx.world.street;
+  dbg.__casas = () => ctx.world.streetHouses;
+  dbg.__vida = () => ctx.world.life;
+  dbg.__gente = () => ctx.world.streetFigures;
+  dbg.__banca = () => ctx.world.streetThings;
+  dbg.__enterStreet = (x, z, yaw) => ctx.world.enterStreet(x, z, yaw);
+  const { world, hud, capture, moment, autoPlace, chooseBlessing, newGame, place, rotate, screenOf, setWeather, showGameOver, shownTheme, undo, updateGhost } = ctx;
   // Ajuda para capturas de tela automatizadas: mostra a peça atual na melhor posição.
   dbg.__over = () => showGameOver();
   // Interface ao vivo, para o antes e depois na mesma carga: `__ui('retalho')` liga, `__ui('')` volta à de sempre.
   dbg.__ui = (v) => setRetalho(v === 'retalho', shownTheme().ui);
+
+  // A virada de nível (`ui/levelMoment.ts`): em que ponto o passeio está e há quantos segundos a jogada saiu.
+  dbg.__momento = () => moment.state;
 
   // O preparo dos materiais que ainda não apareceram (`warmKits.ts`) segue em curso? A pilha só prepara os dela quando está na tela.
   dbg.__warming = () => ({ mapa: world.warming, pilha: world.preview.warming });
@@ -506,7 +532,7 @@ export function installDebugHooks(ctx: DebugCtx) {
   dbg.__plaza = (zoom) => {
     const kinds = [...MONUMENT_KINDS];
     world.setMonuments(kinds);
-    world.showEra(Math.max(ctx.game.board.era, 0), -1);
+    world.holdLevel(ctx.game.board.level);
     world.rig.goal.set(0, 0, 0);
     world.rig.target.set(0, 0, 0);
     if (zoom) world.rig.dist = world.rig.goalDist = zoom;
@@ -514,7 +540,15 @@ export function installDebugHooks(ctx: DebugCtx) {
   };
 
   dbg.__era = (era, age, zoom) => {
-    world.showEra(era, age ?? -1);
+    world.holdLevel(levelOfEra(DEFAULT_RULES, era), age ?? -1);
+    world.rig.goal.set(0, 0, 0);
+    world.rig.target.set(0, 0, 0);
+    if (zoom) world.rig.dist = world.rig.goalDist = zoom;
+  };
+
+  // O mesmo, num nível da vila (1 a 10, `core/levels.ts`): a praça, as casas e o Centro daquele nível, só na imagem.
+  dbg.__nivel = (level, age, zoom) => {
+    world.holdLevel(THREE.MathUtils.clamp(Math.round(Number(level) || 1), 1, DEFAULT_RULES.levelScores.length) - 1, age ?? -1);
     world.rig.goal.set(0, 0, 0);
     world.rig.target.set(0, 0, 0);
     if (zoom) world.rig.dist = world.rig.goalDist = zoom;
@@ -553,7 +587,7 @@ export function installDebugHooks(ctx: DebugCtx) {
     if (frente) world.rig.yaw = world.rig.goalYaw = Math.atan2(r.fx, r.fz);
     return r.kind;
   };
-  // Cordada (Theme.ascent): centraliza na i-ésima trilha assentada (vila encostada no pé de uma serra) e solta a subida com `idade` s já
+  // Cordada (Theme.ascent): centraliza na i-ésima trilha assentada (vila ao pé de uma serra) e solta a subida com `idade` s já
   // andados; devolve { q, r, edge, x, z } ou null.
   dbg.__cordada = (i = 0, idade = 0, zoom) => {
     const h = world.ascentAt(i, idade);
@@ -608,6 +642,22 @@ export function installDebugHooks(ctx: DebugCtx) {
     world.rig.yaw = world.rig.goalYaw = Math.atan2(mx, mz) + 0.45;
     if (zoom) world.rig.dist = world.rig.goalDist = zoom;
     return h;
+  };
+  // Arrozal em patamares (`Theme.paddyFields.steps`): centraliza na i-ésima peça de arroz, da mais íngreme para a mais plana, vista de baixo da encosta.
+  dbg.__patamar = (i = 0, zoom, giro = 0.3) => {
+    const hits = ctx.game.board.list.flatMap((p) => {
+      const s = world.stepsAt(p);
+      return s ? [{ q: p.q, r: p.r, ...s }] : [];
+    }).sort((a, b) => b.fall - a.fall);
+    const h = hits[i];
+    if (!h) return null;
+    const { x, z } = hexToWorld(h.q, h.r);
+    const y = world.heightAt(x, z);
+    world.rig.goal.set(x, y, z);
+    world.rig.target.set(x, y, z);
+    world.rig.yaw = world.rig.goalYaw = Math.atan2(h.x, h.z) + giro;
+    if (zoom) world.rig.dist = world.rig.goalDist = zoom;
+    return { ...h, total: hits.length };
   };
   // Comporta (Theme.sluice): centraliza na i-ésima borda de arrozal entre platôs e toca o efeito com a água chegando há `idade` s.
   dbg.__sluice = (i = 0, idade = 0, zoom) => {
@@ -790,6 +840,17 @@ export function installDebugHooks(ctx: DebugCtx) {
     if (zoom) world.rig.dist = world.rig.goalDist = zoom;
     return f;
   };
+  // A fila de lanternas dos segredos (`procissao`) já com `seconds` de caminho, com a câmera no meio dela.
+  dbg.__lanternas = (seconds = 20, zoom) => {
+    world.life.lanterns(world.rig.target.x, world.rig.target.z, new THREE.Color('#e8553a'));
+    dbg.__elenco!(seconds);
+    const f = world.life.lanternPos();
+    if (!f) return null;
+    world.rig.goal.set(f.x, 0, f.z);
+    world.rig.target.set(f.x, 0, f.z);
+    if (zoom) world.rig.dist = world.rig.goalDist = zoom;
+    return f;
+  };
   // Põe de uma vez na rua quem mora perto da câmera e adianta a vida `seconds` (capturas por software, em que o relógio quase não anda).
   dbg.__elenco = (seconds = 0) => {
     const { town } = world.life;
@@ -880,6 +941,17 @@ export function installDebugHooks(ctx: DebugCtx) {
     world.rig.target.set(f.x, 0, f.z);
     if (zoom) world.rig.dist = world.rig.goalDist = zoom;
     return f.key;
+  };
+  // Centraliza de frente na i-ésima casa com jardim; `giro` (radianos) olha de lado e `tilt` inclina a câmera.
+  dbg.__jardim = (i = 0, zoom, giro = 0.5, tilt) => {
+    const f = world.decoPos('jardim', i);
+    if (!f) return null;
+    world.rig.goal.set(f.x, 0, f.z);
+    world.rig.target.set(f.x, 0, f.z);
+    world.rig.yaw = world.rig.goalYaw = Math.atan2(f.fx ?? 0, f.fz ?? 1) + giro;
+    if (zoom) world.rig.dist = world.rig.goalDist = zoom;
+    if (tilt !== undefined) world.rig.tilt = world.rig.goalTilt = tilt;
+    return { x: f.x, z: f.z };
   };
   // Centraliza no i-ésimo bicho da fauna do tema à vista e devolve o kit dele (capturas da fauna).
   dbg.__fauna = (i = 0, zoom) => {
@@ -1006,16 +1078,15 @@ export function installDebugHooks(ctx: DebugCtx) {
     }
     return n;
   };
-  // Cordada: quantas bordas de vila a jogada encosta em prado, mata ou vila de uma vizinha (ou a vizinha de vila nas dessas bordas da peça).
+  // Cordada: em quantas bordas a jogada deixa a vila de uma das duas peças ao pé (`villageBy`) de um prado, mata ou vila da outra.
   sceneHooks.__villageTouch = (q: number, r: number, rot: number) => {
     if (!ctx.game.current) return 0;
     const e = rotateEdges(ctx.game.current.edges, rot);
-    const foot = (t: T) => t === T.Grass || t === T.Forest || t === T.Village;
     let n = 0;
     for (let i = 0; i < 6; i++) {
       const nb = ctx.game.board.get(q + DIRS[i][0], r + DIRS[i][1]);
-      const o = nb?.edges[(i + 3) % 6];
-      if (o !== undefined && ((e[i] === T.Village && foot(o)) || (o === T.Village && foot(e[i])))) n++;
+      const o = (i + 3) % 6;
+      if (nb && ((villageBy({ edges: e }, i) && ASCENT_FOOT.has(nb.edges[o])) || (villageBy(nb, o) && ASCENT_FOOT.has(e[i])))) n++;
     }
     return n;
   };

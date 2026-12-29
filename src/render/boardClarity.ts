@@ -57,7 +57,16 @@ export const easyGait = townTrade && on('vida', 'leva3');
 export const clearLife = easyGait && on('vida', 'leva4');
 /** A bandeira de cada época (`Theme.flag`). `?bandeiras=base` ou `#bandeiras=base` volta às flâmulas lisas. */
 export const themeFlags = figures && on('bandeiras');
+/** As peças de época (`Theme.epoch`, `Theme.platform`). `?epoca=base` ou `#epoca=base` volta às peças iguais em todos os temas. */
+export const epochPieces = figures && on('epoca');
 /** A ferrovia que chega nas eras avançadas (`Theme.railway`). `?trilho=base` ou `#trilho=base` deixa só as estradas. */
 export const ironRoads = figures && on('trilho');
 /** `?trilho=cedo`: a ferrovia chega já na primeira era, com duas peças (capturas e o teste de cena; numa partida curta ela é rara). */
 export const earlyRails = typeof window !== 'undefined' && !on('trilho', 'cedo');
+/** O passeio na rua. `?passeio=0` o tira por inteiro: também o acabamento de perto dos materiais do mapa, para medir o que ele custa ali (`streetDetail.ts`). */
+export const streetShaders = on('passeio', '0');
+/**
+ * As casas da rua também no tabuleiro, nas mais próximas da câmera (`streetHouses.ts`), só no computador: no toque o código da troca nem
+ * entra nos shaders. `?casas=base` ou `#casas=base` deixa todas na forma do mapa, e `?passeio=0` também.
+ */
+export const boardHouses = streetShaders && (desktop || typeof window === 'undefined') && on('casas');

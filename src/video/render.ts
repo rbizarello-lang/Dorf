@@ -22,6 +22,8 @@ export interface Script {
   tod: TimeOfDay;
   /** Gravação que começou no meio da passagem entre dia e noite: segundos desde o começo dela. */
   passageAge?: number;
+  /** Quanto essa passagem é mais lenta que a do botão (`DAY_SLOW` no ciclo do dia). */
+  passageSlow?: number;
   /** Eventos em ordem de tempo. */
   events: readonly TakeEvent[];
   /** Uma pose por quadro: o vídeo tem esse número de quadros. */
@@ -74,7 +76,7 @@ export async function renderVideo(world: World, s: Script, o: RenderOptions, pic
   world.setQuality(o.quality);
   world.setFixedSize({ w: o.size.width, h: o.size.height, ratio: o.supersample });
   world.setTheme(s.theme, game.board);
-  if (s.passageAge) world.resumePassage(s.tod, s.passageAge);
+  if (s.passageAge) world.resumePassage(s.tod, s.passageAge, s.passageSlow);
   else world.setTimeOfDay(s.tod, true);
   // O clima do vídeo é só o dos eventos: o que estiver passando no jogo sai na hora.
   world.clearWeather();
@@ -105,7 +107,7 @@ export async function renderVideo(world: World, s: Script, o: RenderOptions, pic
     } else if (e.kind === 'choose') {
       game.choose(e.pick);
     } else if (e.kind === 'time') {
-      if (TIMES.includes(e.tod)) world.setTimeOfDay(e.tod as TimeOfDay);
+      if (TIMES.includes(e.tod)) world.setTimeOfDay(e.tod as TimeOfDay, false, e.slow);
     } else if (e.kind === 'weather') {
       world.setWeather(e.wx, e.age);
     } else if (e.kind === 'ghost') {

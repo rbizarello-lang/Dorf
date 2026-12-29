@@ -9,7 +9,7 @@ import type { Pool } from './pool';
 // refeitas (`drainHills`, `drainLiving`, `rebakeHill`) e a ordem em que a fila espera a onda (`refreshHills`) continuam no `World`.
 
 /** Tabuleiro que cresce (padrão; `?cresce=0` desliga): construções sobem do chão (só a altura); copas, plantas e enfeites brotam inteiros do pé. */
-const GROW_RISES = /^(wall:|roof:|house|barn|farm:|mill|landmark|special:|syn:|tower)/;
+const GROW_RISES = /^(wall:|roof:|house|barn|shed|farm:|mill|landmark|special:|syn:|tower)/;
 const growBuf = new Float32Array(16);
 /** Uma instância na onda do tabuleiro que cresce: vai de `from` a `to` a partir de `t0` (tempo do mundo); `out` = sai (encolhe e solta a vaga). */
 interface Grow { pool: Pool; i: number; from: Float32Array; to: Float32Array; color: THREE.Color; t0: number; out: boolean }
@@ -20,8 +20,8 @@ export interface GrowthHost {
   /** Relógio do mundo (`__cresce` o adianta). */
   time: number;
   readonly reducedMotion: boolean;
-  /** Árvores emprestadas ao lote de perto (`CloseTrees.syncTrees`): quem cresce emprestada cresce lá. */
-  readonly lent: ReadonlyMap<Pool, ReadonlyMap<number, { readonly to: Pool; readonly ci: number; readonly m: Float32Array }>>;
+  /** Árvores e casas emprestadas ao lote de perto (`CloseTrees.syncTrees`, `StreetHouses`): quem cresce emprestada cresce lá. */
+  readonly lent: { get(p: Pool): ReadonlyMap<number, { readonly to: Pool; readonly ci: number; readonly m: Float32Array }> | undefined };
   readonly closeTouched: Set<Pool>;
   /** O anel das árvores de perto precisa se refazer. */
   closeDirty: boolean;
@@ -71,7 +71,7 @@ export class Growth {
     const rec = this.h.lent.get(pool)?.get(i);
     if (!rec) return pool.set(i, m, color);
     rec.m.set(m.elements);
-    rec.to.set(rec.ci, m, color);
+    rec.to.setMarked(rec.ci, m, color);
     this.h.closeTouched.add(rec.to);
   }
   /** Põe a instância na forma de partida e agenda a ida à forma `to`. `from` nulo = instância nova: nasce do pé. */

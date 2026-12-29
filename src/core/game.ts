@@ -1,5 +1,5 @@
 import { type BlessingId, blessingOffer } from './blessings';
-import { Board, type PlaceResult, type Rules } from './board';
+import { Board, isFlagPiece, type PlaceResult, type Rules } from './board';
 import { unkey } from './hex';
 import { chart, channelTile } from './ports';
 import { mulberry32, type Rng } from './rng';
@@ -90,9 +90,14 @@ export class Game {
   private draw(): TileDef {
     const { def, roll } = this.deal(++this.drawn);
     if (!def.quest) return def;
+    // H1 (desligada): a peça com bandeira não disputa as vagas de missão.
+    if (isFlagPiece(this.rules, def.quest)) {
+      if (roll >= this.rules.questChance) def.quest = null;
+      return def;
+    }
     // Missões ainda na mão (atual e próxima) contam para o limite.
     let pending = 0;
-    for (const t of new Set([this.current, this.next])) if (t?.quest) pending++;
+    for (const t of new Set([this.current, this.next])) if (t?.quest && !isFlagPiece(this.rules, t.quest)) pending++;
     const active = this.board.activeQuests().length + pending;
     if (!(active < this.rules.maxQuests && roll < this.rules.questChance)) def.quest = null;
     return def;
@@ -239,7 +244,7 @@ export class Game {
    * O mesmo `rankMoves`, em fatias (O9): com 300 peças a conta leva de 30 ms (Clássico) a 130 ms (Terra) num computador e
    * várias vezes isso num celular, e de uma vez trava o quadro. `step(cells)` confere até `cells` casas da fronteira e
    * devolve `true` quando acabou; aí `moves` tem a resposta, igual à de `rankMoves`. A fronteira é copiada ao pedir:
-   * se a partida mudar no meio (jogada, giro, desfazer), quem chama joga o pedido fora.
+   * se a partida mudar no meio (jogada, desfazer), quem chama joga o pedido fora.
    */
   rankMovesJob(n: number): { step(cells: number): boolean; moves: (Move & { points: number; tiles: number })[] } {
     const def = this.current;

@@ -887,47 +887,104 @@ def jinja():
 
 
 def pigeonnier():
-    x = -0.61
-    rect(x, 0, 0, 4.61, 4.53, 5.94, stone)
-    # Cobertura de uma água. A fiada superior abriga os ninhos.
+    # Pombal de torre do campo provençal (pigeonnier com telhado de uma água, séculos XVII a XIX): torre quadrada de pedra,
+    # mais alta que larga, com base em talude; a faixa de azulejo vidrado (a "randière") sob uma pedra saliente impede os ratos
+    # de subir; acima dela, a grade de voo com o poleiro. A água do telhado cai para a frente (o sol) entre paredes mais altas,
+    # escalonadas, que a abrigam do mistral, com génoise no beiral e pinhas vidradas no alto (inventários regionais de Provença).
+    x = -0.5
+    a = 1.75  # meia largura
+    b = 1.7  # meia profundidade
+    taper(x, 0, [(0, 2 * a + 0.5, 2 * b + 0.5), (1.0, 2 * a, 2 * b)], "a8946e")
+    rect(x, 0, 1.0, 2 * a, 2 * b, 5.6, stone)
+    # Randière: azulejo vidrado em volta, a pedra de pouso por cima.
+    rect(x, 0, 4.3, 2 * a + 0.2, 2 * b + 0.2, 0.46, teal)
+    if near:
+        rect(x, 0, 4.76, 2 * a + 0.46, 2 * b + 0.46, 0.16, cream)
+    # Água do telhado, a parede do fundo e as duas de lado, escalonadas.
     skin(
-        [[(x + u * 2.303, y, z) for y, z in [(-2.262, 5.93), (2.262, 5.93), (2.262, 7.92)]] for u in [-1, 1]],
+        [[(x + u * (a - 0.3), y, z) for y, z in [(-b, 6.59), (b - 0.3, 6.59), (b - 0.3, 7.85)]] for u in [-1, 1]],
         stone,
     )
     skin(
         [
-            [(x + u * 2.63, y, z) for y, z in [(-2.61, 5.81), (2.56, 8.02), (2.56, 8.27), (-2.61, 6.06)]]
+            [(x + u * (a - 0.28), y, z) for y, z in [(-b - 0.45, 6.45), (b - 0.3, 7.83), (b - 0.3, 8.04), (-b - 0.45, 6.66)]]
             for u in [-1, 1]
         ],
         tile,
     )
-    rect(x, 0, 3.12, 4.88, 4.76, 0.37, teal)
+    rect(x, b - 0.16, 6.6, 2 * a, 0.32, 2.0, stone)
     if near:
-        rect(x, 2.27, 5.87, 4.69, 0.18, 0.16, cream)
-        for s in [-1, 1]:
-            for j in range(5):
-                rect(x + 2.17 * s, 2.17, 0.28 + 1.16 * j, 0.36, 0.35, 0.42, cream, 0.08)
-        window(x, 2.25, 4.06, 0.51, 1.06, cream, pi)
-    rect(x, -2.5, 4.19, 4.19, 0.84, 0.22, cream)
-    door(x, -2.257, 0.12, 1.27, 2.42, cream)
+        rect(x, b - 0.16, 8.6, 2 * a + 0.2, 0.52, 0.18, tile)
+    for s in [-1, 1]:
+        X = x + s * (a - 0.16)
+        if near:
+            for j, top in enumerate([7.5, 8.05, 8.6]):
+                y = -b + (j + 0.5) * 2 * b / 3
+                rect(X, y, 6.6, 0.32, 2 * b / 3, top - 6.6, stone)
+                rect(X, y - 0.04, top, 0.52, 2 * b / 3 + 0.08, 0.18, tile)
+        else:
+            skin(
+                [[(X + u * 0.2, y, z) for y, z in [(-b, 6.6), (b, 6.6), (b, 8.7), (-b, 7.45)]] for u in [-1, 1]],
+                stone,
+            )
+        # Pinhas vidradas nos cantos do fundo.
+        if near:
+            lathe(X, b - 0.16, [(8.78, 0.09), (8.92, 0.2), (9.08, 0.15), (9.4, 0)], teal, 6)
+        else:
+            rect(X, b - 0.16, 8.78, 0.22, 0.22, 0.62, teal)
+    # O fundo é o que a vista de abertura mostra: tem a sua grade de voo menor, para a torre não ler como caixa.
+    rect(x, b + 0.06, 5.02, 1.7, 0.16, 1.1, cream)
     if near:
-        for t in range(12):
-            X = x - 2.53 + 0.46 * t
-            rod((X, -2.64, 6.07), (X, 2.57, 8.31), 0.125, "ce6336", n=6)
-        for z in [3.09, 3.51]:
-            rect(x, 0, z, 4.91, 4.79, 0.091, cream)
-        for s in [-1, 1]:
-            for j in range(7):
-                rect(x + 2.18 * s, -2.198, 0.29 + 0.77 * j, 0.39, 0.271, 0.43, cream, 0.04)
-            rod((x + 1.57 * s, -2.21, 3.65), (x + 1.57 * s, -2.79, 4.19), 0.124, oak)
-            window(x + s * 2.293, 0, 1.02, 0.36, 1.45, cream, s * pi / 2)
-    for i in range(-2, 3):
-        for j in range(2 if near else 1):
-            if near:
-                arch(x + i * 0.72, -2.249, 4.52 + j * 0.61, 0.175, 0.41, ink)
-            else:
-                rect(x + i * 0.72, -2.29, 4.75, 0.34, 0.13, 0.49, ink)
-    rect(x, -2.5, 2.08, 0.52, 0.19, 0.26, glow)
+        for u in [-0.5, 0, 0.5]:
+            arch(x + u, b + 0.12, 5.3, 0.15, 0.55, ink, pi)
+        rect(x, b + 0.14, 5.02, 1.9, 0.32, 0.1, tile)
+        rect(x, b + 0.02, 7.55, 2 * a, 0.14, 0.14, cream)
+        rect(x, b + 0.05, 7.69, 2 * a, 0.2, 0.09, tile)
+        window(x, b + 0.01, 2.3, 0.36, 1.05, cream, pi)
+    else:
+        rect(x, b + 0.16, 5.22, 1.25, 0.08, 0.66, ink)
+    # Grade de voo: a placa de pedra clara com os buracos em arco.
+    rect(x, -b - 0.06, 5.02, 2.3, 0.16, 1.26, cream)
+    if near:
+        for j, xs in enumerate([[-0.75, -0.25, 0.25, 0.75], [-0.5, 0, 0.5]]):
+            for u in xs:
+                arch(x + u, -b - 0.12, 5.12 + j * 0.66, 0.12, 0.32, ink)
+        rect(x, -b - 0.2, 5.6, 2.46, 0.4, 0.09, cream)
+        rect(x, -b - 0.12, 6.28, 2.5, 0.34, 0.11, tile)
+        # Génoise: duas fiadas de telha em balanço sob o beiral.
+        for k, z in enumerate([6.42, 6.54]):
+            rect(x, -b - 0.06 - 0.07 * k, z, 2 * a - 0.6, 0.14 + 0.12 * k, 0.05, cream)
+            for i in range(8):
+                rect(x - 1.19 + 0.34 * i + 0.08 * k, -b - 0.08 - 0.1 * k, z + 0.05, 0.19, 0.2 + 0.14 * k, 0.07, "ce6336")
+        # Canais da telha.
+        for t in range(8):
+            X = x - 1.26 + 0.36 * t
+            rod((X, -b - 0.47, 6.71), (X, b - 0.32, 8.08), 0.09, "ce6336", n=4)
+        # Cunhais alternados e pedras à vista no reboco gasto.
+        for sx in [-1, 1]:
+            for sy in [-1, 1]:
+                for j in range(8):
+                    if 4.2 < 1.08 + 0.69 * j < 4.9:
+                        continue
+                    w = 0.62 if j % 2 == 0 else 0.36
+                    d = 0.36 if j % 2 == 0 else 0.62
+                    rect(x + sx * (a + 0.02 - w / 2), sy * (b + 0.02 - d / 2), 1.08 + 0.69 * j, w, d, 0.42, cream)
+        for u, z, w in [(-0.9, 1.6, 0.5), (0.75, 2.35, 0.38), (-0.72, 3.5, 0.36), (0.95, 3.85, 0.46), (0.62, 1.2, 0.42)]:
+            rect(x + u, -b - 0.01, z, w, 0.07, 0.24, "bd9f74")
+            rect(x + u * 0.8, b + 0.01, z + 0.3, w, 0.07, 0.24, "bd9f74")
+            for s in [-1, 1]:
+                rect(x + s * (a + 0.01), u, z + 0.15 * s, 0.07, w, 0.24, "bd9f74")
+        # Frestas: sobre a porta e dos lados.
+        window(x, -b - 0.01, 2.85, 0.3, 0.9, cream)
+        door(x, -b - 0.01, 0.12, 0.82, 1.7, cream)
+    else:
+        rect(x, -b - 0.16, 5.25, 1.6, 0.08, 0.7, ink)
+        door(x, -b - 0.2, 0.12, 0.82, 1.7, cream)
+    for s in [-1, 1]:
+        if near:
+            window(x + s * (a + 0.01), 0, 2.2, 0.28, 1.0, cream, s * pi / 2)
+        window(x + s * (a + 0.01), 0, 5.2, 0.4, 0.75, cream, s * pi / 2)
+    rect(x, -b - 0.18, 2.95 if near else 2.6, 0.18, 0.08, 0.5, glow)
     post(2.66, -1.32, 0, 1.6, 0.162, wood)
     lathe(
         2.66,
