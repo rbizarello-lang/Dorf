@@ -1723,7 +1723,7 @@ export class Life {
     const counts: Record<string, number> = {};
     const festa = this.time < this.festEnd;
     for (const s of this.spinners) {
-      if (s.owner !== undefined && this.held?.(s.owner, s.base.elements[12], s.base.elements[14])) {
+      if (s.owner !== undefined && this.held?.(s.owner, s.sx, s.sz)) {
         s.omega = 0;
         continue;
       }

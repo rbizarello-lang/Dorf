@@ -122,7 +122,7 @@ sempre a peça de `buildTile`. `?obra=base` volta à peça pronta.
 - **A peça é gravada no pouso, na forma final** (`bake`), e a obra escreve por `Growth.growSet`, que acha a casa emprestada ao lote de perto. A onda do
   tabuleiro que cresce não toca na peça em obra. Vizinha que muda a peça: `rebind` refaz o plano no mesmo ponto. Era que muda: `reshape`. Peça que
   sai: `drop`. Desfazer e "menos movimento": `finish`.
-- **Fumaça, pás e roda esperam** o prédio: a `Life` pergunta a cada quadro (`Works.holds`, a construção mais próxima do eixo), e a lista de chaminés
+- **Fumaça, pás e roda esperam** o prédio: a `Life` pergunta a cada quadro (`Works.holds`, a construção mais próxima do pé do moinho ou do engenho; entre as quase empatadas, a que acaba por último), e a lista de chaminés
   pula a peça em obra. Nada guarda cronômetro próprio, então desfazer, acelerar ou recomeçar não deixa sobra. A flâmula do marco é a última a subir.
 - **Sombra:** refeita no máximo uma vez por segundo, e só se alguma parede subiu. **Som:** martelo e enxada no auge do gesto, só perto da câmera.
 - **O filme da partida** põe uma peça a cada 0,1 a 0,6 s e a mostra pronta (`World.instantWorks`). O teste de cena termina as obras (`seekDrops`).

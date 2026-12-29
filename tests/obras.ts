@@ -8,6 +8,7 @@ import { Game } from '../src/core/game';
 import { Lib } from '../src/render/lib';
 import type { Pool } from '../src/render/pool';
 import { buildTile, decoMatrix } from '../src/render/tileBuilder';
+import { handHill } from '../src/core/hills';
 import { Works, type Slot } from '../src/render/works';
 import { THEMES } from '../src/themes/themes';
 
@@ -91,6 +92,51 @@ for (const theme of THEMES) {
     }
   }
   console.log(`${theme.id}: à espera do prédio: ${[...kinds].map(([k, n]) => `${n} ${k}`).join(', ') || 'nada'}`);
+}
+// As pás e a roda esperam o PRÓPRIO prédio, não a casa ao lado: um moinho de interação em cada um dos seis lados da peça.
+for (const theme of THEMES) {
+  lib.applyTheme(theme);
+  let n = 0, late = 0;
+  for (let seed = 1; seed <= 3; seed++) {
+    const game = new Game(seed, DEFAULT_RULES);
+    let a = seed, time = 0;
+    const rnd = () => (a = (a * 16807) % 2147483647) / 2147483647;
+    for (let k = 0; k < 40; k++) {
+      const m = game.bestMove(rnd);
+      if (!m) break;
+      game.rot = m.rot;
+      const res = game.place(m.q, m.r);
+      if (!res) break;
+      // Com a encosta do jogo: é ela que grava o pé do moinho e do engenho (`support`), o ponto que a `Life` consulta.
+      const hill = handHill(res.placed.def);
+      for (let sector = 0; sector < 6; sector++) {
+        const b = buildTile(res.placed.edges, res.placed.def.seed, theme, { detail: 1, houses: lib.houseMeta, hill, hand: hill, synergies: [{ sector, kind: 'mill' }] });
+        const lot = new Lot('');
+        const works = new Works({
+          get time() { return time; }, matrix: (p, i) => (p as unknown as Lot).a[i], put: () => {}, pool: () => null, shape: (key) => lib.geo(key) ?? undefined,
+          ground: () => 0, dust: () => {}, redrawShadow: () => {}, finished: () => {}, noise: () => {},
+        });
+        time = 0;
+        works.begin(1, b.decos, b.decos.map((d) => (d.transient || d.anim || !lib.geo(d.key) ? null : { pool: lot as unknown as Pool, i: lot.add(decoMatrix(d)) })), 0);
+        b.decos.forEach((d, i) => {
+          if (d.anim !== 'spin-x' && d.anim !== 'spin-z') return;
+          // O dono: as pás vêm logo depois do moinho ou do marco; a roda, logo antes da casa dela.
+          const tall = works.sites.get(1)!.jobs.filter((j) => j.tall);
+          const own = d.key === 'wheel' ? tall.filter((j) => j.k > i).sort((x, y) => x.k - y.k)[0]
+            : tall.filter((j) => j.k < i && /^(mill|landmark|special:)/.test(b.decos[j.k].key)).sort((x, y) => y.k - x.k)[0];
+          if (!own) return;
+          const [x, z] = d.support ?? [d.x, d.z], end = own.t0 + own.dur;
+          n++;
+          time = end - 0.5;
+          assert.ok(works.holds(1, x, z), `${theme.id}: ${d.key} se solta antes do próprio prédio`);
+          time = end + 1;
+          if (works.holds(1, x, z)) late++;
+        });
+      }
+    }
+  }
+  assert.ok(late <= n * 0.05, `${theme.id}: ${late} de ${n} pás e rodas esperam a casa vizinha`);
+  if (n) console.log(`${theme.id}: ${n} pás e rodas com o próprio prédio, ${late} à espera do vizinho`);
 }
 // No meio da obra: a vila muda de era, uma vizinha refaz a peça, a peça sai e o desfazer termina tudo. Nada disso deixa sobra.
 {
