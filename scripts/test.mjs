@@ -50,6 +50,7 @@ const ALL = [
   ['arte'],
   ['clima-ar'],
   ['solo'],
+  ['rastros'],
   ['island-focus'],
   ['village-access'],
   ['fluidroute'],

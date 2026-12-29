@@ -226,9 +226,10 @@ const BUDGET = {
   // praça do Centro, que usa só kits que já existiam.
   // E para 1162 no comprimido: as linhas irregulares das estradas de terra (`roadLook.wander`, em `tileBuilder.ts`) somam 1,0, já sem a via regular à parte;
   // com as casas no tamanho novo do #400, a 1.159,2, o pacote dá 1.160,2.
+  // E para 3386 e 1165: os rastros de quem anda (`trackLayer.ts`, o passo em `life.ts`) e a areia rente ao chão somam 4,8 e 1,6; sem kit nem textura novos.
   pacote: {
-    'pacote (KB)': [3368, 3379],
-    'pacote comprimido (KB)': [1160, 1162],
+    'pacote (KB)': [3368, 3386],
+    'pacote comprimido (KB)': [1160, 1165],
   },
 };
 // Zoom da câmera de perto nos orçamentos de 300 peças (o de jogo fica entre 9 e 12; 7 já põe árvores e enfeites no anel de perto).

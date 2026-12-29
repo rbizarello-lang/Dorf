@@ -30,3 +30,29 @@ Sem malha, passe ou draw call novos: folhas e barro são contas do material do c
 
 Medir na RTX 3060, quando o Roger quiser: o custo das folhas de perto na Nova Inglaterra, e o ritmo das folhas soltas na rajada, que por software
 só se julga parado.
+
+## Etapa 2: rastros e areia rente ao chão (`?rastros=base` volta)
+
+| Onde | O que aparece |
+|---|---|
+| Neve (Inverno, e qualquer tema com neve no chão) | Sulcos dos esquis do trenó, cascos das renas e dos bichos, passos da gente, na sombra azulada da neve. Duram cerca de um minuto; a neve que cai e a nevasca os enchem antes |
+| Areia (vias e vilas do Egito) | Cascos da caravana e passos, que o vento apaga em uns vinte segundos |
+| Barro (vias de terra e de areia ainda molhadas) | Sulcos das rodas, cascos e passos, até secar |
+| Egito e Capadócia, a seco | Fiapos de areia que correm rente ao chão dentro da rajada, só na via e no chão da vila |
+
+Uma malha de até 1.600 marcas (3.200 triângulos, um draw call). Uma marca só escreve no buffer quando alguém dá um passo; a idade e o sumiço são do shader.
+
+### Armadilhas
+
+- Ruído esticado no rumo do vento de cada instante gira em volta da origem quando o vento vira; esticado no rumo médio (`windAngle`), não.
+- A média do ruído em vários pontos ao longo do vento passa do período da textura e desenha tracinhos repetidos: duas leituras em grades sem múltiplo comum.
+- `tc()` devolve a cor guardada em cache: clonar antes de multiplicar, senão a cor da via muda no jogo inteiro.
+- `__weather` seguido de `__elenco` na mesma chamada não molha o chão: a frente só anda no quadro seguinte.
+
+### Pranchas
+
+- `rastros.jpg`: neve, areia e barro, antes (`?rastros=base`) e depois.
+
+### Falta
+
+Na RTX 3060, quando o Roger quiser: o ritmo dos fiapos de areia e o sumiço das marcas, que por software só se julgam parados.

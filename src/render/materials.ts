@@ -1,6 +1,6 @@
 import type { Theme } from '../themes/types';
 import * as THREE from 'three/webgpu';
-import { boardClarity, figureColors, gardenStudy, lakeStudy, livingSoil } from './boardClarity';
+import { boardClarity, figureColors, gardenStudy, lakeStudy, livingSoil, tracks } from './boardClarity';
 import { AR, FRONT, coated, gloomAt, rainAt, rainRings, ringsOnWater, squallAt, wetAt, wetColor } from './front';
 import {
   BRDF_GGX,
@@ -173,6 +173,8 @@ export const U = {
   fallenB: uniform(new THREE.Vector4(0, 0, 0, 0)),
   /** Via de terra ou areia: a cor do sulco das rodas, onde a água junta primeiro, e no `w` 1; na via calçada, 0 (a pedra molhada brilha, sem barro). */
   rut: uniform(new THREE.Vector4(0, 0, 0, 0)),
+  /** Areia que corre rente ao chão: a cor dela e, no `w`, quanto (0 = tema sem areia ou movimento reduzido). */
+  sandRun: uniform(new THREE.Vector4(0, 0, 0, 0)),
   /** Quanto da neve de inverno cobre as parcelas de plantação do chão (Theme.fieldSnow; 1 = tudo, como sempre). */
   fieldSnow: uniform(1),
   tulipField: uniform(0),
@@ -2003,6 +2005,18 @@ export function makeGroundMaterial(land = false) {
     });
     return out;
   })() : null;
+  // Areia que corre rente ao chão, em fiapos no rumo do vento, dentro da rajada. O ruído é esticado no rumo médio do vento (`windAngle`), que
+  // é fixo: esticado no rumo de cada instante, o desenho giraria em volta da origem e varreria o mapa. Quem anda é o ponto lido.
+  const running: N | null = tracks ? Fn(() => {
+    const out = float(0).toVar();
+    If(U.sandRun.w.greaterThan(0.001), () => {
+      const at = p.sub(drift.mul(0.5)).toVar(), along = at.x.mul(0.796).add(at.y.mul(0.605)), side = at.y.mul(0.796).sub(at.x.mul(0.605)).add(gB.mul(0.5));
+      const wisp = texture(noiseTex, vec2(along.mul(0.31), side.mul(1.9))).g.mul(0.6).add(texture(noiseTex, vec2(along.mul(0.67).add(0.37), side.mul(4.3))).g.mul(0.4));
+      const open = rest.add(sw.w.mul(0.8)).min(1);
+      out.assign(smoothstep(0.5, 0.68, wisp).mul(smoothstep(-0.06, 0.08, gustField)).mul(open).mul(top).mul(U.sandRun.w));
+    });
+    return out;
+  })() : null;
   const sideP = positionWorld.x.add(positionWorld.z);
   // Só na lateral: no topo, que é quase tudo o que se vê, as duas leituras valeriam zero.
   const side = float(1).sub(top);
@@ -2292,7 +2306,8 @@ export function makeGroundMaterial(land = false) {
   const soil: N3 = seasonal.mul(mix(sideF, mix(detail.mul(cavity).mul(slopeTone), vec3(1), iceK), top));
   // As folhas entram por cima da terra e por baixo da neve; a encosta quase em pé não as segura.
   const strewn: N3 = fallen ? mix(soil, fallen.xyz.mul(cavity), fallen.w.mul(top).mul(float(1).sub(slopeRock))) : soil;
-  const ground = snowOn(strewn.mul(mix(gusted, vec3(1), iceK)).mul(mix(vec3(1), vec3(0.5, 0.52, 0.58), contact.mul(0.85))), iceCap(mix(float(0.85), float(0.85).mul(U.fieldSnow), sp.z.min(1))).mul(float(1).sub(bedRest.mul(0.6))).mul(float(1).sub(village.w.mul(sw.w.min(1)))));
+  const blown: N3 = running ? mix(strewn, U.sandRun.xyz, running.mul(0.8)) : strewn;
+  const ground = snowOn(blown.mul(mix(gusted, vec3(1), iceK)).mul(mix(vec3(1), vec3(0.5, 0.52, 0.58), contact.mul(0.85))), iceCap(mix(float(0.85), float(0.85).mul(U.fieldSnow), sp.z.min(1))).mul(float(1).sub(bedRest.mul(0.6))).mul(float(1).sub(village.w.mul(sw.w.min(1)))));
   // Rocha pela inclinação (modo Relevo): só onde a encosta é íngreme, em estratos discretos por altura (cada faixa com o seu valor).
   // A lateral quase vertical fica de fora: ela já tem as camadas de terra e rocha da própria malha.
   const lean = float(1).sub(nG.y);

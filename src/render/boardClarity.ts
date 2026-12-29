@@ -68,6 +68,8 @@ export const earlyRails = typeof window !== 'undefined' && !on('trilho', 'cedo')
  * da estrada, só no chão seco. `?solo=base` ou `#solo=base` volta ao de antes.
  */
 export const livingSoil = on('solo');
+/** Rastros na neve, na areia e no barro (`trackLayer.ts`). `?rastros=base` ou `#rastros=base` os tira. */
+export const tracks = on('rastros');
 /** O passeio na rua. `?passeio=0` o tira por inteiro: também o acabamento de perto dos materiais do mapa, para medir o que ele custa ali (`streetDetail.ts`). */
 export const streetShaders = on('passeio', '0');
 /**

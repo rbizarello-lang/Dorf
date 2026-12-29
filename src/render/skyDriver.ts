@@ -313,6 +313,17 @@ export class SkyDriver {
     return this.precip.front.value ? soakedAtCpu(x, z) : this.wetAt(x, z);
   }
 
+  /** Cai neve (a frente de neve ou a nevasca). */
+  get snowing() {
+    return this.wxKind === 'snow' || this.wxKind === 'blizzard';
+  }
+
+  /** Quantas vezes mais depressa o tempo de agora apaga os rastros: a neve os enche, a areia que corre os cobre. */
+  get scour() {
+    const k = this.wxKind;
+    return 1 + (k === 'blizzard' || k === 'sand' ? 5 : k === 'snow' ? 2 : 0) * this.wxAmt;
+  }
+
   /** Começa o clima tocável: o sol dura 30 s, os outros o tempo de atravessar a ilha; `null` encerra o que estiver passando. */
   setWeather(kind: PassingWeather | null, age = 0) {
     if (!kind) {
