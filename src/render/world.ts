@@ -2949,7 +2949,7 @@ export class World {
     this.growth.growing = !all && this.growth.growOk() && !!this.growth.wave && this.time - this.growth.wave.t < 6;
     while (this.hillQueue.length && (all || n === 0 || performance.now() - t0 < budget)) {
       const p = this.board.tiles.get(this.hillQueue.shift()!);
-      if (p && this.rebakeHill(p)) n++;
+      if (p && (all ? this.rebakeHill(p) : this.rebakeLive(p))) n++;
     }
     this.growth.growing = false;
     if (n) {
@@ -2997,6 +2997,13 @@ export class World {
   railCount() {
     return [...this.baked.values()].filter((rec) => rec.sig.endsWith(RAIL_MARK)).length;
   }
+  /** `rebakeHill` com o jogo andando: a estrada pronta que vira trilho nesta hora, na vez dela ou com a encosta da vizinha, ganha a turma. */
+  private rebakeLive(p: Placed): boolean {
+    const iron = () => !!this.baked.get(p.key)?.sig.endsWith(RAIL_MARK), was = iron(), site = this.works.sites.has(p.key);
+    if (!this.rebakeHill(p)) return false;
+    if (this.building && !was && !site && this.rebuilt && iron()) this.works.begin(p.key, [], [], this.time, this.layingOf(p, this.rebuilt, this.wayOf(p, true)));
+    return true;
+  }
   /** A turma assenta uma peça de cada vez, com poeira; com `all` (lote, reconstrução), a linha inteira já. */
   private layTrack(all = false) {
     if (!this.trackQueue.length || !this.board || (!all && (this.time < this.trackAt || this.hillQueue.length))) return;
@@ -3004,10 +3011,8 @@ export class World {
     do {
       const p = this.board.tiles.get(this.trackQueue.shift()!);
       if (!p) continue;
-      const wasSite = this.works.sites.has(p.key);
-      if (!this.rebakeHill(p)) continue;
+      if (!(all ? this.rebakeHill(p) : this.rebakeLive(p))) continue;
       n++;
-      if (!all && this.building && !wasSite && this.rebuilt) this.works.begin(p.key, [], [], this.time, this.layingOf(p, this.rebuilt, this.wayOf(p, true)));
       const { x, z } = hexToWorld(p.q, p.r);
       if (!all && !this.reducedMotion) this.burst(x, z, 'dust', 6);
     } while (this.trackQueue.length && all);
@@ -3069,7 +3074,7 @@ export class World {
       this.growth.growAt.delete(key);
       this.growth.growing = !all && at !== undefined && this.growth.growOk() && !!this.growth.wave;
       const p = this.board.tiles.get(key);
-      if (p && this.rebakeHill(p)) n++;
+      if (p && (all ? this.rebakeHill(p) : this.rebakeLive(p))) n++;
       this.growth.growing = false;
     }
     if (n) {
