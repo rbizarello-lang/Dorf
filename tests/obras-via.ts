@@ -27,7 +27,7 @@ for (const theme of THEMES) for (const track of theme.railway ? [false, true] : 
     const p = game.place(m.q, m.r)?.placed;
     if (!p) break;
     const hill = softHill(game.board, p.def, p, undefined, 0, (q, r) => 0.45 * swellAt(5, q, r));
-    const b = buildTile(p.def.edges, p.def.seed, theme, { detail: 0.2, hill, houses: [], railway: track });
+    const b = buildTile(p.def.edges, p.def.seed, theme, { detail: 0.2, hill, houses: [], railway: track, spring: p.def.edges.includes(T.Water) });
     const at = new Matrix4().makeRotationY(-p.rot * Math.PI / 3).setPosition(p.q * 1.5, 0, (p.r + p.q / 2) * 1.732);
     const slot = chunk.append(b, at), ground = chunk.groundSkin(slot), water = b.water.length ? chunk.waterSkin(slot) : null;
     if (!b.via && !water) continue;
@@ -47,6 +47,11 @@ for (const theme of THEMES) for (const track of theme.railway ? [false, true] : 
       let hidden = 0, rims = 0;
       for (let c = 0; c < b.pos.length / 3; c++) {
         const v = ground.at(c), x = b.pos[c * 3], z = b.pos[c * 3 + 2];
+        // As bolhas da nascente boiam: sem água, ficam sob o leito.
+        if (b.bubbles && c * 3 >= b.bubbles[0] && c * 3 < b.bubbles[1]) {
+          assert.ok(g.pos[v * 3 + 1] < want[0][v * 3 + 1] - 0.02, `${where}: bolhas da nascente no leito seco`);
+          continue;
+        }
         // O corte da água na lateral da peça sobe com ela: no começo está rente ao leito, sem parede escura em pé diante do canal seco.
         const pane = b.glass?.find((o) => c * 3 >= o && c * 3 < o + 18);
         if (pane !== undefined) {

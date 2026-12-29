@@ -33,7 +33,7 @@ export interface Way { roads: [number, number][]; waters: [number, number][]; ov
 interface Part { i: Uint32Array; when: Float32Array; pos: Float32Array; col: Uint16Array; spl: Uint16Array; foot: Float32Array; rim: Float32Array; kind: ViaKind; row?: Float32Array }
 /** O leito descoberto: barro até a água o cobrir. */
 interface Mud { i: Uint32Array; when: Float32Array; col: Uint16Array; deep: Float32Array }
-/** O corte da água na lateral da peça: a beira de cima sobe com o nível, a de baixo é o leito. */
+/** O corte da água na lateral da peça: a beira de cima sobe com o nível, a de baixo é o leito. As bolhas da nascente boiam e vão junto. */
 interface Glass { i: Uint32Array; when: Float32Array; top: Float32Array; low: Float32Array; drop: number }
 interface Pool { i: Uint32Array; when: Float32Array; y: Float32Array; deep: Float32Array; drop: Float32Array }
 
@@ -51,6 +51,8 @@ const SUNK = 0.09, HOP = 0.022;
 const TRAIL = 0.45, BURIED = 0.03;
 /** O leito guarda a cor de barro até a água acima dele encher, e a perde aos poucos. */
 const MUD_FADE = 1.2;
+/** Fundura que a água escondida declara: rasa o bastante para ter a cor do leito, funda o bastante para não espumar. */
+const HIDDEN_DEPTH = 0.02;
 const MUD = new THREE.Color('#5b4a34');
 const SOIL = new THREE.Color('#7a5c3e');
 const smooth = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
@@ -191,9 +193,10 @@ export class Laying {
       for (let o = at; o < at + 18; o += 3) if (b.pos[o] === x && b.pos[o + 2] === z) foot = Math.min(foot, b.pos[o + 1]);
       if (y - foot > 1e-6) pane.set(this.ground.at(c), [from.length ? WATER_T0 + (reach(x, z) / ACROSS) * WATER_RUN : -1, y - foot]);
     }
+    if (b.bubbles) for (let c = b.bubbles[0] / 3; c < b.bubbles[1] / 3; c++) pane.set(this.ground.at(c), [from.length ? WATER_T0 + (reach(b.pos[c * 3], b.pos[c * 3 + 2]) / ACROSS) * WATER_RUN : -1, 1]);
     if (pane.size) {
       const i = Uint32Array.from(pane.keys()), of = [...pane.values()], top = Float32Array.from(i, (v) => soil[v * 3 + 1]);
-      this.glass = { i, top, when: Float32Array.from(of, (g) => g[0]), low: Float32Array.from(of, (g, k) => top[k] - g[1]), drop: Math.max(...p.drop) };
+      this.glass = { i, top, when: Float32Array.from(of, (g) => g[0]), low: Float32Array.from(of, (g, k) => top[k] - g[1]), drop: Math.max(...p.drop) + 0.012 };
     }
     // O chão e a água saem da mesma grade: o ponto do leito é o que tem o mesmo x e z.
     const name = (x: number, z: number) => Math.round(x * 1e4) * 131071 + Math.round(z * 1e4), over = new Map<number, number>();
@@ -273,7 +276,8 @@ export class Laying {
         if (v < lo) lo = v;
         if (v > hi) hi = v;
         pos[v * 3 + 1] = w.y[k] - low;
-        bed![v * 4 + 3] = w.deep[k] - low;
+        // Antes da vez dela a lâmina está sob o leito, e uma fresta entre os triângulos da margem a mostrava branca de espuma: ela espera na cor do leito.
+        bed![v * 4 + 3] = u > 0 ? w.deep[k] - low : HIDDEN_DEPTH;
       }
       this.water!.touch(lo, hi - lo + 1);
       const s = this.glass;

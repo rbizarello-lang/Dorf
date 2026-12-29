@@ -388,6 +388,8 @@ export interface TileBuild {
    */
   /** Onde começa, em `pos`, cada pano do corte da água na lateral da peça (dois triângulos): ele sobe com a água (`laying.ts`). */
   glass?: number[];
+  /** Faixa de `pos` das bolhas da nascente, que boiam. */
+  bubbles?: [number, number];
   wbed: Float32Array;
   decos: Deco[];
   /** Eixo das ruas de terra da vila, por borda (local, sem o encaixe fluido): por onde os moradores andam (`walkGrid.ts`). */
@@ -2746,6 +2748,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   };
 
   const glass: number[] = [];
+  let bubbles: [number, number] | undefined;
   for (let i = 0; i < 6; i++) {
     const A = corner(i);
     const B = corner((i + 1) % 6);
@@ -3021,11 +3024,12 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // --- Nascente: poça brilhante no meio da água (acima dela um fio) e junco em volta, dentro da margem.
   if (opts.spring && field) {
     // Borbulho: bolhas miúdas soltas, mais cerradas no olho d'água. Um disco cheio lia como prato branco boiando.
-    const pool = shade(tc(theme.water), 1.6).lerp(WHITE, 0.45), bub = mulberry32(seed ^ 0x5b0c);
+    const pool = shade(tc(theme.water), 1.6).lerp(WHITE, 0.45), bub = mulberry32(seed ^ 0x5b0c), from = g.pos.length;
     for (let k = 0; k < 26; k++) {
       const t = (k + 0.5) / 26, a = k * 2.39996 + bub() * 0.5, d = 0.13 * Math.pow(t, 0.8), r = (0.022 - 0.011 * t) * (0.75 + bub() * 0.5);
       disc(g, Math.cos(a) * d, Math.sin(a) * d, r, WATER_Y + 0.006 + 0.002 * (1 - t), k < 9 ? WHITE.clone().multiplyScalar(1.25) : pool, 7);
     }
+    bubbles = [from, g.pos.length];
     for (let k = 0; k < 7; k++) {
       const a = (k / 7) * Math.PI * 2 + 0.4, d = 0.16 + (k % 2) * 0.04;
       D('reed', Math.cos(a) * d, 0, Math.sin(a) * d, rng() * 6, randRange(rng, 0.8, 1.2), WHITE);
@@ -7246,6 +7250,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const nearHome = (x: number, z: number) => homes.some((h) => Math.abs((x - h.x) * h.cs - (z - h.z) * h.sn) <= h.hw && Math.abs((x - h.x) * h.sn + (z - h.z) * h.cs) <= h.hd);
     const moved = g.drape(groundEnd, hill, nearHome, [iceSpans, bedSpans], dikeSpans);
     if (viaOut) viaOut.moved = { start: groundEnd, to: moved };
+    if (bubbles) bubbles = [moved[(bubbles[0] - groundEnd) / 9], moved[(bubbles[1] - groundEnd) / 9]];
     // A lâmina dos patamares alagados sobe pelo mesmo `drape` do piso (mesmos triângulos, mesmo levantamento).
     pad?.settle(hill, nearHome);
     // Daqui em diante a cota da peça tem o morro ou o sopé da serra; os decalques de cima ficam debaixo dele.
@@ -7666,6 +7671,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     towpath,
     via: viaOut,
     glass,
+    bubbles,
     railway: !!opts.railway && !!theme.railway,
     chimneys,
     yardSmoke: yardSmoke.length ? yardSmoke : undefined,
