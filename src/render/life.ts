@@ -366,8 +366,6 @@ interface Spinner {
   /** Ângulo atual (radianos), somado pelo `dt` do mundo, e a velocidade de agora (freia e retoma na festa dos moinhos). */
   angle: number;
   omega: number;
-  /** Obras: segundos até aparecer. */
-  wait?: number;
   /** Festa dos moinhos (`celebrate`): o ângulo em que as pás param, na posição de alegria. */
   joy?: number;
   /** Onde o eixo pousa no chão (a base do moinho): a encosta sob ele dá a altura. */
@@ -1089,10 +1087,8 @@ export class Life {
     this.bridges = this.bridges.filter((x) => x.owner !== key);
   }
 
-  /** Obras: as pás e a roda da peça esperam o corpo do moinho ficar pronto. */
-  holdBlades(owner: number, wait: number) {
-    for (const s of this.spinners) if (s.owner === owner) (s.wait = wait), (s.omega = 0);
-  }
+  /** Obras: as pás e a roda da peça esperam o prédio delas ficar pronto (`Works.holds`). */
+  held: ((owner: number, x: number, z: number) => boolean) | null = null;
 
   addSpinner(key: string, world: THREE.Matrix4, axis: 'x' | 'z', sx = world.elements[12], sz = world.elements[14]) {
     if (key !== 'sails' && key !== 'rotor' && key !== 'wheel' && !key.startsWith('wheel:')) return;
@@ -1727,8 +1723,8 @@ export class Life {
     const counts: Record<string, number> = {};
     const festa = this.time < this.festEnd;
     for (const s of this.spinners) {
-      if (s.wait && s.wait > 0) {
-        s.wait -= dt;
+      if (s.owner !== undefined && this.held?.(s.owner, s.base.elements[12], s.base.elements[14])) {
+        s.omega = 0;
         continue;
       }
       const p = this.pools.get(s.pool)!;

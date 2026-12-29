@@ -3292,11 +3292,6 @@ function pennantGeometry(theme: Theme) {
   ]);
 }
 
-/**
- * Andaime de obra em altura 1 e planta de 0,15 × 0,15: a peça escala em y até a altura da
- * construção (e em xz até a largura dela). Postes, duas voltas de travessas, uma diagonal e
- * uma plataforma de tábuas.
- */
 /** Andaime das obras (`works.ts`): caixa de lado 1, esticada à planta da casa; varas finas de madeira clara e dois passadiços. */
 function worksScaffold() {
   const wood = '#b98d58', plank = '#d2ab74', h = 0.5, parts: Part[] = [];
@@ -3313,6 +3308,11 @@ function worksScaffold() {
   return kit(parts);
 }
 
+/**
+ * Andaime de obra em altura 1 e planta de 0,15 × 0,15: a peça escala em y até a altura da
+ * construção (e em xz até a largura dela). Postes, duas voltas de travessas, uma diagonal e
+ * uma plataforma de tábuas.
+ */
 function scaffoldGeometry(wood: Col) {
   const h = 0.075;
   const parts: Part[] = [];

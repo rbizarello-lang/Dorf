@@ -444,7 +444,8 @@ export class World {
     if (this.chimDirty) {
       this.chimDirty = false;
       this.chimFlat = [];
-      for (const list of this.chimMap.values()) for (const v of list) this.chimFlat.push(v);
+      // Casa em obra ainda não tem fogo aceso.
+      for (const [key, list] of this.chimMap) if (!this.works.sites.has(key)) for (const v of list) this.chimFlat.push(v);
     }
     return this.chimFlat;
   }
@@ -843,6 +844,7 @@ export class World {
     this.life.levelOf = (q, r) => (this.context.flatDraw ? 0 : this.levelOf(q, r));
     this.life.groundRise = (x, z) => this.riseAt(x, z);
     this.life.onSmoke = (x, y, z, k) => this.sprites.smoke(x, y, z, tc(this.theme.smoke), U.wind.value, k);
+    this.life.held = (owner, x, z) => this.works.holds(owner, x, z);
     this.life.onDust = (x, y, z, k) => this.sprites.wheelDust(x, y, z, tc(this.theme.smoke), k);
 
     this.sun.castShadow = true;
@@ -1949,6 +1951,7 @@ export class World {
   private removeBaked(p: Placed) {
     const rec = this.baked.get(p.key);
     if (!rec) return;
+    this.works.drop(p.key);
     const { x, z } = hexToWorld(p.q, p.r);
     if (!rec.chunk.remove(rec, this.waterSlots.get(p.key), x, z)) {
       rec.chunk.dispose(this.staticRoot);
@@ -2804,20 +2807,13 @@ export class World {
       shape: (key) => w.lib.geo(key) ?? undefined,
       ground: (x, z) => 0.005 + w.heightAt(x, z) + w.riseAt(x, z),
       dust: (x, z, n) => w.burst(x, z, 'dust', n),
-      holdBlades: (key, wait) => w.life.holdBlades(key, wait),
       redrawShadow: () => { w.shadowClock = 0.25; },
       noise: (kind, x, z) => {
         const vol = 1 - THREE.MathUtils.smoothstep(Math.hypot(w.camera.position.x - x, w.camera.position.y, w.camera.position.z - z), 2, 13);
         if (vol > 0.03) w.onWork?.(kind, vol);
       },
-      finished: (key) => { const c = w.heldSmoke.get(key); if (c) w.chimMap.set(key, c), (w.chimDirty = true); w.heldSmoke.delete(key); },
+      finished: () => { w.chimDirty = true; },
     };
-  }
-  /** Chaminés que esperam a casa ficar pronta. */
-  private readonly heldSmoke = new Map<number, number[]>();
-  private holdSmoke(key: number) {
-    const c = this.chimMap.get(key);
-    if (c) this.heldSmoke.set(key, c), this.chimMap.delete(key), (this.chimDirty = true);
   }
   /** O tempo de obra de cada quadro para as formas do passeio: as casas primeiro, gente e bichos com o resto. */
   private readonly slices = new Slices();
@@ -3213,7 +3209,7 @@ export class World {
     }
     // As chaminés seguem as casas de agora: o número delas pode ter mudado (a encosta muda onde a casa assenta), então a lista é refeita.
     this.setChimneys(p.key, b, m);
-    if (site) this.works.rebind(p.key, b.decos, rec.decos), this.holdSmoke(p.key);
+    if (site) this.works.rebind(p.key, b.decos, rec.decos);
     this.setBeam(p.key, b, m);
     this.ascents.setAscents(p, b, m);
     rec.sig = sig;
@@ -4515,7 +4511,7 @@ export class World {
         g.scale.set(1, 1, 1);
         this.bake(d.placed, d.live.build, true, { sig: d.sig, vsig: d.vsig, widths: d.widths });
         if (this.building && this.works.begin(d.placed.key, d.live.build.decos, this.baked.get(d.placed.key)!.decos, this.time - d.t + contactT)) {
-          this.holdSmoke(d.placed.key);
+          this.chimDirty = true;
           this.flushPools();
         }
         this.refreshHills(d.placed);

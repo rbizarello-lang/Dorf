@@ -64,12 +64,11 @@ export interface WorksHost {
   shape(key: string): THREE.BufferGeometry | undefined;
   ground(x: number, z: number): number;
   dust(x: number, z: number, n: number): void;
-  /** As pás e a roda só aparecem com o moinho pronto. */
-  holdBlades(key: number, wait: number): void;
   redrawShadow(): void;
   /** Batida de martelo ou de enxada naquele ponto. */
   noise(kind: 'hammer' | 'hoe', x: number, z: number): void;
-  finished(key: number): void;
+  /** Uma obra acabou: a chaminé da peça já pode fumar. */
+  finished(): void;
 }
 
 const SHIRTS = ['#b8744a', '#5b7a8c', '#a89a5e', '#8c5560'].map((c) => new THREE.Color(c));
@@ -128,7 +127,6 @@ export class Works {
       s.end = Math.max(s.end, r * 9.5 + 14);
     });
     if (s.jobs.length) s.keys.forEach((k, i) => slots[i] && LATE.test(k) && s.rows.push({ k: i, t0: built - 0.8, done: false, late: true }));
-    for (const j of s.jobs) if (/^(mill|special:|wall:5)/.test(s.keys[j.k])) this.h.holdBlades(key, j.t0 + j.dur + 0.6 - (this.h.time - at));
     if (!s.jobs.length && !s.rows.length) return false;
     this.sites.set(key, s);
     this.apply(s, 0, true);
@@ -315,7 +313,7 @@ export class Works {
       this.apply(s, t);
       if (t >= s.end) {
         this.sites.delete(key);
-        this.h.finished(key);
+        this.h.finished();
       } else this.crew(s, t);
     }
     this.hands.length = Math.min(this.hands.length, this.used);
@@ -356,13 +354,25 @@ export class Works {
       this.apply(s, 1e6, true);
       for (const j of s.jobs) if (j.scaffold) j.scaffold.pool.remove(j.scaffold.i);
       this.sites.delete(key);
-      this.h.finished(key);
+      this.h.finished();
     }
+    this.hands.length = this.used = 0;
   }
 
   clear() {
     this.sites.clear();
     this.hands.length = this.used = 0;
+  }
+
+  /** As pás ou a roda da peça `key` em `x`, `z` ainda esperam o prédio delas (a construção mais próxima)? */
+  holds(key: number, x: number, z: number) {
+    const s = this.sites.get(key);
+    let near: Job | null = null, best = Infinity;
+    for (const j of s?.jobs ?? []) {
+      const d = Math.hypot(j.x - x, j.z - z);
+      if (j.tall && d < best) (best = d), (near = j);
+    }
+    return !!near && this.h.time - s!.t0 < near.t0 + near.dur + 0.4;
   }
 
   centerOf(key: number) {

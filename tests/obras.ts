@@ -29,7 +29,7 @@ for (const theme of THEMES) {
     const lot = (key: string) => { let l = lots.get(key); if (!l) lots.set(key, (l = new Lot(key))); return l as unknown as Pool; };
     const works = new Works({
       get time() { return time; }, matrix: (p, i) => (p as unknown as Lot).a[i], put: (p, i, m, c) => p.set(i, m, c), pool: lot, shape: (k) => lib.geo(k) ?? undefined,
-      ground: () => 0, dust: () => {}, holdBlades: () => {}, redrawShadow: () => {}, finished: () => {}, noise: () => beats++,
+      ground: () => 0, dust: () => {}, redrawShadow: () => {}, finished: () => {}, noise: () => beats++,
     });
     const run = (s: number) => { for (let f = 0; f < s * 20; f++) { time += 0.05; works.tick(); hands = Math.max(hands, works.hands.length); } };
     for (let n = 0; n < 30; n++) {
@@ -59,6 +59,39 @@ for (const theme of THEMES) {
     if (gap > 2) console.log(`${theme.id}: ${started} obras, a maior de ${worst.toFixed(1)} s, até ${open} abertas e ${hands} trabalhadores`);
   }
 }
+// Pás de moinho e de marco, rotor e roda d'água não giram no ar à espera do prédio, e voltam com ele pronto.
+for (const theme of THEMES) {
+  lib.applyTheme(theme);
+  const kinds = new Map<string, number>();
+  for (let seed = 1; seed <= 6; seed++) {
+    const game = new Game(seed, DEFAULT_RULES);
+    let a = seed;
+    const rnd = () => (a = (a * 16807) % 2147483647) / 2147483647;
+    for (let n = 0; n < 60; n++) {
+      const m = game.bestMove(rnd);
+      if (!m) break;
+      game.rot = m.rot;
+      const res = game.place(m.q, m.r);
+      if (!res) break;
+      const b = buildTile(res.placed.edges, res.placed.def.seed, theme, { detail: 1, houses: lib.houseMeta });
+      const spins = b.decos.filter((d) => d.anim === 'spin-x' || d.anim === 'spin-z');
+      if (!spins.length) continue;
+      const lot = new Lot('');
+      const works = new Works({
+        time: 0, matrix: (p, i) => (p as unknown as Lot).a[i], put: () => {}, pool: () => null, shape: (k) => lib.geo(k) ?? undefined,
+        ground: () => 0, dust: () => {}, redrawShadow: () => {}, finished: () => {}, noise: () => {},
+      });
+      works.begin(1, b.decos, b.decos.map((d) => (d.transient || d.anim || !lib.geo(d.key) ? null : { pool: lot as unknown as Pool, i: lot.add(decoMatrix(d)) })), 0);
+      for (const d of spins) {
+        kinds.set(d.key, (kinds.get(d.key) ?? 0) + 1);
+        assert.ok(works.holds(1, d.x, d.z), `${theme.id}: ${d.key} gira antes de o prédio existir`);
+      }
+      works.finish();
+      assert.ok(!works.holds(1, spins[0].x, spins[0].z), `${theme.id}: ${spins[0].key} não volta com a obra pronta`);
+    }
+  }
+  console.log(`${theme.id}: à espera do prédio: ${[...kinds].map(([k, n]) => `${n} ${k}`).join(', ') || 'nada'}`);
+}
 // No meio da obra: a vila muda de era, uma vizinha refaz a peça, a peça sai e o desfazer termina tudo. Nada disso deixa sobra.
 {
   const theme = THEMES[0], lots = new Map<string, Lot>();
@@ -75,7 +108,7 @@ for (const theme of THEMES) {
   };
   const works = new Works({
     get time() { return time; }, matrix: (p, i) => (p as unknown as Lot).a[i], put: (p, i, m, c) => p.set(i, m, c), pool: lot, shape: (k) => lib.geo(k) ?? undefined,
-    ground: () => 0, dust: () => {}, holdBlades: () => {}, redrawShadow: () => {}, finished: () => done++, noise: () => {},
+    ground: () => 0, dust: () => {}, redrawShadow: () => {}, finished: () => done++, noise: () => {},
   });
   const V = T.Village, b = buildTile([V, V, V, V, V, V], 11, theme, { detail: 1, houses: lib.houseMeta });
   const lay = () => b.decos.map((d) => (d.transient || d.anim || !lib.geo(d.key) ? null : { pool: lot(d.key), i: lot(d.key).add(decoMatrix(d).clone(), d.color) }));
@@ -107,7 +140,9 @@ for (const theme of THEMES) {
   works.begin(3, b.decos, slots, time);
   run(4);
   done = 0;
+  assert.ok(works.hands.length > 0, 'aos 4 s há gente trabalhando');
   works.finish();
+  assert.equal(works.hands.length, 0, 'o desfazer deixou trabalhadores parados no lugar da obra');
   assert.ok(off(slots) === 0 && posts === 0 && done === 1, 'o desfazer termina a obra na hora');
 }
 console.log('obras: ok');
