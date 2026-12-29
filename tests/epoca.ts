@@ -52,7 +52,7 @@ for (const theme of THEMES) {
   ok(!!theme.platform === (theme.vehicle === 'steam' || !!theme.railway), `${theme.id}: plataforma só nos temas de trem`);
 }
 
-// A troca não mexe no resto da peça: tirando os lotes da troca (e a roda do que não usa roda), a lista é a mesma.
+// A troca não mexe no resto da peça: tirando os lotes da troca (com a chama das torres, e a roda do que não usa roda), a lista é a mesma.
 const EPOCH = new Set(Object.values(EPOCH_KEY).flatMap((k) => [k, k + EPOCH_ALT]));
 const MIX = [T.Rail, T.Village, T.Grass, T.Village, T.Water, T.Field, T.Forest, T.Village];
 let both = 0, swapped = 0, total = 0;
@@ -65,7 +65,7 @@ for (const theme of THEMES) {
     const opts: BuildOpts = { ...cases[s % cases.length], houses: lib.houseMeta };
     const list = (t: Theme) => buildTile(edges, s * 7919, t, opts).decos;
     const now = list(theme), was = list(plain);
-    const rest = (l: typeof now) => l.filter((d) => !EPOCH.has(d.key) && d.key !== 'wheel').map((d) => `${d.key}@${d.x.toFixed(4)},${d.z.toFixed(4)},${d.ry.toFixed(3)}`).join('|');
+    const rest = (l: typeof now) => l.filter((d) => !EPOCH.has(d.key) && d.key !== 'wheel' && d.key !== 'flame').map((d) => `${d.key}@${d.x.toFixed(4)},${d.z.toFixed(4)},${d.ry.toFixed(3)}`).join('|');
     ok(rest(now) === rest(was), `${theme.id}, semente ${s}: o resto da peça não muda`);
     const spots = (l: typeof now) => l.filter((d) => EPOCH.has(d.key)).map((d) => `${d.key.replace(EPOCH_ALT, '')}@${d.x.toFixed(4)},${d.z.toFixed(4)}`).join('|');
     ok(spots(now) === spots(was), `${theme.id}, semente ${s}: as peças de época ficam no lugar das de hoje`);

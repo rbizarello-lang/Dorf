@@ -1,7 +1,7 @@
 import { flagField } from './kits/bandeiras';
 import { CHIM } from './chimneys';
 import { dairyHerd, epochPieces, figures, gardenStudy, lakeStudy } from './boardClarity';
-import { EPOCH_ALT, EPOCH_KEY, NO_WHEEL } from './kits/epoca';
+import { EPOCH_ALT, EPOCH_KEY, epochFlame, NO_WHEEL } from './kits/epoca';
 import { JARDIM_KEY, VERDE_KEY, jardimEscala, jardimRaio, JARDINS, jardinsLigados } from './kits/jardins';
 import { RAIL_GAUGE } from './kits/veiculos';
 import { spaceHerd, penHerd } from './kits/dairyCow';
@@ -3704,7 +3704,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // trilho ou do rio, de frente para ele e do lado da vila; o farol, numa ilhota no meio do lago.
   if (opts.special === 'lighthouse' && water.idx.length === 1) {
     const [ex, ez] = edgeMid(water.idx[0]);
-    D(epochKey('lighthouse'), 0, WATER_Y - 0.035, 0, yawTo(ex, ez), 1.4, WHITE);
+    const tower = epochKey('lighthouse'), fire = epoch && epochFlame(theme);
+    D(tower, 0, WATER_Y - 0.035, 0, yawTo(ex, ez), 1.4, WHITE);
+    if (fire && (!epoch.lighthouse?.both || tower.endsWith(EPOCH_ALT))) D('flame', 0, WATER_Y - 0.035 + fire[0] * 1.4, 0, yawTo(ex, ez), fire[1] * 1.4, WHITE);
     reserved.push([0, 0, 0.24]);
   } else if (opts.special === 'station' || opts.special === 'watermill') {
     const along = opts.special === 'station' ? road : water;
@@ -5366,9 +5368,12 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         // sebe curta: fileira de moitas
         const a = arng() * Math.PI, n = randInt(arng, 4, 5);
         for (let k = 0; k < n; k++) {
-          const t = (k - (n - 1) / 2) * 0.1;
-          const hx = x + Math.cos(a) * t, hz = z + Math.sin(a) * t;
-          if (ok(hx, hz, 0.04)) D('bush', hx, 0, hz, arng() * 6, randRange(arng, 1.5, 1.9), vary(arng, tc(pick(arng, theme.bush))));
+          // A vaga se confere no passo antigo (0,1): assim o sorteio do resto da peça não muda. As moitas, menores, ficam mais juntas.
+          const t = (k - (n - 1) / 2) * 0.1, hx = x + Math.cos(a) * t, hz = z + Math.sin(a) * t;
+          if (!ok(hx, hz, 0.04)) continue;
+          const turn = arng() * 6, scale = randRange(arng, 1.1, 1.4), c = vary(arng, tc(pick(arng, theme.bush)));
+          const nx = x + (hx - x) * 0.78, nz = z + (hz - z) * 0.78;
+          if (ok(nx, nz, 0.03)) D('bush', nx, 0, nz, turn, scale, c);
         }
       } else if (kind === 2) {
         // pedra grande com duas companheiras
@@ -5385,10 +5390,10 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           if (clear(fx, fz) > 0.03) D('flower', fx, 0, fz, 0, randRange(arng, 0.9, 1.3), c);
         }
       } else {
-        // moita grande com broto ao lado
-        D('bush', x, 0, z, arng() * 6, randRange(arng, 2.1, 2.6), vary(arng, tc(pick(arng, theme.bush))));
+        // moita grande com broto ao lado (a grande passava da cabeça de quem anda por ali)
+        D('bush', x, 0, z, arng() * 6, randRange(arng, 1.4, 1.75), vary(arng, tc(pick(arng, theme.bush))));
         const hx = x + 0.12, hz = z + 0.05;
-        if (ok(hx, hz, 0.04)) D('bush', hx, 0, hz, arng() * 6, randRange(arng, 1.2, 1.5), vary(arng, tc(pick(arng, theme.bush))));
+        if (ok(hx, hz, 0.04)) D('bush', x + 0.095, 0, z + 0.04, arng() * 6, randRange(arng, 0.85, 1.05), vary(arng, tc(pick(arng, theme.bush))));
       }
       taken.push([x, z]);
     }
@@ -5571,8 +5576,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           const x = wx * cs + wz * sn, z = wz * cs - wx * sn;
           const sector = sectorAt(x, z);
           if (edges[sector] !== T.Field || edgeDist(sector, x, z) < 0.017 || clear(x, z) < 0.065 || !free(x, z, 0.05)) continue;
-          // No campo grande (`lavouraCells`), as flores seguem o contorno arredondado da lavoura, não a fatia do hexágono.
-          if (lavCells && !lavCells.some((list) => list.some((c) => insidePoly(x, z, c.pts)))) continue;
+          // No campo grande (`lavouraCells`), as flores vão até onde o chão está pintado de lavoura. O contorno das parcelas afunda num V no
+          // miolo da peça mista: até 29/12/2026 um terço da faixa pintada ficava sem planta ali.
+          if (lavCells && !lavCells.some((list) => list.some((c) => insidePoly(x, z, c.pts))) && groundAt(x, z).s[2] < 0.6) continue;
           if (flowers() > occupancy) continue;
           const turn = yaw + randRange(flowers, -0.22, 0.22);
           const scale = randRange(flowers, 0.87, 1.07);

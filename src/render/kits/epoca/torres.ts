@@ -63,13 +63,6 @@ function jar({ add }: B, x: number, z: number, s: number, col: Col) {
   add(new THREE.CircleGeometry(0.0062 * s, 9).rotateX(-Q).translate(x, 0.0348 * s, z), '#4a2c1c');
 }
 
-/** Labaredas: línguas de fogo de alturas e tons diferentes. */
-function flames(P: Prims, { add }: B, x: number, y: number, z: number, s: number, n = 6) {
-  for (const [dx, dz, r, h, col] of [[0, 0, 0.016, 0.052, '#ff8a1e'], [0.011, 0.005, 0.01, 0.034, '#f2541b'], [-0.011, -0.003, 0.01, 0.038, '#f2541b'], [-0.003, 0.01, 0.008, 0.026, '#ffd23a'], [0.004, -0.01, 0.009, 0.03, '#ffb12a'], [0.002, 0.004, 0.009, 0.062, '#ffd23a']].slice(6 - n) as [number, number, number, number, string][]) {
-    add(P.jitter(lathe([[r * s * 0.55, 0], [r * s, h * s * 0.26], [r * s * 0.55, h * s * 0.58], [0, h * s]], 6, x + dx * s, z + dz * s), 0.004 * s, 7 + Math.round(h * 1000)).translate(0, y, 0), col, { glow: 1 });
-  }
-}
-
 /** Porta em arco com a moldura de pedra, na face `a`. */
 function archDoor(P: Prims, { add }: B, a: number, r: number, y: number, w: number, h: number, frame: Col, door: Col, cx = 0, cz = 0, u = 0) {
   add(onFace(P.box(w + 0.009, h, 0.004, u, 0, 0), a, r, y, cx, cz), frame);
@@ -583,7 +576,6 @@ const alpine: Kit = (P, c) => {
   // O facho: braseiro de ferro num pedestal, com o fogo.
   add(P.cyl(0.006, 0.009, 0.022, 6, 0, Y1 + 0.01), IRON);
   add(lathe([[0.008, 0], [0.021, 0.01], [0.022, 0.014]], 9).translate(0, Y1 + 0.03, 0), IRON);
-  flames(P, b, 0, Y1 + 0.04, 0, 1.3);
   // Porta do pé e o degrau.
   archDoor(P, b, 0, 0.068, 0.068, 0.022, 0.028, tone(stone, 1.2), dark);
   return done();
@@ -626,7 +618,6 @@ const provence: Kit = (P, c) => {
     add(tube([at(0.026, Y), at(0.039, Y + 0.028), at(0.032, Y + 0.056), at(0.035, Y + 0.068)], 0.002, 0.0016, 4), IRON);
   }
   add(P.cyl(0.025, 0.025, 0.006, 9, 0, Y), IRON);
-  flames(P, b, 0, Y + 0.004, 0, 1.45, 5);
   return done();
 };
 
@@ -665,7 +656,6 @@ const byzantine: Kit = (P, c) => {
     const y = top + 0.017 + i * 0.01, h = 0.03 - i * 0.003;
     add((i % 2 ? P.box(0.009, 0.009, h * 2 + 0.014, s * h * 0.7, -0.0045, 0) : P.box(h * 2 + 0.014, 0.009, 0.009, 0, -0.0045, s * h * 0.7)).translate(0, y, 0), tone('#6a4228', 0.9 + (i % 2) * 0.3));
   }
-  flames(P, b, 0, top + 0.04, 0, 1.65);
   return done();
 };
 

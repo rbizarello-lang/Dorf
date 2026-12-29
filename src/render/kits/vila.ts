@@ -64,8 +64,10 @@ export function propGeometry(prop: PropKit, wood: THREE.ColorRepresentation): TH
       rows.forEach((n, row) => {
         for (let i = 0; i < n; i++) parts.push({ geo: cyl(0.0052, 0.0052, 0.032, 6).rotateX(Math.PI / 2).translate((i - (n - 1) / 2) * 0.0108, 0.0052 + row * 0.0092, 0), color: row % 2 ? '#b08a5a' : '#a27a4c', grad: [0.82, 1.1, 0, 0.03] });
       });
-      for (const x of [-0.019, 0.019]) parts.push({ geo: box(0.002, 0.03, 0.002, x, 0, 0), color: wood });
-      parts.push({ geo: box(0.048, 0.0016, 0.042).rotateX(0.2).translate(0, 0.033, 0), color: '#ffffff', tint: 1 });
+      // Quatro esteios, um em cada canto, com a travessa da frente: com dois no meio a água do telhado parecia solta no ar.
+      for (const x of [-0.02, 0.02]) for (const z of [-0.0145, 0.0145]) parts.push({ geo: box(0.0026, 0.0325 - z * 0.2, 0.0026, x, 0, z), color: wood });
+      parts.push({ geo: box(0.044, 0.0024, 0.0024, 0, 0.0278, 0.0145), color: wood });
+      parts.push({ geo: box(0.048, 0.0026, 0.039).rotateX(0.2).translate(0, 0.0325, 0), color: '#ffffff', tint: 1, grad: [0.86, 1.06, 0.028, 0.04] });
       break;
     }
     case 'canteiro': {
@@ -127,9 +129,13 @@ export function propGeometry(prop: PropKit, wood: THREE.ColorRepresentation): TH
       break;
     }
     case 'feno': {
-      // Meda de feno em volta de uma vara: corpo, cone e a ponta da vara de fora.
-      parts.push({ geo: jitter(cyl(0.0115, 0.015, 0.017, 7), 0.0012, 0xfe70), color: '#ffffff', tint: 1, grad: [0.74, 1.02, 0, 0.017] });
-      parts.push({ geo: cone(0.0125, 0.017, 7, 0, 0.0165), color: '#ffffff', tint: 1, grad: [0.95, 1.12, 0.0165, 0.034] });
+      // Meda de feno em volta de uma vara: um monte abaulado que estreita para cima, com mechas soltas penteadas para baixo na beirada
+      // (o cilindro com um cone em cima lia como um pião de papel) e a ponta da vara de fora.
+      parts.push({ geo: jitter(lathe([[0.0142, 0], [0.0166, 0.0055], [0.0158, 0.013], [0.0112, 0.0235], [0.0042, 0.0318], [0, 0.0342]], 10), 0.0007, 0xfe70), color: '#ffffff', tint: 1, grad: [0.7, 1.12, 0, 0.034] });
+      for (let k = 0; k < 11; k++) {
+        const a = k * 2.39996, row = k % 3, r = [0.0163, 0.0148, 0.0098][row], y = [0.0104, 0.0185, 0.0268][row], c = Math.cos(a), s = Math.sin(a), out = r + 0.0028, drop = 0.0095 - row * 0.0012;
+        parts.push({ geo: strut([c * r * 0.93, y, s * r * 0.93], [c * out, y - drop, s * out], 0.0009), color: '#ffffff', tint: 1, grad: [0.78 + (k % 4) * 0.07, 1.14, y - drop, y] });
+      }
       parts.push({ geo: cyl(0.001, 0.001, 0.008, 4, 0, 0.032), color: wood });
       break;
     }

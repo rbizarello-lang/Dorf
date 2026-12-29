@@ -17,8 +17,8 @@ const RISE: [RegExp, number, number, number][] = [
 const SOWN = /^(crop:|row:)/;
 /** O que nasce muda e ganha corpo no lugar, sem ninguém. */
 const SPROUT = /^(tree:|bush)/;
-/** O que só faz sentido com a obra pronta: a flâmula do marco. */
-const LATE = /^pennant/;
+/** O que só faz sentido com a obra pronta: a flâmula do marco e o fogo da torre. */
+const LATE = /^(pennant|flame$)/;
 /** Andaime de antes e o que gira: ficam fora da queda. */
 const MOVES = /^(scaffold|sails|rotor|wheel:)/;
 /** Fim de toda obra da peça, contado do pouso. */

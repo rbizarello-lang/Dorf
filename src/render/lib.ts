@@ -25,7 +25,7 @@ import { coffeeBloomParts, coffeeParts, papyrusParts } from './kits/moitas';
 import { makeFoamMaterial } from './fx';
 import { flapTint } from './flap';
 import type { Foot } from './walkGrid';
-import { FALL, U, leafTint, makeDecoMaterials, makeFallMaterial, makeGroundMaterial, makeWaterMaterial, type MatKey } from './materials';
+import { FALL, FIRE_H, U, leafTint, makeDecoMaterials, makeFallMaterial, makeGroundMaterial, makeWaterMaterial, type MatKey } from './materials';
 import { plantNear, wallCode } from './streetDetail';
 import type { EggKit } from '../core/eggs';
 import { brickGateParts, bulbParts, drawbridgeParts, duckParts, dutchGableParts, goldenTulipParts, poplarParts, tjalkParts, tulipParts, windmillParts } from './kits/holanda';
@@ -48,7 +48,7 @@ import * as edo from './kits/edo';
 import { ianqueChimney, ianqueGables, ianqueRoof, ianqueTrim, isIanqueRoof, troncosTrim, type Chimney } from './kits/ianque';
 import { loft, sculpt, type V3 } from './kits/escultura';
 import { dairyHerd, epochPieces, figures, gardenStudy, ironRoads, sites } from './boardClarity';
-import { EPOCH_ALT, EPOCH_KEY, epochGeometry } from './kits/epoca';
+import { EPOCH_ALT, EPOCH_KEY, epochFlame, epochGeometry } from './kits/epoca';
 import { jardimGeometry, jardimVerde, JARDIM_KEY, VERDE_KEY } from './kits/jardins';
 import { platformGeometry } from './kits/epoca/plataforma';
 import { dairyCow } from './kits/dairyCow';
@@ -72,7 +72,7 @@ import * as aves from './kits/aves';
 import { bandCrop } from './tulipFields';
 import { cartGeometry, celeiroKura, celeiroNilo, celeiroPaiol, celeiroStabbur, farmhouseGeometry, tankGeometry } from './kits/celeiros';
 import { dogGeometry, henGeometry, propGeometry, scarecrowGeometry } from './kits/vila';
-import { streetLightGeometry } from './kits/luzes';
+import { flameGeometry, streetLightGeometry } from './kits/luzes';
 import { measureCoreMark, type CoreMark } from './villageMark';
 import { isMarco, marcoGeometry } from './kits/marcos';
 import { finish } from './slices';
@@ -570,6 +570,13 @@ function windowsFor(style: BodyStyle, win: Col, w: number, h: number, d: number,
       glass(ws, wh, x, y, bz, 'z');
     }
   }
+  // A casa alta e estreita costuma dividir a parede com a vizinha, e fica sem janela de lado; a da Provença (`persiana`) também aparece
+  // solta, e a empena cega de três andares lia como um caixote: uma janela só, no andar de cima.
+  if (style === 'tall' && shutters) {
+    const y = up + 0.035 + (floors - 1) * 0.058;
+    glass(ws, wh, sx, y, d * 0.12, 'x');
+    glass(ws, wh, -sx, y, -d * 0.12, 'x');
+  }
   if (style !== 'tall') {
     for (const y of sobrado ? [0.03, 0.096] : [h * 0.42]) {
       glass(ws, wh, sx, y + up, 0, 'x');
@@ -879,9 +886,10 @@ function pedraTrim(style: BodyStyle, trim: Col, w: number, h: number, d: number)
         // A porta fica livre na fachada da rua.
         if (fi === 0 && ri === 0 && Math.abs(x) < 0.034) continue;
         const sw = (i + ri) % 2 ? 0.02 : 0.027;
-        // Duas em cada três são pedras mais escuras da própria parede; a terceira, um bloco claro de granito.
+        // Duas em cada três são um pouco mais escuras que a parede; a terceira, um pouco mais clara. Todas na cor dela: o granito
+        // claro de cor própria lia como um adesivo colado na parede.
         const light = (i + ri + fi) % 3 === 0;
-        parts.push({ geo: onWall(new THREE.PlaneGeometry(sw, 0.0095), x, y, f), color: light ? '#cfc7b6' : '#b4b4b4', tint: light ? 0 : 1 });
+        parts.push({ geo: onWall(new THREE.PlaneGeometry(sw, 0.0095), x, y, f), color: light ? '#f2efe8' : '#cdcdcd', tint: 1 });
       }
     });
   });
@@ -1338,7 +1346,9 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean | 'ped
         // Três pedras por água, a meia altura.
         for (const kz of [-0.3, 0.02, 0.31]) {
           const px = sg * sx * (0.5 + kz * 0.2), py = yRidge - Math.abs(px) * tan + t * 2 / cos + 0.002;
-          parts.push({ geo: new THREE.BoxGeometry(0.015, 0.006, 0.012).rotateY(kz * 2.3).rotateZ(-sg * pitch).translate(px, py, kz * len), color: '#8d8d86' });
+          // Seixo achatado e irregular, meio enterrado na cobertura: a caixinha clara lia como um tijolo solto.
+          const k = Math.round(kz * 10) + (sg > 0 ? 5 : 0), big = 0.85 + (((k * 7) % 5) + 5) % 5 * 0.09;
+          parts.push({ geo: jitter(new THREE.OctahedronGeometry(0.0088 * big, 0), 0.0016, 60 + k).scale(1.15, 0.5, 0.9).rotateY(kz * 7.3 + sg).rotateZ(-sg * pitch).translate(px, py, kz * len), color: k % 2 ? '#77776f' : '#6a6a66' });
         }
       }
       parts.push({ geo: ridge(len + 0.008, yRidge + t * 2 / cos + 0.004, 0, true), color: '#3e3028' });
@@ -1820,24 +1830,39 @@ function tuft(n: number, h: number, w: number, spread: number, earAt: number, dr
 }
 
 /**
- * Espelta: cinco colmos finos, cada um com a sua espiga (uma pirâmide de 3 faces; o pé aberto não se vê de cima), escura embaixo e
- * dourada na ponta. A lâmina em pé da cevada lia como capim-espada escuro; a espiga, com volume e a normal puxada para o céu, recebe a
- * luz como o chão e lê como seara. 20 triângulos por planta (a cevada tem 15), no mesmo
- * passo dela: o resto da peça sai igual. De longe sobram três espigas compridas, quase até o pé.
+ * Espelta, trigo e cevada (`EARS`): colmos finos, cada um com a sua espiga, que engorda no terço de baixo e afina para as duas pontas,
+ * pende um pouco e acaba nas aristas (a barba da cevada é a mais comprida). A espiga leva a normal puxada para o céu e o degradê acima da
+ * cor da instância: recebe a luz como o chão e lê como seara dourada; em lâmina de pé ela saía escura. Altura da cintura ao peito de
+ * quem colhe: até 29/12/2026 o trigo e a cevada tinham de 0,11 a 0,14, até o dobro do aldeão (0,068). 54 a 63 triângulos por planta
+ * (a lâmina tinha 15). De longe sobram quatro espigas compridas, até o pé.
  */
-function speltGeometry(): THREE.BufferGeometry {
-  const stems: Part[] = [], ears: Part[] = [];
-  let s = 29;
+const EARS = {
+  spelt: { seed: 29, n: 6, top: 0.05, ear: 0.024, w: 0.0044, lean: 0.006, out: 0.0135, awn: 0.004 },
+  wheat: { seed: 3, n: 7, top: 0.037, ear: 0.018, w: 0.0042, lean: 0.005, out: 0.0165, awn: 0.005 },
+  barley: { seed: 5, n: 7, top: 0.032, ear: 0.016, w: 0.0036, lean: 0.009, out: 0.0155, awn: 0.013 },
+} as const;
+function earGeometry(style: keyof typeof EARS): THREE.BufferGeometry {
+  const E = EARS[style], stems: Part[] = [], ears: Part[] = [];
+  let s: number = E.seed;
   const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  const n = farCrop ? 3 : 5;
+  const n = farCrop ? 4 : E.n;
   for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 + r() * 0.8, c = Math.cos(a), k = Math.sin(a), out = 0.0125 + (i % 2) * 0.004;
-    const x = c * out, z = k * out, top = 0.054 + r() * 0.014, lean = 0.005 + r() * 0.007;
-    const foot = farCrop ? 0 : top - 0.034, w = farCrop ? 0.0105 : 0.0098;
-    const tip = [x + c * lean * 1.5, top, z + k * lean * 1.5];
-    const ring = [0, 1, 2].map((j) => [x + c * lean * 0.6 + Math.cos(a + j * 2.0944) * w, foot, z + k * lean * 0.6 + Math.sin(a + j * 2.0944) * w]);
-    for (let j = 0; j < 3; j++) ears.push({ geo: tri(ring[j], tip, ring[(j + 1) % 3]), color: '#fff', tint: 1, grad: [0.95, 1.4, 0.02, 0.07] });
-    if (!farCrop) stems.push({ geo: tri([x - k * 0.0028, 0, z + c * 0.0028], [x + k * 0.0028, 0, z - c * 0.0028], [x + c * lean * 0.6, foot + 0.008, z + k * lean * 0.6]), color: '#fff', tint: 1, grad: [0.66, 1.15, 0, 0.045] });
+    const a = (i / n) * Math.PI * 2 + (farCrop ? 0 : r() * 0.8), c = Math.cos(a), k = Math.sin(a), out = E.out * (i % 3 === 0 && !farCrop ? 0.35 : 1) + (i % 2) * 0.004;
+    const x = c * out, z = k * out, top = E.top + r() * 0.014 + (farCrop ? E.awn * 0.85 : 0), lean = E.lean + r() * 0.007;
+    // Ponto do eixo da planta na altura `t` (0 no chão, 1 na ponta da espiga), `u` para fora e `e` de lado.
+    const at = (t: number, u = 0, e = 0) => [x + c * (lean * 1.6 * t * t + u) - k * e, top * t, z + k * (lean * 1.6 * t * t + u) + c * e];
+    const foot = farCrop ? 0 : 1 - E.ear / top, belly = farCrop ? 0 : foot + (1 - foot) * 0.36, w = farCrop ? E.w * 0.98 + E.awn * 0.11 : E.w;
+    const ring = [0, 1, 2].map((j) => at(belly, Math.cos(j * 2.0944) * w, Math.sin(j * 2.0944) * w)), tip = at(1), neck = at(foot);
+    const tone = 0.93 + r() * 0.16, grad: Part['grad'] = farCrop ? [1.45, 2.5, 0, top] : [tone * 1.6, tone * 2.9, top * foot, top];
+    for (let j = 0; j < 3; j++) {
+      ears.push({ geo: tri(ring[j], tip, ring[(j + 1) % 3]), color: '#fff', tint: 1, grad });
+      if (!farCrop) ears.push({ geo: tri(neck, ring[j], ring[(j + 1) % 3]), color: '#fff', tint: 1, grad });
+    }
+    if (farCrop) continue;
+    // Aristas: duas farpas que abrem da ponta.
+    const long = E.awn / top;
+    for (const e of [-1, 1]) stems.push({ geo: tri(at(0.93, 0, e * -0.0006), at(0.93, 0, e * 0.0014), at(1 + long, 0.002, e * E.awn * 0.42)), color: '#fff', tint: 1, grad: [1.5, 2.2, top * 0.9, top + E.awn] });
+    stems.push({ geo: tri(at(0, 0, -0.0019), at(0, 0, 0.0019), at(foot + 0.08)), color: '#fff', tint: 1, grad: [0.72, 1.5, 0, top] });
   }
   const g = kit([...ears, ...stems]);
   const nor = g.attributes.normal as THREE.BufferAttribute, v = new THREE.Vector3();
@@ -1869,19 +1894,18 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
   const tinted = (g: THREE.BufferGeometry[], grad: [number, number, number, number]): Part[] => g.map((geo) => ({ geo, color: '#fff', tint: 1, grad }));
   switch (style) {
     case 'wheat':
-      return kit(tinted(tuft(5, 0.105, 0.008, 0.022, 0.62, 0, 3), [0.55, 1.14, 0, 0.11]));
     case 'barley':
-      return kit(tinted(tuft(5, 0.1, 0.0075, 0.022, 0.6, 0.022, 5), [0.58, 1.12, 0, 0.1]));
     case 'spelt':
-      return speltGeometry();
+      return earGeometry(style);
     case 'rice':
-      return kit(tinted(tuft(6, 0.068, 0.0055, 0.018, 0.8, 0.008, 7), [0.65, 1.14, 0, 0.07]));
+      return kit(tinted(tuft(8, 0.047, farCrop ? 0.0053 : 0.0044, 0.018, 0.74, 0.006, 7), [0.68, 1.14, 0, 0.048]));
     case 'corn': {
       const parts: Part[] = [{ geo: cyl(0.004, 0.006, 0.13, 3), color: '#fff', tint: 1, grad: [0.7, 1, 0, 0.13] }];
       parts.push(...tinted(tuft(3, 0.075, 0.009, 0.03, 0.5, 0.02, 9), [0.7, 1.05, 0, 0.08]));
       parts.push({ geo: cone(0.012, 0.03, 3, 0, 0.125), color: '#e3c25a' });
       parts.push({ geo: oct(0.009).scale(0.8, 1.8, 0.8).translate(0.008, 0.07, 0), color: '#e8c860' });
-      return kit(parts);
+      // Uma vez e meia quem colhe, não mais que o dobro.
+      return kit(parts).scale(0.9, 0.7, 0.9);
     }
     case 'sugarcane': {
       const parts: Part[] = [];
@@ -1892,7 +1916,7 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
       ])
         parts.push({ geo: cyl(0.0035, 0.0045, h, 3, x, 0, z), color: '#fff', tint: 1, grad: [0.65, 1, 0, 0.15] });
       parts.push(...tinted(tuft(4, 0.08, 0.007, 0.035, 0.5, 0.03, 11).map((g) => g.translate(0, 0.07, 0)), [0.8, 1.1, 0.07, 0.15]));
-      return kit(parts);
+      return kit(parts).scale(0.95, 0.8, 0.95);
     }
     case 'tulip':
       return kit(tulipParts(false, farCrop));
@@ -1960,7 +1984,7 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
     case 'bulb':
       return kit(bulbParts());
     case 'shock':
-      return ni.cornShockGeometry(PRIMS);
+      return ni.cornShockGeometry(PRIMS).scale(0.86, 0.78, 0.86);
     case 'pumpkin':
       return ni.pumpkinGeometry(PRIMS);
     case 'flax':
@@ -1971,7 +1995,7 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
           [-0.006, 0.072, -0.004],
           [0.001, 0.084, -0.006],
         ].map(([x, y, z]) => ({ geo: oct(0.006).scale(1.2, 0.6, 1.2).translate(x, y, z), color: '#fff', tint: 1 })),
-      ]);
+      ]).scale(1, 0.58, 1);
     case 'mulberry':
       // Amoreira cortada baixa (como nos amoreirais de seda): toco nodoso e copa redonda.
       return kit([
@@ -1983,14 +2007,26 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
       // Vinha em taça (cepa baixa, sem estaca nem arame, Provença e Capadócia): o toco torto se abre em quatro braços curtos e
       // cada braço carrega um tufo de folhas; os quatro tufos fazem uma taça baixa e larga, com os cachos à sombra dela. As cepas ficam
       // soltas, com a terra à vista entre elas (`CROP_LAYOUT`): coladas, a vinha lia como um tapete de alface. Três braços e três tufos,
-      // de madeira sem tampa (94 triângulos): com quatro de cada e as tampas a cepa custava 160, e a vinha cobre meia Provença.
+      // de madeira sem tampa (~110 triângulos): com quatro de cada e as tampas a cepa custava 160, e a vinha cobre meia Provença.
       // De longe o toco vira um cartão e os braços, que a taça esconde, saem.
       const stem = (rt: number, rb: number, h: number, seg: number) => (farCrop ? new THREE.PlaneGeometry(rb * 2, h) : new THREE.CylinderGeometry(rt, rb, h, seg, 1, true)).translate(0, h / 2, 0);
-      const parts: Part[] = [{ geo: stem(0.0045, 0.0065, 0.022, 4).rotateZ(0.12), color: '#5a4030' }];
+      const parts: Part[] = [{ geo: stem(0.0045, farCrop ? 0.0085 : 0.0065, 0.022, 4).rotateZ(0.12), color: '#5a4030' }];
       for (let k = 0; k < 3; k++) {
         const a = (k / 3) * Math.PI * 2 + 0.4, ax = Math.cos(a), az = Math.sin(a);
         if (!farCrop) parts.push({ geo: stem(0.0022, 0.0034, 0.018, 3).rotateZ(-0.75).rotateY(-a).translate(ax * 0.002, 0.018, az * 0.002), color: '#5a4030' });
-        parts.push({ geo: jitter(ico(0.014, 0), 0.003, 40 + k).scale(1.15, 0.8, 1.15).translate(ax * 0.013, 0.033 + (k % 2) * 0.004, az * 0.013), color: '#fff', tint: 1, grad: [0.72, 1.1, 0.024, 0.045] });
+        const tx = ax * 0.013, ty = 0.033 + (k % 2) * 0.004, tz = az * 0.013;
+        if (farCrop) parts.push({ geo: jitter(ico(0.014, 0), 0.003, 40 + k).scale(1.15, 0.8, 1.15).translate(tx, ty, tz), color: '#fff', tint: 1, grad: [0.5, 1.02, 0.024, 0.045] });
+        else {
+          // De perto cada tufo é um miolo escuro sob folhas largas e abertas (losango dobrado na nervura), em duas alturas: o icosaedro
+          // sozinho lia como uma bola de plástico, e três deles, como um trevo.
+          parts.push({ geo: oct(0.0105).scale(1.1, 0.62, 1.1).translate(tx, ty - 0.002, tz), color: '#9a9a9a', tint: 1, grad: [0.6, 0.86, 0.024, 0.045] });
+          for (let f = 0; f < 7; f++) {
+            const up = f > 4, b = (up ? f * 2.7 : (f / 5) * Math.PI * 2) + k * 0.9, cb = Math.cos(b), sb = Math.sin(b), y = ty + (up ? 0.0072 : 0.0025) + (f % 2) * 0.0014, r0 = up ? -0.003 : 0.004, len = up ? 0.0125 : 0.0145, hw = up ? 0.0062 : 0.0074;
+            const at = (u: number, e: number, dy: number): [number, number, number] => [tx + cb * (r0 + len * u) - sb * e, y + dy, tz + sb * (r0 + len * u) + cb * e];
+            const root = at(0, 0, 0.0008), tip = at(1, 0, -0.0052), l = at(0.46, -hw, -0.0014), r = at(0.46, hw, -0.0014), shade = 0.9 + ((f * 3 + k) % 4) * 0.075;
+            parts.push({ geo: tri(root, r, tip), color: '#fff', tint: 1, grad: [shade * 0.82, shade * 1.12, y - 0.005, y + 0.001] }, { geo: tri(root, tip, l), color: '#fff', tint: 1, grad: [shade * 0.76, shade * 1.02, y - 0.005, y + 0.001] });
+          }
+        }
       }
       parts.push({ geo: oct(0.006).scale(0.8, 1.3, 0.8).translate(0.008, 0.021, 0.004), color: '#4a2246' });
       return kit(parts);
@@ -2206,14 +2242,24 @@ function windmillBody(wall: Col, roof: Col, det: Col, win: Col) {
   return kit(windmillParts(String(wall), String(roof), String(det), String(win), DOOR));
 }
 
-/** Pás do moinho: giram em torno do eixo z, centro em (0,0,0). */
+/**
+ * Pás do moinho: giram em torno do eixo z, centro em (0,0,0). Cada braço leva a grade de travessas, a tábua da frente e a lona presa
+ * só na parte de dentro, recolhida antes da ponta, e a pá inteira torcida contra o vento: a tábua branca maciça de antes não deixava
+ * ver o céu pela grade, que é o desenho do moinho holandês. ~400 triângulos, um moinho por vila.
+ */
 function sailsGeometry(det: Col, sail: Col) {
   const parts: Part[] = [{ geo: cyl(0.012, 0.012, 0.03, 6).rotateX(Math.PI / 2).translate(0, 0, -0.015), color: det }];
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2;
-    const arm = box(0.008, 0.15, 0.006, 0, 0.012, 0).rotateZ(a);
-    const cloth = box(0.034, 0.11, 0.003, 0.022, 0.05, 0.004).rotateZ(a);
-    parts.push({ geo: arm, color: det }, { geo: cloth, color: sail });
+    const put = (geo: THREE.BufferGeometry, color: Col, grad?: Part['grad']) => parts.push({ geo: geo.rotateY(-0.2).rotateZ(a), color, grad });
+    parts.push({ geo: box(0.0075, 0.152, 0.006, 0, 0.01, 0).rotateZ(a), color: det });
+    put(box(0.0026, 0.114, 0.0026, 0.0375, 0.045, 0.002), det);
+    put(box(0.0075, 0.114, 0.002, -0.0072, 0.045, 0.002), det);
+    for (let k = 0; k < 7; k++) put(box(0.036, 0.0023, 0.0023, 0.0195, 0.045 + k * 0.0186, 0.002), det);
+    // A lona, à frente da grade, acaba em viés: enrolada antes da ponta.
+    const cloth = box(0.0325, 0.082, 0.0014, 0.0195, 0.0468, 0.0042), pos = cloth.attributes.position as THREE.BufferAttribute;
+    for (let v = 0; v < pos.count; v++) if (pos.getY(v) > 0.1 && pos.getX(v) > 0.02) pos.setY(v, pos.getY(v) - 0.013);
+    put(cloth, sail);
   }
   return kit(parts);
 }
@@ -3844,10 +3890,8 @@ export function setInstColor(mesh: THREE.InstancedMesh, i: number, c: THREE.Colo
 
 /** Fogueira: dois cones, o de dentro mais claro e alto. A cor cintila no material `fire`. */
 function fireGeometry(): THREE.BufferGeometry {
-  return kit([
-    { geo: cone(0.05, 0.14, 5), color: '#ff9a3c' },
-    { geo: cone(0.028, 0.2, 4, 0, 0.02, 0), color: '#ffd27a' },
-  ]);
+  // A mesma chama das torres (`flameGeometry`), no tamanho da fogueira: `materials.ts` lê a altura dela em `FIRE_H`.
+  return flameGeometry(PRIMS).scale(1.75, FIRE_H / 0.1, 1.75);
 }
 
 /** Lanterna de beira de estrada: poste, caixa acesa e chapéu. A caixa acende com a noite. */
@@ -4076,12 +4120,12 @@ export class Lib {
     }
     for (const c of theme.crops) if (!this.geos.has(`crop:${c.style}`)) set(`crop:${c.style}`, cropGeometry(c.style));
     // Versão leve de longe das plantações (O6): só quando corta ao menos um quarto dos triângulos (o trigo de 15 fica com 9; a tulipa
-    // de 114, com 18). A lavanda das faixas é o mesmo kit da fileira, com as copas em octaedro. O gelo (`icefield`) fica de fora: é
+    // de 114, com 18). A lavanda das faixas tem a sua versão leve no próprio kit. O gelo (`icefield`) fica de fora: é
     // chato, de discos, e a haste em cartão das primitivas de longe os poria de pé.
     for (const c of theme.crops) {
       const key = `crop:${c.style}`, full = this.geos.get(key);
       if (!full || this.farGeos.has(key) || c.style === 'icefield') continue;
-      const far = cropFarGeometry(c.style, band?.style === 'lavender' && c.style === 'lavender' ? () => prov.lavenderRowGeometry(PRIMS) : undefined);
+      const far = cropFarGeometry(c.style, band?.style === 'lavender' && c.style === 'lavender' ? () => prov.lavenderRowGeometry(PRIMS, false, true) : undefined);
       if (far && far.attributes.position.count <= full.attributes.position.count * 0.75) this.farGeos.set(key, far);
       else far?.dispose();
     }
@@ -4239,6 +4283,7 @@ export class Lib {
     set('monument:reliquary', monumentGeometry('reliquary', theme.trunk));
     set('pennant', pennantGeometry(theme));
     set('fire', fireGeometry());
+    if (epochFlame(theme)) set('flame', flameGeometry(PRIMS));
     set('lantern', lanternGeometry());
     set('scaffold', scaffoldGeometry(theme.trunk));
     if (sites) set('andaime', worksScaffold());
@@ -4445,7 +4490,7 @@ export class Lib {
   material(key: string): THREE.Material {
     if (this.geos.get(key)?.userData.lods) return this.mats.figure;
     if (key === 'animal' && this.geos.get(key)?.userData.herd) return this.mats.dairy;
-    if (key === 'fire') return this.mats.fire;
+    if (key === 'fire' || key === 'flame') return this.mats[key];
     if (key === 'tree:crystal') return this.mats.crystal;
     if (key.startsWith('tree:')) return EVERGREEN.has(key.slice(5)) ? this.mats.evergreen : this.mats.foliage;
     // A copa das árvores anciãs é a da mata: folhagem pintada, vento nas pontas e a estação (o freixo nu fica com os esculpidos).
@@ -4499,7 +4544,7 @@ export class Lib {
 
   /** Plantas e capim não projetam sombra (economia grande, quase invisível); as sebes de chá (`row:`) também não: o degradê do kit já as assenta. */
   castsShadow(key: string) {
-    return !(key.startsWith('crop:') || key.startsWith('row:') || key === 'grass' || key === 'reed' || key === 'flower' || key === 'lily' || key === 'fire' || key === 'lantern');
+    return !(key.startsWith('crop:') || key.startsWith('row:') || key === 'grass' || key === 'reed' || key === 'flower' || key === 'lily' || key === 'fire' || key === 'flame' || key === 'lantern');
   }
 }
 

@@ -136,22 +136,68 @@ export function treilleParts(z0: number, span: number, hh: number): KitPart[] {
 
 // ---------------------------------------------------------------- lavanda em fileiras
 
-const SAGE = '#7d8c6c';
+/** As espigas da touceira: lugar no pé, altura do meio da espiga, comprimento, grossura e tom. */
+const SPIKES = ((): readonly [x: number, z: number, y: number, len: number, w: number, tone: number][] => {
+  let s = 41;
+  const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  // Três carreiras desencontradas ao longo da fileira: a do meio mais alta, as de fora mais baixas e mais abertas.
+  return Array.from({ length: 21 }, (_, i) => {
+    const side = (i % 3) - 1;
+    const x = -0.046 + (i / 20) * 0.092 + (r() - 0.5) * 0.006;
+    const edge = 1 - 0.28 * Math.abs(x / 0.046) ** 3;
+    return [x, side * 0.0105 + (r() - 0.5) * 0.005, (side ? 0.0275 : 0.0345) * edge + (r() - 0.5) * 0.007, 0.0185 + r() * 0.005, 0.0044 + r() * 0.0009, i % 3];
+  });
+})();
+const LILACS = ['#ffffff', '#f4dcff', '#dfe2ff'];
+const SAGES = ['#6f7f66', '#64745a', '#7c8a70'];
 
 /**
- * Touceira de lavanda do campo em faixas: um monte comprido de folhagem cinza-esverdeada ao longo da fileira (+x) com as
- * espigas roxas por cima (a cor da instância, a da faixa). Os montes vizinhos quase se tocam, e a fileira lê contínua.
- * `shoot` = a muda do canteiro ainda sem encaixe: só o monte de folha, menor. ~60 triângulos (muda: 20).
+ * Touceira de lavanda do campo em faixas: folhas finas cinza-sálvia abertas dos dois lados da fileira (+x) e, saindo delas, vinte e uma
+ * hastes com a espiga na ponta, cada uma no seu rumo e na sua altura (a cor da instância, a da faixa). Os pés vizinhos se tocam, e a
+ * fileira lê contínua. Até 29/12/2026 eram três seixos facetados, um verde e dois roxos, e o Roger viu "um bloco verde único".
+ * `shoot` = a muda do canteiro ainda sem encaixe: só a folhagem, menor. `far` é a versão leve do zoom aberto: a folhagem num
+ * leque ralo e sete espigas largas. ~190 triângulos (muda: 40; longe: 31).
  */
-export function lavenderRowGeometry(P: Prims, shoot = false): THREE.BufferGeometry {
-  const leaf: KPart = { geo: P.jitter(P.ico(1, 0), 0.12, 31).scale(0.056, 0.024, 0.026).translate(0, 0.016, 0), color: SAGE, grad: [0.66, 1.06, 0, 0.038] };
-  if (shoot) return P.kit([{ ...leaf, geo: leaf.geo.scale(0.6, 0.7, 0.62) }]);
-  // As espigas: uma capa roxa mais estreita que a folha, que deixa o cinza-sálvia à vista nos lados da fileira.
-  return P.kit([
-    leaf,
-    { geo: P.jitter(P.ico(1, 0), 0.1, 37).scale(0.05, 0.012, 0.016).translate(-0.004, 0.034, 0.001), color: '#fff', tint: 1, grad: [0.74, 1.12, 0.024, 0.046] },
-    { geo: P.jitter(P.ico(1, 0), 0.1, 41).scale(0.03, 0.011, 0.012).translate(0.022, 0.037, -0.002), color: '#fff', tint: 1, grad: [0.8, 1.16, 0.028, 0.048] },
-  ]);
+export function lavenderRowGeometry(P: Prims, shoot = false, far = false): THREE.BufferGeometry {
+  const parts: KPart[] = [];
+  const geo = (v: number[]) => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  const k = shoot ? 0.68 : 1;
+  // Folhagem: folhas em pé, em leque, com a base escura. Nada de miolo maciço.
+  const leaves = far ? 5 : 20;
+  for (let i = 0; i < leaves; i++) {
+    const t = i / (leaves - 1), side = i % 2 ? 1 : -1, x = (-0.043 + t * 0.086) * k, z = side * 0.003;
+    const w = (far ? 0.0145 : 0.0034) * k, out = side * (far ? 0.024 : 0.016 + (i % 3) * 0.0035) * k, h = (0.0125 + ((i * 5) % 4) * 0.002) * k, dx = (((i * 7) % 5) - 2) * 0.0028 * k;
+    // A face de cima olha para o céu dos dois lados da fileira: a de baixo quase não se vê.
+    const a: V3 = [x - w, 0.002, z], b: V3 = [x + w, 0.002, z], m: V3 = [x + dx + w * 0.9, h * 0.72, z + out * 0.55], t2: V3 = [x + dx * 1.7, h, z + out];
+    parts.push({ geo: geo(side > 0 ? [...a, ...m, ...b, ...a, ...t2, ...m] : [...a, ...b, ...m, ...a, ...m, ...t2]), color: SAGES[i % 3], grad: far ? [0.64, 0.92, 0, 0.018] : [0.7, 1.2, 0, 0.018] });
+  }
+  if (!shoot) {
+    for (const [i, [x, z, y, len, w0, tone]] of SPIKES.entries()) {
+      if (far && i % 3 !== 1) continue;
+      const w = w0 * (far ? 2.1 : 0.76), l = len * (far ? 1.45 : 1.3);
+      // A haste abre para fora com a distância do meio do pé; a espiga continua no mesmo rumo.
+      const lx = x * 0.3, lz = z * 0.95, y0 = y - l * 0.42, y1 = y + l * 0.58;
+      const at = (h: number): V3 => [x * 0.8 + lx * (h / y), h, z * 0.55 + lz * (h / y)];
+      if (!far) {
+        const a = at(0.006), b = at(y0 + 0.002);
+        parts.push({ geo: geo([a[0] - 0.0009, a[1], a[2], a[0] + 0.0009, a[1], a[2], ...b]), color: SAGES[2] });
+      }
+      const tip = at(y1), foot = at(y0), mid = at(y0 + l * 0.36);
+      const ring = [0, 1, 2].map((j): V3 => { const q = i * 1.3 + j * 2.0944; return [mid[0] + Math.cos(q) * w, mid[1], mid[2] + Math.sin(q) * w]; });
+      const tris = ring.flatMap((v, j) => { const n = ring[(j + 1) % 3]; return far ? [...v, ...tip, ...n] : [...v, ...tip, ...n, ...foot, ...v, ...n]; });
+      parts.push({ geo: geo(tris), color: LILACS[far ? (i / 3 | 0) % 3 : tone], tint: 1, grad: far ? [2.45, 2.2, y0, y1] : [1.35, 2.7, y0, y1] });
+    }
+  }
+  const g = P.kit(parts);
+  // A normal puxada para o céu: a touceira recebe a luz como o campo, em vez de piscar faceta por faceta.
+  const nor = g.attributes.normal as THREE.BufferAttribute, v = new THREE.Vector3();
+  for (let i = 0; i < nor.count; i++) {
+    v.fromBufferAttribute(nor, i);
+    v.y = Math.abs(v.y) + 1.1;
+    v.normalize();
+    nor.setXYZ(i, v.x, v.y, v.z);
+  }
+  return g;
 }
 
 // ---------------------------------------------------------------- borie da garrigue
@@ -279,7 +325,7 @@ export function abadiaGeometry(P: Prims): THREE.BufferGeometry {
     ...[0.05, 0.068, 0.086].flatMap((z, i): SPart[] => {
       const path = curve([[-0.085, 0, z], [-0.02, 0, z + 0.003 * (i - 1)], [0.07, 0, z - 0.002]], 10);
       return [
-        { geo: sweep(path.map(([x, , zz]) => [x, 0.008, zz] as V3), () => [0.0062, 0.0075], 6, 2.2), color: SAGE, soft: 70 },
+        { geo: sweep(path.map(([x, , zz]) => [x, 0.008, zz] as V3), () => [0.0062, 0.0075], 6, 2.2), color: SAGES[1], soft: 70 },
         { geo: sweep(path.map(([x, , zz]) => [x, 0.0135, zz] as V3), () => [0.0048, 0.0042], 6, 2.2), color: '#7b6bb5', soft: 70, grad: [0.84, 1.14, 0.009, 0.018] },
       ];
     }),

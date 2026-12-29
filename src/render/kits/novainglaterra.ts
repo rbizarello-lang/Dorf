@@ -66,29 +66,47 @@ export function coveredBridgeGeometry(P: Prims, main: Col, det: Col): THREE.Buff
 // ---------------------------------------------------------------- campo de colheita
 
 /**
- * Meda de milho (corn shock): os pés cortados amarrados em feixe e postos de pé no campo para secar, um cone largo na
- * base, estreito no laço e aberto no topo. A cor da instância é a palha. ~120 triângulos.
+ * Meda de milho (corn shock): os pés cortados amarrados em feixe e postos de pé no campo para secar. De perto são os próprios
+ * pés: colmos soltos que abrem para o chão em alturas desiguais, apertam no laço e saem por cima em pendões tortos, com
+ * folhas secas pendendo em volta (o torno liso de antes lia como uma boneca de vestido). De longe, o cone de seis lados com a mesma
+ * silhueta. A cor da instância é a palha. ~290 triângulos.
  */
 export function cornShockGeometry(P: Prims): THREE.BufferGeometry {
-  // De longe (`P.far`): o mesmo cone com 6 lados e o perfil nos pontos que dão a silhueta (de 352 para ~60 triângulos).
-  const prof: [number, number][] = P.far
-    ? [[0.034, 0], [0.02, 0.07], [0.011, 0.088], [0.021, 0.112], [0, 0.124]]
-    : [[0.034, 0], [0.03, 0.03], [0.02, 0.07], [0.011, 0.088], [0.016, 0.1], [0.021, 0.112], [0.008, 0.122], [0, 0.124]];
-  // Os pés de milho em relevo: o raio ondula com o ângulo (sulcos verticais), mais forte na saia aberta de baixo e no topo.
-  const body = lathe(prof, P.far ? 6 : 16);
-  const pos = body.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), z = pos.getZ(i), y = pos.getY(i);
-    const k = 1 + (y > 0.09 ? 0.32 : 0.14) * Math.cos(Math.atan2(z, x) * 8);
-    pos.setX(i, x * k);
-    pos.setZ(i, z * k);
+  const LACE = 0.086;
+  const parts: KPart[] = [];
+  if (P.far) parts.push({ geo: lathe([[0.034, 0], [0.02, 0.07], [0.011, 0.088], [0.021, 0.112], [0, 0.124]], 6), color: '#fff', tint: 1, grad: [0.56, 1.0, 0, 0.12] });
+  else {
+    const r = (i: number, k: number) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
+    const v: number[] = [], put = (...p: V3[]) => p.forEach((q) => v.push(...q));
+    // O miolo fecha o feixe por dentro: sem ele se veria o campo entre os colmos.
+    parts.push({ geo: lathe([[0.027, 0], [0.018, 0.055], [0.0092, LACE], [0.0125, 0.099], [0, 0.112]], 6), color: '#d8d2c4', tint: 1, grad: [0.5, 1.05, 0, 0.1] });
+    for (let i = 0; i < 17; i++) {
+      const a = (i / 17) * Math.PI * 2 + r(i, 1) * 0.22, c = Math.cos(a), s = Math.sin(a), foot = 0.029 + r(i, 2) * 0.009, w = 0.0062 + r(i, 3) * 0.0022;
+      const out = 0.015 + r(i, 4) * 0.014, top = 0.106 + r(i, 5) * 0.018, b = a + (r(i, 6) - 0.5) * 0.9;
+      // Colmo em quilha (duas faces, a aresta para fora): largo no pé, apertado no laço.
+      const at = (rad: number, y: number, e: number): V3 => [c * rad - s * e, y, s * rad + c * e];
+      const f0 = at(foot - 0.004, 0, -w), f1 = at(foot + 0.0025, 0, 0), f2 = at(foot - 0.004, 0, w), y0 = LACE - 0.002;
+      const l0 = at(0.0085, y0, -0.0022), l1 = at(0.0112, y0, 0), l2 = at(0.0085, y0, 0.0022);
+      put(f0, l0, f1, f1, l0, l1, f1, l1, f2, f2, l1, l2);
+      // O pendão que sai por cima, cada um para o seu lado.
+      const tip: V3 = [Math.cos(b) * out, top, Math.sin(b) * out];
+      put(l0, tip, l1, l1, tip, l2);
+      // Folha seca que dobra e pende, uma em cada dois colmos.
+      if (i % 2 === 0) {
+        const y = 0.034 + r(i, 7) * 0.044, rad = 0.0085 + (1 - y / y0) * (foot - 0.0085), m = at(rad + 0.0085, y + 0.004, 0.002), e = at(rad + 0.0095, y - 0.024 - r(i, 8) * 0.012, 0.004);
+        put(at(rad, y, -0.0016), at(rad, y + 0.002, 0.0016), m, at(rad + 0.0062, y + 0.0036, -0.0014), m, e);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3));
+    parts.push({ geo: g, color: '#fff', tint: 1, grad: [0.62, 1.16, 0, 0.12] });
   }
   return P.kit([
-    { geo: P.jitter(body, 0.0024, 11), color: '#fff', tint: 1, grad: [0.62, 1.12, 0, 0.12] },
-    // O laço de palha torcida e duas abóboras ao pé (a colheita junta).
-    { geo: P.cyl(0.0125, 0.0125, 0.006, 8, 0, 0.085), color: '#8a6a3a' },
-    { geo: P.jitter(P.ico(0.013, 1), 0.0012, 4).scale(1.15, 0.75, 1.15).translate(0.036, 0.009, 0.012), color: '#d9721f' },
-    { geo: P.cyl(0.0016, 0.0016, 0.006, 4, 0.036, 0.016, 0.012), color: '#4a3a24' },
+    ...parts,
+    // O laço de palha torcida e uma abóbora ao pé (a colheita junta).
+    { geo: P.cyl(0.0128, 0.0128, 0.005, 8, 0, LACE - 0.002), color: '#8a6a3a' },
+    { geo: P.jitter(P.ico(0.013, 1), 0.0012, 4).scale(1.15, 0.75, 1.15).translate(0.044, 0.009, 0.012), color: '#d9721f' },
+    { geo: P.cyl(0.0016, 0.0016, 0.006, 4, 0.044, 0.016, 0.012), color: '#4a3a24' },
   ]);
 }
 

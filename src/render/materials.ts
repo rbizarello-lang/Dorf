@@ -1085,16 +1085,29 @@ const seasonFoliage = (base: N3, evergreen: boolean | undefined, seed: N, tint: 
   return snowOn(mix(std, U.seasonLeaf.xyz, own), 0.62);
 };
 
-/** Fogueira: dois cones na cor do vértice, cintilando, só com a noite. */
-function fireMaterial() {
-  const m = new THREE.MeshBasicNodeMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    fog: false,
+/** Altura do kit da fogueira (`fireGeometry`), na unidade dele: as peças o põem com escala de 0,36 a 0,5. */
+export const FIRE_H = 0.2;
+
+/**
+ * Chama das torres (`flameGeometry`): miolo amarelo-claro onde a face olha para a câmera, laranja e vermelho na beirada e nas pontas, de dia
+ * e de noite. Balança em ondas que sobem da base para a ponta, sem piscar. `tall` é a altura do kit; com `dusk` (a fogueira da praça e dos
+ * jardins) ela nasce do chão com a noite e some de dia.
+ */
+function flameMaterial(tall = 0.1, dusk = false) {
+  const m = new THREE.MeshBasicNodeMaterial({ fog: false });
+  const h = positionGeometry.y.div(tall), turn = hash(instanceIndex.add(7)).mul(6.2832);
+  m.positionNode = displaced((_p, t) => {
+    const k = h.mul(h).mul(0.0085), up = t.mul(4.2).add(turn).sub(h.mul(3.4));
+    const wave = vec3(sin(up).mul(k), sin(t.mul(2.7).add(turn)).mul(h).mul(0.005), sin(up.mul(0.83).add(1.9)).mul(k)).mul(tall * 10);
+    if (!dusk) return wave;
+    const lit = smoothstep(0.12, 0.6, U.night);
+    return wave.mul(lit).add(positionGeometry.mul(lit.sub(1)));
   });
-  const flick = sin(U.time.mul(9).add(hash(instanceIndex).mul(6.2832))).mul(0.2).add(0.8);
-  m.colorNode = vertexColor().rgb.mul(flick).mul(U.night);
+  const face = dot(cameraPosition.sub(positionWorld).normalize(), normalWorld).max(0);
+  const heat = face.mul(1.15).sub(h.mul(0.62)).add(vertexColor().r.sub(0.72)).add(sin(U.time.mul(3.1).add(h.mul(5)).add(turn)).mul(0.05));
+  const body = mix(vec3(0.86, 0.1, 0.015), vec3(1.25, 0.36, 0.03), smoothstep(-0.05, 0.3, heat));
+  const core = mix(body, vec3(1.5, 0.98, 0.3), smoothstep(0.3, 0.78, heat));
+  m.colorNode = mix(core.mul(mix(float(1), float(dusk ? 0.62 : 1.25), U.night)), vec3(0.02), U.silhouette);
   return m;
 }
 
@@ -1506,7 +1519,7 @@ function decoMaterial(o: DecoOpts) {
 export const LEAF_MARK = { at: 0.9, half: 0.05 };
 export const leafTint = (tint: number) => Math.ceil(tint * 10 - 1e-6) / 10 - 0.01;
 
-export type MatKey = 'deco' | 'figure' | 'dairy' | 'prop' | 'relief' | 'crag' | 'reliefSoft' | 'foliage' | 'evergreen' | 'crop' | 'cropFine' | 'cropRest' | 'cropRestFine' | 'ice' | 'crystal' | 'glass' | 'fire';
+export type MatKey = 'deco' | 'figure' | 'dairy' | 'prop' | 'relief' | 'crag' | 'reliefSoft' | 'foliage' | 'evergreen' | 'crop' | 'cropFine' | 'cropRest' | 'cropRestFine' | 'ice' | 'crystal' | 'glass' | 'fire' | 'flame';
 
 export function makeDecoMaterials(): Record<MatKey, THREE.Material> {
   return {
@@ -1535,7 +1548,8 @@ export function makeDecoMaterials(): Record<MatKey, THREE.Material> {
     ice: decoMaterial({ roughness: 0.55, side: THREE.DoubleSide, snow: 0.03 }),
     crystal: decoMaterial({ sway: 'tree', roughness: 0.25, metalness: 0.1, emissive: '#3a2a66', emissiveIntensity: 0.6 }),
     glass: decoMaterial({ melts: true, roughness: 0.2, metalness: 0.2 }),
-    fire: fireMaterial(),
+    fire: flameMaterial(FIRE_H, true),
+    flame: flameMaterial(),
   };
 }
 
