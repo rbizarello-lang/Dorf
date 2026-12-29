@@ -56,3 +56,22 @@ Uma malha de até 1.600 marcas (3.200 triângulos, um draw call). Uma marca só 
 ### Falta
 
 Na RTX 3060, quando o Roger quiser: o ritmo dos fiapos de areia e o sumiço das marcas, que por software só se julgam parados.
+
+## Etapa 3: tempestades (`?tempestade=base` volta)
+
+| O que era | O que passou a ser |
+|---|---|
+| Só chuva | Tempestade no botão de clima, logo depois da chuva, em todos os temas menos o Inverno: céu de chumbo, chuva mais densa e inclinada, copas que dobram mais, mar picado, relâmpago lento dentro da nuvem e trovão distante; termina em arco-íris |
+| Tempestade de areia em véu ralo, com grãos que de perto liam como bolinhas amarelas | Parede baixa e densa, mais fechada na dianteira, fiapos no rumo do vento e mais areia assentada depois |
+| Nevasca com riscos duros sobre o mar | Massa mais macia e mais rala |
+
+O relâmpago nunca pisca a tela: é um clarão local no véu, um a cada 12 s, com meio segundo para acender e dois para apagar (`tests/clima-ar.ts` confere o
+intervalo e o salto por quadro). Com movimento reduzido não há clarão.
+
+### Pranchas
+
+- `tempestades.jpg`: antes (`?tempestade=base`) e depois.
+
+### Falta
+
+Na RTX 3060, quando o Roger quiser: o ritmo do relâmpago, o volume do trovão e a leitura do tabuleiro com a tempestade em cima.

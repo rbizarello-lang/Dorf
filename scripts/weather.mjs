@@ -9,7 +9,7 @@ const extra = (process.env.EXTRA ?? '').replace(/^&?(?=.)/, '&');
 const base = process.argv[2] ?? 'http://127.0.0.1:4173/';
 const themes = ['holanda', 'egito', 'oriental', 'brasil', 'inverno', 'chamonix', 'provenca', 'novainglaterra', 'capadocia'];
 const own = { egito: 'sand', capadocia: 'sand', inverno: 'blizzard', novainglaterra: 'fog' };
-const kindsOf = (t) => [...(own[t] ? [own[t]] : []), 'rain', ...(own[t] === 'blizzard' ? [] : ['snow']), 'sun'];
+const kindsOf = (t) => [...(own[t] ? [own[t]] : []), 'rain', ...(own[t] === 'blizzard' ? [] : ['storm', 'snow']), 'sun'];
 const wait = Number(process.env.WAIT ?? 2500);
 const shots = Object.fromEntries((process.env.SHOTS ?? '').split(',').filter(Boolean).map((s) => s.split(':')));
 const dir = process.env.SHOT_DIR ?? 'weather-shots';

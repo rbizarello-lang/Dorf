@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { OwnWeather, SeasonLook, Theme } from '../themes/types';
+import { tempests } from './boardClarity';
 import { START_YAW } from './cameraRig';
 import { NIGHT_DEEP, NIGHT_FOCUS, NIGHT_LIGHT } from './nightLight';
 
@@ -57,16 +58,18 @@ export function mixSeasonLight(out: SeasonLight, a: NonNullable<SeasonLook['ligh
 }
 
 /** Clima passageiro (o jogador toca no céu ou no botão): chuva, neve, sol limpo ou o clima do lugar (`Theme.ownWeather`). */
-export type PassingWeather = 'rain' | 'snow' | 'sun' | OwnWeather['kind'];
+export type PassingWeather = 'rain' | 'storm' | 'snow' | 'sun' | OwnWeather['kind'];
 /** Quanto dura o clima tocável (segundos do mundo) e quanto leva para entrar e sair. */
 export const WEATHER_SECONDS = 30;
 export const WEATHER_FADE = 2.5;
-export const WX: Record<PassingWeather, { kind: 'rain' | 'snow' | 'pollen' | 'dust'; colors: [string, string]; density: number; size: number; opacity: number; clouds: number; tint: string; tintK: number; sunI: number; hemiI: number; mist: number; drift?: number }> = {
+export const WX: Record<PassingWeather, { kind: 'rain' | 'snow' | 'pollen' | 'dust' | 'grit'; colors: [string, string]; density: number; size: number; opacity: number; clouds: number; tint: string; tintK: number; sunI: number; hemiI: number; mist: number; drift?: number }> = {
   rain: { kind: 'rain', colors: ['#d8e4f2', '#b4c8de'], density: 1, size: 1, opacity: 0.8, clouds: 0.36, tint: '#9fb0c6', tintK: 0.55, sunI: 0.4, hemiI: 0.9, mist: 0.35 },
+  storm: { kind: 'rain', colors: ['#c4d2e4', '#93a8c2'], density: 2.2, size: 1.2, opacity: 0.95, clouds: 0.46, tint: '#76869e', tintK: 0.75, sunI: 0.16, hemiI: 0.72, mist: 0.4, drift: 1.7 },
   snow: { kind: 'snow', colors: ['#ffffff', '#e6eefa'], density: 1.6, size: 1.5, opacity: 1, clouds: 0.3, tint: '#c4d2e4', tintK: 0.4, sunI: 0.6, hemiI: 0.95, mist: 0.3 },
   sun: { kind: 'pollen', colors: ['#fff3b8', '#ffd47a'], density: 1.5, size: 2.4, opacity: 1, clouds: 0, tint: '#ffe0a0', tintK: 0.28, sunI: 1.2, hemiI: 1.04, mist: -1 },
   blizzard: { kind: 'snow', colors: ['#ffffff', '#e6eefa'], density: 2.2, size: 0.8, opacity: 1, clouds: 0.34, tint: '#cbd7e6', tintK: 0.45, sunI: 0.55, hemiI: 0.95, mist: 0.3, drift: 5 },
-  sand: { kind: 'dust', colors: ['#f0cf98', '#cf9c5f'], density: 2.8, size: 1.3, opacity: 0.9, clouds: 0.2, tint: '#dba968', tintK: 0.6, sunI: 0.65, hemiI: 0.95, mist: 0.2, drift: 1.6 },
+  // Fiapos no rumo do vento; antes eram grãos redondos, que de perto liam como bolinhas amarelas.
+  sand: tempests ? { kind: 'grit', colors: ['#f3d6a4', '#d3a568'], density: 1, size: 1, opacity: 0.8, clouds: 0.24, tint: '#d6a262', tintK: 0.7, sunI: 0.5, hemiI: 0.92, mist: 0.3 } : { kind: 'dust', colors: ['#f0cf98', '#cf9c5f'], density: 2.8, size: 1.3, opacity: 0.9, clouds: 0.2, tint: '#dba968', tintK: 0.6, sunI: 0.65, hemiI: 0.95, mist: 0.2, drift: 1.6 },
   fog: { kind: 'dust', colors: ['#ffffff', '#ffffff'], density: 0, size: 1, opacity: 0, clouds: 0.2, tint: '#dfe3e6', tintK: 0.4, sunI: 0.7, hemiI: 1, mist: 0.4 },
 };
 

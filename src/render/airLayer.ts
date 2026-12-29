@@ -1,9 +1,10 @@
 import * as THREE from 'three/webgpu';
-import { Fn, attribute, cameraPosition, float, fract, length, max, mix, normalize, positionGeometry, positionPrevious, positionWorld, sin, smoothstep, texture, uniform, uv, vec2, vec3, dot } from 'three/tsl';
+import { Fn, attribute, cameraPosition, exp, float, fract, length, max, mix, normalize, positionGeometry, positionPrevious, positionWorld, sin, smoothstep, texture, uniform, uv, vec2, vec3, dot } from 'three/tsl';
 import { mulberry32 } from '../core/rng';
 import { WIND_FREQ, WIND_SPEED } from '../core/worldRhythm';
 import type { OwnWeather } from '../themes/types';
-import { AR, FRONT, FRONTS, rainAtCpu, type FrontKind } from './front';
+import { tempests } from './boardClarity';
+import { AR, FRONT, FRONTS, flashAt, rainAtCpu, type FrontKind } from './front';
 import { FX } from './fx';
 import { U, noiseTex } from './materials';
 
@@ -35,6 +36,7 @@ const gust = (xz: N, drift: N): N => texture(noiseTex, xz.mul(WIND_FREQ.gust).su
 /** Cores de cada frente; o tema troca as do clima dele em `Theme.ownWeather`. */
 const COLORS: Record<FrontKind, Required<Omit<OwnWeather, 'kind'>>> = {
   rain: { veil: ['#dce6f1', '#dce6f1'], coat: '#ffffff', air: '#e4ebf3' },
+  storm: { veil: ['#8f9db1', '#d5dfeb'], coat: '#ffffff', air: '#aab6c6' },
   snow: { veil: ['#eef3fb', '#f7faff'], coat: '#f4f8fb', air: '#f2f6fb' },
   blizzard: { veil: ['#e3ebf6', '#ffffff'], coat: '#f4f8fb', air: '#eef4fb' },
   sand: { veil: ['#c99a5e', '#ecc98d'], coat: '#dcb878', air: '#e6bd84' },
@@ -62,6 +64,11 @@ export class AirLayer {
   /** Celular e Baixa: menos véus, mais opacos. */
   lite = false;
   private bowSet = false;
+  /** Movimento reduzido: a tempestade passa sem relâmpagos (o trovão fica). */
+  calm = false;
+  private struck = -1;
+  /** Trovão: segundos até ele chegar e a força (som). */
+  onThunder: ((delay: number, k: number) => void) | null = null;
   private bow = { at: uniform(new THREE.Vector3()), side: uniform(new THREE.Vector3(1, 0, 0)), r: uniform(8), k: uniform(0) };
   private smokeColor = uniform(new THREE.Color('#ffffff'));
   private smokeAt = new THREE.Color();
@@ -106,16 +113,19 @@ export class AirLayer {
     const across = local.toVarying() as N;
     const read = (soft: [number, number], rush: [number, number, number], fall: number, off: N) =>
       texture(noiseTex, mix(vec2(across.mul(soft[0]).add(off.x), w.y.mul(soft[1]).add(off.y)), vec2(along.mul(rush[0]).add(off.x), w.y.mul(rush[1]).add(side.mul(rush[2])).add(off.y)), FRONT.rush).add(vec2(0, drop.mul(fall))));
-    const roll = read([0.16, 0.3], [0.075, 0.2, 0.15], 0.25, s.zw).g;
+    const roll = read([0.16, 0.3], tempests ? [0.12, 0.2, 0.13] : [0.075, 0.2, 0.15], 0.25, s.zw).g;
     const wisp = read([0.6, 1], [0.22, 0.6, 0.42], 1, s.wz).b;
-    const mass = smoothstep(0.32, 0.72, mix(roll, wisp, 0.35));
+    // Na nevasca e na areia os fiapos entram com menos peso e beira mais larga: cheios, de perto liam como riscos.
+    const mass = tempests ? smoothstep(mix(float(0.32), float(0.24), FRONT.rush), mix(float(0.72), float(0.8), FRONT.rush), mix(roll, wisp, mix(float(0.35), float(0.2), FRONT.rush))) : smoothstep(0.32, 0.72, mix(roll, wisp, 0.35));
     const body = mix(mass, rain, FRONT.streak);
     const edge = smoothstep(0, 0.36, q.x).mul(smoothstep(1, 0.64, q.x)).mul(smoothstep(1, 0.35, q.y)).mul(smoothstep(0, 0.1, q.y));
-    m.colorNode = mix(FRONT.veilA, FRONT.veilB, body).mul(FX.ambient);
+    // Relâmpago: um clarão dentro do véu, no lugar dele, mais forte no alto; a tela não pisca.
+    const bolt = exp(side.sub(FRONT.flash.x).div(2.4).pow(2).negate()).mul(FRONT.flash.y).mul(smoothstep(0.1, 0.8, q.y).mul(0.7).add(0.3)).toVar();
+    m.colorNode = mix(FRONT.veilA, FRONT.veilB, body).mul(FX.ambient).add(vec3(0.78, 0.86, 1).mul(bolt));
     // De perto o véu cobriria a rua: rareia, e quem conta o tempo são as partículas e o chão.
     const near = smoothstep(2, 11, length(cameraPosition.sub(positionWorld))).mul(0.65).add(0.35);
     // O pé some antes do chão: o cartão que o cortasse deixaria uma linha reta na relva.
-    m.opacityNode = body.mul(edge).mul(smoothstep(0.06, 0.5, w.y)).mul(FRONT.on).mul(FRONT.alpha).mul(near);
+    m.opacityNode = body.mul(edge).mul(smoothstep(0.06, 0.5, w.y)).mul(FRONT.on).mul(FRONT.alpha.mul(mix(float(1), smoothstep(7, 1, s.x).mul(0.9).add(0.45), FRONT.wall)).add(bolt.mul(0.25))).mul(near).min(0.85);
     return mesh(g, m, 3);
   }
 
@@ -255,6 +265,10 @@ export class AirLayer {
     FRONT.gloom.value = f.gloom;
     FRONT.fogH.value = f.fogH;
     FRONT.streak.value = f.veil.streak;
+    FRONT.wall.value = kind === 'sand' && tempests ? 1 : 0;
+    FRONT.rough.value = kind === 'storm' ? 2.2 : 1;
+    FRONT.flash.value.set(0, 0);
+    this.struck = -1;
     FRONT.rush.value = f.veil.rush;
     FRONT.fall.value = f.veil.fall;
     FRONT.alpha.value = f.veil.alpha * (this.lite ? 1.4 : 1);
@@ -301,6 +315,7 @@ export class AirLayer {
     this.age = -1;
     this.next = null;
     this.leaving = false;
+    FRONT.flash.value.y = 0;
     FRONT.on.value = 0;
     this.bow.k.value = 0;
   }
@@ -342,11 +357,19 @@ export class AirLayer {
     this.age += dt;
     const { x, z, r } = this.isle, S = THREE.MathUtils.smoothstep;
     FRONT.lead.value = this.from + this.age * this.speed;
+    if (this.kind === 'storm') {
+      const f = flashAt(this.age), d = FRONT.dir.value, k = f.k * this.strength;
+      FRONT.flash.value.set(-d.y * x + d.x * z + f.side * r * 0.8, this.calm ? 0 : k * (1 - 0.35 * U.night.value));
+      if (k > 0.1 && f.n !== this.struck) {
+        this.struck = f.n;
+        this.onThunder?.(f.delay, this.strength);
+      }
+    }
     if (this.leaving) this.fade = Math.max(0, this.fade - dt / (this.next ? 1.2 : 2.5));
     const over = this.age - this.crossing;
     // Depois da última faixa molhada secar, a frente sai de cena.
     FRONT.on.value = (1 - S(over, 25, 45)) * this.fade;
-    this.bow.k.value = this.kind === 'rain' ? S(over, -13, -4) * (1 - S(over, 12, 24)) * (1 - U.night.value) * this.fade : 0;
+    this.bow.k.value = this.kind === 'rain' || this.kind === 'storm' ? S(over, -13, -4) * (1 - S(over, 12, 24)) * (1 - U.night.value) * this.fade : 0;
     if (this.bow.k.value < 0.01 || !this.bowSet) {
       this.bowSet = true;
       const e = camera.matrixWorld.elements, l = Math.hypot(e[8], e[10]) || 1, dx = e[8] / l, dz = e[10] / l;

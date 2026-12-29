@@ -3155,7 +3155,7 @@ export function makeVoidMaterial() {
         w.assign(mix(w, w.mul(vec3(0.72, 0.76, 0.8)).add(smoothstep(0.24, 0.42, pit).mul(FRONT.streak).mul(0.05)), rn.mul(FRONT.gloom.mul(1.6).min(1))));
         const g = smoothstep(0.5, 0.68, texture(noiseTex, p.mul(WIND_FREQ.gust * 1.6).sub(U.windDrift.mul(WIND_SPEED.gust * WIND_FREQ.gust * 1.6)).add(vec2(0.3, 0.1))).g).mul(sq);
         const comb = texture(waterTex, vec2(dot(p, vec2(FRONT.dir.y.negate(), FRONT.dir.x)).mul(0.9), dot(p, FRONT.dir).mul(3.4).sub(t.mul(0.35)))).b;
-        w.assign(w.mul(float(1).sub(g.mul(0.2))).add(u.sky.mul(smoothstep(0.56, 0.74, comb)).mul(g).mul(0.16).mul(float(1).sub(U.night.mul(0.7)))));
+        w.assign(w.mul(float(1).sub(g.mul(0.2))).add(u.sky.mul(smoothstep(float(0.56).sub(FRONT.rough.sub(1).mul(0.06)), 0.74, comb)).mul(g).mul(FRONT.rough.mul(0.16)).mul(float(1).sub(U.night.mul(0.7)))));
       });
       water = w;
     }

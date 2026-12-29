@@ -70,6 +70,8 @@ export const earlyRails = typeof window !== 'undefined' && !on('trilho', 'cedo')
 export const livingSoil = on('solo');
 /** Rastros na neve, na areia e no barro (`trackLayer.ts`). `?rastros=base` ou `#rastros=base` os tira. */
 export const tracks = on('rastros');
+/** A tempestade no botão de clima, a tempestade de areia em parede baixa e a nevasca sem riscos duros. `?tempestade=base` ou `#tempestade=base` volta ao de antes. */
+export const tempests = on('tempestade');
 /** O passeio na rua. `?passeio=0` o tira por inteiro: também o acabamento de perto dos materiais do mapa, para medir o que ele custa ali (`streetDetail.ts`). */
 export const streetShaders = on('passeio', '0');
 /**

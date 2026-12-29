@@ -108,6 +108,7 @@ export interface SkyHost {
   readonly sun: THREE.DirectionalLight;
   readonly env: SkyEnv;
   readonly fluid: boolean;
+  readonly reducedMotion: boolean;
   /** Quanto da bruma do tema vale (a miniatura, "tinta", quase a tira). */
   readonly miniHaze: number;
   /** 0 a 1: o quanto o entorno é claro (leveza do anel de foco); o céu escreve, o fantasma lê. */
@@ -325,6 +326,17 @@ export class SkyDriver {
     return this.precip.front.value ? soakedAtCpu(x, z) : this.wetAt(x, z);
   }
 
+  /** Força da tempestade sobre a ilha, de 0 a 1: a vegetação dobra mais (`U.gust`). */
+  get storm() {
+    return this.wxKind === 'storm' && this.air ? this.wxAmt * this.air.strength : 0;
+  }
+
+  /** Quanto a areia solta corre rente ao chão: mais na tempestade dela, nada com chuva ou neve. */
+  get loose() {
+    const k = this.wxKind;
+    return !k || k === 'sun' || k === 'fog' ? 1 : k === 'sand' ? 1 + 0.25 * this.wxAmt : 1 - this.wxAmt;
+  }
+
   /** Quantas vezes mais depressa o tempo de agora apaga os rastros: a neve os enche, a areia que corre os cobre. */
   get scour() {
     const k = this.wxKind;
@@ -341,6 +353,7 @@ export class SkyDriver {
     const front = kind !== 'sun' && AR.has('frente') ? this.air : null;
     // Areia, nevasca e neblina só existem como frente (`?ar=base` as tira do botão).
     if (!front && kind !== 'rain' && kind !== 'snow' && kind !== 'sun') return;
+    if (this.air) this.air.calm = this.h.reducedMotion;
     const w = WX[kind];
     this.wx = { kind, age };
     this.wxKind = kind;
@@ -370,7 +383,7 @@ export class SkyDriver {
     const k = this.wxKind ? WX[this.wxKind] : null;
     this.precip.setAmount(e * (k?.opacity ?? 0));
     this.precip.mesh.visible = e > 1e-3;
-    if (this.wxKind === 'rain' && e > 0.05 && this.h.quality !== 'low') this.rainSplashes(dt, e);
+    if ((this.wxKind === 'rain' || this.wxKind === 'storm') && e > 0.05 && this.h.quality !== 'low') this.rainSplashes(dt, e);
     U.clouds.value = THREE.MathUtils.lerp(this.cloudsBase, k?.clouds ?? this.cloudsBase, e);
     if (this.wxAmt === 0 && target === 0) {
       this.wx = null;
@@ -403,7 +416,7 @@ export class SkyDriver {
   /** O céu do tema com a luz do clima tocável por cima (mais fria e fraca na chuva, quente e limpa no sol). */
   private weatherSky(): Sky {
     const s = this.sky, k = this.wxKind ? WX[this.wxKind] : null;
-    const e = this.wxAmt * this.wxAmt * (3 - 2 * this.wxAmt) * (this.precip.front.value && this.air ? 0.55 * this.air.strength : 1);
+    const e = this.wxAmt * this.wxAmt * (3 - 2 * this.wxAmt) * (this.precip.front.value && this.air ? (this.wxKind === 'storm' ? 0.85 : 0.55) * this.air.strength : 1);
     if ((!k || e < 1e-3) && this.h.eggLayer.sky.k < 1e-3) return s;
     if (!k || e < 1e-3) return this.h.eggLayer.skyOver(s);
     const o = (this.wxSkyBuf ??= { ...s, bg: s.bg.clone(), fill: s.fill.clone(), line: s.line.clone(), sun: s.sun.clone(), sunDir: s.sunDir.clone(), hemiSky: s.hemiSky.clone(), hemiGround: s.hemiGround.clone() });

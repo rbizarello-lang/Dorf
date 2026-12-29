@@ -1,7 +1,7 @@
 // Clima em frente (src/render/front.ts): cada tempo atravessa a ilha e vai embora, a troca não deixa resto, o clima do lugar entra na
 // ordem do botão, `?ar=base` volta ao de antes, e a fumaça sai da boca da chaminé em toda era.
 import { AirLayer } from '../src/render/airLayer';
-import { AR, FRONT, FRONTS, parseAr, rainAtCpu, type FrontKind } from '../src/render/front';
+import { AR, FRONT, FRONTS, flashAt, parseAr, rainAtCpu, type FrontKind } from '../src/render/front';
 import { Lib } from '../src/render/lib';
 import { CHIM } from '../src/render/chimneys';
 import { developBuild } from '../src/render/livingBuild';
@@ -92,7 +92,47 @@ for (const t of THEMES) {
   const o = weatherOrder(t.ownWeather, true);
   ok(new Set(o).size === o.length && o.every((k) => WEATHER_LABEL[k]) && o.includes('rain') && o.includes('sun'), `${t.id}: ordem do clima`);
   ok(!t.ownWeather || o[0] === t.ownWeather.kind, `${t.id}: o clima do lugar vem primeiro`);
+  ok(o.includes('storm') === (t.ownWeather?.kind !== 'blizzard') && (!o.includes('storm') || o[o.indexOf('storm') - 1] === 'rain'), `${t.id}: a tempestade vem logo depois da chuva, e na terra da nevasca não há`);
+  ok(!weatherOrder(t.ownWeather, true, false).includes('storm'), `${t.id}: ?tempestade=base a tira`);
   ok(weatherOrder(t.ownWeather, false).join() === 'rain,snow,sun', `${t.id}: ?ar=base volta à ordem de antes`);
+}
+
+// Relâmpago: lento e raro, nunca um pisca-pisca (menos de um clarão a cada 5 s, e de apagado a cheio em perto de meio segundo).
+{
+  let last = 0, lit = -1e3, count = 0, gap = 1e3, jump = 0, peak = 0;
+  for (let t = 0; t < 600; t += 1 / 60) {
+    const f = flashAt(t);
+    jump = Math.max(jump, Math.abs(f.k - last));
+    peak = Math.max(peak, f.k);
+    if (f.k > 0.05 && last <= 0.05) {
+      if (count++) gap = Math.min(gap, t - lit);
+      lit = t;
+    }
+    last = f.k;
+    if (Math.abs(f.side) > 1 || f.k < 0 || f.k > 1 || f.delay < 1) ok(false, `relâmpago fora da faixa aos ${t.toFixed(1)} s`);
+  }
+  ok(count === 50 && gap > 5, `um relâmpago a cada 12 s, nunca dois seguidos (${count} em 600 s, menor intervalo ${gap.toFixed(1)} s)`);
+  ok(peak > 0.6 && jump < 0.06, `acende e apaga devagar (salto de ${jump.toFixed(3)} num quadro)`);
+  const air = new AirLayer(), heard: number[] = [];
+  air.setIsle(0, 0, 8);
+  air.onThunder = (delay) => heard.push(delay);
+  air.startFront('storm');
+  let bright = 0;
+  while (air.active) {
+    run(air, 0.05);
+    bright = Math.max(bright, FRONT.flash.value.y);
+  }
+  ok(bright > 0.4 && heard.length >= 2 && heard.length <= 5, `a tempestade tem relâmpago e trovão (${bright.toFixed(2)}, ${heard.length})`);
+  air.clear();
+  air.calm = true;
+  heard.length = bright = 0;
+  air.startFront('storm');
+  while (air.active) {
+    run(air, 0.05);
+    bright = Math.max(bright, FRONT.flash.value.y);
+  }
+  ok(bright === 0 && heard.length >= 2, 'com movimento reduzido só o trovão');
+  air.clear();
 }
 
 // Fumaça: a boca fica logo acima do tijolo em toda era, também na casa que está num morro. Até 23/12/2026 a troca de era multiplicava a
