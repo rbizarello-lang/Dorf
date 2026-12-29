@@ -277,6 +277,8 @@ function lavenderCase(world: World, fluid: boolean) {
 export async function run() {
   const world = await World.create(document.createElement('canvas'), true);
   world.timeScale = 0;
+  // O tempo parado deixaria a obra (`works.ts`) aberta para sempre; a emenda se mede na peça pronta.
+  world.instantWorks = true;
   const hand = document.createElement('div');
   hand.style.cssText = 'width: 180px; height: 130px';
   hand.append(world.preview.canvas);

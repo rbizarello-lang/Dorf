@@ -38,7 +38,7 @@ export class Pool {
     const c = this.mesh.geometry.getAttribute('iColor').array as Float32Array;
     const r = (v: number) => (Math.round(v * 1000) / 1000 || 0).toFixed(3);
     const o = i * 16;
-    return [e[o], e[o + 2], e[o + 5], e[o + 10], e[o + 12], e[o + 13], e[o + 14]].map(r).join(',') + '#' + [c[i * 3], c[i * 3 + 1], c[i * 3 + 2]].map(r).join(',');
+    return [e[o], e[o + 2], e[o + 5], e[o + 10], e[o + 12], e[o + 13], e[o + 14], e[o + 11]].map(r).join(',') + '#' + [c[i * 3], c[i * 3 + 1], c[i * 3 + 2]].map(r).join(',');
   }
   constructor(
     private geo: THREE.BufferGeometry,
@@ -156,6 +156,17 @@ export class Pool {
     setInstColor(this.mesh, i, c);
     this.touch(i);
     this.boundsDirty = true;
+  }
+
+  /**
+   * `set` da instância que cresce no lugar (onda e obra), a cada quadro: fica na mesma casa (a encosta pode mudar a altura, e a folga da
+   * esfera cobre), então a esfera do lote e quem escolhe as de perto só se refazem quando ela aparece ou some (escala zero).
+   */
+  regrow(i: number, m: THREE.Matrix4, c: THREE.Color) {
+    if (((this.mesh.instanceMatrix.array as Float32Array)[i * 16 + 5] === 0) !== (m.elements[5] === 0)) return this.set(i, m, c);
+    this.mesh.setMatrixAt(i, m);
+    setInstColor(this.mesh, i, c);
+    this.touch(i);
   }
 
   /** `set` numa instância emprestada que cresce: ficam a troca em curso (`melt`) e o índice do lote do mapa (`StreetHouses.lend`). */

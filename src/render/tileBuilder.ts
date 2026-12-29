@@ -7314,7 +7314,13 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     for (const d of decos) {
       // A roda do engenho (spin-x) também: sem apoio ela subia pela cota do próprio ponto e se descolava da casa na encosta.
       if ((d.anim === 'spin-z' && (d.key === 'sails' || d.key === 'rotor')) || (d.anim === 'spin-x' && d.key === 'wheel:engenho')) {
-        const base = decos.find((o) => (o.key === 'mill' || o.key.startsWith('landmark')) && Math.hypot(o.x - d.x, o.z - d.z) < 0.35);
+        // A base mais próxima, não a primeira: com um moinho ao lado, as pás do marco subiam pela cota dele.
+        let base: Deco | undefined, near = 0.35;
+        for (const o of decos) {
+          if (o.key !== 'mill' && !o.key.startsWith('landmark')) continue;
+          const far = Math.hypot(o.x - d.x, o.z - d.z);
+          if (far < near) { near = far; base = o; }
+        }
         if (base) d.support = [base.x, base.z];
       }
       if (d.anim) continue;

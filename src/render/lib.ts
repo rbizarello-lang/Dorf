@@ -47,7 +47,7 @@ import { camaraCenterParts, matosinhosParts } from './kits/minas';
 import * as edo from './kits/edo';
 import { ianqueChimney, ianqueGables, ianqueRoof, ianqueTrim, isIanqueRoof, troncosTrim, type Chimney } from './kits/ianque';
 import { loft, sculpt, type V3 } from './kits/escultura';
-import { dairyHerd, epochPieces, figures, gardenStudy, ironRoads } from './boardClarity';
+import { dairyHerd, epochPieces, figures, gardenStudy, ironRoads, sites } from './boardClarity';
 import { EPOCH_ALT, EPOCH_KEY, epochGeometry } from './kits/epoca';
 import { jardimGeometry, jardimVerde, JARDIM_KEY, VERDE_KEY } from './kits/jardins';
 import { platformGeometry } from './kits/epoca/plataforma';
@@ -3292,6 +3292,22 @@ function pennantGeometry(theme: Theme) {
   ]);
 }
 
+/** Andaime das obras (`works.ts`): caixa de lado 1, esticada à planta da casa; varas finas de madeira clara e dois passadiços. */
+function worksScaffold() {
+  const wood = '#b98d58', plank = '#d2ab74', h = 0.5, parts: Part[] = [];
+  for (const x of [-h, 0, h]) for (const z of [-h, h]) parts.push({ geo: box(0.015, 1.06, 0.015, x, 0, z), color: wood, grad: [0.75, 1.05, 0, 1] });
+  for (const z of [-h, h]) parts.push({ geo: box(0.015, 1.06, 0.015, z, 0, 0), color: wood, grad: [0.75, 1.05, 0, 1] });
+  for (const y of [0.45, 0.9]) {
+    for (const z of [-h, h]) parts.push({ geo: box(1.08, 0.013, 0.013, 0, y, z), color: wood });
+    for (const x of [-h, h]) parts.push({ geo: box(0.013, 0.013, 1.08, x, y, 0), color: wood });
+    parts.push({ geo: box(1.02, 0.014, 0.075, 0, y + 0.02, h + 0.04), color: plank });
+    parts.push({ geo: box(0.075, 0.014, 1.02, h + 0.04, y + 0.02, 0), color: plank });
+  }
+  parts.push({ geo: strut([-h, 0.02, h + 0.01], [h, 0.88, h + 0.01], 0.012), color: wood });
+  parts.push({ geo: strut([h + 0.01, 0.02, -h], [h + 0.01, 0.88, h], 0.012), color: wood });
+  return kit(parts);
+}
+
 /**
  * Andaime de obra em altura 1 e planta de 0,15 × 0,15: a peça escala em y até a altura da
  * construção (e em xz até a largura dela). Postes, duas voltas de travessas, uma diagonal e
@@ -4225,6 +4241,7 @@ export class Lib {
     set('fire', fireGeometry());
     set('lantern', lanternGeometry());
     set('scaffold', scaffoldGeometry(theme.trunk));
+    if (sites) set('andaime', worksScaffold());
     const wonder = wonderGeometry(theme);
     set('wonder:base', wonder.base);
     set('wonder:body', wonder.body);

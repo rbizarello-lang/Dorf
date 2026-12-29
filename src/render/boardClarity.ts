@@ -75,3 +75,9 @@ export const streetShaders = on('passeio', '0');
  * entra nos shaders. `?casas=base` ou `#casas=base` deixa todas na forma do mapa, e `?passeio=0` também.
  */
 export const boardHouses = streetShaders && (desktop || typeof window === 'undefined') && on('casas');
+
+/**
+ * Obras no tempo (`works.ts`): o que a jogada traz é construído e plantado em até 30 s. `?obra=base` ou `#obra=base` volta à peça que
+ * chega pronta.
+ */
+export const sites = on('obra');

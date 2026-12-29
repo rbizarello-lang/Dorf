@@ -226,9 +226,12 @@ const BUDGET = {
   // praça do Centro, que usa só kits que já existiam.
   // E para 1162 no comprimido: as linhas irregulares das estradas de terra (`roadLook.wander`, em `tileBuilder.ts`) somam 1,0, já sem a via regular à parte;
   // com as casas no tamanho novo do #400, a 1.159,2, o pacote dá 1.160,2.
+  // E para 3389 e 1166: as obras no tempo (`render/works.ts`) somam 12,6 e 4,5: o plano de cada canteiro, o andaime, quem trabalha, o som e o corte
+  // da parede no material. Nenhum kit novo além do andaime.
+  // E para 3393 e 1168: as obras e o solo vivo (#406) couberam cada um no teto, mas a soma dá 3.391 e 1.166.
   pacote: {
-    'pacote (KB)': [3368, 3379],
-    'pacote comprimido (KB)': [1160, 1162],
+    'pacote (KB)': [3391, 3393],
+    'pacote comprimido (KB)': [1166, 1168],
   },
 };
 // Zoom da câmera de perto nos orçamentos de 300 peças (o de jogo fica entre 9 e 12; 7 já põe árvores e enfeites no anel de perto).

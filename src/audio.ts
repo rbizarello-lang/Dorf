@@ -1095,23 +1095,34 @@ export class Sfx {
   hammer(at = 0) {
     const ctx = this.ready();
     if (!ctx) return;
-    for (let k = 0; k < 3; k++) {
-      const t = ctx.currentTime + at + k * 0.11;
-      const len = Math.floor(ctx.sampleRate * 0.035);
-      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-      const data = buf.getChannelData(0);
-      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 4);
-      const src = ctx.createBufferSource();
-      src.buffer = buf;
-      const f = ctx.createBiquadFilter();
-      f.type = 'bandpass';
-      f.frequency.value = 1500 + Math.random() * 300;
-      f.Q.value = 2.5;
-      const g = ctx.createGain();
-      g.gain.value = 0.5 - k * 0.08;
-      src.connect(f).connect(g).connect(this.sfxBus!);
-      src.start(t);
-    }
+    for (let k = 0; k < 3; k++) this.knock(ctx, ctx.currentTime + at + k * 0.11, 0.5 - k * 0.08, 1500 + Math.random() * 300);
+  }
+
+  private lastWork = 0;
+  /** Uma batida das obras (`works.ts`): martelo na madeira ou enxada na terra, baixinho; com muitos canteiros, no máximo umas sete por segundo. */
+  work(kind: 'hammer' | 'hoe', vol: number) {
+    const ctx = this.ready();
+    if (!ctx || ctx.currentTime - this.lastWork < 0.14) return;
+    this.lastWork = ctx.currentTime;
+    if (kind === 'hammer') this.knock(ctx, ctx.currentTime, 0.16 * vol, 1150 + Math.random() * 500);
+    else this.burst(0, 0.11, 'lowpass', 700 + Math.random() * 200, 240, 0.05 * vol, this.sfxBus!);
+  }
+
+  private knock(ctx: AudioContext, t: number, vol: number, freq: number) {
+    const len = Math.floor(ctx.sampleRate * 0.035);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 4);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.value = freq;
+    f.Q.value = 2.5;
+    const g = ctx.createGain();
+    g.gain.value = vol;
+    src.connect(f).connect(g).connect(this.sfxBus!);
+    src.start(t);
   }
 
   note(semi: number, at: number, dur = 0.5, vol = 0.1) {
