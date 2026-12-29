@@ -1,7 +1,14 @@
-// Rastros (`trackLayer.ts`): em que chão cada tema guarda marca, a fila em anel, o tempo que ela dura e o que a apaga antes.
+// Rastros (`trackLayer.ts`): em que chão cada tema guarda marca, o que cada clima faz dele, a fila em anel, o tempo que ela dura e o
+// que a apaga antes. No fim, o leitor de shaders do smoke (`scripts/shaderVars.mjs`), que acusa conta feita só dentro de um ramo.
+import * as THREE from 'three/webgpu';
+import { AirLayer } from '../src/render/airLayer';
+import type { FrontKind } from '../src/render/front';
+import { SkyDriver } from '../src/render/skyDriver';
 import { SOILS, soilAt, TRACK_CAP, TrackLayer } from '../src/render/trackLayer';
 import { looseRoad } from '../src/render/looseRoad';
-import { THEMES } from '../src/themes/themes';
+import { THEMES, themeById } from '../src/themes/themes';
+// @ts-expect-error módulo em JS, sem tipos
+import { branchOnly } from '../scripts/shaderVars.mjs';
 
 let fails = 0;
 const ok = (c: boolean, msg: string) => {
@@ -40,6 +47,35 @@ for (let i = 0; i < TRACK_CAP + 50; i++) lay.add(at(i), at(i + 0.05), 0.02, 'whe
 ok(lay.alive === TRACK_CAP, 'cheia, a marca nova toma a vaga da mais velha');
 lay.clear();
 ok(lay.alive === 0 && !lay.mesh.visible, 'refazer o mapa limpa os rastros');
+
+// O clima no `SkyDriver` de verdade: só a chuva faz barro; a neve que ficou no chão guarda pegada de neve até derreter; a areia que
+// assenta não vira barro nem neve. Cada frente anda do começo ao fim, e o que se lê é a via de terra da Nova Inglaterra.
+const cam = new THREE.PerspectiveCamera();
+const SOIL: Record<FrontKind, string[]> = { rain: ['mud'], snow: ['snow'], blizzard: ['snow'], sand: [], fog: [] };
+for (const kind of Object.keys(SOIL) as FrontKind[]) {
+  const d = new SkyDriver({ theme: themeById('novainglaterra'), rig: { target: new THREE.Vector3(), dist: 10 }, quality: 'low', sprites: {} } as unknown as ConstructorParameters<typeof SkyDriver>[0]);
+  const air = new AirLayer(), seen = new Set<string>();
+  d.air = air;
+  air.setIsle(0, 0, 6);
+  d.setWeather(kind);
+  let after = false;
+  for (let t = 0; t < 200; t += 0.25) {
+    air.tick(0.25, cam, '#ffffff', 0);
+    const soil = soilAt({ snow: d.whiteAt(1, -1), loose: true, sandy: false, wet: d.mudAt(1, -1) });
+    if (soil) seen.add(soil);
+    after ||= soil === 'snow' && !air.active;
+  }
+  ok([...seen].join() === SOIL[kind].join(), `${kind}: a via de terra guarda marcas de ${[...seen].join(' e ') || 'nada'}`);
+  if (kind === 'snow') ok(after, 'a neve que ficou depois da frente ainda guarda pegada de neve');
+}
+
+// A conta feita só dentro de um ramo e lida fora dele vale zero sem erro nenhum (a luz da rajada, invariante 9).
+const glsl = (body: string) => `float nodeVar0;\nvoid main() {\n${body}\n}`;
+const reads = (body: string) => (branchOnly(glsl(body)) as string[]).join();
+ok(reads('if ( a > 0.0 ) {\nnodeVar0 = 1.0;\nx = nodeVar0;\n}\ny = nodeVar0;') === 'nodeVar0', 'conta de ramo lida fora é acusada');
+ok(reads('nodeVar0 = 1.0;\nif ( a > 0.0 ) {\nx = nodeVar0;\n}\ny = nodeVar0;') === '', 'conta feita antes do ramo vale nos dois');
+ok(reads('if ( a > 0.0 ) {\nnodeVar0 = 1.0;\n} else {\nnodeVar0 = 2.0;\n}\ny = nodeVar0;') === '', 'conta feita nos dois ramos vale depois deles');
+ok(reads('if ( a > 0.0 ) {\nnodeVar0 = 1.0;\n} else {\nif ( b ) {\nnodeVar0 = 2.0;\n}\n}\ny = nodeVar0;') === 'nodeVar0', 'um caminho sem a conta basta');
 
 if (fails) process.exit(1);
 console.log('ok: rastros');

@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { launch } from './browser.mjs';
+import { branchOnly } from './shaderVars.mjs';
 
 const DIST = path.resolve('dist');
 const TILES = 13; // a peça inicial + ?auto=12
@@ -274,10 +275,11 @@ const countPrograms = () => {
 // no console. `__groundShader` devolve os shaders do chão vistos (pela semente do talhão do arrozal, 7919) e os que têm o defeito.
 const watchGroundShader = () => {
   const P = WebGL2RenderingContext.prototype, shaderSource = P.shaderSource;
-  const seen = { n: 0, bad: [], branch: [] };
+  const seen = { n: 0, bad: [], branch: [], src: [] };
   P.shaderSource = function (shader, src) {
     if (src.includes('+ 7919.0')) {
       seen.n++;
+      seen.src.push(src);
       const m = /\b(NORMAL_\w+) = mix\( \1,/.exec(src);
       if (m) seen.bad.push(m[1]);
       // Derivada tirada dentro de um ramo (`readWhen`, materials.ts): na placa ela é indefinida e pega o mipmap errado na beira. O
@@ -757,6 +759,7 @@ for (const c of chosen) {
       if (!ground.n) problems.push('nenhum shader do chão reconhecido (a marca do arrozal, 7919, mudou em `makeGroundMaterial`?)');
       for (const v of ground.bad) problems.push(`a normal do chão monta a cor numa cópia (${v}): tulipas, arrozal e gelo somem (invariante 9)`);
       if (ground.branch.length) problems.push(`o chão tira derivada dentro de um ramo (${ground.branch[0]}): ver readWhen em materials.ts`);
+      for (const v of new Set(ground.src.flatMap(branchOnly))) problems.push(`o chão lê ${v} fora do ramo que o calcula: sem o ramo ele vale zero (invariante 9, scripts/shaderVars.mjs)`);
       const over = await page.evaluate(() => window.__vbuf?.(9) ?? null);
       if (over === null) problems.push('o gancho __vbuf não existe');
       else for (const r of over) problems.push(`malha ${r.key} (${r.material}) usa ${r.n} buffers de vértice (pior caso ${r.pior}), o WebGPU aceita 8: ${r.attrs.join(',')}`);

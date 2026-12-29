@@ -35,7 +35,7 @@ só se julga parado.
 
 | Onde | O que aparece |
 |---|---|
-| Neve (Inverno, e qualquer tema com neve no chão) | Sulcos dos esquis do trenó, cascos das renas e dos bichos, passos da gente, na sombra azulada da neve. Duram cerca de um minuto; a neve que cai e a nevasca os enchem antes |
+| Neve (Inverno, e qualquer tema com neve no chão) | Sulcos dos esquis do trenó, cascos das renas e dos bichos, passos da gente, na sombra azulada da neve. Duram até um minuto, menos num mapa grande e cheio de gente, onde a fila de marcas dá a volta antes; a neve que cai e a nevasca os enchem antes |
 | Areia (vias e vilas do Egito) | Cascos da caravana e passos, que o vento apaga em uns vinte segundos |
 | Barro (vias de terra e de areia ainda molhadas) | Sulcos das rodas, cascos e passos, até secar |
 | Egito e Capadócia, a seco | Fiapos de areia que correm rente ao chão dentro da rajada, só na via e no chão da vila |

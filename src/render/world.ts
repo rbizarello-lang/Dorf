@@ -853,10 +853,9 @@ export class World {
       this.scene.add(this.tracks.mesh);
       this.life.onTread = (a, b, w, gait, road) => {
         if (this.quality === 'low') return;
-        const wet = this.skyDriver.soakedAt(b.x, b.z), white = this.skyDriver.snowing;
         // Fora da via só a neve e o chão de areia da vila guardam marca: na relva e na lavoura a pegada não se lê.
         const sandy = this.theme.road === 'sand' && (road || this.terrainAt(b.x, b.z) === T.Village);
-        const soil = soilAt({ snow: Math.max(U.snow.value, white ? wet : 0), loose: road && looseRoad(this.theme), sandy, wet: white ? 0 : wet });
+        const soil = soilAt({ snow: Math.max(U.snow.value, this.skyDriver.whiteAt(b.x, b.z)), loose: road && looseRoad(this.theme), sandy, wet: this.skyDriver.mudAt(b.x, b.z) });
         if (soil) this.tracks!.add(a, b, w, gait, soil);
       };
     }

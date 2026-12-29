@@ -2008,12 +2008,13 @@ export function makeGroundMaterial(land = false) {
   // Areia que corre rente ao chão, em fiapos no rumo do vento, dentro da rajada. O ruído é esticado no rumo médio do vento (`windAngle`), que
   // é fixo: esticado no rumo de cada instante, o desenho giraria em volta da origem e varreria o mapa. Quem anda é o ponto lido.
   const running: N | null = tracks ? Fn(() => {
-    const out = float(0).toVar();
+    // Escrita aqui fora: a luz da rajada (`gusted`), montada depois, lê a mesma conta também onde não há areia correndo (invariante 9).
+    const out = float(0).toVar(), blow = gustField.toVar();
     If(U.sandRun.w.greaterThan(0.001), () => {
       const at = p.sub(drift.mul(0.5)).toVar(), along = at.x.mul(0.796).add(at.y.mul(0.605)), side = at.y.mul(0.796).sub(at.x.mul(0.605)).add(gB.mul(0.5));
       const wisp = texture(noiseTex, vec2(along.mul(0.31), side.mul(1.9))).g.mul(0.6).add(texture(noiseTex, vec2(along.mul(0.67).add(0.37), side.mul(4.3))).g.mul(0.4));
       const open = rest.add(sw.w.mul(0.8)).min(1);
-      out.assign(smoothstep(0.5, 0.68, wisp).mul(smoothstep(-0.06, 0.08, gustField)).mul(open).mul(top).mul(U.sandRun.w));
+      out.assign(smoothstep(0.5, 0.68, wisp).mul(smoothstep(-0.06, 0.08, blow)).mul(open).mul(top).mul(U.sandRun.w));
     });
     return out;
   })() : null;
