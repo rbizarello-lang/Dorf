@@ -63,6 +63,11 @@ export const epochPieces = figures && on('epoca');
 export const ironRoads = figures && on('trilho');
 /** `?trilho=cedo`: a ferrovia chega já na primeira era, com duas peças (capturas e o teste de cena; numa partida curta ela é rara). */
 export const earlyRails = typeof window !== 'undefined' && !on('trilho', 'cedo');
+/**
+ * O chão que reage ao tempo e à estação: folhas caídas na mata (`SeasonLook.fallen`), barro na via de terra depois da chuva e poeira na cor
+ * da estrada, só no chão seco. `?solo=base` ou `#solo=base` volta ao de antes.
+ */
+export const livingSoil = on('solo');
 /** O passeio na rua. `?passeio=0` o tira por inteiro: também o acabamento de perto dos materiais do mapa, para medir o que ele custa ali (`streetDetail.ts`). */
 export const streetShaders = on('passeio', '0');
 /**

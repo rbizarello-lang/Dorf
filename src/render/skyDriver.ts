@@ -12,7 +12,7 @@ import type { CameraRig } from './cameraRig';
 import { CL } from './clouds';
 import type { EggLayer } from './eggLayer';
 import type { AirLayer } from './airLayer';
-import { AR, FRONT, rainAtCpu } from './front';
+import { AR, FRONT, rainAtCpu, soakedAtCpu } from './front';
 import { FX, Weather, type Sprites } from './fx';
 import { gustAt } from './gust';
 import type { Life } from './life';
@@ -259,6 +259,10 @@ export class SkyDriver {
     const wa = (la?.leaf?.amount ?? 0) * (1 - k), wb = (lb?.leaf?.amount ?? 0) * k;
     U.seasonLeafShare.value = wa + wb > 0 ? ((la?.leaf?.share ?? 1) * wa + (lb?.leaf?.share ?? 1) * wb) / (wa + wb) : 1;
     mixLook(U.seasonGround.value, la?.ground, lb?.ground, k);
+    // Folhas caídas: as duas cores com a mesma quantidade.
+    const fa = la?.fallen, fb = lb?.fallen;
+    mixLook(U.fallenA.value, fa && { color: fa.colors[0], amount: fa.amount }, fb && { color: fb.colors[0], amount: fb.amount }, k);
+    mixLook(U.fallenB.value, fa && { color: fa.colors[1], amount: fa.amount }, fb && { color: fb.colors[1], amount: fb.amount }, k);
     // Campo em faixas em repouso (a palha do inverno da Holanda): o chão cobre os canteiros e as flores afundam.
     const tulips = !!this.h.theme?.tulipFields;
     mixLook(U.bandRest.value, tulips && la?.fieldRest ? { color: la.fieldRest, amount: 1 } : undefined, tulips && lb?.fieldRest ? { color: lb.fieldRest, amount: 1 } : undefined, k);
@@ -302,6 +306,11 @@ export class SkyDriver {
     const k = this.wxKind;
     if (!k || k === 'sun' || k === 'fog') return 0;
     return this.precip.front.value ? rainAtCpu(x, z) : this.wxAmt;
+  }
+
+  /** Quanto o CHÃO está molhado ou coberto, de 0 a 1: ao contrário de `wetAt`, continua depois que a chuva passa, até secar. */
+  soakedAt(x: number, z: number): number {
+    return this.precip.front.value ? soakedAtCpu(x, z) : this.wetAt(x, z);
   }
 
   /** Começa o clima tocável: o sol dura 30 s, os outros o tempo de atravessar a ilha; `null` encerra o que estiver passando. */

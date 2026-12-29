@@ -199,8 +199,8 @@ export const brasil: Theme = {
   seasonLook: {
     0: { name: 'Chuvas', ground: { color: '#86a843', amount: 0.42 } },
     1: { name: 'Verão', ground: { color: '#9aa84a', amount: 0.2 } },
-    2: { name: 'Estiagem', ground: { color: '#d2b04e', amount: 0.35 }, leaf: { color: '#b89a4e', amount: 0.3, share: 0.3 } },
-    3: { name: 'Seca', snow: 0, ground: { color: '#d8b458', amount: 0.6 }, leaf: { color: '#a8875a', amount: 0.5, share: 0.45 } },
+    2: { name: 'Estiagem', ground: { color: '#d2b04e', amount: 0.35 }, leaf: { color: '#b89a4e', amount: 0.3, share: 0.3 }, fallen: { colors: ['#c09a54', '#8a5e36'], amount: 0.3 } },
+    3: { name: 'Seca', snow: 0, ground: { color: '#d8b458', amount: 0.6 }, leaf: { color: '#a8875a', amount: 0.5, share: 0.45 }, fallen: { colors: ['#b8905a', '#84583a'], amount: 0.4 } },
   },
   rock: '#b8805c',
   ore: { color: '#e8c04a', chance: 0.05 },

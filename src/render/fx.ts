@@ -7,7 +7,7 @@ import type { Theme, WeatherKind } from '../themes/types';
 import { AR, rainAt } from './front';
 import { FALL, U, noiseTex } from './materials';
 import { FALL_D, RAPID_MARK } from './relief';
-import { atmosphereStudy } from './boardClarity';
+import { atmosphereStudy, livingSoil } from './boardClarity';
 
 // Efeitos de partículas, todos em "sprites" voltados para a câmera:
 //   Sprites: poeira, fumaça e brilhos, simulados na CPU (algumas centenas);
@@ -306,6 +306,12 @@ export class Sprites {
 
   /** Poeira (ou neve solta) que a roda levanta: rente à via, fica para trás e se desfaz; `k` = tamanho pelo afastamento da câmera. */
   wheelDust(x: number, y: number, z: number, color: THREE.Color, k: number) {
+    if (livingSoil) {
+      // Pó solto é mais claro que o chão de onde sai; na cor exata da via ele some contra ela. O vento o leva para o lado.
+      const w = U.wind.value;
+      this.soft.add({ x: x + (Math.random() - 0.5) * 0.04, y: y + 0.014 * k, z: z + (Math.random() - 0.5) * 0.04, vx: w.x * 0.03 + (Math.random() - 0.5) * 0.02, vy: 0.026 * k, vz: w.y * 0.03 + (Math.random() - 0.5) * 0.02, age: 0, life: 2.2 + Math.random(), size: 0.044 * k, grow: 2.3, color: color.clone().lerp(WHITE, 0.3), alpha: 0.6, drag: 0.8, gravity: 0.004, seed: Math.random() });
+      return;
+    }
     this.soft.add({ x: x + (Math.random() - 0.5) * 0.03, y: y + 0.012 * k, z: z + (Math.random() - 0.5) * 0.03, vx: (Math.random() - 0.5) * 0.02, vy: 0.022 * k, vz: (Math.random() - 0.5) * 0.02, age: 0, life: 1.7 + Math.random() * 0.8, size: 0.034 * k, grow: 1.9, color, alpha: 0.5, drag: 0.8, gravity: 0.004, seed: Math.random() });
   }
 
