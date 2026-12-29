@@ -450,7 +450,7 @@ export class World {
       this.chimDirty = false;
       this.chimFlat = [];
       // Casa em obra ainda não tem fogo aceso.
-      for (const [key, list] of this.chimMap) if (!this.works.sites.has(key)) for (const v of list) this.chimFlat.push(v);
+      for (const [key, list] of this.chimMap) if (!this.works.sites.get(key)?.jobs.length) for (const v of list) this.chimFlat.push(v);
     }
     return this.chimFlat;
   }

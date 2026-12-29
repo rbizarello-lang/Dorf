@@ -985,6 +985,7 @@ export class Life {
           },
           level: (p) => this.levelOf(p.q, p.r) * LEVEL_STEP,
           chains: () => this.towChains(),
+          closed: (p) => this.closed(p.key, true),
           taken: (x, z) => this.movers.some((m) => m.boat && Math.hypot(m.x - x, m.z - z) < 0.16),
         })
       : null;

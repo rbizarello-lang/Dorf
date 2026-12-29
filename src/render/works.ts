@@ -4,6 +4,7 @@
 // A altura construída viaja no `w` da terceira coluna da matriz da instância (`kitMesh.ts`): o vértice acima dela desce até ela, então a
 // parede cresce sem esticar a janela e a sombra acompanha. Nenhum triângulo, programa ou draw call a mais pela casa em si.
 import * as THREE from 'three/webgpu';
+import { sitesVia } from './boardClarity';
 import type { Pool } from './pool';
 import type { Laying, ViaKind } from './laying';
 import type { Deco } from './tileBuilder';
@@ -97,7 +98,7 @@ export class Works {
 
   /** A decoração espera a obra? (a peça que cai já desce como lote por construir). */
   static waits(key: string) {
-    return key === 'lily' || SOWN.test(key) || SPROUT.test(key) || key.startsWith('roof:') || LATE.test(key) || MOVES.test(key) || RISE.some(([r]) => r.test(key));
+    return (sitesVia && key === 'lily') || SOWN.test(key) || SPROUT.test(key) || key.startsWith('roof:') || LATE.test(key) || MOVES.test(key) || RISE.some(([r]) => r.test(key));
   }
 
   private bounds(key: string) {
@@ -373,8 +374,8 @@ export class Works {
   }
 
   private open(key: number, s: Site, t: number) {
-    if (!s.road && t >= s.lay!.roadEnd) (s.road = true), this.h.opened(key, 'road');
-    if (!s.water && t >= s.lay!.waterEnd) (s.water = true), this.h.opened(key, 'water');
+    if (!s.road && t >= (s.lay?.roadEnd ?? 0)) (s.road = true), this.h.opened(key, 'road');
+    if (!s.water && t >= (s.lay?.waterEnd ?? 0)) (s.water = true), this.h.opened(key, 'water');
   }
 
   /** A via (ou a água) da peça ainda não está pronta: carroça, trem e barco esperam. */
@@ -388,8 +389,17 @@ export class Works {
     const s = this.sites.get(key);
     if (!s) return;
     const at = s.t0;
+    // Estrada pronta que vira ferrovia: só a via está em obra; as casas e a lavoura da peça já estavam feitas.
+    if (s.lay?.way.over) (decos = []), (slots = []);
     this.drop(key);
     if (this.begin(key, decos, slots, at, lay)) this.apply(this.sites.get(key)!, this.h.time - at, true);
+    // O que a obra de antes ainda fechava e a nova já não refaz abre no próximo quadro: ninguém mais avisaria a cachoeira e quem espera a via.
+    const now = this.sites.get(key);
+    if (now) (now.road &&= s.road), (now.water &&= s.water);
+    else {
+      if (!s.road) this.h.opened(key, 'road');
+      if (!s.water) this.h.opened(key, 'water');
+    }
   }
 
   /** As casas trocaram de forma (a vila mudou de era): a parede em obra segue na mesma fração da altura nova. */

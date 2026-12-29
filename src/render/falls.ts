@@ -167,6 +167,7 @@ export class FallLayer {
 
   clear() {
     this.parts.clear();
+    this.dry.clear();
     this.all = [];
     this.dirty = false;
     for (const m of [this.sheet, this.foam]) {

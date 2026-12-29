@@ -28,7 +28,7 @@ export interface Skin {
 }
 
 /** Por onde a via e a água chegam à peça (pontos locais, no meio de cada borda já ligada). `over`: a estrada pronta que vira ferrovia. */
-export interface Way { roads: [number, number][]; waters: [number, number][]; over?: boolean }
+export interface Way { roads: [number, number][]; waters: [number, number][]; over?: boolean; wet?: boolean }
 
 interface Part { i: Uint32Array; when: Float32Array; pos: Float32Array; col: Uint16Array; spl: Uint16Array; foot: Float32Array; rim: Float32Array; kind: ViaKind; row?: Float32Array }
 /** O leito descoberto: barro até a água o cobrir. */
@@ -75,10 +75,10 @@ export class Laying {
   /**
    * `m` leva o eixo ao espaço da malha. `rise`: altura do chão ali, para a trilha estreita não afundar na encosta.
    */
-  constructor(b: TileBuild, readonly way: Way, private readonly ground: Skin, private readonly water: Skin | null, m: THREE.Matrix4 | null, private readonly rise: (x: number, z: number) => number) {
+  constructor(b: TileBuild, public way: Way, private readonly ground: Skin, private readonly water: Skin | null, m: THREE.Matrix4 | null, private readonly rise: (x: number, z: number) => number) {
     this.iron = !!b.via?.spans.some(([k]) => k === 'rail');
     if (b.via) this.readRoad(b, b.via, way.roads, ground, m);
-    if (water && b.water.length && !way.over) this.readWater(b, way.waters, water);
+    if (water && b.water.length && !way.over && !way.wet) this.readWater(b, way.waters, water);
   }
 
   private pace(kind: ViaKind) {
@@ -342,6 +342,7 @@ export class Laying {
     this.apply(Infinity);
     this.roadDone = road;
     this.waterEnd = 0;
+    this.way = { ...this.way, wet: true };
   }
 
   resume(t: number) {

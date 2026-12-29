@@ -10,9 +10,12 @@ import { mulberry32 } from '../src/core/rng';
 import { T } from '../src/core/tiles';
 import { softHill } from '../src/core/hills';
 import { Chunk } from '../src/render/chunk';
+import { FallLayer } from '../src/render/falls';
 import { Laying } from '../src/render/laying';
 import { Lib } from '../src/render/lib';
-import { buildTile } from '../src/render/tileBuilder';
+import type { Pool } from '../src/render/pool';
+import { buildTile, decoMatrix } from '../src/render/tileBuilder';
+import { Works, type Slot } from '../src/render/works';
 import { THEMES } from '../src/themes/themes';
 
 const LIMIT = 27, lib = new Lib();
@@ -89,4 +92,65 @@ for (const theme of THEMES) for (const track of theme.railway ? [false, true] : 
   assert.ok(panes > 0, `${theme.id}: nenhum corte de água na partida`);
   assert.ok(vias > 3 && waters > 3, `${theme.id}: a partida quase não teve via (${vias}) ou água (${waters})`);
   console.log(`${theme.id}${track ? ' com trilho' : ''}: ${vias} vias e ${waters} águas, a maior de ${longest.toFixed(1)} s, ${buried} pontos de beira e ${panes} do corte da água escondidos no começo`);
+}
+
+// A peça refeita no meio da obra (a vizinha chegou e mudou a encosta), pelo `Works`.
+{
+  const theme = THEMES.find((t) => t.id === 'brasil')!;
+  lib.applyTheme(theme);
+  const chunk = new Chunk(lib, new Group()), mats: Float32Array[] = [], opened: string[] = [];
+  let time = 0;
+  const pool = { tag: '', set: (i: number, m: Matrix4) => mats[i].set(m.elements), add: (m: Matrix4) => mats.push(Float32Array.from(m.elements)) - 1, remove: () => {} } as unknown as Pool;
+  const works = new Works({
+    get time() { return time; }, matrix: (_p, i) => mats[i], put: (p, i, m, c) => p.set(i, m, c), pool: () => pool, shape: (k) => lib.geo(k) ?? undefined,
+    ground: () => 0, wet: () => false, dust: () => {}, redrawShadow: () => {}, finished: () => {}, opened: (_k, what) => opened.push(what), noise: () => {},
+  });
+  const at = new Matrix4(), edge = (i: number): [number, number] => edgeMid(i) as [number, number];
+  const piece = (edges: T[], railway: boolean) => {
+    const b = buildTile(edges, 11, theme, { detail: 1, houses: lib.houseMeta, railway }), slot = chunk.append(b, at);
+    const slots: (Slot | null)[] = b.decos.map((d) => (d.transient || d.anim || !lib.geo(d.key) ? null : { pool, i: pool.add(decoMatrix(d), d.color) }));
+    return { b, slot, slots };
+  };
+  // Estrada pronta que vira ferrovia: as casas e as plantas da peça já existiam e ficam como estão.
+  const road = piece([T.Rail, T.Village, T.Village, T.Rail, T.Field, T.Forest], true), done = mats.map((m) => m.slice());
+  const iron = () => new Laying(road.b, { roads: [edge(0)], waters: [], over: true }, chunk.groundSkin(road.slot), null, at, () => 0);
+  assert.ok(works.begin(1, [], [], time, iron()), 'a ferrovia não abriu obra');
+  const end = works.sites.get(1)!.end;
+  time = 2;
+  works.tick();
+  works.sites.get(1)!.lay!.finish();
+  works.rebind(1, road.b.decos, road.slots, iron());
+  works.tick();
+  assert.equal(works.sites.get(1)!.jobs.length + works.sites.get(1)!.rows.length, 0, 'a peça refeita reergue as casas e replanta a lavoura');
+  assert.equal(works.sites.get(1)!.end, end, 'a peça refeita muda o prazo da ferrovia');
+  assert.ok(mats.length === done.length && mats.every((m, i) => m.every((v, k) => v === done[i][k])), 'a peça refeita tira casas e plantas da forma final');
+  works.finish();
+  // Água já levada ao fim (a correnteza mudou): a peça refeita não esvazia o canal de novo, e quem esperava é avisado uma vez.
+  const river = piece([T.Water, T.Grass, T.Grass, T.Water, T.Grass, T.Grass], false), skin = chunk.waterSkin(river.slot);
+  const flood = (way: ConstructorParameters<typeof Laying>[1]) => new Laying(river.b, way, chunk.groundSkin(river.slot), skin, at, () => 0);
+  const full = skin.arrays().pos.slice(), first = flood({ roads: [], waters: [edge(0)] });
+  opened.length = 0;
+  works.begin(2, river.b.decos, river.slots, time, first);
+  time += 1;
+  works.tick();
+  assert.notDeepEqual(skin.arrays().pos, full, 'a água não esperou');
+  assert.ok(works.closed(2, true), 'o barco entra com o canal seco');
+  first.finishWater();
+  first.finish();
+  works.rebind(2, river.b.decos, river.slots, flood(first.way));
+  time += 0.1;
+  works.tick();
+  assert.deepEqual(skin.arrays().pos, full, 'a peça refeita esvaziou o canal que já estava cheio');
+  assert.ok(!works.closed(2, true) && opened.filter((w) => w === 'water').length === 1, `a água cheia não abriu o canal (${opened})`);
+  // Mapa reconstruído com uma cachoeira à espera da água: a queda volta com ele.
+  const falls = new FallLayer(lib), part = { fall: { pos: [0, 0, 0, 1, 0, 0, 0, 1, 0], nrm: [0, 0, 1, 0, 0, 1, 0, 0, 1], dat: new Array(12).fill(0) }, foam: { pos: [], dat: [] }, falls: [] } as unknown as Parameters<FallLayer['append']>[1];
+  falls.append(7, part, at);
+  falls.hold(7, true);
+  falls.flush();
+  assert.ok(!falls.sheet.visible, 'a cachoeira cai antes de a água chegar');
+  falls.clear();
+  falls.append(7, part, at);
+  falls.flush();
+  assert.ok(falls.sheet.visible, 'a cachoeira some quando o mapa é reconstruído com a água enchendo');
+  console.log('peça refeita no meio da obra: a ferrovia não mexe nas casas, o canal cheio fica cheio e a cachoeira volta');
 }
