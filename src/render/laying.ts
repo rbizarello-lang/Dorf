@@ -276,8 +276,10 @@ export class Laying {
         if (v < lo) lo = v;
         if (v > hi) hi = v;
         pos[v * 3 + 1] = w.y[k] - low;
-        // Antes da vez dela a lâmina está sob o leito, e uma fresta entre os triângulos da margem a mostrava branca de espuma: ela espera na cor do leito.
-        bed![v * 4 + 3] = u > 0 ? w.deep[k] - low : HIDDEN_DEPTH;
+        // Sob o leito a lâmina seria só espuma: aparecia branca por frestas da margem, em cacos na queda e onde o meio do canal desponta primeiro.
+        // Ela sobe como água rasa, e a espuma da beira chega com o nível quase cheio.
+        const deep = w.deep[k] - low, calm = 1 - smooth((u - 0.6) / 0.4);
+        bed![v * 4 + 3] = calm > 0 ? Math.max(deep, HIDDEN_DEPTH * calm) : deep;
       }
       this.water!.touch(lo, hi - lo + 1);
       const s = this.glass;

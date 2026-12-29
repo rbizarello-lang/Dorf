@@ -98,7 +98,7 @@ export class Works {
 
   /** A decoração espera a obra? (a peça que cai já desce como lote por construir). */
   static waits(key: string) {
-    return (sitesVia && key === 'lily') || SOWN.test(key) || SPROUT.test(key) || key.startsWith('roof:') || LATE.test(key) || MOVES.test(key) || RISE.some(([r]) => r.test(key));
+    return (sitesVia && /^(lily|moored|fish)$/.test(key)) || SOWN.test(key) || SPROUT.test(key) || key.startsWith('roof:') || LATE.test(key) || MOVES.test(key) || RISE.some(([r]) => r.test(key));
   }
 
   private bounds(key: string) {
