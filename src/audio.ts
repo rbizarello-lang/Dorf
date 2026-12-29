@@ -995,7 +995,7 @@ export class Sfx {
    * Vai pelo barramento do ambiente, então segue o volume geral e o mudo. Com `follow` o volume vem de `weatherLevel`, a cada
    * quadro, e a voz toca até o próximo `weather`; sem ele o envelope dura `secs`.
    */
-  weather(kind: 'rain' | 'snow' | 'sun' | 'blizzard' | 'sand' | 'fog' | null, secs = 30, follow = false) {
+  weather(kind: 'rain' | 'storm' | 'snow' | 'sun' | 'blizzard' | 'sand' | 'fog' | null, secs = 30, follow = false) {
     const ctx = this.ctx;
     const old = this.wxVoice;
     if (old && ctx) {
@@ -1023,10 +1023,10 @@ export class Sfx {
     const g = ctx.createGain();
     g.gain.value = 0;
     let lfo: OscillatorNode | undefined;
-    if (kind === 'rain') {
+    if (kind === 'rain' || kind === 'storm') {
       const hp = ctx.createBiquadFilter();
       hp.type = 'highpass';
-      hp.frequency.value = 1400;
+      hp.frequency.value = kind === 'storm' ? 500 : 1400;
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
       lp.frequency.value = 7000;
@@ -1046,7 +1046,7 @@ export class Sfx {
       src.connect(bp).connect(g);
     }
     g.connect(this.amb.bus);
-    const vol = { rain: 0.1, snow: 0.12, blizzard: 0.17, sand: 0.14, fog: 0.05 }[kind];
+    const vol = { rain: 0.1, storm: 0.16, snow: 0.12, blizzard: 0.17, sand: 0.14, fog: 0.05 }[kind];
     if (follow) {
       src.start(t, Math.random() * 1.5);
       this.wxVoice = { g, src, lfo, vol };
@@ -1060,6 +1060,23 @@ export class Sfx {
     src.stop(t + secs + 0.1);
     lfo?.stop(t + secs + 0.1);
     this.wxVoice = { g, src, lfo };
+  }
+
+  /** Trovão distante: chega `delay` segundos depois do clarão, cresce devagar e rola até sumir. */
+  thunder(delay: number, k: number) {
+    const ctx = this.ctx;
+    if (!ctx || !this.amb || !this.enabled || this.vol.amb === 0 || ctx.state !== 'running') return;
+    const t = ctx.currentTime + delay, src = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = this.noiseBuffer(ctx);
+    src.loop = true;
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(170, t);
+    lp.frequency.linearRampToValueAtTime(60, t + 4);
+    g.gain.setValueAtTime(0, t);
+    [[0.3, 0.5], [0.8, 0.22], [1.3, 0.4], [2.2, 0.14], [2.8, 0.2], [4.2, 0]].forEach(([at, v]) => g.gain.linearRampToValueAtTime(v * k, t + at));
+    src.connect(lp).connect(g).connect(this.amb.bus);
+    src.start(t, Math.random() * 1.5);
+    src.stop(t + 4.3);
   }
 
   /** Volume do clima que passa em frente (0 a 1), a cada quadro: o som chega, cresce e vai embora com ela. */

@@ -7,7 +7,7 @@ import { HOUR_FADE, PASSAGE, PASSAGE_LINGER, PASSAGE_STOPS, fadeEase, passageAt,
 import type { Theme } from '../themes/types';
 import { ARTE, ARTE_ON, ART_DEFAULT, arteBuild, setArteOn, type ArteOpt, type ThemeArtResolved } from './arte';
 import { A } from './atmosphere';
-import { boardClarity } from './boardClarity';
+import { boardClarity, tempests } from './boardClarity';
 import type { CameraRig } from './cameraRig';
 import { CL } from './clouds';
 import type { EggLayer } from './eggLayer';
@@ -87,6 +87,12 @@ const WHITE = new THREE.Color(1, 1, 1);
 export const WEATHER: Record<Quality, number> = { cinema: 1, ultra: 1, high: 1, medium: 0.5, low: 0 };
 const tmpColor = new THREE.Color();
 const tmpColor2 = new THREE.Color();
+/**
+ * Os canais do que o clima faz à cena: força e cor do véu (já multiplicada pela força), quanto o sol e o céu mudam, a bruma que ele traz
+ * e a que tira, a copa que dobra, a areia solta e as nuvens. Tudo em zero = sem clima.
+ */
+const enum C { veil, r, g, b, sun, hemi, mist, dry, storm, loose, clouds }
+const CAST = 11;
 
 /** O que o céu lê e pede ao `World`. */
 export interface SkyHost {
@@ -108,6 +114,7 @@ export interface SkyHost {
   readonly sun: THREE.DirectionalLight;
   readonly env: SkyEnv;
   readonly fluid: boolean;
+  readonly reducedMotion: boolean;
   /** Quanto da bruma do tema vale (a miniatura, "tinta", quase a tira). */
   readonly miniHaze: number;
   /** 0 a 1: o quanto o entorno é claro (leveza do anel de foco); o céu escreve, o fantasma lê. */
@@ -146,13 +153,16 @@ export class SkyDriver {
   private wxAmt = 0;
   private cloudsBase = 0.16;
   private wxSkyBuf: Sky | null = null;
+  /** O que o clima faz à cena AGORA (ver `CAST`): persegue `castGoal` com velocidade limitada. */
+  private readonly cast = new Float64Array(CAST);
+  private readonly goal = new Float64Array(CAST);
 
   constructor(private readonly h: SkyHost) {}
 
   /** As nuvens do tema (o clima tocável parte daqui e volta para cá). */
   setClouds(theme: Theme) {
     this.cloudsBase = theme.period === 'futuro' ? 0.08 : 0.16;
-    U.clouds.value = this.cloudsBase;
+    U.clouds.value = this.cloudsBase + this.cast[C.clouds];
   }
 
   /** Na foto a passagem lenta do ciclo espera: a hora dourada fica enquanto se enquadra. A do botão, pedida ali, anda. */
@@ -292,6 +302,7 @@ export class SkyDriver {
     this.wxKind = null;
     this.wxAmt = 0;
     this.precip.mesh.visible = false;
+    this.cast.fill(0);
     U.clouds.value = this.cloudsBase;
     this.air?.clear();
   }
@@ -325,6 +336,53 @@ export class SkyDriver {
     return this.precip.front.value ? soakedAtCpu(x, z) : this.wetAt(x, z);
   }
 
+  /**
+   * Para onde a luz, a copa, a areia solta e as nuvens vão. A escolha (`wxKind`) muda na hora, mas a frente antiga ainda leva um ou dois
+   * segundos para sair: enquanto está sobre a ilha é ela que manda, e só depois entra o clima novo.
+   */
+  private castGoal() {
+    const g = this.goal.fill(0), amt = this.wxAmt, e = amt * amt * (3 - 2 * amt);
+    if (!this.wxKind) return g;
+    g[C.clouds] = (WX[this.wxKind].clouds - this.cloudsBase) * e;
+    const force = this.air?.strength ?? 0, over = force > 0 ? this.air?.over : null;
+    const kind = over ?? this.wxKind, w = over ? force : this.precip.front.value ? 0 : 1, k = WX[kind];
+    const l = e * w * (over ? (kind === 'storm' ? 0.85 : 0.55) : 1), t = tmpColor2.set(k.tint), f = l * k.tintK;
+    g[C.veil] = f;
+    g[C.r] = t.r * f;
+    g[C.g] = t.g * f;
+    g[C.b] = t.b * f;
+    g[C.sun] = (k.sunI - 1) * l;
+    g[C.hemi] = (k.hemiI - 1) * l;
+    if (k.mist < 0) g[C.dry] = l;
+    else g[C.mist] = k.mist * l;
+    if (kind === 'storm') g[C.storm] = amt * w;
+    if (tempests && kind !== 'sun' && kind !== 'fog') g[C.loose] = (kind === 'sand' ? 0.25 : -1) * amt * w;
+    return g;
+  }
+
+  /**
+   * Leva a cena ao clima de agora sem saltar: cada canal anda no máximo 1 por segundo (as nuvens, um `WEATHER_FADE`), mais depressa do que
+   * qualquer clima entra ou sai sozinho. Só segura as trocas: da tempestade direto para o sol, dois cliques seguidos.
+   */
+  private stepCast(dt: number) {
+    const g = this.castGoal(), c = this.cast;
+    for (let i = 0; i < CAST; i++) {
+      const most = i === C.clouds ? dt / WEATHER_FADE : dt, d = g[i] - c[i];
+      c[i] = Math.abs(d) <= most ? g[i] : c[i] + Math.sign(d) * most;
+    }
+    U.clouds.value = this.cloudsBase + c[C.clouds];
+  }
+
+  /** Força da tempestade sobre a ilha, de 0 a 1: a vegetação dobra mais (`U.gust`). */
+  get storm() {
+    return this.cast[C.storm];
+  }
+
+  /** Quanto a areia solta corre rente ao chão: mais na tempestade dela, nada com chuva ou neve. */
+  get loose() {
+    return 1 + this.cast[C.loose];
+  }
+
   /** Quantas vezes mais depressa o tempo de agora apaga os rastros: a neve os enche, a areia que corre os cobre. */
   get scour() {
     const k = this.wxKind;
@@ -353,6 +411,10 @@ export class SkyDriver {
       // Já fora da ilha (o vídeo que começa com o chão secando), só o chão conta: sem as nuvens nem a luz da chuva.
       if (age > 0) this.wxAmt = front.active ? 1 : 0;
     } else this.air?.stop();
+    if (age > 0) {
+      this.cast.set(this.castGoal());
+      U.clouds.value = this.cloudsBase + this.cast[C.clouds];
+    }
     this.precip.setKind(w.kind, w.colors, front && w.drift === undefined && w.density ? 2.2 : w.density, front && kind === 'snow' ? 0.75 : w.size, w.drift);
     this.precip.setDetail(this.h.quality === 'low' ? 0.8 : WEATHER[this.h.quality]);
   }
@@ -360,7 +422,9 @@ export class SkyDriver {
   /** Passo do clima tocável pelo tempo do mundo (`dt` já multiplicado por `timeScale`). */
   stepWeather(dt: number) {
     const w = this.wx;
-    if (!w && this.wxAmt === 0) return;
+    if (!w && this.wxAmt === 0 && !this.cast.some((v) => v !== 0)) return;
+    // A cada passo: "Menos movimento" ligado no meio da tempestade apaga o relâmpago na hora.
+    if (this.air) this.air.calm = this.h.reducedMotion;
     if (w) w.age += dt;
     const front = this.precip.front.value > 0 && this.air;
     const target = w && (front ? front.active : w.age < WEATHER_SECONDS - WEATHER_FADE) ? 1 : 0;
@@ -370,13 +434,12 @@ export class SkyDriver {
     const k = this.wxKind ? WX[this.wxKind] : null;
     this.precip.setAmount(e * (k?.opacity ?? 0));
     this.precip.mesh.visible = e > 1e-3;
-    if (this.wxKind === 'rain' && e > 0.05 && this.h.quality !== 'low') this.rainSplashes(dt, e);
-    U.clouds.value = THREE.MathUtils.lerp(this.cloudsBase, k?.clouds ?? this.cloudsBase, e);
+    if ((this.wxKind === 'rain' || this.wxKind === 'storm') && e > 0.05 && this.h.quality !== 'low') this.rainSplashes(dt, e);
     if (this.wxAmt === 0 && target === 0) {
       this.wx = null;
       this.wxKind = null;
-      U.clouds.value = this.cloudsBase;
     }
+    this.stepCast(dt);
   }
 
   /**
@@ -402,13 +465,11 @@ export class SkyDriver {
 
   /** O céu do tema com a luz do clima tocável por cima (mais fria e fraca na chuva, quente e limpa no sol). */
   private weatherSky(): Sky {
-    const s = this.sky, k = this.wxKind ? WX[this.wxKind] : null;
-    const e = this.wxAmt * this.wxAmt * (3 - 2 * this.wxAmt) * (this.precip.front.value && this.air ? 0.55 * this.air.strength : 1);
-    if ((!k || e < 1e-3) && this.h.eggLayer.sky.k < 1e-3) return s;
-    if (!k || e < 1e-3) return this.h.eggLayer.skyOver(s);
+    const s = this.sky, c = this.cast, f = c[C.veil];
+    // O véu some antes dos outros canais ao sair do sol: sair só por ele devolvia a bruma da noite de uma vez.
+    if (Math.max(f, Math.abs(c[C.sun]), Math.abs(c[C.hemi]), c[C.dry], c[C.mist]) < 1e-3) return this.h.eggLayer.sky.k < 1e-3 ? s : this.h.eggLayer.skyOver(s);
     const o = (this.wxSkyBuf ??= { ...s, bg: s.bg.clone(), fill: s.fill.clone(), line: s.line.clone(), sun: s.sun.clone(), sunDir: s.sunDir.clone(), hemiSky: s.hemiSky.clone(), hemiGround: s.hemiGround.clone() });
-    const t = tmpColor2.set(k.tint);
-    const f = e * k.tintK;
+    const t = tmpColor2.setRGB(c[C.r], c[C.g], c[C.b]).multiplyScalar(1 / Math.max(f, 1e-6));
     o.bg.copy(s.bg).lerp(t, f * 0.7);
     o.fill.copy(s.fill).lerp(t, f * 0.5);
     o.line.copy(s.line).lerp(t, f * 0.4);
@@ -416,12 +477,12 @@ export class SkyDriver {
     o.hemiSky.copy(s.hemiSky).lerp(t, f);
     o.hemiGround.copy(s.hemiGround).lerp(t, f * 0.4);
     o.sunDir.copy(s.sunDir);
-    o.sunI = s.sunI * THREE.MathUtils.lerp(1, k.sunI, e);
+    o.sunI = s.sunI * (1 + c[C.sun]);
     o.key = s.key;
-    o.hemiI = s.hemiI * THREE.MathUtils.lerp(1, k.hemiI, e);
+    o.hemiI = s.hemiI * (1 + c[C.hemi]);
     o.night = s.night;
     o.haze = s.haze;
-    o.mist = k.mist < 0 ? s.mist * (1 - e) : Math.max(s.mist, k.mist * e);
+    o.mist = Math.max(s.mist * (1 - c[C.dry]), c[C.mist]);
     return o;
   }
 

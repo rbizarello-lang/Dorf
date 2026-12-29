@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { tempests } from './boardClarity';
 import { Fn, If, dot, exp, float, floor, fract, hash, length, max, mix, smoothstep, uniform, vec2, vec3 } from 'three/tsl';
 
 // Clima em frente (docs/propostas/clima-e-ar): a chuva, a neve e o clima próprio do tema ATRAVESSAM a ilha no rumo do vento. Um
@@ -20,7 +21,7 @@ export function parseAr(v: string | null): ReadonlySet<ArPart> {
 export const AR = parseAr(typeof window === 'undefined' ? null : new URLSearchParams(window.location?.search).get('ar'));
 
 /** O tempo que passa em frente (`Theme.ownWeather` escolhe o do tema; chuva e neve existem em todos). */
-export type FrontKind = 'rain' | 'snow' | 'blizzard' | 'sand' | 'fog';
+export type FrontKind = 'rain' | 'storm' | 'snow' | 'blizzard' | 'sand' | 'fog';
 export interface FrontSpec {
   /** Unidades do mundo por segundo (a casa tem 2 de ponta a ponta) e largura da faixa. Ritmo calmo (pedido do Roger, 05/12/2026). */
   speed: number;
@@ -38,10 +39,14 @@ export interface FrontSpec {
   fogH: number;
 }
 export const FRONTS: Record<FrontKind, FrontSpec> = {
+  storm: { speed: 0.6, len: 10, wet: 1, coat: 0, dry: 18, gloom: 0.85, veil: { h: 4.2, w: 4.2, lean: 1.15, alpha: 0.24, streak: 1, rush: 0, fall: 0 }, fog: 0.1, fogH: 0.8 },
   rain: { speed: 0.55, len: 8, wet: 1, coat: 0, dry: 14, gloom: 0.62, veil: { h: 3.4, w: 3.8, lean: 0.75, alpha: 0.2, streak: 1, rush: 0, fall: 0 }, fog: 0.05, fogH: 0.5 },
   snow: { speed: 0.55, len: 8, wet: 0, coat: 1, dry: 14, gloom: 0.5, veil: { h: 3.2, w: 3.8, lean: 0.6, alpha: 0.16, streak: 0, rush: 0, fall: 0.14 }, fog: 0.06, fogH: 0.5 },
-  blizzard: { speed: 0.7, len: 11, wet: 0, coat: 1, dry: 16, gloom: 0.55, veil: { h: 2.8, w: 5, lean: 1.7, alpha: 0.2, streak: 0, rush: 1, fall: 0.03 }, fog: 0.22, fogH: 0.6 },
-  sand: { speed: 0.6, len: 9, wet: 0, coat: 0.5, dry: 16, gloom: 0.45, veil: { h: 2.4, w: 5.2, lean: 1.1, alpha: 0.2, streak: 0, rush: 1, fall: 0 }, fog: 0.2, fogH: 0.6 },
+  blizzard: { speed: 0.7, len: 11, wet: 0, coat: 1, dry: 16, gloom: 0.55, veil: { h: 2.8, w: 5, lean: 1.7, alpha: tempests ? 0.15 : 0.2, streak: 0, rush: 1, fall: 0.03 }, fog: 0.22, fogH: 0.6 },
+  // Parede baixa e densa, mais fechada na dianteira (`FRONT.wall`), que deixa areia assentada; antes era um véu ralo.
+  sand: tempests
+    ? { speed: 0.6, len: 9, wet: 0, coat: 0.78, dry: 18, gloom: 0.5, veil: { h: 1.9, w: 5.2, lean: 0.7, alpha: 0.42, streak: 0, rush: 1, fall: 0 }, fog: 0.45, fogH: 0.5 }
+    : { speed: 0.6, len: 9, wet: 0, coat: 0.5, dry: 16, gloom: 0.45, veil: { h: 2.4, w: 5.2, lean: 1.1, alpha: 0.2, streak: 0, rush: 1, fall: 0 }, fog: 0.2, fogH: 0.6 },
   fog: { speed: 0.45, len: 13, wet: 0.3, coat: 0, dry: 8, gloom: 0.22, veil: { h: 0.85, w: 5.5, lean: 0, alpha: 0.2, streak: 0, rush: 0.25, fall: 0 }, fog: 1.1, fogH: 0.2 },
 };
 
@@ -69,6 +74,12 @@ export const FRONT = {
   lean: uniform(0.75),
   /** Altura e largura do véu. */
   size: uniform(new THREE.Vector2(3.4, 3.8)),
+  /** 1 = parede: o véu fecha na dianteira da frente e rareia atrás (tempestade de areia). */
+  wall: uniform(0),
+  /** Mar sob a frente: 1 = arrepiado, mais = picado, com cristas (tempestade). */
+  rough: uniform(1),
+  /** Relâmpago dentro da nuvem: o lugar ao longo da frente (x) e a força (y). */
+  flash: uniform(new THREE.Vector2()),
   veilA: uniform(new THREE.Color('#b8c9e0')),
   veilB: uniform(new THREE.Color('#f2f7ff')),
 };
@@ -157,3 +168,18 @@ export const ringsOnWater = Fn(([p, t, near]: [N, N, N]) => {
 export const wetColor = (c: N, w: N): N => mix(c, max(c, 0).pow(vec3(1.32)).mul(0.86), w);
 /** Põe a neve ou a areia da frente por cima da cor (`k` = quanto da face pega). */
 export const coated = (c: N, p: N, k: N): N => mix(c, FRONT.coat.xyz, coatAt(p).mul(k));
+
+const FLASH_EVERY = 12;
+/** Sorteio de 0 a 1 do `n`-ésimo relâmpago (`k` = qual deles): sai do número, e o vídeo repete o mesmo. */
+const dice = (n: number, k: number) => {
+  const v = Math.sin(n * 127.1 + k * 311.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+/**
+ * Relâmpago da tempestade aos `age` segundos: um clarão lento e distante, um a cada 12 s em média (nunca menos de 9), que acende em meio segundo e apaga em
+ * dois. `side` (-1 a 1) é o lugar na largura da frente, `k` a força e `n` o número dele (o trovão conta por aqui).
+ */
+export function flashAt(age: number): { side: number; k: number; n: number; delay: number } {
+  const n = Math.floor(age / FLASH_EVERY), t = age - n * FLASH_EVERY - 1 - dice(n, 1) * 3, S = THREE.MathUtils.smoothstep;
+  return { side: dice(n, 2) * 2 - 1, k: S(t, 0, 0.5) * (1 - S(t, 0.5, 2.5)) * (0.65 + 0.35 * dice(n, 3)), n, delay: 1.4 + dice(n, 4) * 1.6 };
+}

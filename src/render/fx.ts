@@ -358,11 +358,13 @@ export class Sprites {
  * 05/12/2026, "movimentos devem ser mais lentos"): a casa tem ~0,3 de altura, então a neve a 0,3 por segundo descia uma casa
  * inteira por segundo. A neve, as pétalas e as folhas caem e derivam a ~60% do que faziam (a mesma inclinação de antes), a chuva a ~75%, e a poeira corre a metade.
  */
-const KINDS: Record<Exclude<WeatherKind, 'none'>, { size: number; fall: [number, number]; drift: number; sway: number; spin: number; flutter: number; aspect: number; glow: number; count: number; soft?: boolean; alpha?: number }> = {
+const KINDS: Record<Exclude<WeatherKind, 'none'> | 'grit', { size: number; fall: [number, number]; drift: number; sway: number; spin: number; flutter: number; aspect: number; glow: number; count: number; soft?: boolean; alpha?: number }> = {
   snow: { size: 0.035, fall: [0.12, 0.22], drift: 0.09, sway: 0.12, spin: 0, flutter: 0, aspect: 1, glow: 0.15, count: 900 },
   petals: { size: 0.07, fall: [0.1, 0.19], drift: 0.21, sway: 0.25, spin: 1.5, flutter: 0.85, aspect: 0.62, glow: 0.05, count: 520 },
   leaves: { size: 0.075, fall: [0.14, 0.25], drift: 0.18, sway: 0.3, spin: 1.9, flutter: 0.8, aspect: 0.42, glow: 0, count: 380 },
   dust: { size: 0.022, fall: [0.02, 0.06], drift: 0.45, sway: 0.08, spin: 0, flutter: 0, aspect: 1, glow: 0.05, count: 700, soft: true },
+  // Areia no vento: fiapos finos e quase deitados, no rumo em que correm (`rush`).
+  grit: { size: 0.3, fall: [0.03, 0.1], drift: 0.8, sway: 0.05, spin: 0, flutter: 0, aspect: 0.03, glow: 0.05, count: 1500, alpha: 0.42 },
   pollen: { size: 0.022, fall: [0.015, 0.05], drift: 0.25, sway: 0.18, spin: 0, flutter: 0, aspect: 1, glow: 0.45, count: 420, soft: true },
   // Chuva: riscos finos e translúcidos, muitos, caindo inclinados pelo vento (antes eram 1000 fusos brancos e largos, opacos a
   // 90%, que liam como agulhas de gelo). A largura do risco é a da tela, então `aspect` baixo = um pixel ou dois.
@@ -389,6 +391,8 @@ export class Weather {
     amount: uniform(1),
     /** 1 = chuva: sem rotação aleatória, risco inclinado pelo vento e mais claro na ponta de baixo. */
     upright: uniform(0),
+    /** 1 = fiapo de areia: o comprimento é o do movimento visto pela câmera, e quem vem de frente encurta. */
+    rush: uniform(0),
     /** 1 = grão miúdo de borda difusa (pólen e poeira): de disco cheio, perto da câmera, eles liam como lâmpadas acesas de dia. */
     soft: uniform(0),
     /** Opacidade máxima de cada partícula (a chuva é um véu de riscos finos, não agulhas brancas). */
@@ -434,8 +438,10 @@ export class Weather {
     const lx = positionGeometry.x.mul(sz).mul(u.aspect).mul(flip);
     // Rastro mais curto nas gotas lentas. O vento e o deslocamento continuam os mesmos.
     const ly = atmosphereStudy ? positionGeometry.y.mul(sz).mul(mix(float(1), s.w.mul(0.42).add(0.45), u.upright)) : positionGeometry.y.mul(sz);
-    const rx = lx.mul(cos(ang)).sub(ly.mul(sin(ang)));
-    const ry = lx.mul(sin(ang)).add(ly.mul(cos(ang)));
+    const run = mix(float(1), abs(lateral).div(u.drift.max(0.01)).min(1).mul(0.9).add(0.1), u.rush);
+    const lr = ly.mul(run);
+    const rx = lx.mul(cos(ang)).sub(lr.mul(sin(ang)));
+    const ry = lx.mul(sin(ang)).add(lr.mul(cos(ang)));
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true });
     m.positionNode = billboard(pos, vec2(rx, ry), before);
     const d = length(uv().sub(0.5).mul(2));
@@ -467,7 +473,7 @@ export class Weather {
   }
 
   /** Escolhe o tipo, as cores e a densidade (o tema, ou o clima tocável). */
-  setKind(kind: Exclude<WeatherKind, 'none'>, colors: [string, string], density: number, sizeMul = 1, driftMul = 1) {
+  setKind(kind: Exclude<WeatherKind, 'none'> | 'grit', colors: [string, string], density: number, sizeMul = 1, driftMul = 1) {
     const k = KINDS[kind];
     const u = this.u;
     u.size.value = k.size * sizeMul;
@@ -479,7 +485,8 @@ export class Weather {
     u.flutter.value = k.flutter;
     u.aspect.value = k.aspect;
     u.glow.value = k.glow;
-    u.upright.value = kind === 'rain' ? 1 : 0;
+    u.upright.value = kind === 'rain' || kind === 'grit' ? 1 : 0;
+    u.rush.value = kind === 'grit' ? 1 : 0;
     u.soft.value = 0;
     u.alpha.value = k.alpha ?? 0.9;
     u.c1.value.set(colors[0]);

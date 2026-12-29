@@ -51,7 +51,7 @@ ok(lay.alive === 0 && !lay.mesh.visible, 'refazer o mapa limpa os rastros');
 // O clima no `SkyDriver` de verdade: só a chuva faz barro; a neve que ficou no chão guarda pegada de neve até derreter; a areia que
 // assenta não vira barro nem neve. Cada frente anda do começo ao fim, e o que se lê é a via de terra da Nova Inglaterra.
 const cam = new THREE.PerspectiveCamera();
-const SOIL: Record<FrontKind, string[]> = { rain: ['mud'], snow: ['snow'], blizzard: ['snow'], sand: [], fog: [] };
+const SOIL: Record<FrontKind, string[]> = { rain: ['mud'], storm: ['mud'], snow: ['snow'], blizzard: ['snow'], sand: [], fog: [] };
 for (const kind of Object.keys(SOIL) as FrontKind[]) {
   const d = new SkyDriver({ theme: themeById('novainglaterra'), rig: { target: new THREE.Vector3(), dist: 10 }, quality: 'low', sprites: {} } as unknown as ConstructorParameters<typeof SkyDriver>[0]);
   const air = new AirLayer(), seen = new Set<string>();
@@ -76,6 +76,9 @@ ok(reads('if ( a > 0.0 ) {\nnodeVar0 = 1.0;\nx = nodeVar0;\n}\ny = nodeVar0;') =
 ok(reads('nodeVar0 = 1.0;\nif ( a > 0.0 ) {\nx = nodeVar0;\n}\ny = nodeVar0;') === '', 'conta feita antes do ramo vale nos dois');
 ok(reads('if ( a > 0.0 ) {\nnodeVar0 = 1.0;\n} else {\nnodeVar0 = 2.0;\n}\ny = nodeVar0;') === '', 'conta feita nos dois ramos vale depois deles');
 ok(reads('if ( a > 0.0 ) {\nnodeVar0 = 1.0;\n} else {\nif ( b ) {\nnodeVar0 = 2.0;\n}\n}\ny = nodeVar0;') === 'nodeVar0', 'um caminho sem a conta basta');
+ok(reads('if ( a ) {\nnodeVar0 = 1.0;\n} else if ( b ) {\nnodeVar0 = 2.0;\n}\ny = nodeVar0;') === 'nodeVar0', 'fila de else if sem o else final é acusada');
+ok(reads('if ( a ) {\nnodeVar0 = 1.0;\n} else if ( b ) {\nnodeVar0 = 2.0;\n} else {\nnodeVar0 = 3.0;\n}\ny = nodeVar0;') === '', 'com o else final ela vale');
+ok(reads('if ( a ) {\nNORMAL_nodeVar0 = 1.0;\n}\ny = NORMAL_nodeVar0;') === 'NORMAL_nodeVar0', 'as cópias da normal também contam');
 
 if (fails) process.exit(1);
 console.log('ok: rastros');

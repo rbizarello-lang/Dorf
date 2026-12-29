@@ -751,6 +751,7 @@ export class World {
       get sun() { return w.sun; },
       get env() { return w.env; },
       get fluid() { return w.fluid; },
+      get reducedMotion() { return w.reducedMotion; },
       get miniHaze() { return w.mini.tinta ? MINI_TINTA.haze : 1; },
       set hoverLight(v: number) { w.hoverLight = v; },
       hasTile: (key) => w.baked.has(key),
@@ -4186,8 +4187,9 @@ export class World {
     const wa = windAngle(this.time);
     U.wind.value.set(Math.cos(wa), Math.sin(wa));
     U.windDrift.value.addScaledVector(U.wind.value, dt);
-    U.gust.value = this.theme?.atmos?.wind ?? 1;
-    U.sandRun.value.w = this.reducedMotion ? 0 : this.sandRun;
+    // Na tempestade a copa e a lavoura dobram mais, no mesmo ritmo.
+    U.gust.value = Math.min(2.4, (this.theme?.atmos?.wind ?? 1) * (1 + 0.8 * this.skyDriver.storm));
+    U.sandRun.value.w = this.reducedMotion ? 0 : this.sandRun * this.skyDriver.loose;
     U.landSway.value = landing !== 'base' && !this.reducedMotion ? 1 : 0;
     this.skyDriver.applySeason(false, dt);
     // Veleiros ao largo (brisa): só no mar aberto, sem a cordilheira em volta (as cordas cruzariam a serra).

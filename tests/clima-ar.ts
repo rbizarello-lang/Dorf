@@ -1,7 +1,10 @@
 // Clima em frente (src/render/front.ts): cada tempo atravessa a ilha e vai embora, a troca não deixa resto, o clima do lugar entra na
 // ordem do botão, `?ar=base` volta ao de antes, e a fumaça sai da boca da chaminé em toda era.
 import { AirLayer } from '../src/render/airLayer';
-import { AR, FRONT, FRONTS, parseAr, rainAtCpu, type FrontKind } from '../src/render/front';
+import { U } from '../src/render/materials';
+import { SkyDriver } from '../src/render/skyDriver';
+import type { PassingWeather } from '../src/render/skyPalette';
+import { AR, FRONT, FRONTS, flashAt, laidAtCpu, parseAr, rainAtCpu, type FrontKind } from '../src/render/front';
 import { Lib } from '../src/render/lib';
 import { CHIM } from '../src/render/chimneys';
 import { developBuild } from '../src/render/livingBuild';
@@ -92,7 +95,117 @@ for (const t of THEMES) {
   const o = weatherOrder(t.ownWeather, true);
   ok(new Set(o).size === o.length && o.every((k) => WEATHER_LABEL[k]) && o.includes('rain') && o.includes('sun'), `${t.id}: ordem do clima`);
   ok(!t.ownWeather || o[0] === t.ownWeather.kind, `${t.id}: o clima do lugar vem primeiro`);
+  ok(o.includes('storm') === (t.ownWeather?.kind !== 'blizzard') && (!o.includes('storm') || o[o.indexOf('storm') - 1] === 'rain'), `${t.id}: a tempestade vem logo depois da chuva, e na terra da nevasca não há`);
+  ok(!weatherOrder(t.ownWeather, true, false).includes('storm'), `${t.id}: ?tempestade=base a tira`);
   ok(weatherOrder(t.ownWeather, false).join() === 'rain,snow,sun', `${t.id}: ?ar=base volta à ordem de antes`);
+}
+
+// Relâmpago: lento e raro, nunca um pisca-pisca (menos de um clarão a cada 5 s, e de apagado a cheio em perto de meio segundo).
+{
+  let last = 0, lit = -1e3, count = 0, gap = 1e3, jump = 0, peak = 0;
+  for (let t = 0; t < 600; t += 1 / 60) {
+    const f = flashAt(t);
+    jump = Math.max(jump, Math.abs(f.k - last));
+    peak = Math.max(peak, f.k);
+    if (f.k > 0.05 && last <= 0.05) {
+      if (count++) gap = Math.min(gap, t - lit);
+      lit = t;
+    }
+    last = f.k;
+    if (Math.abs(f.side) > 1 || f.k < 0 || f.k > 1 || f.delay < 1) ok(false, `relâmpago fora da faixa aos ${t.toFixed(1)} s`);
+  }
+  ok(count === 50 && gap > 5, `um relâmpago a cada 12 s, nunca dois seguidos (${count} em 600 s, menor intervalo ${gap.toFixed(1)} s)`);
+  ok(peak > 0.6 && jump < 0.06, `acende e apaga devagar (salto de ${jump.toFixed(3)} num quadro)`);
+  const air = new AirLayer(), heard: number[] = [];
+  air.setIsle(0, 0, 8);
+  air.onThunder = (delay) => heard.push(delay);
+  air.startFront('storm');
+  let bright = 0;
+  while (air.active) {
+    run(air, 0.05);
+    bright = Math.max(bright, FRONT.flash.value.y);
+  }
+  ok(bright > 0.4 && heard.length >= 2 && heard.length <= 5, `a tempestade tem relâmpago e trovão (${bright.toFixed(2)}, ${heard.length})`);
+  air.clear();
+  air.calm = true;
+  heard.length = bright = 0;
+  air.startFront('storm');
+  while (air.active) {
+    run(air, 0.05);
+    bright = Math.max(bright, FRONT.flash.value.y);
+  }
+  ok(bright === 0 && heard.length >= 2, 'com movimento reduzido só o trovão');
+  air.clear();
+}
+
+// Trocar de clima com o anterior em cima da ilha: a luz, o vento na copa, a areia solta e as nuvens não saltam. Com a força de um e o tipo
+// do outro, a cena escurecia ou acendia num quadro só (a tempestade pesa bem mais do que a neve), e o sol, que não é frente, entrava
+// inteiro de uma vez. Vale para cada clima por cada outro e para dois cliques seguidos, que é como o botão tira a tempestade.
+{
+  const kinds = [...(Object.keys(FRONTS) as FrontKind[]), 'sun' as const], DT = 1 / 30;
+  const pass = (from: PassingWeather, wait: number, to: (PassingWeather | null)[], gap = 0.2, tod: 'day' | 'night' = 'day') => {
+    const theme = THEMES[0], host = { theme, rig: { target: { x: 0, z: 0 }, dist: 10 }, quality: 'low', sprites: {}, reducedMotion: false, eggLayer: { sky: { k: 0 }, skyOver: (s: unknown) => s } };
+    const d = new SkyDriver(host as unknown as ConstructorParameters<typeof SkyDriver>[0]), air = new AirLayer(), id = `${from} (${wait} s, ${tod}) → ${to.join(' → ')}`;
+    d.air = air;
+    air.setIsle(0, 0, 6);
+    d.sky = d['skyOf'](theme, tod);
+    d.setClouds(theme);
+    const see = () => {
+      const s = d['weatherSky']();
+      return [s.sunI / d.sky.sunI, s.hemiI / d.sky.hemiI, s.mist, ...s.sun.toArray(), ...s.bg.toArray(), d.storm, d.loose, U.clouds.value];
+    };
+    const calm = see();
+    let last = calm, jump = 0, moved = 0, early = 0, was = air.over;
+    const go = (secs: number) => {
+      for (let t = 0; t < secs; t += DT) {
+        d.stepWeather(DT);
+        air.tick(DT, cam, '#ffffff', 0);
+        // No quadro em que a frente nova começa ela ainda está fora da ilha: nada molhado nem coberto.
+        if (air.over && air.over !== was) early = Math.max(early, laidAtCpu(0, 0, 'coat'), laidAtCpu(0, 0, 'wet'));
+        was = air.over;
+        const now = see();
+        jump = Math.max(jump, ...now.map((v, i) => Math.abs(v - last[i])));
+        moved = Math.max(moved, Math.abs(now[0] - 1));
+        last = now;
+      }
+    };
+    d.setWeather(from);
+    go(wait);
+    ok(moved > 0.1, `${id}: o primeiro clima chega a pesar na luz (${moved.toFixed(2)})`);
+    for (const k of to) {
+      d.setWeather(k);
+      go(gap);
+    }
+    go(130);
+    // A mudança mais rápida leva um segundo inteiro: num quadro de 1/30 s nada anda 5%.
+    ok(jump < 0.05, `${id}: nada salta entre dois quadros (${jump.toFixed(3)})`);
+    ok(early < 0.01, `${id}: a frente nova começa fora da ilha (${early.toFixed(2)})`);
+    ok(last.every((v, i) => Math.abs(v - calm[i]) < 1e-6), `${id}: no fim a cena volta ao que era`);
+    air.clear();
+  };
+  for (const from of kinds) for (const to of [...kinds, null]) if (from !== to) pass(from, 20, [to]);
+  // À noite a bruma do céu é a mais alta: é onde o sol, que a tira, mais pesa ao sair.
+  for (const to of kinds) if (to !== 'sun') pass('sun', 20, [to], 0.2, 'night');
+  pass('storm', 20, ['snow', 'sun']);
+  pass('storm', 20, ['snow', 'sun'], 1.1);
+  pass('sun', 20, ['rain', 'storm', 'snow', 'sun']);
+  pass('sand', 14, ['sun', 'rain', null]);
+  // "Menos movimento" ligado no meio da tempestade.
+  const host = { theme: THEMES[0], rig: { target: { x: 0, z: 0 }, dist: 10 }, quality: 'low', sprites: {}, reducedMotion: false };
+  const d = new SkyDriver(host as unknown as ConstructorParameters<typeof SkyDriver>[0]), air = new AirLayer();
+  d.air = air;
+  air.setIsle(0, 0, 8);
+  d.setWeather('storm');
+  let before = 0, after = 0;
+  for (let t = 0; air.active; t += DT) {
+    host.reducedMotion = t > 28;
+    d.stepWeather(DT);
+    air.tick(DT, cam, '#ffffff', 0);
+    if (t > 28.1) after = Math.max(after, FRONT.flash.value.y);
+    else before = Math.max(before, FRONT.flash.value.y);
+  }
+  ok(before > 0.3 && after === 0, `ligar menos movimento no meio apaga o relâmpago (${before.toFixed(2)} antes, ${after.toFixed(2)} depois)`);
+  air.clear();
 }
 
 // Fumaça: a boca fica logo acima do tijolo em toda era, também na casa que está num morro. Até 23/12/2026 a troca de era multiplicava a
