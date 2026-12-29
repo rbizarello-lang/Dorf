@@ -38,7 +38,8 @@ import { MAQUETE_MARGIN, Maquete, type MiniPart } from './maquete';
 import { CLOUD_TOP, PADDY_PITCH, U, setVillageGround, makeVoidMaterial, slotAlpha, slotBlob, slotFocus, slotFoot, slotHex, slotRest, softShadowFilter, RANGE } from './materials';
 import { dustColor, looseRoad } from './looseRoad';
 import { soilAt, TrackLayer } from './trackLayer';
-import { boardHouses, easyGait, fieldLots, figures, greenLots, livingSoil, sites, sitesVia, tracks, warmZoom } from './boardClarity';
+import { seasonAt } from '../core/seasons';
+import { boardHouses, easyGait, fieldLots, figures, greenLots, livingSoil, sites, sitesLong, sitesVia, tracks, warmZoom } from './boardClarity';
 import { meadowRegion, plantLot, tulipRegion } from './tulipRegion';
 import { A, fogNode } from './atmosphere';
 import { CL, CloudSky } from './clouds';
@@ -450,7 +451,7 @@ export class World {
       this.chimDirty = false;
       this.chimFlat = [];
       // Casa em obra ainda não tem fogo aceso.
-      for (const [key, list] of this.chimMap) if (!this.works.sites.get(key)?.jobs.length) for (const v of list) this.chimFlat.push(v);
+      for (const [key, list] of this.chimMap) if (!this.works.sites.get(key)?.jobs.length && !this.upkeep.sites.get(key)?.jobs.length) for (const v of list) this.chimFlat.push(v);
     }
     return this.chimFlat;
   }
@@ -853,7 +854,7 @@ export class World {
     this.life.levelOf = (q, r) => (this.context.flatDraw ? 0 : this.levelOf(q, r));
     this.life.groundRise = (x, z) => this.riseAt(x, z);
     this.life.onSmoke = (x, y, z, k) => this.sprites.smoke(x, y, z, tc(this.theme.smoke), U.wind.value, k);
-    this.life.held = (owner, x, z) => this.works.holds(owner, x, z);
+    this.life.held = (owner, x, z) => this.works.holds(owner, x, z) || this.upkeep.holds(owner, x, z);
     // A peça que ainda cai já está no tabuleiro: nada nasce nela antes do pouso.
     this.life.closed = (key, boat) => this.works.closed(key, boat) || (this.building && !this.baked.has(key));
     this.life.onDust = (x, y, z, k) => this.sprites.wheelDust(x, y, z, livingSoil ? dustColor(this.theme, U.snow.value) : tc(this.theme.smoke), k);
@@ -1866,6 +1867,7 @@ export class World {
     // Desfazer não anima: a onda que corria chega ao fim agora (a peça desfeita pode ser dona de instâncias dela).
     this.growth.finishGrow();
     this.works.finish();
+    this.upkeep.finish();
     this.eggClear();
     this.clearGhost();
     this.growFxUntil = -1;
@@ -1986,6 +1988,7 @@ export class World {
     const rec = this.baked.get(p.key);
     if (!rec) return;
     this.works.drop(p.key);
+    this.upkeep.drop(p.key);
     const { x, z } = hexToWorld(p.q, p.r);
     if (!rec.chunk.remove(rec, this.waterSlots.get(p.key), x, z)) {
       rec.chunk.dispose(this.staticRoot);
@@ -2026,6 +2029,8 @@ export class World {
     // Carregar, recomeçar e trocar de tema não animam: os lotes são refeitos já na forma final.
     this.growth.clear();
     this.works.clear();
+    this.upkeep.clear();
+    this.reaped.clear();
     this.context.stageCache = this.context.coreCache = null;
     this.context.cropCache = new WeakMap();
     this.surfaces.clear();
@@ -2239,6 +2244,11 @@ export class World {
   private setHouseEra(era: number, dust: boolean) {
     this.airChim = null; // a altura das chaminés muda com a era (`Lib.chimTop`): as colunas de fumaça são refeitas
     this.streetHouses.reset();
+    const slow = dust && sitesLong && this.building, was = new Map<string, THREE.BufferGeometry>();
+    if (slow) {
+      this.upkeep.finish('reforma');
+      for (const p of this.pools.values()) if (/^(wall|roof):/.test(p.tag)) was.set(p.tag, p.shape);
+    }
     const changed = this.lib.setEra(era);
     if (changed.length) this.life.refit();
     for (const k of changed) {
@@ -2250,7 +2260,7 @@ export class World {
       for (const [id, pool] of this.pools) {
         if (poolKey(id) !== k) continue;
         pool.retarget(geo);
-        if (!dust || !k.startsWith('wall:') || dustLeft <= 0) continue;
+        if (!dust || slow || !k.startsWith('wall:') || dustLeft <= 0) continue;
         const a = pool.mesh.instanceMatrix.array;
         for (let i = 0; i < pool.count && dustLeft > 0; i++) {
           const x = a[i * 16 + 12], z = a[i * 16 + 14];
@@ -2261,6 +2271,10 @@ export class World {
       }
     }
     this.works.reshape();
+    this.upkeep.reshape();
+    // Parede e telhado vão juntos, mesmo que só um dos dois tenha mudado.
+    for (const k of [...was.keys()]) if (!changed.some((c) => c.slice(5) === k.slice(5))) was.delete(k);
+    if (was.size) this.renewHouses(was);
   }
 
   /** O Centro e os monumentos acompanham a cota da praça quando a peça inicial é refeita (uma vizinha mudou a encosta dela). */
@@ -2832,10 +2846,68 @@ export class World {
   onWork?: (kind: 'hammer' | 'hoe', vol: number) => void;
   /** Obras em curso (`works.ts`). */
   readonly works = new Works(this.worksHost());
+  /** Obras em peça que já estava pronta (leva 3): a vila reformada, a colheita e o que a paisagem ganhou depois. */
+  readonly upkeep = new Works(this.worksHost());
+  /** As lavouras já colhidas neste outono. */
+  private readonly reaped = new Set<number>();
+  /** O que está gravado na peça e que a obra vai mexer (`keep`), na forma que ela lê. */
+  private standing(rec: BakedRec, keep: (tag: string) => boolean) {
+    const slots = rec.decos.filter((sl) => sl && keep(sl.pool.tag)) as { pool: Pool; i: number }[];
+    const decos = slots.map((sl) => {
+      const e = this.growth.instMatrix(sl.pool, sl.i);
+      return { key: sl.pool.tag, x: e[12], z: e[14], color: sl.pool.colorAt(sl.i, new THREE.Color()) } as Deco;
+    });
+    return { decos, slots };
+  }
+
+  /** As casas de `was` (`wall:i` e `roof:i`, com a forma de antes) mudaram: a obra corre a vila a partir da praça, e cada uma espera a vez na forma antiga. */
+  private renewHouses(was: Map<string, THREE.BufferGeometry>) {
+    const list: { key: number; decos: Deco[]; slots: BakedRec['decos']; at: number }[] = [];
+    let far = 1;
+    for (const [key, rec] of this.baked) {
+      if (this.works.sites.has(key) || this.upkeep.sites.has(key) || !rec.decos.some((sl) => sl && was.has(sl.pool.tag))) continue;
+      const { x, z } = hexToWorld(...unkey(key)), d = Math.hypot(x, z);
+      far = Math.max(far, d);
+      list.push({ key, at: d, ...this.standing(rec, (t) => was.has(t)) });
+    }
+    if (!list.length) return;
+    for (const l of list) l.at = this.time + (l.at / far) * Math.min(11, 2.5 * far);
+    list.sort((a, b) => a.at - b.at);
+    this.upkeep.renew(list, new Map([...was].map(([k, geo]) => [k, new Pool(geo, this.lib.material(k), this.staticRoot, this.lib.castsShadow(k), 64)])));
+    this.chimDirty = true;
+    this.flushPools();
+  }
+
+  /** Outono: a cada jogada, a gente começa a colher as duas lavouras mais perto de onde se olha. */
+  private reapFields() {
+    const n = this.board?.list.length ?? 0;
+    if (!sitesLong || !this.building || this.theme.season === 3 || seasonAt(n) !== 2) return this.reaped.clear();
+    const near: [number, number][] = [], at = this.rig.target;
+    let busy = 0;
+    for (const s of this.upkeep.sites.values()) if (s.mode === 'safra') busy++;
+    for (const key of this.baked.keys()) {
+      if (this.reaped.has(key) || this.works.sites.has(key) || this.upkeep.sites.has(key)) continue;
+      const { x, z } = hexToWorld(...unkey(key));
+      near.push([Math.hypot(x - at.x, z - at.z), key]);
+    }
+    near.sort((a, b) => a[0] - b[0]);
+    let left = Math.min(2, 6 - busy);
+    for (const [, key] of near) {
+      if (left <= 0) break;
+      const { decos, slots } = this.standing(this.baked.get(key)!, Works.reaps);
+      // Peça sem lavoura fica marcada também: neste outono não se olha de novo.
+      this.reaped.add(key);
+      if (slots.length < 8) continue;
+      this.upkeep.begin(key, decos, slots, this.time, null, 'safra');
+      left--;
+    }
+    this.flushPools();
+  }
   private worksHost(): WorksHost {
     const w = this;
     return {
       get time() { return w.time; },
+      get eye() { return w.rig.target; },
       matrix: (p, i) => w.growth.instMatrix(p, i),
       put: (p, i, m, c) => w.growth.growSet(p, i, m, c),
       pool: (key, x, z) => { const [q, r] = worldToHex(x, z); return w.pool(key, q, r); },
@@ -3204,8 +3276,9 @@ export class World {
       }
     }
     const keys = b.decos.map((d) => d.key);
-    const site = this.works.sites.has(p.key);
-    const grow = this.growth.noteBake(p.key, !!restore, rec.decos) && !site;
+    const site = this.works.sites.has(p.key), old = this.upkeep.sites.has(p.key);
+    const grow = this.growth.noteBake(p.key, !!restore, rec.decos) && !site && !old;
+    const born = new Set<number>();
     if (keys.length === rec.keys.length && keys.every((k, i) => k === rec.keys[i])) {
       // A decoração tem a mesma ordem e a mesma quantidade (o sorteio não depende da encosta): cada instância muda só de altura e escala.
       b.decos.forEach((d, k) => {
@@ -3252,11 +3325,13 @@ export class World {
         if (leaving.has(slot)) this.growth.growOut(slot.pool, slot.i, this.growth.instMatrix(slot.pool, slot.i));
         else slot.pool.remove(slot.i);
       }
-      rec.decos = fresh.map((f) => {
+      rec.decos = fresh.map((f, k) => {
         if (!f) return null;
         tmpM.fromArray(f.m);
         const i = f.pool.add(tmpM, f.d.color);
-        if (grow) this.growth.growFrom(f.pool, i, f.d.key, f.from, tmpM, f.d.color);
+        // O celeiro e a árvore que a peça ganhou agora são construído e muda, como os da peça nova.
+        if (grow && !f.from && sitesLong && this.building && Works.waits(f.d.key)) born.add(k);
+        else if (grow) this.growth.growFrom(f.pool, i, f.d.key, f.from, tmpM, f.d.color);
         return { pool: f.pool, i };
       });
       rec.keys = keys;
@@ -3292,6 +3367,8 @@ export class World {
     // As chaminés seguem as casas de agora: o número delas pode ter mudado (a encosta muda onde a casa assenta), então a lista é refeita.
     this.setChimneys(p.key, b, m);
     if (site) this.works.rebind(p.key, b.decos, rec.decos, open ? this.layingOf(p, b, open.way) : null);
+    if (old) this.upkeep.rebind(p.key, b.decos, rec.decos);
+    else if (born.size) this.upkeep.begin(p.key, b.decos, rec.decos.map((sl, k) => (born.has(k) ? sl : null)), this.time, null, 'chegada');
     this.rebuilt = b;
     this.setBeam(p.key, b, m);
     this.ascents.setAscents(p, b, m);
@@ -3307,7 +3384,7 @@ export class World {
    * soma dos lotes (instâncias vivas que nenhuma peça reclama são "órfãs"). `pending` diz se ainda há peça caindo ou na fila.
    */
   pending() {
-    return { drops: this.drops.length, queue: this.livingQueue.length + this.hillQueue.length + this.trackQueue.length + this.growth.grows.length + this.works.sites.size + (this.shownLevel === this.nextLevel ? 0 : 1) };
+    return { drops: this.drops.length, queue: this.livingQueue.length + this.hillQueue.length + this.trackQueue.length + this.growth.grows.length + this.works.sites.size + this.upkeep.sites.size + (this.shownLevel === this.nextLevel ? 0 : 1) };
   }
 
   sceneSig() {
@@ -3495,7 +3572,7 @@ export class World {
 
   /** Depuração: leva as peças caindo ao instante `t` (segundos de queda; o `tick` com `timeScale` 0 só reavalia a pose). */
   seekDrops(t: number) {
-    if (!this.drops.length) this.works.finish(), this.flushPools();
+    if (!this.drops.length) this.works.finish(), this.upkeep.finish(), this.flushPools();
     for (const d of this.drops) d.t = t;
     return this.drops.length;
   }
@@ -4612,6 +4689,7 @@ export class World {
         this.drops = this.drops.filter((x) => x !== d);
         if (this.board) this.syncWonder(this.board, true);
         this.onBaked?.(d.placed);
+        this.reapFields();
       } else still.push(d);
     }
     const landed = still.length < falling;
@@ -4625,13 +4703,15 @@ export class World {
       else this.layTrack();
     }
     if (this.growth.grows.length) this.growth.tickGrow();
-    if (this.works.sites.size) {
+    if (this.works.sites.size || this.upkeep.sites.size) {
       const dirty = this.trees.closeDirty;
-      if (this.building) this.works.tick();
-      else this.works.finish();
+      for (const w of [this.works, this.upkeep]) {
+        if (this.building) w.tick();
+        else w.finish();
+      }
       this.trees.closeDirty = dirty;
       this.flushPools();
-      this.life.hands = this.works.hands;
+      this.life.hands = [...this.works.hands, ...this.upkeep.hands];
     }
 
     // Nível de detalhe: de longe, metade das plantas basta (as parcelas já têm a cor da cultura).
