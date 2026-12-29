@@ -1,6 +1,6 @@
 import type { Theme } from '../themes/types';
 import * as THREE from 'three/webgpu';
-import { boardClarity, figureColors, gardenStudy, lakeStudy, sites } from './boardClarity';
+import { boardClarity, figureColors, gardenStudy, lakeStudy, livingSoil, sites } from './boardClarity';
 import { AR, FRONT, coated, gloomAt, rainAt, rainRings, ringsOnWater, squallAt, wetAt, wetColor } from './front';
 import {
   BRDF_GGX,
@@ -168,6 +168,11 @@ export const U = {
   seasonLeaf: uniform(new THREE.Vector4(0, 0, 0, 0)),
   seasonLeafShare: uniform(1),
   seasonGround: uniform(new THREE.Vector4(0, 0, 0, 0)),
+  /** Folhas no chão da mata (`SeasonLook.fallen`): as duas cores, com a quantidade no `w`; 0 = nenhuma. */
+  fallenA: uniform(new THREE.Vector4(0, 0, 0, 0)),
+  fallenB: uniform(new THREE.Vector4(0, 0, 0, 0)),
+  /** Via de terra ou areia: a cor do sulco das rodas, onde a água junta primeiro, e no `w` 1; na via calçada, 0 (a pedra molhada brilha, sem barro). */
+  rut: uniform(new THREE.Vector4(0, 0, 0, 0)),
   /** Quanto da neve de inverno cobre as parcelas de plantação do chão (Theme.fieldSnow; 1 = tudo, como sempre). */
   fieldSnow: uniform(1),
   tulipField: uniform(0),
@@ -1547,6 +1552,9 @@ export function makeDecoMaterials(): Record<MatKey, THREE.Material> {
 const SEAM_WIDTH = 0.35;
 const SEAM_LOD = 2.2;
 
+/** Barro: quanto a terra encharcada multiplica a cor da via (mais quente e escura que a só molhada). */
+const MUD = vec3(0.6, 0.43, 0.29);
+
 /**
  * Rajada no chão: quanto do caminho do vento (`U.windDrift`) cada ruído anda. Dividido pela frequência do ruído (0,055 e 0,19)
  * dá a velocidade no mundo: ~0,5 e ~0,3 unidade por segundo. Antes eram 2 e 1,1, e o Roger as viu como sombras rápidas (05/12/2026).
@@ -1970,6 +1978,40 @@ export function makeGroundMaterial(land = false) {
   const gustAmt = sw.x.add(sw.y.mul(0.7)).add(sw.z).min(1).mul(top).mul(U.gust.min(2));
   const gustTone = mix(vec3(0.96, 0.98, 1.04), vec3(1.06, 1.04, 0.93), gustField.mul(2.2).add(0.5).clamp(0, 1));
   const gusted = mix(vec3(1), gustTone, gustAmt.mul(1.0)).mul(gustField.mul(gustAmt).mul(1.5).add(1));
+  // Folhas caídas (`SeasonLook.fallen`): (cor, quanto cobre). Duas grades de casinhas viradas uma contra a outra, uma folha em cada, para se
+  // sobreporem; quando a folha não cabe em pixels fica a média delas. A terceira grade, rala, corre com o vento e só aparece na rajada.
+  const fallen: N | null = livingSoil ? Fn(() => {
+    const out = vec4(0).toVar();
+    If(U.fallenA.w.greaterThan(0.001), () => {
+      const px = length(fwidth(p)).toVar();
+      const heap = smoothstep(0.32, 0.62, blot2.mul(0.6).add(grain.mul(0.4)));
+      const dense = sw.y.mul(heap.mul(0.55).add(0.4)).add(sw.x.mul(smoothstep(0.5, 0.8, blot2)).mul(0.2)).mul(U.fallenA.w).min(1).toVar();
+      const near = float(1).sub(smoothstep(0.007, 0.018, px)).toVar();
+      // Lida aqui, e não no ramo de perto: ele muda de um pixel para o outro, e ali a textura escolheria o mip errado.
+      const gust = smoothstep(0.03, 0.14, gustField).mul(U.fallenA.w).toVar();
+      out.assign(vec4(mix(U.fallenA.xyz, U.fallenB.xyz, blot.mul(0.6).add(0.15)), dense.mul(mix(float(0.62), float(0.26), near))));
+      const lay = (q0: N, seed: number, share: N, spin: N): { body: N; tone: N } => {
+        const c: N = floor(q0);
+        const h1 = hash(signed(c.x).add(signed(c.y).mul(1031)).add(seed)), h2 = hash(h1.mul(9973).add(5)), h3 = hash(h2.mul(9689).add(11));
+        const d: N = fract(q0).sub(vec2(h1, h2).mul(0.4).add(0.3)), a = h3.mul(6.283).add(spin);
+        const l: N = vec2(d.x.mul(cos(a)).add(d.y.mul(sin(a))), d.y.mul(cos(a)).sub(d.x.mul(sin(a))));
+        // Mais larga no meio e pontuda nas duas pontas, com a nervura clara.
+        const body = float(1).sub(smoothstep(0.86, 1.06, abs(l.x).div(0.36).add(l.y.mul(l.y).div(0.04)))).mul(step(hash(h3.mul(9341).add(3)), share));
+        const tone = mix(U.fallenA.xyz, U.fallenB.xyz, smoothstep(0.25, 0.75, h1)).mul(h2.mul(0.45).add(0.75)).mul(smoothstep(0.05, 0, abs(l.y)).mul(0.2).add(0.94));
+        return { body, tone };
+      };
+      If(near.greaterThan(0.001), () => {
+        const add = (leaf: { body: N; tone: N }, k: N) => {
+          const cover = leaf.body.mul(k).toVar();
+          out.assign(vec4(mix(out.xyz, leaf.tone, cover), max(out.w, cover)));
+        };
+        add(lay(p.mul(31), 0, dense.mul(0.9), float(0)), near.mul(0.88));
+        add(lay(vec2(p.x.mul(0.8).add(p.y.mul(0.6)), p.y.mul(0.8).sub(p.x.mul(0.6))).mul(27).add(7.3), 77, dense.mul(0.8), float(0)), near);
+        add(lay(p.sub(drift.mul(0.14)).mul(21), 191, float(0.03), U.time.mul(1.1)), near.mul(gust));
+      });
+    });
+    return out;
+  })() : null;
   const sideP = positionWorld.x.add(positionWorld.z);
   // Só na lateral: no topo, que é quase tudo o que se vê, as duas leituras valeriam zero.
   const side = float(1).sub(top);
@@ -2256,7 +2298,10 @@ export function makeGroundMaterial(land = false) {
   // onde a neve o cobre, então o banco da margem continua o chão em volta.
   const iceCap = (cap: N): N => (lakeStudy ? mix(cap, iceDrift.mul(0.85), iceK) : cap);
   // No gelo o pincel da plantação, o relevo miúdo do capim e a rajada não entram (o gelo tem a própria variação).
-  const ground = snowOn(seasonal.mul(mix(sideF, mix(detail.mul(cavity).mul(slopeTone), vec3(1), iceK), top)).mul(mix(gusted, vec3(1), iceK)).mul(mix(vec3(1), vec3(0.5, 0.52, 0.58), contact.mul(0.85))), iceCap(mix(float(0.85), float(0.85).mul(U.fieldSnow), sp.z.min(1))).mul(float(1).sub(bedRest.mul(0.6))).mul(float(1).sub(village.w.mul(sw.w.min(1)))));
+  const soil: N3 = seasonal.mul(mix(sideF, mix(detail.mul(cavity).mul(slopeTone), vec3(1), iceK), top));
+  // As folhas entram por cima da terra e por baixo da neve; a encosta quase em pé não as segura.
+  const strewn: N3 = fallen ? mix(soil, fallen.xyz.mul(cavity), fallen.w.mul(top).mul(float(1).sub(slopeRock))) : soil;
+  const ground = snowOn(strewn.mul(mix(gusted, vec3(1), iceK)).mul(mix(vec3(1), vec3(0.5, 0.52, 0.58), contact.mul(0.85))), iceCap(mix(float(0.85), float(0.85).mul(U.fieldSnow), sp.z.min(1))).mul(float(1).sub(bedRest.mul(0.6))).mul(float(1).sub(village.w.mul(sw.w.min(1)))));
   // Rocha pela inclinação (modo Relevo): só onde a encosta é íngreme, em estratos discretos por altura (cada faixa com o seu valor).
   // A lateral quase vertical fica de fora: ela já tem as camadas de terra e rocha da própria malha.
   const lean = float(1).sub(nG.y);
@@ -2343,9 +2388,16 @@ export function makeGroundMaterial(land = false) {
       const path = float(1).sub(smoothstep(0.012, 0.075, abs(texture(noiseTex, q.div(5.2).add(vec2(0.83, 0.41))).g.sub(0.5))));
       const street = float(1).sub(smoothstep(0.00001, 0.00003, abs(sp0.w.sub(0.99)).add(sp0.x).add(sp0.y).add(sp0.z)));
       const bare = float(1).sub(sp0.x.add(sp0.y).add(sp0.z).add(sp0.w)).clamp(0, 1);
-      const where = max(max(path.mul(smoothstep(0.6, 0.95, sp0.w)), street), bare.mul(0.85));
       const n = texture(noiseTex, p.mul(0.62).add(vec2(0.21, 0.67))).g.mul(0.78).add(texture(noiseTex, p.mul(1.9)).g.mul(0.22));
+      const where = max(max(path.mul(smoothstep(0.6, 0.95, sp0.w)), street), bare.mul(0.85));
       const pool = smoothstep(0.53, 0.58, n).mul(where).mul(up).mul(smoothstep(0.35, 0.9, w)).toVar();
+      if (livingSoil) {
+        // A água junta aos poucos: no sulco das rodas primeiro (a cor do vértice dele), depois nas baixadas do ruído, com a beira mole. A
+        // margem da via (`bare` pela metade) fica fora, senão a poça terminava na reta do triângulo.
+        const rut = float(1).sub(smoothstep(0.05, 0.2, length(vcol.sub(U.rut.xyz)))).mul(U.rut.w);
+        const soft = max(max(path.mul(smoothstep(0.6, 0.95, sp0.w)), street), smoothstep(0.55, 1, bare));
+        pool.assign(smoothstep(0.49, 0.66, n.add(rut.mul(0.12))).mul(soft).mul(up).mul(smoothstep(0.35, 0.9, w)));
+      }
       out.w.assign(pool);
       If(pool.mul(near).mul(FRONT.streak).greaterThan(0.01), () => {
         out.xyz.assign(rainRings(p, U.time).mul(rainAt(p)).mul(near));
@@ -2357,8 +2409,10 @@ export function makeGroundMaterial(land = false) {
   // pouco. Não lê `ground`: a poça entra na normal, que o three monta à parte da cor, e a cor pronta lida lá saía depois sem os ramos
   // dela (sumiam as faixas das tulipas, a água do arrozal e o gelo escuro; o smoke confere, `watchGroundShader`).
   const pool: N | null = puddle ? puddle.w.mul(float(1).sub(smoothstep(-0.01, 0.03, vcol.y.sub(vcol.x)))).toVar() : null;
+  // Barro: em volta da água a terra encharcada escurece e amarronza; na via calçada e na trilha coberta de neve, não.
+  const mud: N | null = livingSoil && pool ? smoothstep(0, 0.45, pool).mul(U.rut.w).mul(float(1).sub(U.snow)).toVar() : null;
   const nearColor = groundNear(wallColor, { p, sp: mix(sp0, vec4(1, 0, 0, 0), laidK), vcol, flat: top, bare: float(1).sub(U.snow.mul(0.9)), noise: noiseTex, sunDir: U.sunDir, night: U.night });
-  m.colorNode = mix(wetK ? wetColor(nearColor, wetK).mul(float(1).sub(pool!.mul(0.55))) : nearColor, vec3(1), U.silhouette);
+  m.colorNode = mix(wetK ? (mud ? mix(wetColor(nearColor, wetK), wetColor(nearColor, wetK).mul(MUD), mud).mul(float(1).sub(pool!.mul(0.2))) : wetColor(nearColor, wetK).mul(float(1).sub(pool!.mul(0.55)))) : nearColor, vec3(1), U.silhouette);
   // Micro-relevo: três escalas do mapa de declive (a mesma textura da água) inclinam a normal, então a luz rasante lê tufos de
   // capim, folhiço, torrões e pedregulhos; as escalas finas somem com a distância (cintilariam). Nos campos, sulcos na direção do pincel.
   const wField = sp.z, wVill = sp.w;
@@ -2405,8 +2459,9 @@ export function makeGroundMaterial(land = false) {
     });
     return n;
   })();
+  // O barro fica fosco (o brilho dele vem de `shine`): num liso de verdade a beira mole da poça pegava o sol num filete branco.
   const dryRough = mix(mix(float(0.95), float(0.32), padWet), mix(float(0.68), float(0.46), iceClear), iceGloss);
-  m.roughnessNode = wetK ? mix(mix(dryRough, dryRough.min(0.55), wetK), float(0.08), pool!) : dryRough;
+  m.roughnessNode = wetK ? mix(mix(dryRough, dryRough.min(0.55), wetK), livingSoil ? 0.5 : 0.08, pool!) : dryRough;
   // Contraluz na parede da beira: o mesmo preenchimento das fachadas (`facade`), com o céu por cima e o rebatido do mar no pé. Sem
   // ele a face de costas para o sol saía quase preta, ao lado de outra clara.
   const wallFill = Fn(() => {
@@ -2443,6 +2498,11 @@ export function makeGroundMaterial(land = false) {
     const v = cameraPosition.sub(positionWorld).normalize();
     const fr = float(1).sub(dot(v, nWet).max(0)).pow(3).mul(0.85).add(0.13);
     shine = (U.fillSky as N).mul(fr.add(puddle!.z.mul(0.25))).mul(pool).mul(float(1).sub(U.night.mul(0.8))).mul(0.62);
+    // O barro reflete pouco de cima e mais ao rasante; com o brilho inteiro a poça lia como placa clara de gesso.
+    if (livingSoil) {
+      const low = float(1).sub(dot(v, nWet).max(0)).pow(5).mul(0.6).add(0.12);
+      shine = (U.fillSky as N).mul(low.add(puddle!.z.mul(0.16))).mul(smoothstep(0.62, 0.95, pool)).mul(float(1).sub(U.night.mul(0.8))).mul(mix(float(0.8), float(0.6), U.rut.w));
+    }
   }
   m.emissiveNode = ERA_GOLD.mul(eraBand(positionWorld, U.time)).add(wallFill).add(slopeFill).add(shine);
   m.receivedShadowNode = shadowWithClouds;

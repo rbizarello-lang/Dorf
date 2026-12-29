@@ -913,6 +913,10 @@ export class Life {
   night = 0;
   /** 0 a 1: quanto chove, neva ou venta areia num ponto (World: `SkyDriver.wetAt`). */
   wet: (x: number, z: number) => number = () => 0;
+  /** Quanto o chão está molhado ou coberto, também depois que a chuva passa: ali a roda não levanta pó. */
+  soaked: (x: number, z: number) => number = (x, z) => this.wet(x, z);
+  /** A via solta pó (terra e areia); na calçada, não. */
+  dusty = true;
   private board: Board | null = null;
   private theme!: Theme;
   /** Cor dos animais de carroça/caravana (as partes de locomotiva ignoram a tinta). */
@@ -2827,7 +2831,7 @@ export class Life {
           m.puff = DUST_EVERY;
           const back = 0.07 * cs, dx = m.x - Math.cos(m.heading) * back, dz = m.z - Math.sin(m.heading) * back;
           // Na chuva e na neve a estrada não solta pó.
-          if (this.wet(dx, dz) < 0.25) this.onDust(dx, roadY + this.roadLift(dx, dz), dz, this.airy() * 1.15);
+          if (this.dusty && this.soaked(dx, dz) < 0.25) this.onDust(dx, roadY + this.roadLift(dx, dz), dz, this.airy() * 1.15);
         }
       }
       for (let k = 1; k <= (rig?.cars.length ?? cars); k++) {
@@ -2926,7 +2930,7 @@ export class Life {
     if (!clearLife || this.near < 5 || m.wait > 0 || (m.puff = (m.puff ?? 0) - dt) > 0) return;
     m.puff = DUST_EVERY * 1.4;
     const { x, z } = o.at[Math.floor(Math.random() * o.at.length)];
-    if (this.wet(x, z) < 0.25) this.onDust(x, roadY + this.roadLift(x, z), z, this.airy());
+    if (this.dusty && this.soaked(x, z) < 0.25) this.onDust(x, roadY + this.roadLift(x, z), z, this.airy());
   }
 
   /** O cortejo: a barca sagrada, assentada no caminho, os carregadores debaixo dos varais e quem vai na frente e atrás. */

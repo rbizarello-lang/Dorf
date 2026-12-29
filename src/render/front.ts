@@ -83,12 +83,21 @@ const cover = (e: N): N => smoothstep(0.3, 4.5, e).mul(exp(max(e.sub(FRONT.len),
 
 /** Força da frente no ponto agora (0 a 1). */
 export const rainAt = (p: N): N => inside(past(p).toVar()).mul(FRONT.on);
+/** `past` na CPU. */
+function pastCpu(x: number, z: number): number {
+  const d = FRONT.dir.value, side = -d.y * x + d.x * z;
+  return FRONT.lead.value - (x * d.x + z * d.y) + Math.sin(side * 0.7) * 0.5 + Math.sin(side * 0.23 + 1.7) * 0.9;
+}
 /** O mesmo `rainAt` na CPU (respingos, som). */
 export function rainAtCpu(x: number, z: number): number {
-  const d = FRONT.dir.value, side = -d.y * x + d.x * z, len = FRONT.len.value;
-  const e = FRONT.lead.value - (x * d.x + z * d.y) + Math.sin(side * 0.7) * 0.5 + Math.sin(side * 0.23 + 1.7) * 0.9;
+  const e = pastCpu(x, z), len = FRONT.len.value;
   const S = THREE.MathUtils.smoothstep;
   return S(e, 0, 2) * (1 - S(e, len - 2.5, len)) * FRONT.on.value;
+}
+/** Chão molhado ou coberto na CPU: o maior de `wetAt` e `coatAt`. A poeira só sobe onde isto é quase zero. */
+export function soakedAtCpu(x: number, z: number): number {
+  const e = pastCpu(x, z);
+  return THREE.MathUtils.smoothstep(e, 0.3, 4.5) * Math.exp(-Math.max(e - FRONT.len.value, 0) / FRONT.dry.value) * Math.max(FRONT.wet.value, FRONT.coat.value.w) * FRONT.on.value;
 }
 /** Só calcula com a frente no mapa; fora disso devolve zero sem gastar. */
 const gated = (f: (e: N) => N) => Fn(([p]: [N]) => {
