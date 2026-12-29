@@ -49,6 +49,11 @@ export interface SeasonLook {
   /** Prado, capim e plantas rasteiras: a cor para onde puxam e quanto (0 a 1). */
   ground?: { color: string; amount: number };
   /**
+   * Folhas no chão da mata: as duas cores entre as quais cada folha cai e quanto do chão elas cobrem (0 a 1). Densas debaixo das árvores e
+   * ralas no prado; algumas soltas correm com a rajada. A neve as cobre.
+   */
+  fallen?: { colors: [string, string]; amount: number };
+  /**
    * O campo em faixas (`Theme.tulipFields`) repousa nesta estação: os canteiros ficam cobertos (a cor é a da cobertura, a palha
    * dos campos de bulbos no inverno), sem flor, e a neve fica nos corredores. Só aparência. O tema que tem este campo ganha também o
    * material das pétalas foscas nas faixas (`cropRest`).

@@ -147,7 +147,7 @@ export const holanda: Theme = {
   seasonLook: {
     // Álamos, tílias e olmos: verde novo na primavera e ouro no outono. Com a tinta padrão, de longe as duas saíam iguais ao verão.
     0: { leaf: { color: '#a9cf55', amount: 0.5, share: 0.7 }, ground: { color: '#8fc24e', amount: 0.25 } },
-    2: { leaf: { color: '#d6962c', amount: 0.78, share: 0.65 }, ground: { color: '#b9a94c', amount: 0.3 }, light: { sun: '#ffc27a', sunK: 0.3 } },
+    2: { leaf: { color: '#d6962c', amount: 0.78, share: 0.65 }, ground: { color: '#b9a94c', amount: 0.3 }, fallen: { colors: ['#d9a236', '#a8662a'], amount: 0.7 }, light: { sun: '#ffc27a', sunK: 0.3 } },
     // Os bulbos dormem sob a palha que os cultivadores espalham contra a geada: faixas douradas, a neve nos corredores.
     // O sol de âmbar do tema pintava a neve de amarelo e ela lia como areia: no inverno a luz é clara e fria (Avercamp).
     3: { ...WINTER, fieldDrift: 0.75, light: { sun: '#f1efff', sunK: 0.8, key: 1.08, lut: 0.4 } },
