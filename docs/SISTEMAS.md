@@ -117,6 +117,8 @@ sempre a peça de `buildTile`. `?obra=base` volta à peça pronta.
 - **A altura construída viaja no `w` da terceira coluna da matriz da instância** (`elements[11]`; 0 = pronta). `kitMesh.ts` desce até ela o vértice que
   passa, então a parede cresce sem esticar a janela e a sombra acompanha, sem draw call nem programa por kit. Quem copia a matriz de uma instância
   leva o `w` junto; quem a escreve de novo com 0 a termina.
+- **As casas já usam os 16 valores que o WebGPU deixa passar do vértice ao pixel** (`varying`). A marca do corte vai no pacote da janela acesa (`vLit`);
+  um `varying` a mais na casa faz o WebGPU recusar o material, e o WebGL2 não acusa: quem pega é o smoke `webgpu` (`taau`, `passeio`).
 - **A peça é gravada no pouso, na forma final** (`bake`), e a obra escreve por `Growth.growSet`, que acha a casa emprestada ao lote de perto. A onda do
   tabuleiro que cresce não toca na peça em obra. Vizinha que muda a peça: `rebind` refaz o plano no mesmo ponto. Era que muda: `reshape`. Peça que
   sai: `drop`. Desfazer e "menos movimento": `finish`.

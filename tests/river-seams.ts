@@ -81,6 +81,8 @@ export async function run(control = false, indexed = true) {
   const canvas = document.createElement('canvas');
   const world = await World.create(canvas, true);
   world.timeScale = 0;
+  // O tempo parado deixaria a obra (`works.ts`) aberta para sempre; a emenda se mede na peça pronta.
+  world.instantWorks = true;
   const internal = world as unknown as {
     waterSlots: Map<number, WaterSlot>;
     ghostLayer: {
