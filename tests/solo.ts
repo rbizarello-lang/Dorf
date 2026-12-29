@@ -1,6 +1,7 @@
 // O chão que reage (`livingSoil`): folhas caídas por tema, chão que continua molhado depois da chuva e poeira só na via solta e seca.
 import { AirLayer } from '../src/render/airLayer';
 import { rainAtCpu, soakedAtCpu, type FrontKind } from '../src/render/front';
+import { dustColor, looseRoad } from '../src/render/looseRoad';
 import { THEMES } from '../src/themes/themes';
 import { withSafeColors } from '../src/ui/a11y';
 import * as THREE from 'three/webgpu';
@@ -48,6 +49,14 @@ for (const kind of ['rain', 'snow', 'sand'] as FrontKind[]) {
   // `active` termina com a travessia; o chão ainda leva 45 s para secar.
   for (let t = 0; t < 50; t += 0.05) air.tick(0.05, cam, '#ffffff', 0);
   ok(!air.active && soakedAtCpu(3, -2) === 0, `${kind}: seco no fim`);
+}
+
+// Poeira e barro: só nas vias de terra e de areia; na trilha coberta de neve sobe neve solta, não terra.
+const LOOSE: Record<string, boolean> = { holanda: false, egito: true, oriental: false, brasil: false, inverno: true, chamonix: false, provenca: true, novainglaterra: true, capadocia: true };
+for (const t of THEMES) {
+  ok(looseRoad(t) === LOOSE[t.id], `${t.id}: via ${t.road} ${LOOSE[t.id] ? 'devia' : 'não devia'} soltar pó`);
+  ok(dustColor(t, 0).getHex() === new THREE.Color(t.roadLook?.bed ?? t.roadBed).getHex(), `${t.id}: a seco o pó tem a cor da via`);
+  ok(dustColor(t, 1).getHex() === new THREE.Color(t.smoke).getHex(), `${t.id}: com neve no chão sobe neve`);
 }
 
 if (fails) process.exit(1);

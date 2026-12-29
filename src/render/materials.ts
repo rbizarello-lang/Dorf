@@ -1978,6 +1978,8 @@ export function makeGroundMaterial(land = false) {
       const heap = smoothstep(0.32, 0.62, blot2.mul(0.6).add(grain.mul(0.4)));
       const dense = sw.y.mul(heap.mul(0.55).add(0.4)).add(sw.x.mul(smoothstep(0.5, 0.8, blot2)).mul(0.2)).mul(U.fallenA.w).min(1).toVar();
       const near = float(1).sub(smoothstep(0.007, 0.018, px)).toVar();
+      // Lida aqui, e não no ramo de perto: ele muda de um pixel para o outro, e ali a textura escolheria o mip errado.
+      const gust = smoothstep(0.03, 0.14, gustField).mul(U.fallenA.w).toVar();
       out.assign(vec4(mix(U.fallenA.xyz, U.fallenB.xyz, blot.mul(0.6).add(0.15)), dense.mul(mix(float(0.62), float(0.26), near))));
       const lay = (q0: N, seed: number, share: N, spin: N): { body: N; tone: N } => {
         const c: N = floor(q0);
@@ -1986,7 +1988,7 @@ export function makeGroundMaterial(land = false) {
         const l: N = vec2(d.x.mul(cos(a)).add(d.y.mul(sin(a))), d.y.mul(cos(a)).sub(d.x.mul(sin(a))));
         // Mais larga no meio e pontuda nas duas pontas, com a nervura clara.
         const body = float(1).sub(smoothstep(0.86, 1.06, abs(l.x).div(0.36).add(l.y.mul(l.y).div(0.04)))).mul(step(hash(h3.mul(9341).add(3)), share));
-        const tone = mix(U.fallenA.xyz, U.fallenB.xyz, smoothstep(0.25, 0.75, h1)).mul(h2.mul(0.45).add(0.75)).mul(float(1).sub(smoothstep(0.05, 0, abs(l.y))).mul(0.12).add(0.9));
+        const tone = mix(U.fallenA.xyz, U.fallenB.xyz, smoothstep(0.25, 0.75, h1)).mul(h2.mul(0.45).add(0.75)).mul(smoothstep(0.05, 0, abs(l.y)).mul(0.2).add(0.94));
         return { body, tone };
       };
       If(near.greaterThan(0.001), () => {
@@ -1996,7 +1998,6 @@ export function makeGroundMaterial(land = false) {
         };
         add(lay(p.mul(31), 0, dense.mul(0.9), float(0)), near.mul(0.88));
         add(lay(vec2(p.x.mul(0.8).add(p.y.mul(0.6)), p.y.mul(0.8).sub(p.x.mul(0.6))).mul(27).add(7.3), 77, dense.mul(0.8), float(0)), near);
-        const gust = smoothstep(0.03, 0.14, gustField).mul(U.fallenA.w);
         add(lay(p.sub(drift.mul(0.14)).mul(21), 191, float(0.03), U.time.mul(1.1)), near.mul(gust));
       });
     });
@@ -2399,8 +2400,8 @@ export function makeGroundMaterial(land = false) {
   // pouco. Não lê `ground`: a poça entra na normal, que o three monta à parte da cor, e a cor pronta lida lá saía depois sem os ramos
   // dela (sumiam as faixas das tulipas, a água do arrozal e o gelo escuro; o smoke confere, `watchGroundShader`).
   const pool: N | null = puddle ? puddle.w.mul(float(1).sub(smoothstep(-0.01, 0.03, vcol.y.sub(vcol.x)))).toVar() : null;
-  // Barro: em volta da água a terra encharcada escurece e amarronza; na via calçada, não.
-  const mud: N | null = livingSoil && pool ? smoothstep(0, 0.45, pool).mul(U.rut.w).toVar() : null;
+  // Barro: em volta da água a terra encharcada escurece e amarronza; na via calçada e na trilha coberta de neve, não.
+  const mud: N | null = livingSoil && pool ? smoothstep(0, 0.45, pool).mul(U.rut.w).mul(float(1).sub(U.snow)).toVar() : null;
   const nearColor = groundNear(wallColor, { p, sp: mix(sp0, vec4(1, 0, 0, 0), laidK), vcol, flat: top, bare: float(1).sub(U.snow.mul(0.9)), noise: noiseTex, sunDir: U.sunDir, night: U.night });
   m.colorNode = mix(wetK ? (mud ? mix(wetColor(nearColor, wetK), wetColor(nearColor, wetK).mul(MUD), mud).mul(float(1).sub(pool!.mul(0.2))) : wetColor(nearColor, wetK).mul(float(1).sub(pool!.mul(0.55)))) : nearColor, vec3(1), U.silhouette);
   // Micro-relevo: três escalas do mapa de declive (a mesma textura da água) inclinam a normal, então a luz rasante lê tufos de

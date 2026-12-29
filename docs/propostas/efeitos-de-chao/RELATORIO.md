@@ -10,7 +10,7 @@ começando pelo chão": três PRs, na ordem folhas, barro e poeira; rastros na n
 |---|---|
 | Mata de outono com chão pardo e liso (Nova Inglaterra) ou verde de verão (Holanda) | Folhas caídas na cor das copas (`SeasonLook.fallen`): densas na mata, ralas no prado, uma a uma de perto e em média de longe; algumas soltas correm na rajada. Entram com a estação e ficam por baixo da neve. No Brasil, ralas, na Estiagem e na Seca |
 | Poça da chuva como placa clara, de beira dura, com um filete branco do sol | Barro: beira mole e marrom, água só no meio, primeiro no sulco das rodas; o brilho sai do rasante. Só nas vias de terra e de areia; na via calçada, pedra molhada sem barro |
-| Poeira da roda na cor da fumaça, também no calçamento, e de volta com o chão ainda molhado | Poeira na cor da via, um pouco mais clara, levada pelo vento; nenhuma no calçamento, no trilho nem no chão molhado ou coberto |
+| Poeira da roda na cor da fumaça, também no calçamento, e de volta com o chão ainda molhado | Poeira na cor da via, um pouco mais clara, levada pelo vento; nenhuma no calçamento, no trilho nem no chão molhado ou coberto pela frente. Na trilha nevada do Inverno continua a neve solta, branca, e a chuva não faz barro nela |
 
 Sem malha, passe ou draw call novos: folhas e barro são contas do material do chão, e as das folhas só rodam no tema e na estação que as têm.
 

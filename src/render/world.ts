@@ -36,6 +36,7 @@ import { Life } from './life';
 import { HarborLayer } from './harbors';
 import { MAQUETE_MARGIN, Maquete, type MiniPart } from './maquete';
 import { CLOUD_TOP, PADDY_PITCH, U, setVillageGround, makeVoidMaterial, slotAlpha, slotBlob, slotFocus, slotFoot, slotHex, slotRest, softShadowFilter, RANGE } from './materials';
+import { dustColor, looseRoad } from './looseRoad';
 import { boardHouses, easyGait, fieldLots, figures, greenLots, livingSoil, warmZoom } from './boardClarity';
 import { meadowRegion, plantLot, tulipRegion } from './tulipRegion';
 import { A, fogNode } from './atmosphere';
@@ -842,7 +843,7 @@ export class World {
     this.life.levelOf = (q, r) => (this.context.flatDraw ? 0 : this.levelOf(q, r));
     this.life.groundRise = (x, z) => this.riseAt(x, z);
     this.life.onSmoke = (x, y, z, k) => this.sprites.smoke(x, y, z, tc(this.theme.smoke), U.wind.value, k);
-    this.life.onDust = (x, y, z, k) => this.sprites.wheelDust(x, y, z, tc(livingSoil ? this.theme.roadLook?.bed ?? this.theme.roadBed : this.theme.smoke), k);
+    this.life.onDust = (x, y, z, k) => this.sprites.wheelDust(x, y, z, livingSoil ? dustColor(this.theme, U.snow.value) : tc(this.theme.smoke), k);
     if (livingSoil) this.life.soaked = (x, z) => this.skyDriver.soakedAt(x, z);
 
     this.sun.castShadow = true;
@@ -1099,7 +1100,7 @@ export class World {
     }
     U.roadGrit.value = theme.roadLook?.kind === 'terra' ? 1 : 0;
     // Sulco das rodas e barro (`U.rut`): só na via de terra e na de areia; pedra, tijolo, dique e trilho não fazem lama nem levantam pó.
-    const loose = theme.road === 'dirt' || theme.road === 'sand';
+    const loose = looseRoad(theme);
     const rut = tc(theme.roadLook?.detail ?? theme.roadDetail);
     U.rut.value.set(rut.r, rut.g, rut.b, loose ? 1 : 0);
     this.life.dusty = !livingSoil || loose;
