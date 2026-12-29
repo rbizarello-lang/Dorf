@@ -281,6 +281,8 @@ export class AirLayer {
     FRONT.coat.value.set(col.r, col.g, col.b, f.coat);
     col.set(c.air);
     FRONT.fog.value.set(col.r, col.g, col.b, f.fog);
+    // A beira começa já fora da ilha: com a posição da frente anterior, a ilha aparecia coberta de neve por um quadro.
+    FRONT.lead.value = this.from + age * this.speed;
     FRONT.on.value = 1;
     this.age = age;
     this.bowSet = false;

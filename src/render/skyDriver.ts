@@ -466,9 +466,10 @@ export class SkyDriver {
   /** O céu do tema com a luz do clima tocável por cima (mais fria e fraca na chuva, quente e limpa no sol). */
   private weatherSky(): Sky {
     const s = this.sky, c = this.cast, f = c[C.veil];
-    if (f < 1e-3) return this.h.eggLayer.sky.k < 1e-3 ? s : this.h.eggLayer.skyOver(s);
+    // O véu some antes dos outros canais ao sair do sol: sair só por ele devolvia a bruma da noite de uma vez.
+    if (Math.max(f, Math.abs(c[C.sun]), Math.abs(c[C.hemi]), c[C.dry], c[C.mist]) < 1e-3) return this.h.eggLayer.sky.k < 1e-3 ? s : this.h.eggLayer.skyOver(s);
     const o = (this.wxSkyBuf ??= { ...s, bg: s.bg.clone(), fill: s.fill.clone(), line: s.line.clone(), sun: s.sun.clone(), sunDir: s.sunDir.clone(), hemiSky: s.hemiSky.clone(), hemiGround: s.hemiGround.clone() });
-    const t = tmpColor2.setRGB(c[C.r] / f, c[C.g] / f, c[C.b] / f);
+    const t = tmpColor2.setRGB(c[C.r], c[C.g], c[C.b]).multiplyScalar(1 / Math.max(f, 1e-6));
     o.bg.copy(s.bg).lerp(t, f * 0.7);
     o.fill.copy(s.fill).lerp(t, f * 0.5);
     o.line.copy(s.line).lerp(t, f * 0.4);
