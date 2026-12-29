@@ -1,5 +1,5 @@
-// Obras (protótipo, `?obra=1`): o que a jogada traz leva tempo para existir. A casa sobe fiada por fiada dentro do andaime, a lavoura
-// nasce atrás de quem semeia. Só aparência: a regra, os pontos e o save já fecharam na jogada, e o fim é sempre a peça de `buildTile`.
+// Obras: o que a jogada traz leva tempo para existir. A casa sobe fiada por fiada dentro do andaime, a lavoura nasce atrás de quem
+// semeia. Só aparência: a regra, os pontos e o save já fecharam na jogada, e o fim é sempre a peça de `buildTile`. `?obra=base` desliga.
 //
 // A altura construída viaja no `w` da terceira coluna da matriz da instância (`kitMesh.ts`): o vértice acima dela desce até ela, então a
 // parede cresce sem esticar a janela e a sombra acompanha. Nenhum triângulo, programa ou draw call a mais pela casa em si.
@@ -17,6 +17,10 @@ const RISE: [RegExp, number, number, number][] = [
 const SOWN = /^(crop:|row:)/;
 /** O que nasce muda e ganha corpo no lugar, sem ninguém. */
 const SPROUT = /^(tree:|bush)/;
+/** O que só faz sentido com a obra pronta: a flâmula do marco. */
+const LATE = /^pennant/;
+/** Andaime de antes e o que gira: ficam fora da queda. */
+const MOVES = /^(scaffold|sails|rotor|wheel:)/;
 /** Fim de toda obra da peça, contado do pouso. */
 const LAST = 26;
 const COURSES = 14;
@@ -38,11 +42,12 @@ interface Job {
   scaffold: Slot | null;
   tall: boolean;
 }
-interface Row { k: number; t0: number; done: boolean; tree?: number }
+interface Row { k: number; t0: number; done: boolean; tree?: number; late?: boolean }
 interface Sower { path: [number, number][]; len: number[]; speed: number; t0: number; end: number }
 interface Site {
   t0: number;
   slots: (Slot | null)[];
+  keys: string[];
   full: Float32Array[];
   colors: THREE.Color[];
   jobs: Job[];
@@ -62,6 +67,8 @@ export interface WorksHost {
   /** As pás e a roda só aparecem com o moinho pronto. */
   holdBlades(key: number, wait: number): void;
   redrawShadow(): void;
+  /** Batida de martelo ou de enxada naquele ponto. */
+  noise(kind: 'hammer' | 'hoe', x: number, z: number): void;
   finished(key: number): void;
 }
 
@@ -76,7 +83,7 @@ export class Works {
 
   /** A decoração espera a obra? (a peça que cai já desce como lote por construir). */
   static waits(key: string) {
-    return SOWN.test(key) || SPROUT.test(key) || key.startsWith('roof:') || RISE.some(([r]) => r.test(key));
+    return SOWN.test(key) || SPROUT.test(key) || key.startsWith('roof:') || LATE.test(key) || MOVES.test(key) || RISE.some(([r]) => r.test(key));
   }
 
   private bounds(key: string) {
@@ -87,7 +94,7 @@ export class Works {
   }
 
   begin(key: number, decos: readonly Deco[], slots: (Slot | null)[], at: number) {
-    const s: Site = { t0: at, slots, full: [], colors: [], jobs: [], rows: [], sowers: [], end: 0 };
+    const s: Site = { t0: at, slots, keys: decos.map((d) => d.key), full: [], colors: [], jobs: [], rows: [], sowers: [], end: 0 };
     const roofs = new Map<string, number>();
     decos.forEach((d, k) => {
       const sl = slots[k];
@@ -112,6 +119,7 @@ export class Works {
     const longest = s.jobs[0]?.dur ?? 0, gap = Math.min(1.8, (LAST - 2 - longest) / Math.max(1, s.jobs.length - 1));
     s.jobs.forEach((j, n) => (j.t0 = 0.6 + n * Math.max(0.2, gap)));
     for (const j of s.jobs) s.end = Math.max(s.end, j.t0 + j.dur + 1.4);
+    const built = s.end;
     this.sow(s, decos);
     decos.forEach((d, k) => {
       if (!slots[k] || !SPROUT.test(d.key)) return;
@@ -119,7 +127,8 @@ export class Works {
       s.rows.push({ k, t0: r * 2.5, done: false, tree: 14 + r * 7 });
       s.end = Math.max(s.end, r * 9.5 + 14);
     });
-    for (const j of s.jobs) if (/^(mill|special:|wall:5)/.test(decos[j.k].key)) this.h.holdBlades(key, j.t0 + j.dur + 0.6 - (this.h.time - at));
+    if (s.jobs.length) s.keys.forEach((k, i) => slots[i] && LATE.test(k) && s.rows.push({ k: i, t0: built - 0.8, done: false, late: true }));
+    for (const j of s.jobs) if (/^(mill|special:|wall:5)/.test(s.keys[j.k])) this.h.holdBlades(key, j.t0 + j.dur + 0.6 - (this.h.time - at));
     if (!s.jobs.length && !s.rows.length) return false;
     this.sites.set(key, s);
     this.apply(s, 0, true);
@@ -188,6 +197,7 @@ export class Works {
       if (step === j.step && !all) continue;
       const before = j.step;
       j.step = step;
+      this.moved = true;
       const split = j.roof >= 0 ? 0.62 : 1, q = Math.min(1, step / (COURSES * 2)), wall = Math.min(1, q / split), top = split < 1 ? Math.max(0, (q - split) / (1 - split)) : 0;
       this.write(s, j.k, wall >= 1 ? 0 : Math.max(0.006, wall * j.h));
       if (j.roof >= 0) {
@@ -214,6 +224,12 @@ export class Works {
     }
     for (const r of s.rows) {
       if (r.done) continue;
+      if (r.late) {
+        const w = THREE.MathUtils.clamp((t - r.t0) / 0.6, 0, 1);
+        if (w >= 1) r.done = true;
+        if (w > 0 || all) this.write(s, r.k, 0, THREE.MathUtils.smoothstep(w, 0, 1));
+        continue;
+      }
       if (r.tree) {
         const w = THREE.MathUtils.clamp((t - r.t0) / r.tree, 0, 1);
         if (w >= 1) r.done = true;
@@ -242,6 +258,11 @@ export class Works {
     if (lean) h.m.multiply(tmp2.makeRotationZ(-lean));
   }
 
+  /** A batida (`rate` por segundo, no meio de cada volta) caiu neste quadro? */
+  private beat(t: number, rate: number, phase: number) {
+    return this.step > 0 && Math.floor(t * rate + phase + 0.5) !== Math.floor((t - this.step) * rate + phase + 0.5);
+  }
+
   /** Pedreiros e semeadores no instante `t` da obra. */
   private crew(s: Site, t: number) {
     let n = 0;
@@ -256,6 +277,7 @@ export class Works {
       // Quem bate: três martelos e uma pausa, um lado da casa de cada vez.
       const turn = Math.floor((t - j.t0) / 4.5), [x, z, a] = at((turn + id) % 4 === 2 ? 0 : (turn + id) % 4, ((turn * 0.37 + id * 0.21) % 1) * 1.2 - 0.6, 0.035);
       const c = (t * 1.25 + id) % 5;
+      if (c < 4 && this.beat(t, 1.25, id)) this.h.noise('hammer', x, z);
       this.hand('folk:axe', x, z, a + Math.PI / 2, c < 4 ? Math.pow(Math.sin(Math.PI * (c % 1)), 2) * 0.6 : 0, id);
       // Quem traz: vai e volta entre a pilha e a porta.
       const per = 7, w = ((t + id * 2.3) % per) / per, back = w > 0.5, k = back ? 2 - w * 2 : w * 2, f = THREE.MathUtils.smoothstep(k, 0.08, 0.92);
@@ -269,21 +291,25 @@ export class Works {
       while (i < w.len.length - 1 && w.len[i] < d) i++;
       const p = w.path[i - 1], q = w.path[Math.min(i, w.path.length - 1)], l = (w.len[i] ?? 0) - w.len[i - 1] || 1, k = THREE.MathUtils.clamp((d - w.len[i - 1]) / l, 0, 1);
       const dx = q[0] - p[0], dz = q[1] - p[1];
+      if (this.beat(t, 2 / Math.PI, id / (2 * Math.PI) + 0.25)) this.h.noise('hoe', p[0] + dx * k, p[1] + dz * k);
       this.hand('folk:hoe', p[0] + dx * k, p[1] + dz * k, Math.atan2(-dz, dx), 0.12 + 0.18 * Math.max(0, Math.sin(t * 4 + id)), id + 2);
     }
   }
 
   private shade = 0;
+  private moved = false;
   private last = 0;
+  private step = 0;
 
   tick() {
     this.used = 0;
     // Quem joga depressa não acumula canteiros: com mais de três abertos, todos andam mais rápido (no filme da partida também).
     const dt = Math.max(0, Math.min(0.2, this.h.time - this.last)), rush = Math.max(0, this.sites.size - 3) * 0.6;
     this.last = this.h.time;
+    this.step = dt * (1 + rush);
     if (rush) for (const s of this.sites.values()) s.t0 -= dt * rush;
-    // A sombra guardada acompanha a obra duas vezes por segundo.
-    if (this.h.time - this.shade > 0.5 || this.h.time < this.shade) (this.shade = this.h.time), this.h.redrawShadow();
+    // A sombra guardada acompanha a obra uma vez por segundo, e só se alguma parede subiu.
+    if (this.moved && Math.abs(this.h.time - this.shade) > 1) (this.shade = this.h.time), (this.moved = false), this.h.redrawShadow();
     for (const [key, s] of this.sites) {
       const t = this.h.time - s.t0;
       this.apply(s, t);
@@ -302,6 +328,18 @@ export class Works {
     const at = s.t0;
     this.drop(key);
     if (this.begin(key, decos, slots, at)) this.apply(this.sites.get(key)!, this.h.time - at, true);
+  }
+
+  /** As casas trocaram de forma (a vila mudou de era): a parede em obra segue na mesma fração da altura nova. */
+  reshape() {
+    for (const s of this.sites.values()) {
+      for (const j of s.jobs) {
+        const box = this.bounds(s.keys[j.k]), top = j.roof >= 0 ? this.bounds(s.keys[j.roof]) : null, e = s.full[j.k];
+        if (box) (j.h = box.max.y), (j.w = (box.max.x - box.min.x) * Math.hypot(e[0], e[1], e[2])), (j.d = (box.max.z - box.min.z) * Math.hypot(e[8], e[9], e[10]));
+        if (top) j.roofH = top.max.y;
+      }
+      this.apply(s, this.h.time - s.t0, true);
+    }
   }
 
   /** Solta a obra sem escrever nas instâncias da peça (ela vai sair ou ser refeita). */

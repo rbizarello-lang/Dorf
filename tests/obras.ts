@@ -1,4 +1,4 @@
-// Obras (`works.ts`, protótipo de `?obra=1`): a obra só atrasa a imagem. No fim cada instância está na forma exata que a peça gravou, nenhuma
+// Obras (`works.ts`): a obra só atrasa a imagem. No fim cada instância está na forma exata que a peça gravou, nenhuma
 // obra passa do prazo, e quem joga depressa não acumula canteiros. A partida e o save não entram aqui: a obra não os lê nem escreve.
 import assert from 'node:assert/strict';
 import type * as THREE from 'three/webgpu';
@@ -23,12 +23,12 @@ for (const theme of THEMES) {
   lib.applyTheme(theme);
   for (const gap of [1, 6]) {
     const game = new Game(5, DEFAULT_RULES), lots = new Map<string, Lot>(), want: [Lot, number, Float32Array][] = [];
-    let time = 0, a = 5, worst = 0, open = 0, started = 0, hands = 0;
+    let time = 0, a = 5, worst = 0, open = 0, started = 0, hands = 0, beats = 0;
     const rnd = () => (a = (a * 16807) % 2147483647) / 2147483647;
     const lot = (key: string) => { let l = lots.get(key); if (!l) lots.set(key, (l = new Lot(key))); return l as unknown as Pool; };
     const works = new Works({
       get time() { return time; }, matrix: (p, i) => (p as unknown as Lot).a[i], put: (p, i, m, c) => p.set(i, m, c), pool: lot, shape: (k) => lib.geo(k) ?? undefined,
-      ground: () => 0, dust: () => {}, holdBlades: () => {}, redrawShadow: () => {}, finished: () => {},
+      ground: () => 0, dust: () => {}, holdBlades: () => {}, redrawShadow: () => {}, finished: () => {}, noise: () => beats++,
     });
     const run = (s: number) => { for (let f = 0; f < s * 20; f++) { time += 0.05; works.tick(); hands = Math.max(hands, works.hands.length); } };
     for (let n = 0; n < 30; n++) {
@@ -49,7 +49,7 @@ for (const theme of THEMES) {
       open = Math.max(open, works.sites.size);
     }
     run(LIMIT);
-    assert.ok(started > 20 && hands > 0, `${theme.id}: quase nenhuma peça abriu obra`);
+    assert.ok(started > 20 && hands > 0 && beats > 0, `${theme.id}: quase nenhuma peça abriu obra`);
     assert.ok(worst <= LIMIT, `${theme.id}: obra de ${worst.toFixed(1)} s`);
     assert.ok(open <= (gap < 2 ? 12 : 5), `${theme.id}: ${open} obras abertas com uma jogada a cada ${gap} s`);
     assert.equal(works.sites.size, 0, `${theme.id}: obra que não termina`);

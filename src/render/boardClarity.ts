@@ -71,5 +71,8 @@ export const streetShaders = on('passeio', '0');
  */
 export const boardHouses = streetShaders && (desktop || typeof window === 'undefined') && on('casas');
 
-/** Protótipo: o que a jogada traz leva tempo para existir (`works.ts`). Só com `?obra=1` ou `#obra=1`. */
-export const sites = typeof window !== 'undefined' && [window.location?.search, window.location?.hash?.slice(1)].some((q) => new URLSearchParams(q).get('obra') === '1');
+/**
+ * Obras no tempo (`works.ts`): o que a jogada traz é construído e plantado em até 30 s. `?obra=base` ou `#obra=base` volta à peça que
+ * chega pronta.
+ */
+export const sites = on('obra');

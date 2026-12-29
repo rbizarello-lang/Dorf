@@ -2222,6 +2222,7 @@ export class World {
         }
       }
     }
+    this.works.reshape();
   }
 
   /** O Centro e os monumentos acompanham a cota da praça quando a peça inicial é refeita (uma vizinha mudou a encosta dela). */
@@ -2333,6 +2334,8 @@ export class World {
     for (const pool of this.trees.closePools.values()) pool.flush();
     for (const pool of this.trees.midPools.values()) pool.flush();
     for (const pool of this.trees.barkPools.values()) pool.flush();
+    // Casa emprestada ao lote de perto (`streetHouses`) que a onda ou a obra reescreveu: sem isto ela só chegava à placa na próxima rodada.
+    for (const pool of this.trees.closeTouched) pool.flush();
     for (const layer of this.propLayers.values()) layer.flush();
   }
 
@@ -2782,7 +2785,14 @@ export class World {
 
   /** Tabuleiro que cresce (`growth.ts`): a onda que parte do contato da peça; o que ela lê do mundo chega pelo `GrowthHost`. */
   private readonly growth = new Growth(this.growthHost());
-  /** Obras em curso (protótipo, `works.ts`). */
+  /** O filme da partida põe uma peça a cada fração de segundo: lá cada uma chega pronta, como com movimento reduzido. */
+  instantWorks = false;
+  private get building() {
+    return sites && !this.reducedMotion && !this.instantWorks;
+  }
+  /** Batidas das obras, com o volume pela distância da câmera (o `main.ts` liga ao som). */
+  onWork?: (kind: 'hammer' | 'hoe', vol: number) => void;
+  /** Obras em curso (`works.ts`). */
   readonly works = new Works(this.worksHost());
   private worksHost(): WorksHost {
     const w = this;
@@ -2796,6 +2806,10 @@ export class World {
       dust: (x, z, n) => w.burst(x, z, 'dust', n),
       holdBlades: (key, wait) => w.life.holdBlades(key, wait),
       redrawShadow: () => { w.shadowClock = 0.25; },
+      noise: (kind, x, z) => {
+        const vol = 1 - THREE.MathUtils.smoothstep(Math.hypot(w.camera.position.x - x, w.camera.position.y, w.camera.position.z - z), 2, 13);
+        if (vol > 0.03) w.onWork?.(kind, vol);
+      },
       finished: (key) => { const c = w.heldSmoke.get(key); if (c) w.chimMap.set(key, c), (w.chimDirty = true); w.heldSmoke.delete(key); },
     };
   }
@@ -3214,7 +3228,7 @@ export class World {
    * soma dos lotes (instâncias vivas que nenhuma peça reclama são "órfãs"). `pending` diz se ainda há peça caindo ou na fila.
    */
   pending() {
-    return { drops: this.drops.length, queue: this.livingQueue.length + this.hillQueue.length + this.trackQueue.length + this.growth.grows.length + (this.shownLevel === this.nextLevel ? 0 : 1) };
+    return { drops: this.drops.length, queue: this.livingQueue.length + this.hillQueue.length + this.trackQueue.length + this.growth.grows.length + this.works.sites.size + (this.shownLevel === this.nextLevel ? 0 : 1) };
   }
 
   sceneSig() {
@@ -3394,15 +3408,15 @@ export class World {
       this.dropGhost();
     }
     live.inner.rotation.y = (-p.rot * Math.PI) / 3;
-    if (sites && !this.reducedMotion) live.unbuild((k) => Works.waits(k));
     const { x, z } = hexToWorld(p.q, p.r);
     live.group.position.set(x, y0, z);
     this.ghostLayer.hideMarks();
-    this.drops.push({ live, placed: p, t: 0, y0, ly, landed: false, hold: live.has(BUILDS) && !sites ? SCAFFOLD_DOWN + 0.3 : 0.55, cleared: false, sig: hillSig, vsig: this.context.vivaSig(p.def, p), widths, seen: 0 });
+    this.drops.push({ live, placed: p, t: 0, y0, ly, landed: false, hold: live.has(BUILDS) && !this.building ? SCAFFOLD_DOWN + 0.3 : 0.55, cleared: false, sig: hillSig, vsig: this.context.vivaSig(p.def, p), widths, seen: 0 });
   }
 
   /** Depuração: leva as peças caindo ao instante `t` (segundos de queda; o `tick` com `timeScale` 0 só reavalia a pose). */
   seekDrops(t: number) {
+    if (!this.drops.length) this.works.finish(), this.flushPools();
     for (const d of this.drops) d.t = t;
     return this.drops.length;
   }
@@ -4449,6 +4463,7 @@ export class World {
       // A inclinação do fantasma se desfaz na queda.
       g.rotation.x *= Math.exp(-dt * 14);
       g.rotation.z *= Math.exp(-dt * 14);
+      if (this.building && !d.landed) d.live.unbuild((k) => Works.waits(k), Math.max(0, 1 - d.t / contactT));
       const pose = landingPose(d.t, d.y0 - d.ly, landing, this.reducedMotion);
       g.position.y = d.ly + pose.dy;
       g.scale.set(pose.sxz, pose.sy, pose.sxz);
@@ -4480,7 +4495,7 @@ export class World {
           d.cleared = true;
           for (const p of d.live.worldOf('scaffold')) this.burst(p.x, p.z, 'dust', 8);
         }
-        if (!sites || this.reducedMotion) d.live.setDecoScale((i, n, key) => {
+        if (!this.building) d.live.setDecoScale((i, n, key) => {
           if (key === 'scaffold') {
             // Andaime: firme enquanto a obra sobe; depois desmonta para baixo em 0,2 s.
             const k = Math.max(0, Math.min(1, (tt - SCAFFOLD_DOWN) / 0.2));
@@ -4499,7 +4514,7 @@ export class World {
       if (d.t > contactT + d.hold) {
         g.scale.set(1, 1, 1);
         this.bake(d.placed, d.live.build, true, { sig: d.sig, vsig: d.vsig, widths: d.widths });
-        if (sites && !this.reducedMotion && this.works.begin(d.placed.key, d.live.build.decos, this.baked.get(d.placed.key)!.decos, this.time - d.t + contactT)) {
+        if (this.building && this.works.begin(d.placed.key, d.live.build.decos, this.baked.get(d.placed.key)!.decos, this.time - d.t + contactT)) {
           this.holdSmoke(d.placed.key);
           this.flushPools();
         }
@@ -4529,7 +4544,8 @@ export class World {
     if (this.growth.grows.length) this.growth.tickGrow();
     if (this.works.sites.size) {
       const dirty = this.trees.closeDirty;
-      this.works.tick();
+      if (this.building) this.works.tick();
+      else this.works.finish();
       this.trees.closeDirty = dirty;
       this.flushPools();
       this.life.hands = this.works.hands;
