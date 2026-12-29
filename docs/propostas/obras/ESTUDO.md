@@ -4,18 +4,19 @@ Pedido do Roger: a peça que chega dispara a construção do que traz, em alguns
 trabalhadores; e o estudo cobre tudo no tabuleiro que supõe tempo. O estudo, com o inventário e as levas, está no documento do projeto:
 https://claude.ai/artifact/XL4bdb4Q2bCyX7SpfkEYM4
 
-## O protótipo (`?obra=1`, desligado por padrão)
+Decisão dele, no mesmo dia: fazer a **leva 1, a obra de cada peça** (casas, pontes, lavoura plantada e mudas, com som). As levas 2 (estradas,
+trilhos, água) e 3 (colheita, vila reformada) esperam o sim dele.
 
-- A peça é gravada no mapa no pouso, já na forma final, e a obra (`src/render/works.ts`) só reescreve as matrizes das instâncias. Manter a peça
-  viva por 20 s custaria um draw call por kit.
-- A altura construída viaja no `w` da terceira coluna da matriz da instância (`im2.w`, `kitMesh.ts`; 0 = pronta). O vértice acima dela desce até
-  ela: a parede sobe sem esticar a janela, a sombra acompanha, e vale para qualquer kit. A face que fecha o corte recebe a cor do assoalho
-  (`materials.ts`).
-- Regra, pontos e save fecham na jogada. Carregar, desfazer e "menos movimento" mostram a peça pronta.
-- Com mais de três obras abertas, todas aceleram.
-- `tests/obras.ts`: prazo de 30 s, obras abertas e volta exata à forma final, nos nove temas.
+## A leva 1 (ligada por padrão; `?obra=base` volta à peça pronta)
 
-## O que falta antes de publicar
+Como funciona e as armadilhas: `docs/SISTEMAS.md`, "Obras no tempo". O que se decidiu no caminho:
 
-Som, obra curta no filme da partida (uma peça a cada 0,1 a 0,6 s), Relevo e Terra contínua, virada de era no meio da obra, `npm run scene`,
-medida na RTX 3060 e o teto do pacote (o protótipo soma 11 KB, 4 comprimidos).
+- A peça é gravada no mapa no pouso, já na forma final, e a obra só reescreve as matrizes das instâncias. Manter a peça viva por 20 s custaria um
+  draw call por kit.
+- Prazo de 26 s contado do pouso (a maior obra medida tem 26,8 s). Com mais de três obras abertas, todas aceleram.
+- O filme da partida (uma peça a cada 0,1 a 0,6 s), a partida carregada, o desfazer e "menos movimento" mostram a peça pronta.
+- A prévia na mão continua pronta, para quem joga saber o que está pondo; ela se recolhe durante a queda.
+- Pacote: 12,6 KB, 4,5 comprimidos.
+
+Achado durante a conferência: a casa emprestada ao lote de perto (`streetHouses`) terminava a obra sem parte da parede na Alta. O `Growth`
+escreve nela pelo `closeTouched` das árvores, que só ia à placa na rodada seguinte delas; agora o `flushPools` o envia também.

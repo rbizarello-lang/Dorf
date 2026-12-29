@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import type * as THREE from 'three/webgpu';
 import { DEFAULT_RULES } from '../src/core/board';
+import { T } from '../src/core/tiles';
 import { Game } from '../src/core/game';
 import { Lib } from '../src/render/lib';
 import type { Pool } from '../src/render/pool';
@@ -57,5 +58,56 @@ for (const theme of THEMES) {
     assert.equal(off, 0, `${theme.id}: ${off} de ${want.length} instâncias fora da forma final`);
     if (gap > 2) console.log(`${theme.id}: ${started} obras, a maior de ${worst.toFixed(1)} s, até ${open} abertas e ${hands} trabalhadores`);
   }
+}
+// No meio da obra: a vila muda de era, uma vizinha refaz a peça, a peça sai e o desfazer termina tudo. Nada disso deixa sobra.
+{
+  const theme = THEMES[0], lots = new Map<string, Lot>();
+  lib.applyTheme(theme);
+  lib.setEra(0);
+  let time = 0, done = 0, posts = 0;
+  const lot = (key: string) => {
+    let l = lots.get(key);
+    if (!l) {
+      lots.set(key, (l = new Lot(key)));
+      if (key === 'andaime') (l.add = function (m) { posts++; return Lot.prototype.add.call(this, m); }), (l.remove = () => { posts--; });
+    }
+    return l as unknown as Pool;
+  };
+  const works = new Works({
+    get time() { return time; }, matrix: (p, i) => (p as unknown as Lot).a[i], put: (p, i, m, c) => p.set(i, m, c), pool: lot, shape: (k) => lib.geo(k) ?? undefined,
+    ground: () => 0, dust: () => {}, holdBlades: () => {}, redrawShadow: () => {}, finished: () => done++, noise: () => {},
+  });
+  const V = T.Village, b = buildTile([V, V, V, V, V, V], 11, theme, { detail: 1, houses: lib.houseMeta });
+  const lay = () => b.decos.map((d) => (d.transient || d.anim || !lib.geo(d.key) ? null : { pool: lot(d.key), i: lot(d.key).add(decoMatrix(d).clone(), d.color) }));
+  const run = (s: number) => { for (let f = 0; f < s * 20; f++) (time += 0.05), works.tick(); };
+  const off = (slots: (Slot | null)[]) => b.decos.filter((d, k) => slots[k] && decoMatrix(d).elements.some((x, e) => Math.abs(x - (slots[k]!.pool as unknown as Lot).a[slots[k]!.i][e]) > 1e-5)).length;
+  const walls = b.decos.map((d, k) => (d.key.startsWith('wall:') ? k : -1)).filter((k) => k >= 0);
+  assert.ok(walls.length > 2, 'a peça do teste precisa de casas');
+  let slots = lay();
+  works.begin(1, b.decos, slots, time);
+  run(6);
+  const cut = (k: number) => (slots[k]!.pool as unknown as Lot).a[slots[k]!.i][11] / lib.geo(b.decos[k].key)!.boundingBox!.max.y, before = walls.map(cut);
+  assert.ok(before.some((x) => x > 0 && x < 1) && posts > 0, 'aos 6 s há parede pela metade dentro do andaime');
+  lib.setEra(3);
+  works.reshape();
+  for (const [n, k] of walls.entries()) if (before[n] > 0.05) assert.ok(Math.abs(cut(k) - before[n]) < 0.02, 'na era nova a parede segue na mesma fração');
+  // A vizinha refez a peça: as instâncias são outras, o ponto da obra é o mesmo.
+  slots = lay();
+  works.rebind(1, b.decos, slots);
+  assert.ok(Math.abs(time - works.sites.get(1)!.t0 - 6) < 0.1, 'a obra refeita volta ao começo');
+  run(LIMIT);
+  assert.equal(off(slots), 0, 'peça refeita no meio da obra termina fora da forma');
+  assert.equal(posts, 0, 'sobrou andaime');
+  slots = lay();
+  works.begin(2, b.decos, slots, time);
+  run(4);
+  works.drop(2);
+  assert.ok(posts === 0 && works.sites.size === 0, 'a peça que sai leva o andaime');
+  slots = lay();
+  works.begin(3, b.decos, slots, time);
+  run(4);
+  done = 0;
+  works.finish();
+  assert.ok(off(slots) === 0 && posts === 0 && done === 1, 'o desfazer termina a obra na hora');
 }
 console.log('obras: ok');

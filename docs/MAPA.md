@@ -112,6 +112,7 @@ src/render/
   fx.ts          partículas em sprites: poeira, fumaça e brilhos (CPU); clima do tema e vaga-lumes (no shader); o clima tocável (`World.setWeather`) usa uma 2ª camada `Weather`, escondida quando ociosa, que só cai dentro da frente (`front.ts`), mais `U.clouds` e a luz do céu por cima, pelo `dt` do mundo, fora do save; `Sprites.mist` é a névoa do pé das cachoeiras e `makeFoamMaterial`, a espuma da bacia
   sky.ts         céu procedural para a luz de ambiente (IBL)
   preview.ts     a peça da vez sobre a pilha, com canvas e renderizador próprios; o tamanho da caixa é lido por `ResizeObserver`, não a cada quadro; a peça nova é montada dois quadros depois da jogada (`SWAP_DELAY`); pileFit.ts: a escala que faz a peça larga do Relevo e da Terra caber no quadro (puro, testado em tests/pile-fit.ts)
+  works.ts       obras no tempo: a casa sobe por fiadas dentro do andaime, a lavoura nasce atrás de quem semeia, a árvore parte da muda; só reescreve matrizes de instâncias já gravadas (`docs/SISTEMAS.md`)
   town.ts        o elenco com destino e os rebanhos em marcha (tabuleiro vivo, leva 1): quem mora perto da câmera sai de casa, vai à lavoura, à feira, ao cais, à mata ou a outra casa e volta com a carga; `docs/SISTEMAS.md`
   townDay.ts     o dia da vila (tabuleiro vivo, leva 2): tabelas de destino, recolhida e feira por hora, estação e tempo
   ronda.ts       a ronda das lanternas (segredo de relógio): procura à noite, um pouco por quadro, um caminho por terra firme e a pé na `WalkGrid` (`RondaSearch`, `roundAt`)
@@ -229,6 +230,7 @@ tests/terra-bancada.ts  a mesma partida na bancada e no `Game` (modo `terra` sob
 tests/terra-view.ts  cache incremental × `patchField`, contorno/bordas abertas/fecha × busca em largura escrita no teste, candidatas que não mexem no tabuleiro, prévia × jogada, `closedViews` e umidade da vista (`npm run terra:view`)
 tests/terra-perf.ts, tests/terra-risco.ts   desempenho da regra com 300 peças; cauda dos pontos e abuso da peça de volta (medidas à mão)
 tests/ground-mesh.ts  chão compacto: desfaz o índice e compara com os triângulos soltos do `buildTile` em todos os temas (posição exata, cor e pesos a meio passo de 16 bits), soldagem conferida por chaves de texto, nada fora da faixa dos 16 bits
+tests/obras.ts     obras no tempo: prazo, obras abertas e volta exata à forma final nos nove temas; era, peça refeita e desfazer no meio da obra
 tests/town.ts      tabuleiro vivo: em partidas nos nove temas, ninguém pisa em casa, tronco ou água nem salta de lugar, a rua não fica vazia e o destino de barco e carroça é alcançável pela rede
 tests/town-day.ts  o dia da vila: lida de manhã, feira cheia ao meio-dia, lanternas ao entardecer, rua vazia de noite e na chuva, viajantes pela estrada nova e portal com vão livre
 tests/figuras.ts    a oficina de figuras: cada bicho, ofício, barco e veículo monta nos níveis de detalhe, fica no teto de triângulos e conserva o que o identifica de longe; no carro de boi, o que gira é roda e o que anda balança
