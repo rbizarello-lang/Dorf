@@ -37,7 +37,8 @@ import { HarborLayer } from './harbors';
 import { MAQUETE_MARGIN, Maquete, type MiniPart } from './maquete';
 import { CLOUD_TOP, PADDY_PITCH, U, setVillageGround, makeVoidMaterial, slotAlpha, slotBlob, slotFocus, slotFoot, slotHex, slotRest, softShadowFilter, RANGE } from './materials';
 import { dustColor, looseRoad } from './looseRoad';
-import { boardHouses, easyGait, fieldLots, figures, greenLots, livingSoil, sites, warmZoom } from './boardClarity';
+import { soilAt, TrackLayer } from './trackLayer';
+import { boardHouses, easyGait, fieldLots, figures, greenLots, livingSoil, sites, tracks, warmZoom } from './boardClarity';
 import { meadowRegion, plantLot, tulipRegion } from './tulipRegion';
 import { A, fogNode } from './atmosphere';
 import { CL, CloudSky } from './clouds';
@@ -722,6 +723,9 @@ export class World {
   private paintSig: string | null = '';
   private drops: Drop[] = [];
   private sprites = new Sprites();
+  /** Rastros na neve, na areia e no barro (`?rastros=base` os tira). */
+  private tracks: TrackLayer | null = null;
+  private sandRun = 0;
   private weather = new Weather();
   /**
    * Hora do dia, estação, tempo passageiro, luz do céu e pacote de arte (`skyDriver.ts`); nasce aqui porque a camada da chuva e da neve
@@ -847,6 +851,17 @@ export class World {
     this.life.onSmoke = (x, y, z, k) => this.sprites.smoke(x, y, z, tc(this.theme.smoke), U.wind.value, k);
     this.life.held = (owner, x, z) => this.works.holds(owner, x, z);
     this.life.onDust = (x, y, z, k) => this.sprites.wheelDust(x, y, z, livingSoil ? dustColor(this.theme, U.snow.value) : tc(this.theme.smoke), k);
+    if (tracks) {
+      this.tracks = new TrackLayer();
+      this.scene.add(this.tracks.mesh);
+      this.life.onTread = (a, b, w, gait, road) => {
+        if (this.quality === 'low') return;
+        // Fora da via só a neve e o chão de areia da vila guardam marca: na relva e na lavoura a pegada não se lê.
+        const sandy = this.theme.road === 'sand' && (road || this.terrainAt(b.x, b.z) === T.Village);
+        const soil = soilAt({ snow: Math.max(U.snow.value, this.skyDriver.whiteAt(b.x, b.z)), loose: road && looseRoad(this.theme), sandy, wet: this.skyDriver.mudAt(b.x, b.z) });
+        if (soil) this.tracks!.add(a, b, w, gait, soil);
+      };
+    }
     if (livingSoil) this.life.soaked = (x, z) => this.skyDriver.soakedAt(x, z);
 
     this.sun.castShadow = true;
@@ -1107,6 +1122,10 @@ export class World {
     const rut = tc(theme.roadLook?.detail ?? theme.roadDetail);
     U.rut.value.set(rut.r, rut.g, rut.b, loose ? 1 : 0);
     this.life.dusty = !livingSoil || loose;
+    // Areia que corre rente ao chão: nos temas de areia, mais na via de areia que na de terra (`tick` a para com movimento reduzido).
+    const blown = tc(theme.roadLook?.bed ?? theme.roadBed).clone().multiplyScalar(1.2);
+    this.sandRun = theme.ownWeather?.kind === 'sand' ? (theme.road === 'sand' ? 1 : 0.6) : 0;
+    U.sandRun.value.set(blown.r, blown.g, blown.b, 0);
     if (theme.roadLook) {
       U.roadAlt.value.set(theme.roadLook.alt);
       U.roadJoint.value.set(theme.roadLook.detail);
@@ -1858,6 +1877,7 @@ export class World {
     this.harbors?.reset();
     this.life.resetRoutes();
     this.sprites.clear();
+    this.tracks?.clear();
     this.ascents.clearWait();
     this.hillQueue = [];
     this.livingQueue = [];
@@ -2026,6 +2046,7 @@ export class World {
     this.beams.clear();
     this.chimDirty = true;
     this.sprites.clear();
+    this.tracks?.clear();
     this.life.reset(this.theme);
     this.life.phase = phaseOfTod(this.hour);
     this.flows.clear();
@@ -4166,6 +4187,7 @@ export class World {
     U.wind.value.set(Math.cos(wa), Math.sin(wa));
     U.windDrift.value.addScaledVector(U.wind.value, dt);
     U.gust.value = this.theme?.atmos?.wind ?? 1;
+    U.sandRun.value.w = this.reducedMotion ? 0 : this.sandRun;
     U.landSway.value = landing !== 'base' && !this.reducedMotion ? 1 : 0;
     this.skyDriver.applySeason(false, dt);
     // Veleiros ao largo (brisa): só no mar aberto, sem a cordilheira em volta (as cordas cruzariam a serra).
@@ -4639,6 +4661,7 @@ export class World {
       this.air.tick(dt, this.camera, this.theme.smoke, Math.max(U.snow.value, 0));
     }
     this.effects.spawnMist(dt);
+    this.tracks?.tick(dt, this.skyDriver.scour);
     this.sprites.update(dt);
     this.updateFxUniforms();
     this.slots.visible = this.slotCount > 0 && this.showSlots && walk < 0.5;

@@ -21,6 +21,7 @@ import type { MigrantKit, SkyBirdKit, Theme, TrainStyle } from '../themes/types'
 import { KitMesh } from './kitMesh';
 import { FIGURE, instGeometry, setInstColor, type Lib } from './lib';
 import { WAKES, WAKE_K, WAKE_MAX, WAKE_N } from './materials';
+import type { Tread } from './trackLayer';
 import { LEVEL_STEP, railCurve, RAMP_ROAD, ROAD_Y, WATER_Y } from './tileBuilder';
 import { TJALK_MAST_FOOT } from './kits/holanda';
 import { warpPath, type Warp } from './fluid';
@@ -494,6 +495,9 @@ const FAR_GROW = 0.65, DUST_EVERY = 0.34;
 const RAIL_GROW = easyGait ? 0.65 : CART_GROW, WHEEL_GROW = easyGait ? 1.1 : CART_GROW;
 /** Locomotiva a vapor: um rolo de fumaça a cada tanto (juntos fazem um penacho), na altura da chaminé e um pouco à frente do meio. */
 const ROLLED = AR.has('fumaca'), STEAM_PUFF = ROLLED ? 0.22 : 0.8, STEAM_Y = figures ? 0.13 : 0.07, STEAM_X = figures ? 0.062 : 0.03;
+/** Rastro de cada andar (`trackLayer.ts`): de quanto em quanto se marca o chão e a largura da marca, no tamanho de perto. */
+const TREAD: Record<Tread, [number, number]> = { foot: [0.038, 0.015], hoof: [0.058, 0.03], wheel: [0.06, 0.05], ski: [0.06, 0.042] };
+const here = new THREE.Vector3();
 /** Parada da carroça ou do trem em cada mercado, em segundos. */
 const MARKET_STOP = 0.8;
 /** Fração do caminho em que vira quem não tem para onde ir: perto da borda, mas dentro da peça. */
@@ -560,6 +564,8 @@ interface Mover {
   spin?: number;
   /** O rumo de cada um que vem no rastro dele (`follower`). */
   tail?: { heading: number; spin?: number }[];
+  /** Um objeto por carro que segue, a chave dele nos rastros (`tread`). */
+  steps?: object[];
   /** Aldeão a pé na estrada (anda na beira, devagar), com a cor da camisa. */
   folk?: boolean;
   shirt?: THREE.Color;
@@ -610,7 +616,7 @@ interface Mover {
    * que cresce aos poucos), onde cada um está agora (da frente para trás), o quanto cada mula e a tropa inteira já apareceram e o tamanho
    * com que foi desenhada. `leaving` = sobrou numa estrada que já tem outra, e some.
    */
-  drove?: { coats: THREE.Color[]; most: number; long: number; at: { x: number; z: number; heading: number }[]; shown: number[]; vis: number; size: number; leaving: boolean };
+  drove?: { coats: THREE.Color[]; most: number; long: number; at: { x: number; z: number; heading: number }[]; shown: number[]; vis: number; size: number; leaving: boolean; steps?: object[] };
 }
 
 interface Flock {
@@ -915,6 +921,27 @@ export class Life {
   wet: (x: number, z: number) => number = () => 0;
   /** Quanto o chão está molhado ou coberto, também depois que a chuva passa: ali a roda não levanta pó. */
   soaked: (x: number, z: number) => number = (x, z) => this.wet(x, z);
+  /** Alguém deu um passo de `a` a `b`, no chão: largura da marca, andar, e se está numa via (World: `TrackLayer`); null = sem rastros. */
+  onTread: ((a: THREE.Vector3, b: THREE.Vector3, w: number, gait: Tread, road: boolean) => void) | null = null;
+  /** Onde cada um pisou por último. */
+  private treads = new WeakMap<object, THREE.Vector3>();
+
+  /** Marca o chão a cada passo de `who`, que acabou de ser posto em `m4`; `size` é o tamanho com que ele é desenhado. */
+  private tread(who: object, gait: Tread, size: number, road: boolean) {
+    if (!this.onTread) return;
+    const e = m4.elements, was = this.treads.get(who), [step, wide] = TREAD[gait];
+    if (!was) {
+      this.treads.set(who, new THREE.Vector3(e[12], e[13], e[14]));
+      return;
+    }
+    const d = Math.hypot(e[12] - was.x, e[14] - was.z);
+    if (d < step * size) return;
+    here.set(e[12], e[13], e[14]);
+    // Longe demais para um passo: entrou em casa, saiu por outra porta ou o mapa mudou.
+    if (d < step * size * 3) this.onTread(was, here, wide * size, gait, road);
+    was.copy(here);
+  }
+
   /** A via solta pó (terra e areia); na calçada, não. */
   dusty = true;
   private board: Board | null = null;
@@ -1915,6 +1942,7 @@ export class Life {
       for (const [k, b] of o.beasts.entries()) {
         const afoot = b.role === 'fecho';
         this.seat(b, o.vis * (afoot ? tall : grow));
+        this.tread(b, afoot ? 'foot' : 'hoof', grow, false);
         const graze = b.graze * (1.12 + 0.07 * Math.sin(this.time * 2.6 + b.beat)) + (1 - b.graze) * 0.05 * Math.sin(this.time * 3 + b.beat);
         if (b.role) put(`fete:${b.role}`, this.feteCoats[k % this.feteCoats.length], afoot ? 0 : graze);
         else put(this.herdKit, this.herdColors[b.tint], graze);
@@ -2189,6 +2217,7 @@ export class Life {
         const hop = this.town!.cheering(w) ? 0.012 * Math.abs(Math.sin(beat * 5)) : 0;
         const nod = w.talk ? 1 - 0.05 * Math.max(0, Math.sin(beat * 3.1)) : work && kit === 'folk:hoe' ? 1 - 0.15 * Math.max(0, Math.sin(beat * 1.6)) : 1;
         m4.compose(v3.set(x, w.y + hop, z), q4, s3.set(k1, k1 * nod, k1));
+        if (w.phase !== 'casa' && w.vis > 0.5) this.tread(w, 'foot', s, false);
         if (work && kit === 'folk:axe') {
           const cyc = beat % 3.9;
           if (cyc < 2.86) m4.multiply(m4b.makeRotationZ(-0.7 * Math.sin(Math.PI * ((cyc * 1.4) % 1)) ** 2));
@@ -2814,6 +2843,7 @@ export class Life {
       if (pitch) m4.multiply(m4b.makeRotationZ(pitch));
       if (rig) ironHead?.set(iron[0]++, m4);
       else head?.set(hi++, m4, this.beast);
+      if (!this.onRails(m)) this.tread(m, 'hoof', size, true);
       // A locomotiva a vapor solta fumaça enquanto anda (só de perto, como os aldeões: de longe o rolo é menor que um pixel).
       if ((rig || th.vehicle === 'steam') && !m.leaving && (this.fineNear || (easyGait && this.folkNear)) && m.wait <= 0) {
         m.puff = (m.puff ?? Math.random() * STEAM_PUFF) - dt;
@@ -2842,6 +2872,7 @@ export class Life {
         m4.compose(v3.set(p.x, roadY + b2 + this.roadLift(p.x, p.z), p.z), q4, s3.setScalar(seen));
         const cp = this.roadPitch(p.x, p.z, p.heading);
         if (cp) m4.multiply(m4b.makeRotationZ(cp));
+        if (!this.onRails(m)) this.tread((m.steps ??= [])[k] ??= {}, th.vehicle === 'sled' ? 'ski' : th.vehicle === 'caravan' ? 'hoof' : 'wheel', cs, true);
         if (rig) {
           const goods = k === rig.cars.length;
           (goods ? ironLoad : ironCar)?.set(iron[goods ? 2 : 1]++, m4);
@@ -2917,6 +2948,7 @@ export class Life {
       const pitch = this.roadPitch(p.x, p.z, p.heading);
       if (pitch) m4.multiply(m4b.makeRotationZ(pitch));
       this.pool(`drove:${part}`)?.set(used[part]++, m4, coat);
+      this.tread((o.steps ??= [])[k0] ??= {}, 'hoof', size, true);
       return true;
     };
     const { kind } = this.theme.drove!, [lead, rear] = DROVE_ENDS[kind];

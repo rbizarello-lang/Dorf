@@ -12,7 +12,7 @@ import type { CameraRig } from './cameraRig';
 import { CL } from './clouds';
 import type { EggLayer } from './eggLayer';
 import type { AirLayer } from './airLayer';
-import { AR, FRONT, rainAtCpu, soakedAtCpu } from './front';
+import { AR, FRONT, laidAtCpu, rainAtCpu, soakedAtCpu } from './front';
 import { FX, Weather, type Sprites } from './fx';
 import { gustAt } from './gust';
 import type { Life } from './life';
@@ -308,9 +308,27 @@ export class SkyDriver {
     return this.precip.front.value ? rainAtCpu(x, z) : this.wxAmt;
   }
 
-  /** Quanto o CHÃO está molhado ou coberto, de 0 a 1: ao contrário de `wetAt`, continua depois que a chuva passa, até secar. */
+  /** Quanto o CHÃO está molhado, de 0 a 1: ao contrário de `wetAt`, continua depois que a chuva passa, até secar. */
+  mudAt(x: number, z: number): number {
+    return this.precip.front.value ? laidAtCpu(x, z, 'wet') : this.wxKind === 'rain' ? this.wxAmt : 0;
+  }
+
+  /** Quanta neve a frente deixou no chão, de 0 a 1, enquanto cai e até derreter. A areia que assenta não conta. */
+  whiteAt(x: number, z: number): number {
+    const k = this.weatherNow?.wx;
+    if (k !== 'snow' && k !== 'blizzard') return 0;
+    return this.precip.front.value ? laidAtCpu(x, z, 'coat') : this.wxAmt;
+  }
+
+  /** Quanto o chão está molhado ou coberto (neve ou areia): a poeira só sobe onde isto é quase zero. */
   soakedAt(x: number, z: number): number {
     return this.precip.front.value ? soakedAtCpu(x, z) : this.wetAt(x, z);
+  }
+
+  /** Quantas vezes mais depressa o tempo de agora apaga os rastros: a neve os enche, a areia que corre os cobre. */
+  get scour() {
+    const k = this.wxKind;
+    return 1 + (k === 'blizzard' || k === 'sand' ? 5 : k === 'snow' ? 2 : 0) * this.wxAmt;
   }
 
   /** Começa o clima tocável: o sol dura 30 s, os outros o tempo de atravessar a ilha; `null` encerra o que estiver passando. */
