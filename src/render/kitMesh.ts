@@ -6,7 +6,8 @@
 // viva) pagava a dele na thread principal. Com a matriz lida pelo nome, como a cor (`iColor`), o nó serve a qualquer lote, e todos
 // os lotes com o mesmo material e os mesmos atributos dividem uma montagem só.
 import * as THREE from 'three/webgpu';
-import { Fn, OnAfterObjectUpdate, attribute, mat4, normalLocal, positionLocal, positionPrevious, transformNormal } from 'three/tsl';
+import { Fn, OnAfterObjectUpdate, attribute, float, mat4, min, normalLocal, positionLocal, positionPrevious, select, transformNormal } from 'three/tsl';
+import { sites } from './boardClarity';
 
 const CURRENT = ['im0', 'im1', 'im2', 'im3'];
 const PREVIOUS = ['ip0', 'ip1', 'ip2', 'ip3'];
@@ -107,10 +108,19 @@ export class KitMesh extends THREE.InstancedMesh {
 /** A conta do `instance()` do three (posição, posição anterior e normal), lendo as matrizes pelo nome. */
 const kitInstance = Fn((builder: THREE.NodeBuilder) => {
   const now = mat4(...(CURRENT.map((k) => attribute(k, 'vec4')) as [never, never, never, never]));
+  if (sites) {
+    // Obra em curso: o `w` da terceira coluna é a altura já construída, no tamanho do kit (0 = pronta).
+    const built = (attribute('im2', 'vec4') as unknown as { w: never }).w as unknown as ReturnType<typeof float>;
+    positionLocal.y.assign(select(built.greaterThan(0), min(positionLocal.y, built), positionLocal.y));
+  }
   positionLocal.assign(now.mul(positionLocal).xyz);
   if ((builder as unknown as { needsPreviousData(): boolean }).needsPreviousData()) {
     OnAfterObjectUpdate(({ object }) => (object as KitMesh).settle());
     const before = mat4(...(PREVIOUS.map((k) => attribute(k, 'vec4')) as [never, never, never, never]));
+    if (sites) {
+      const was = (attribute('ip2', 'vec4') as unknown as { w: never }).w as unknown as ReturnType<typeof float>;
+      positionPrevious.y.assign(select(was.greaterThan(0), min(positionPrevious.y, was), positionPrevious.y));
+    }
     positionPrevious.assign(before.mul(positionPrevious).xyz);
   }
   if ((builder as unknown as { hasGeometryAttribute(n: string): boolean }).hasGeometryAttribute('normal')) normalLocal.assign(transformNormal(normalLocal, now));

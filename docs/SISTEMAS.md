@@ -110,6 +110,29 @@ Padrão ligado; `?vida=leva3` tira as duas partes. A chave é `easyGait` (`board
 - **Rebanhos.** Cada marcha reserva as peças do caminho (`Herd.claim`); o rebanho que sai depois escolhe outro prado ou espera.
 - **De longe.** A gente continua em cena até 36 de distância da câmera (`World`, `folkNear`; antes 22) e as figuras crescem mais um pouco com a ilha inteira na tela (`FAR_GROW`; o trem e a carroça, mais que a tropa: `RAIL_GROW` e `WHEEL_GROW`; a mão da carroça se afasta do meio da estrada com o tamanho, até 1,6 vez, e quem vem atrás de outro guarda distância pelo comprimento e pelo tamanho dos dois), os rolos da locomotiva saem mais juntos e fazem um penacho, a esteira acompanha o tamanho do barco (`WAKE_K`), a roda levanta poeira (`Life.onDust`) e o vapor do trem segue visível na vista de jogo (`airy`).
 
+## Obras no tempo (leva 1, 29/12/2026)
+
+`src/render/works.ts`, pedido do Roger: o que a peça traz leva tempo para existir. Só aparência: regra, pontos e save fecham na jogada, e o fim é
+sempre a peça de `buildTile`. `?obra=base` volta à peça pronta.
+
+- **O que espera:** casa, celeiro, moinho, marco, ponte, muro e poço sobem por fiadas (`RISE`; as altas ganham andaime, pedreiro e quem traz os
+  sacos); a lavoura nasce atrás de quem semeia (`sow`, uma faixa por semeador); árvore e arbusto partem de mudas (`SPROUT`). Prazo: 26 s do pouso.
+  Mais de três obras abertas, todas aceleram.
+- **A altura construída viaja no `w` da terceira coluna da matriz da instância** (`elements[11]`; 0 = pronta). `kitMesh.ts` desce até ela o vértice que
+  passa, então a parede cresce sem esticar a janela e a sombra acompanha, sem draw call nem programa por kit. Quem copia a matriz de uma instância
+  leva o `w` junto; quem a escreve de novo com 0 a termina.
+- **As casas já usam os 16 valores que o WebGPU deixa passar do vértice ao pixel** (`varying`). A marca do corte vai no pacote da janela acesa (`vLit`);
+  um `varying` a mais na casa faz o WebGPU recusar o material, e o WebGL2 não acusa: quem pega é o smoke `webgpu` (`taau`, `passeio`).
+- **A peça é gravada no pouso, na forma final** (`bake`), e a obra escreve por `Growth.growSet`, que acha a casa emprestada ao lote de perto. A onda do
+  tabuleiro que cresce não toca na peça em obra. Vizinha que muda a peça: `rebind` refaz o plano no mesmo ponto. Era que muda: `reshape`. Peça que
+  sai: `drop`. Desfazer e "menos movimento": `finish`.
+- **Fumaça, pás e roda esperam** o prédio: a `Life` pergunta a cada quadro (`Works.holds`, a construção mais próxima do pé do moinho ou do engenho; entre as quase empatadas, a que acaba por último), e a lista de chaminés
+  pula a peça em obra. Nada guarda cronômetro próprio, então desfazer, acelerar ou recomeçar não deixa sobra. A flâmula do marco é a última a subir.
+- **Sombra:** refeita no máximo uma vez por segundo, e só se alguma parede subiu. **Som:** martelo e enxada no auge do gesto, só perto da câmera.
+- **O filme da partida** põe uma peça a cada 0,1 a 0,6 s e a mostra pronta (`World.instantWorks`). O teste de cena termina as obras (`seekDrops`).
+- `tests/obras.ts` cobra o prazo, o número de obras abertas e a volta exata à forma final nos nove temas, e a troca de era, a peça refeita e o
+  desfazer no meio da obra. `window.__obra(t)` leva as obras ao segundo `t`.
+
 ## Modo Terra contínua (`terra`, Fase 2)
 
 Regra, números e decisões em `docs/TERRA.md`. Resumo para quem mexe no código:

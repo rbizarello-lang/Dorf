@@ -73,6 +73,7 @@ function breathe(): Promise<void> {
 export async function renderVideo(world: World, s: Script, o: RenderOptions, pick: CodecPick, progress: (frame: number, total: number) => void, cancelled: () => boolean): Promise<Blob | null> {
   const game = new Game(s.seed, s.rules, s.specials);
   replayGame(game, s.prefix);
+  world.instantWorks = true;
   world.setQuality(o.quality);
   world.setFixedSize({ w: o.size.width, h: o.size.height, ratio: o.supersample });
   world.setTheme(s.theme, game.board);
@@ -150,6 +151,7 @@ export async function renderVideo(world: World, s: Script, o: RenderOptions, pic
     writer.cancel();
     throw err;
   } finally {
+    world.instantWorks = false;
     world.timeScale = 1;
     world.clearWeather();
   }

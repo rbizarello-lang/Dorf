@@ -1485,6 +1485,7 @@ const { placeSounds, announce, routeLabel } = announcements({
   get theme() { return theme; },
 });
 world.onContact = placeSounds;
+world.onWork = (kind, vol) => sfx.work(kind, vol);
 world.onRailway = () => {
   sfx.special('station');
   hud.toast('A ferrovia chegou: a estrada vira trilho', 'good');

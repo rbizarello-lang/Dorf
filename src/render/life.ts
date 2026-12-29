@@ -875,6 +875,8 @@ export class Life {
   /** Havia cordada no quadro anterior: os lotes precisam de um `commit(0)` para sumir. */
   private ropeLive = false;
   private workers: Worker[] = [];
+  /** Quem trabalha nas obras (`works.ts`), já na pose do quadro. */
+  hands: { key: 'folk:axe' | 'folk:hoe' | 'folk:sack'; m: THREE.Matrix4; color: THREE.Color }[] = [];
   private idlers: Idler[] = [];
   private villagers: Villager[] = [];
   /** Moradores com destino e rebanhos em marcha; null = o passeio de antes (`?vida=base`). */
@@ -1115,6 +1117,9 @@ export class Life {
     this.bobbers = this.bobbers.filter((x) => x.owner !== key);
     this.bridges = this.bridges.filter((x) => x.owner !== key);
   }
+
+  /** Obras: as pás e a roda da peça esperam o prédio delas ficar pronto (`Works.holds`). */
+  held: ((owner: number, x: number, z: number) => boolean) | null = null;
 
   addSpinner(key: string, world: THREE.Matrix4, axis: 'x' | 'z', sx = world.elements[12], sz = world.elements[14]) {
     if (key !== 'sails' && key !== 'rotor' && key !== 'wheel' && !key.startsWith('wheel:')) return;
@@ -1749,6 +1754,10 @@ export class Life {
     const counts: Record<string, number> = {};
     const festa = this.time < this.festEnd;
     for (const s of this.spinners) {
+      if (s.owner !== undefined && this.held?.(s.owner, s.sx, s.sz)) {
+        s.omega = 0;
+        continue;
+      }
       const p = this.pools.get(s.pool)!;
       const i = (counts[s.pool] = (counts[s.pool] ?? -1) + 1);
       if (s.joy !== undefined && festa) {
@@ -2088,6 +2097,7 @@ export class Life {
     this.home = THREE.MathUtils.clamp(this.home + (this.night > 0.6 ? -dt : dt), 0, 1);
     // Na leva 2 o elenco volta para casa andando: à noite ainda há quem chegue de lanterna.
     const show = this.folkNear && (this.home > 0 || !!this.town?.day);
+    if (this.hands.length) for (const h of this.hands) this.pool(h.key);
     const pools = { 'folk:axe': this.pools.get('folk:axe'), 'folk:hoe': this.pools.get('folk:hoe'), 'folk:sack': this.pools.get('folk:sack') };
     for (const p of Object.values(pools)) if (p) p.mesh.visible = show;
     for (const k of ['folk:walk', 'folk:basket', ...(this.town?.day ? ['folk:watch', 'folk:barrow', ...GOODS] : [])]) {
@@ -2134,6 +2144,12 @@ export class Life {
         m4.elements[13] += w.rise!;
       }
       p.set(n[w.key]++, m4, w.color);
+    }
+    for (const h of this.hands) {
+      const p = pools[h.key];
+      if (!p) continue;
+      const g = this.grow(FOLK_GROW);
+      p.set(n[h.key]++, g === 1 ? h.m : m4.copy(h.m).multiply(m4b.makeScale(g, g, g)), h.color);
     }
     const sack = pools['folk:sack'];
     if (sack) {

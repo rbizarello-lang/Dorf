@@ -110,6 +110,27 @@ export class LiveTile {
     }
   }
 
+  /**
+   * Obras (`works.ts`): o que a prévia mostrava pronto se recolhe durante a queda e a peça pousa como lote por construir. `left` = quanto
+   * ainda resta da prévia (1 a 0).
+   */
+  unbuild(waits: (key: string) => boolean, left: number) {
+    for (const { mesh, items } of this.meshes) {
+      if (!waits(items[0].key)) continue;
+      if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+      const top = mesh.geometry.boundingBox!.max.y;
+      items.forEach((d, i) => {
+        decoMatrix(d, tmpM);
+        // A parede deixa o alicerce à mostra, a árvore desce muda; o resto some.
+        if (/^(tree:|bush)/.test(d.key)) tmpM.multiply(tmpM2.makeScale(0.28 + 0.72 * left, 0.28 + 0.72 * left, 0.28 + 0.72 * left));
+        else if (d.key.startsWith('wall:')) tmpM.elements[11] = Math.max(0.006, left * top);
+        else tmpM.multiply(tmpM2.makeScale(left, left, left));
+        mesh.setMatrixAt(i, tmpM);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
   /** Posição no mundo (x, z) das decorações de uma chave. */
   worldOf(key: string) {
     this.group.updateMatrixWorld();

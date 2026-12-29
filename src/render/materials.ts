@@ -1,6 +1,6 @@
 import type { Theme } from '../themes/types';
 import * as THREE from 'three/webgpu';
-import { boardClarity, figureColors, gardenStudy, lakeStudy, livingSoil, tracks } from './boardClarity';
+import { boardClarity, figureColors, gardenStudy, lakeStudy, livingSoil, sites, tracks } from './boardClarity';
 import { AR, FRONT, coated, gloomAt, rainAt, rainRings, ringsOnWater, squallAt, wetAt, wetColor } from './front';
 import {
   BRDF_GGX,
@@ -1357,6 +1357,17 @@ function decoMaterial(o: DecoOpts) {
   if (o.paint === 'canopy') base = barkNear(base, held, noiseTex);
   if (near) base = wallNear(base, { tint, own: iColor, seed: who, scale: kitScale, noise: noiseTex });
   if (fading) base = melt(base, fading);
+  // Cada janela acende num momento diferente do anoitecer.
+  const lit = smoothstep(0, 0.25, U.night.mul(1.25).sub(hash(who).mul(0.5)));
+  let lamp: N;
+  if (sites && !o.packed && !o.sway && !o.joints) {
+    // Obra em curso: a face que fecha o corte (todos os cantos acima da altura construída) é o miolo da casa, com as vigas do assoalho.
+    // Vai no mesmo pacote da janela: as casas já usam os 16 valores que o WebGPU deixa passar do vértice ao pixel.
+    const h: N = attribute('im2', 'vec4').w;
+    const pack: N = varying(vec3(lit, step(0.0001, h).mul(step(h.sub(0.0001), positionGeometry.y)), positionGeometry.x.add(positionGeometry.z).mul(26)), 'vLit');
+    lamp = pack.x;
+    base = mix(base, mix(vec3(0.16, 0.11, 0.075), vec3(0.42, 0.3, 0.19), step(0.62, fract(pack.z))), step(0.995, pack.y)) as N3;
+  } else lamp = varying(lit, 'vLit');
   // Telhados e paredes: neve contida, para o branco do inverno não apagar a casa.
   // As plantas rasteiras (capim, lavoura, junco) acompanham o chão na estação própria do tema: douram com ele na seca.
   if (o.sway === 'crop') base = mix(base, U.seasonGround.xyz, U.seasonGround.w.mul(0.45));
@@ -1384,10 +1395,8 @@ function decoMaterial(o: DecoOpts) {
     const glass = mix(vec3(0.028, 0.05, 0.085), (U.fillSky as N).mul(vec3(0.3, 0.38, 0.48)), sheen.mul(0.75)).mul(own.mul(0.5).add(0.75));
     m.colorNode = mix(m.colorNode, glass, k);
   }
-  // Cada janela acende num momento diferente do anoitecer.
-  const lit = smoothstep(0, 0.25, U.night.mul(1.25).sub(hash(who).mul(0.5)));
   // Superfícies grandes com brilho parcial (cúpulas e ornamentos) conservam cor; os focos pequenos continuam fortes.
-  let emissive: N3 = U.glow.mul(glow).mul(varying(lit, 'vLit')).mul(mix(float(1.35), float(2.6), step(0.9, glow)));
+  let emissive: N3 = U.glow.mul(glow).mul(lamp).mul(mix(float(1.35), float(2.6), step(0.9, glow)));
   if (o.grounded) {
     // Os vidros são pares de triângulos no kit não indexado. Um índice por plano evita cortar o vidro em células.
     const seed = floor(vertexIndex.toFloat().div(6));
