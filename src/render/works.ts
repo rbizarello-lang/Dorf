@@ -364,15 +364,18 @@ export class Works {
     this.hands.length = this.used = 0;
   }
 
-  /** As pás ou a roda da peça `key` em `x`, `z` ainda esperam o prédio delas (a construção mais próxima)? */
+  /**
+   * As pás ou a roda da peça `key` em `x`, `z` ainda esperam o prédio delas? O eixo fica à frente dele, e a casa ao lado pode estar mais
+   * perto: entre as construções quase à mesma distância, vale a que acaba por último.
+   */
   holds(key: number, x: number, z: number) {
     const s = this.sites.get(key);
-    let near: Job | null = null, best = Infinity;
-    for (const j of s?.jobs ?? []) {
-      const d = Math.hypot(j.x - x, j.z - z);
-      if (j.tall && d < best) (best = d), (near = j);
-    }
-    return !!near && this.h.time - s!.t0 < near.t0 + near.dur + 0.4;
+    if (!s) return false;
+    const far = (j: Job) => (j.tall ? Math.hypot(j.x - x, j.z - z) : Infinity);
+    const near = Math.min(...s.jobs.map(far)) + 0.1;
+    let end = -Infinity;
+    for (const j of s.jobs) if (j.tall && far(j) <= near) end = Math.max(end, j.t0 + j.dur);
+    return this.h.time - s.t0 < end + 0.4;
   }
 
   centerOf(key: number) {
