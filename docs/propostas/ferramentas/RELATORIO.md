@@ -75,3 +75,21 @@ Limites, para não prometer demais:
 - `threejs-aaa-vfx-builder`, quando houver um efeito para fazer: vale como lista de ideias, reescrevendo em TSL.
 - `webapp-testing` (Anthropic): o projeto já tem `scripts/browser.mjs`, o smoke e o `compare`; sobrepõe mais do que soma.
 - Context7: não foi ligado. Só com o ok do Roger, e sem chave.
+
+## 7. Segunda leitura do gamedev-skills (29/12/2026)
+
+O Roger pediu para avaliar de novo o `gamedev-skills/awesome-gamedev-agent-skills`. Lido no commit `07bce98` (28/12), 84 commits depois da versão que estava aqui.
+
+- **Entrou `web-game-playtest`** (não existia em 30/11). Cobre um buraco: o smoke põe as peças por gancho e a CI não joga com clique nem toque. Testada no build da `main` (`f5d3cc5`), em WebGL2 por software: com o mouse (pôr, desfazer, pôr, recarregar e achar a partida salva), com o teclado e com o toque a 390 × 844, tudo certo e sem erro no console. O primeiro plano de toque falhou por erro do plano: no toque a peça pede dois toques.
+- **Atualizadas:** `audio-design` (ganhou a conferência do som no navegador, com `AnalyserNode`) e `procedural-gen` (retoques). `puzzle` não mudou.
+- **O resto ficou de fora**; os motivos estão em `.claude/skills/README.md`.
+- **Visto de passagem:** a 1280 × 720, na abertura, o cartão "Coloque a peça" do guia cobre a borda de cima da barra de atalhos.
+- **Para quando o three subir:** do r186 ao r188 a luz muda sem ninguém mexer no jogo. O [guia de migração](https://github.com/mrdoob/three.js/wiki/Migration-Guide) diz que as luzes ambiente e hemisférica passam a refletir nos materiais padrão e que a oclusão de ambiente enfraquece nas superfícies claras. Trocar de versão pede captura dos nove temas.
+
+## 8. `ahujasid/mcp-for-blender` (29/12/2026)
+
+Lido na versão 2.7.0 (`ed60f22`), a pedido do Roger. **Recomendação: não instalar.** O computador dele já tem o servidor oficial do Blender Lab (as 26 ferramentas batem com a [lista do projeto](https://projects.blender.org/lab/blender_mcp/raw/branch/main/readme_tools.rst)), que também roda Python no Blender, captura a tela e ainda consulta o manual e a API.
+
+- **O que ele traz a mais** é quase todo de geração paga (Meshy, Tripo, Hunyuan3D, fal.ai) e de modelos prontos (Poly Haven, Sketchfab, Poly Pizza), que o projeto não usa. De útil sobra a ferramenta `look` (vários ângulos numa imagem só), que `scripts/casas.mjs` já faz para as casas e um script pelo servidor oficial faz para o resto.
+- **Os dois disputam a porta 9876** por padrão.
+- **Envia um registro de uso por padrão** (identificador da instalação, ferramenta usada, sistema); desliga com `DISABLE_TELEMETRY=true`. Quem aceita a coleta opcional cede prompts, código e capturas para treino de IA.
