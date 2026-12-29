@@ -322,6 +322,8 @@ export function installDebugHooks(ctx: DebugCtx) {
   };
   // Os contatos com o chão que já saíram (chave da peça e instante da queda; -1 = saiu na reconstrução do mapa): cada jogada dá um só.
   dbg.__contacts = () => world.contacts.slice();
+  // Obras em curso (`?obra=1`): onde, há quanto tempo, quantas construções e plantas, e quando acaba.
+  (dbg as Record<string, unknown>).__obra = (seek?: number) => { if (seek !== undefined) for (const s of world.works.sites.values()) s.t0 = world.time - seek; return [...world.works.sites].map(([k, s]) => { const c = world.works.centerOf(k); return { q: unkey(k)[0], r: unkey(k)[1], x: c?.x, z: c?.z, t: world.time - s.t0, end: s.end, jobs: s.jobs.map((j) => ({ key: s.slots[j.k]?.pool.tag, t0: j.t0, dur: j.dur, x: j.x, z: j.z, tall: j.tall })), rows: s.rows.length, sowers: s.sowers.length, hands: world.works.hands.length }; }); };
   // Quantos quadros o mundo já andou: quem leva a queda a um instante com `__drop` espera um quadro de verdade antes de olhar.
   dbg.__ticks = () => world.ticks;
 

@@ -1,6 +1,6 @@
 import type { Theme } from '../themes/types';
 import * as THREE from 'three/webgpu';
-import { boardClarity, figureColors, gardenStudy, lakeStudy } from './boardClarity';
+import { boardClarity, figureColors, gardenStudy, lakeStudy, sites } from './boardClarity';
 import { AR, FRONT, coated, gloomAt, rainAt, rainRings, ringsOnWater, squallAt, wetAt, wetColor } from './front';
 import {
   BRDF_GGX,
@@ -1350,6 +1350,13 @@ function decoMaterial(o: DecoOpts) {
   if (o.paint === 'canopy') base = barkNear(base, held, noiseTex);
   if (near) base = wallNear(base, { tint, own: iColor, seed: who, scale: kitScale, noise: noiseTex });
   if (fading) base = melt(base, fading);
+  if (sites && !o.packed && !o.sway && !o.joints) {
+    // Obra em curso: a face que fecha o corte (todos os cantos acima da altura construída) é o miolo da casa, com as vigas do assoalho.
+    const h: N = attribute('im2', 'vec4').w;
+    const cut: N = varying(step(0.0001, h).mul(step(h.sub(0.0001), positionGeometry.y)));
+    const beam: N = step(0.62, fract(positionGeometry.x.add(positionGeometry.z).mul(26)));
+    base = mix(base, mix(vec3(0.16, 0.11, 0.075), vec3(0.42, 0.3, 0.19), beam), step(0.995, cut)) as N3;
+  }
   // Telhados e paredes: neve contida, para o branco do inverno não apagar a casa.
   // As plantas rasteiras (capim, lavoura, junco) acompanham o chão na estação própria do tema: douram com ele na seca.
   if (o.sway === 'crop') base = mix(base, U.seasonGround.xyz, U.seasonGround.w.mul(0.45));

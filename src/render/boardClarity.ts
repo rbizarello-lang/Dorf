@@ -70,3 +70,6 @@ export const streetShaders = on('passeio', '0');
  * entra nos shaders. `?casas=base` ou `#casas=base` deixa todas na forma do mapa, e `?passeio=0` também.
  */
 export const boardHouses = streetShaders && (desktop || typeof window === 'undefined') && on('casas');
+
+/** Protótipo: o que a jogada traz leva tempo para existir (`works.ts`). Só com `?obra=1` ou `#obra=1`. */
+export const sites = typeof window !== 'undefined' && [window.location?.search, window.location?.hash?.slice(1)].some((q) => new URLSearchParams(q).get('obra') === '1');

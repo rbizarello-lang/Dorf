@@ -110,6 +110,22 @@ export class LiveTile {
     }
   }
 
+  /** Obras: a peça desce como lote por construir (o que espera a obra fica escondido até o pouso, `works.ts`). */
+  unbuild(waits: (key: string) => boolean) {
+    for (const { mesh, items } of this.meshes) {
+      if (!waits(items[0].key)) continue;
+      items.forEach((d, i) => {
+        decoMatrix(d, tmpM);
+        // A parede deixa o alicerce à mostra, a árvore desce muda; o resto some.
+        if (/^(tree:|bush)/.test(d.key)) tmpM.scale(new THREE.Vector3(0.28, 0.28, 0.28));
+        else if (d.key.startsWith('wall:')) tmpM.elements[11] = 0.006;
+        else tmpM.makeScale(0, 0, 0);
+        mesh.setMatrixAt(i, tmpM);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
   /** Posição no mundo (x, z) das decorações de uma chave. */
   worldOf(key: string) {
     this.group.updateMatrixWorld();

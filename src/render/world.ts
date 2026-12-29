@@ -36,7 +36,7 @@ import { Life } from './life';
 import { HarborLayer } from './harbors';
 import { MAQUETE_MARGIN, Maquete, type MiniPart } from './maquete';
 import { CLOUD_TOP, PADDY_PITCH, U, setVillageGround, makeVoidMaterial, slotAlpha, slotBlob, slotFocus, slotFoot, slotHex, slotRest, softShadowFilter, RANGE } from './materials';
-import { boardHouses, easyGait, fieldLots, figures, greenLots, warmZoom } from './boardClarity';
+import { boardHouses, easyGait, fieldLots, figures, greenLots, sites, warmZoom } from './boardClarity';
 import { meadowRegion, plantLot, tulipRegion } from './tulipRegion';
 import { A, fogNode } from './atmosphere';
 import { CL, CloudSky } from './clouds';
@@ -52,6 +52,7 @@ import { groundClip } from './groundMesh';
 import { TerraTrace, type TerraTraceHost } from './terraTrace';
 import { PlaceEffects, type PlaceEffectsHost } from './placeEffects';
 import { AscentLayer, type AscentHost } from './ascentLayer';
+import { Works, type WorksHost } from './works';
 import { Growth, type GrowthHost } from './growth';
 import { flagField } from './kits/bandeiras';
 import { newLine } from '../core/railway';
@@ -756,7 +757,7 @@ export class World {
   }
   private fireflies = new Fireflies();
   private post: Post | null = null;
-  private time = 0;
+  time = 0;
   /** Cor da água do tema, para o mapa do chão. */
   private waterColor = new THREE.Color();
   /** Nuvens (clouds.ts): só com a câmera longe, numa cena que o pós compõe por cima. */
@@ -1829,6 +1830,7 @@ export class World {
   undoTo(board: Board) {
     // Desfazer não anima: a onda que corria chega ao fim agora (a peça desfeita pode ser dona de instâncias dela).
     this.growth.finishGrow();
+    this.works.finish();
     this.eggClear();
     this.clearGhost();
     this.growFxUntil = -1;
@@ -1986,6 +1988,7 @@ export class World {
     this.trackQueue = [];
     // Carregar, recomeçar e trocar de tema não animam: os lotes são refeitos já na forma final.
     this.growth.clear();
+    this.works.clear();
     this.context.stageCache = this.context.coreCache = null;
     this.context.cropCache = new WeakMap();
     this.surfaces.clear();
@@ -2779,6 +2782,29 @@ export class World {
 
   /** Tabuleiro que cresce (`growth.ts`): a onda que parte do contato da peça; o que ela lê do mundo chega pelo `GrowthHost`. */
   private readonly growth = new Growth(this.growthHost());
+  /** Obras em curso (protótipo, `works.ts`). */
+  readonly works = new Works(this.worksHost());
+  private worksHost(): WorksHost {
+    const w = this;
+    return {
+      get time() { return w.time; },
+      matrix: (p, i) => w.growth.instMatrix(p, i),
+      put: (p, i, m, c) => w.growth.growSet(p, i, m, c),
+      pool: (key, x, z) => { const [q, r] = worldToHex(x, z); return w.pool(key, q, r); },
+      shape: (key) => w.lib.geo(key) ?? undefined,
+      ground: (x, z) => 0.005 + w.heightAt(x, z) + w.riseAt(x, z),
+      dust: (x, z, n) => w.burst(x, z, 'dust', n),
+      holdBlades: (key, wait) => w.life.holdBlades(key, wait),
+      redrawShadow: () => { w.shadowClock = 0.25; },
+      finished: (key) => { const c = w.heldSmoke.get(key); if (c) w.chimMap.set(key, c), (w.chimDirty = true); w.heldSmoke.delete(key); },
+    };
+  }
+  /** Chaminés que esperam a casa ficar pronta. */
+  private readonly heldSmoke = new Map<number, number[]>();
+  private holdSmoke(key: number) {
+    const c = this.chimMap.get(key);
+    if (c) this.heldSmoke.set(key, c), this.chimMap.delete(key), (this.chimDirty = true);
+  }
   /** O tempo de obra de cada quadro para as formas do passeio: as casas primeiro, gente e bichos com o resto. */
   private readonly slices = new Slices();
   /** Casas, igrejas, moinhos e o Centro de perto, no passeio, no lugar dos do mapa (`Theme.streetHouses`). */
@@ -3086,7 +3112,8 @@ export class World {
       }
     }
     const keys = b.decos.map((d) => d.key);
-    const grow = this.growth.noteBake(p.key, !!restore, rec.decos);
+    const site = this.works.sites.has(p.key);
+    const grow = this.growth.noteBake(p.key, !!restore, rec.decos) && !site;
     if (keys.length === rec.keys.length && keys.every((k, i) => k === rec.keys[i])) {
       // A decoração tem a mesma ordem e a mesma quantidade (o sorteio não depende da encosta): cada instância muda só de altura e escala.
       b.decos.forEach((d, k) => {
@@ -3172,6 +3199,7 @@ export class World {
     }
     // As chaminés seguem as casas de agora: o número delas pode ter mudado (a encosta muda onde a casa assenta), então a lista é refeita.
     this.setChimneys(p.key, b, m);
+    if (site) this.works.rebind(p.key, b.decos, rec.decos), this.holdSmoke(p.key);
     this.setBeam(p.key, b, m);
     this.ascents.setAscents(p, b, m);
     rec.sig = sig;
@@ -3366,10 +3394,11 @@ export class World {
       this.dropGhost();
     }
     live.inner.rotation.y = (-p.rot * Math.PI) / 3;
+    if (sites && !this.reducedMotion) live.unbuild((k) => Works.waits(k));
     const { x, z } = hexToWorld(p.q, p.r);
     live.group.position.set(x, y0, z);
     this.ghostLayer.hideMarks();
-    this.drops.push({ live, placed: p, t: 0, y0, ly, landed: false, hold: live.has(BUILDS) ? SCAFFOLD_DOWN + 0.3 : 0.55, cleared: false, sig: hillSig, vsig: this.context.vivaSig(p.def, p), widths, seen: 0 });
+    this.drops.push({ live, placed: p, t: 0, y0, ly, landed: false, hold: live.has(BUILDS) && !sites ? SCAFFOLD_DOWN + 0.3 : 0.55, cleared: false, sig: hillSig, vsig: this.context.vivaSig(p.def, p), widths, seen: 0 });
   }
 
   /** Depuração: leva as peças caindo ao instante `t` (segundos de queda; o `tick` com `timeScale` 0 só reavalia a pose). */
@@ -4451,7 +4480,7 @@ export class World {
           d.cleared = true;
           for (const p of d.live.worldOf('scaffold')) this.burst(p.x, p.z, 'dust', 8);
         }
-        d.live.setDecoScale((i, n, key) => {
+        if (!sites || this.reducedMotion) d.live.setDecoScale((i, n, key) => {
           if (key === 'scaffold') {
             // Andaime: firme enquanto a obra sobe; depois desmonta para baixo em 0,2 s.
             const k = Math.max(0, Math.min(1, (tt - SCAFFOLD_DOWN) / 0.2));
@@ -4470,6 +4499,10 @@ export class World {
       if (d.t > contactT + d.hold) {
         g.scale.set(1, 1, 1);
         this.bake(d.placed, d.live.build, true, { sig: d.sig, vsig: d.vsig, widths: d.widths });
+        if (sites && !this.reducedMotion && this.works.begin(d.placed.key, d.live.build.decos, this.baked.get(d.placed.key)!.decos, this.time - d.t + contactT)) {
+          this.holdSmoke(d.placed.key);
+          this.flushPools();
+        }
         this.refreshHills(d.placed);
         this.syncWater();
         d.live.dispose();
@@ -4494,6 +4527,13 @@ export class World {
       else this.layTrack();
     }
     if (this.growth.grows.length) this.growth.tickGrow();
+    if (this.works.sites.size) {
+      const dirty = this.trees.closeDirty;
+      this.works.tick();
+      this.trees.closeDirty = dirty;
+      this.flushPools();
+      this.life.hands = this.works.hands;
+    }
 
     // Nível de detalhe: de longe, metade das plantas basta (as parcelas já têm a cor da cultura).
     // Entre 11,5 e 14,5 de distância, cada planta dessa metade afunda no chão na sua vez.

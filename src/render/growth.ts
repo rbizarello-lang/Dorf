@@ -67,7 +67,7 @@ export class Growth {
     return rec ? rec.m.slice() : pool.matrixAt(i, new Float32Array(16));
   }
   /** Escreve a forma da instância; a emprestada ao lote de perto (`syncTrees`) cresce lá, sem voltar ao lote de longe no meio da onda. */
-  private growSet(pool: Pool, i: number, m: THREE.Matrix4, color: THREE.Color) {
+  growSet(pool: Pool, i: number, m: THREE.Matrix4, color: THREE.Color) {
     const rec = this.h.lent.get(pool)?.get(i);
     if (!rec) return pool.set(i, m, color);
     rec.m.set(m.elements);
