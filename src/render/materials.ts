@@ -1096,17 +1096,18 @@ export const FIRE_H = 0.2;
 function flameMaterial(tall = 0.1, dusk = false) {
   const m = new THREE.MeshBasicNodeMaterial({ fog: false });
   const h = positionGeometry.y.div(tall), turn = hash(instanceIndex.add(7)).mul(6.2832);
-  m.positionNode = displaced((_p, t) => {
+  m.positionNode = displaced((p, t) => {
     const k = h.mul(h).mul(0.0085), up = t.mul(4.2).add(turn).sub(h.mul(3.4));
     const wave = vec3(sin(up).mul(k), sin(t.mul(2.7).add(turn)).mul(h).mul(0.005), sin(up.mul(0.83).add(1.9)).mul(k)).mul(tall * 10);
     if (!dusk) return wave;
     const lit = smoothstep(0.12, 0.6, U.night);
-    return wave.mul(lit).add(positionGeometry.mul(lit.sub(1)));
+    // `p` já vem no lugar da instância, com a escala e o giro dela: de dia tudo recolhe ao pé da fogueira.
+    return wave.mul(lit).add(attribute('im3', 'vec4').xyz.sub(p).mul(float(1).sub(lit)));
   });
   const face = dot(cameraPosition.sub(positionWorld).normalize(), normalWorld).max(0);
-  const heat = face.mul(1.15).sub(h.mul(0.62)).add(vertexColor().r.sub(0.72)).add(sin(U.time.mul(3.1).add(h.mul(5)).add(turn)).mul(0.05));
+  const heat = face.mul(1.15).sub(h.mul(0.85)).add(vertexColor().r.sub(0.72)).add(sin(U.time.mul(3.1).add(h.mul(5)).add(turn)).mul(0.05));
   const body = mix(vec3(0.86, 0.1, 0.015), vec3(1.25, 0.36, 0.03), smoothstep(-0.05, 0.3, heat));
-  const core = mix(body, vec3(1.5, 0.98, 0.3), smoothstep(0.3, 0.78, heat));
+  const core = mix(body, vec3(1.5, 0.98, 0.3), smoothstep(0.4, 0.92, heat));
   m.colorNode = mix(core.mul(mix(float(1), float(dusk ? 0.62 : 1.25), U.night)), vec3(0.02), U.silhouette);
   return m;
 }

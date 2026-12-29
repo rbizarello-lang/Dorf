@@ -2,7 +2,7 @@
 // hoje; a coluna grega não sobra em tema nenhum; a peça usa o lote certo na estrada e no trilho; e o sorteio do resto da peça não muda.
 import * as THREE from 'three/webgpu';
 import { T } from '../src/core/tiles';
-import { EPOCH_ALT, EPOCH_KEY, NO_WHEEL } from '../src/render/kits/epoca';
+import { EPOCH_ALT, EPOCH_KEY, epochFlame, NO_WHEEL } from '../src/render/kits/epoca';
 import { Lib } from '../src/render/lib';
 import { buildTile, type BuildOpts } from '../src/render/tileBuilder';
 import { THEMES } from '../src/themes/themes';
@@ -56,6 +56,7 @@ for (const theme of THEMES) {
 const EPOCH = new Set(Object.values(EPOCH_KEY).flatMap((k) => [k, k + EPOCH_ALT]));
 const MIX = [T.Rail, T.Village, T.Grass, T.Village, T.Water, T.Field, T.Forest, T.Village];
 let both = 0, swapped = 0, total = 0;
+const lit = new Set<string>();
 for (const theme of THEMES) {
   const plain: Theme = { ...theme, epoch: undefined, platform: undefined };
   const seen: Record<string, number> = {};
@@ -67,6 +68,10 @@ for (const theme of THEMES) {
     const now = list(theme), was = list(plain);
     const rest = (l: typeof now) => l.filter((d) => !EPOCH.has(d.key) && d.key !== 'wheel' && d.key !== 'flame').map((d) => `${d.key}@${d.x.toFixed(4)},${d.z.toFixed(4)},${d.ry.toFixed(3)}`).join('|');
     ok(rest(now) === rest(was), `${theme.id}, semente ${s}: o resto da peça não muda`);
+    // A torre com fogo leva a chama no alto, e só ela.
+    const fire = epochFlame(theme), tower = now.find((d) => d.key === EPOCH_KEY.lighthouse + (theme.epoch?.lighthouse?.both ? EPOCH_ALT : '')), flames = now.filter((d) => d.key === 'flame');
+    ok(flames.length === +!!(fire && tower) && flames.every((d) => d.y > tower!.y + 0.3), `${theme.id}, semente ${s}: ${flames.length} chamas na peça`);
+    if (flames.length) lit.add(theme.id);
     const spots = (l: typeof now) => l.filter((d) => EPOCH.has(d.key)).map((d) => `${d.key.replace(EPOCH_ALT, '')}@${d.x.toFixed(4)},${d.z.toFixed(4)}`).join('|');
     ok(spots(now) === spots(was), `${theme.id}, semente ${s}: as peças de época ficam no lugar das de hoje`);
     for (const d of now) if (EPOCH.has(d.key)) { seen[d.key] = (seen[d.key] ?? 0) + 1; total++; }
@@ -80,6 +85,7 @@ for (const theme of THEMES) {
     if (!choice.both && piece !== 'coin') swapped++;
   }
 }
+ok(lit.size === 5, `chama em ${[...lit].join(', ')}: cinco temas têm torre de fogo`);
 ok(both === 2 && swapped > 20 && total > 400, `cobertura: ${both} temas com dois poços, ${swapped} trocas, ${total} peças de época`);
 console.log(weights.join(', '));
 if (fails) { console.error(`${fails} falha(s)`); process.exit(1); }

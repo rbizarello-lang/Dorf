@@ -191,7 +191,7 @@ export function streetLightGeometry(style: StreetLight): THREE.BufferGeometry {
 /**
  * Chama do fogo de torre: um corpo torcido que afina até a ponta, quatro línguas menores abertas para os lados e duas fagulhas soltas.
  * Altura ~0,1, base em y = 0. O `flameMaterial` dá a cor (miolo claro, beirada e pontas avermelhadas) e o balanço. A cor do vértice só
- * diz quão quente é a parte. Até 29/12/2026 eram gotas maciças acesas por igual, e o Roger viu "apenas uma bola laranja". ~250 triângulos.
+ * diz quão quente é a parte. Até 29/12/2026 eram gotas maciças acesas por igual, e o Roger viu "apenas uma bola laranja". ~450 triângulos.
  */
 export function flameGeometry(P: Prims): THREE.BufferGeometry {
   const parts: SPart[] = [];

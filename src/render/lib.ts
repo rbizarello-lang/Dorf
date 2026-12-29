@@ -2245,7 +2245,7 @@ function windmillBody(wall: Col, roof: Col, det: Col, win: Col) {
 /**
  * Pás do moinho: giram em torno do eixo z, centro em (0,0,0). Cada braço leva a grade de travessas, a tábua da frente e a lona presa
  * só na parte de dentro, recolhida antes da ponta, e a pá inteira torcida contra o vento: a tábua branca maciça de antes não deixava
- * ver o céu pela grade, que é o desenho do moinho holandês. ~400 triângulos, um moinho por vila.
+ * ver o céu pela grade, que é o desenho do moinho holandês. ~550 triângulos, um moinho por vila.
  */
 function sailsGeometry(det: Col, sail: Col) {
   const parts: Part[] = [{ geo: cyl(0.012, 0.012, 0.03, 6).rotateX(Math.PI / 2).translate(0, 0, -0.015), color: det }];
@@ -3888,7 +3888,7 @@ export function setInstColor(mesh: THREE.InstancedMesh, i: number, c: THREE.Colo
   a.setXYZ(i, c.r, c.g, c.b);
 }
 
-/** Fogueira: dois cones, o de dentro mais claro e alto. A cor cintila no material `fire`. */
+/** Fogueira: as línguas de `flameGeometry` mais largas e mais altas; o material `fire` a recolhe ao chão de dia. */
 function fireGeometry(): THREE.BufferGeometry {
   // A mesma chama das torres (`flameGeometry`), no tamanho da fogueira: `materials.ts` lê a altura dela em `FIRE_H`.
   return flameGeometry(PRIMS).scale(1.75, FIRE_H / 0.1, 1.75);
@@ -4119,7 +4119,7 @@ export class Lib {
       set('crop:lavender-shoot', prov.lavenderRowGeometry(PRIMS, true));
     }
     for (const c of theme.crops) if (!this.geos.has(`crop:${c.style}`)) set(`crop:${c.style}`, cropGeometry(c.style));
-    // Versão leve de longe das plantações (O6): só quando corta ao menos um quarto dos triângulos (o trigo de 15 fica com 9; a tulipa
+    // Versão leve de longe das plantações (O6): só quando corta ao menos um quarto dos triângulos (o trigo de 63 fica com 12; a tulipa
     // de 114, com 18). A lavanda das faixas tem a sua versão leve no próprio kit. O gelo (`icefield`) fica de fora: é
     // chato, de discos, e a haste em cartão das primitivas de longe os poria de pé.
     for (const c of theme.crops) {
