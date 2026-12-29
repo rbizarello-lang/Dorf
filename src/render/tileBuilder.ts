@@ -386,6 +386,8 @@ export interface TileBuild {
    * Por vértice da água: cor do leito logo abaixo (r, g, b) e profundidade da coluna
    * (superfície menos leito; negativa onde o barranco já saiu da água).
    */
+  /** Onde começa, em `pos`, cada pano do corte da água na lateral da peça (dois triângulos): ele sobe com a água (`laying.ts`). */
+  glass?: number[];
   wbed: Float32Array;
   decos: Deco[];
   /** Eixo das ruas de terra da vila, por borda (local, sem o encaixe fluido): por onde os moradores andam (`walkGrid.ts`). */
@@ -2743,6 +2745,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     }
   };
 
+  const glass: number[] = [];
   for (let i = 0; i < 6; i++) {
     const A = corner(i);
     const B = corner((i + 1) % 6);
@@ -2932,6 +2935,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const w0 = WATER_Y + r0, w1 = WATER_Y + r1;
         if (hasWater && (!fallHi.includes(i) || opts.lone?.[i]) && (y0 - r0 < WATER_Y - 0.001 || y1 - r1 < WATER_Y - 0.001) && (inWater(x0, z0) || inWater(x1, z1))) {
           const c0 = Math.min(y0, w0), c1 = Math.min(y1, w1);
+          glass.push(g.pos.length);
           g.quad([x0, w0, z0], [x1, w1, z1], [x1, c1, z1], [x0, c0, z0], waterSide, waterSide, waterDeep, waterDeep, [mx * 1.01, 0, mz * 1.01]);
         }
         continue;
@@ -2952,6 +2956,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       // Corte da água na lateral (só aparece na beira aberta do mapa, como num aquário).
       if ((y0 < WATER_Y - 0.001 || y1 < WATER_Y - 0.001) && (inWater(x0, z0) || inWater(x1, z1))) {
         const c0 = Math.min(y0, WATER_Y), c1 = Math.min(y1, WATER_Y);
+        glass.push(g.pos.length);
         g.quad([x0, WATER_Y, z0], [x1, WATER_Y, z1], [x1, c1, z1], [x0, c0, z0], waterSide, waterSide, waterDeep, waterDeep, [mx * 1.01, 0, mz * 1.01]);
       }
     }
@@ -7660,6 +7665,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     streets,
     towpath,
     via: viaOut,
+    glass,
     railway: !!opts.railway && !!theme.railway,
     chimneys,
     yardSmoke: yardSmoke.length ? yardSmoke : undefined,

@@ -19,7 +19,7 @@ const LIMIT = 27, lib = new Lib();
 for (const theme of THEMES) for (const track of theme.railway ? [false, true] : [false]) {
   lib.applyTheme(theme);
   const parent = new Group(), chunk = new Chunk(lib, parent), game = new Game(5, DEFAULT_RULES, []), rnd = mulberry32(36);
-  let vias = 0, waters = 0, longest = 0, buried = 0;
+  let vias = 0, waters = 0, longest = 0, buried = 0, panes = 0;
   for (let n = 0; n < 34; n++) {
     const m = game.bestMove(rnd);
     if (!m) break;
@@ -47,6 +47,14 @@ for (const theme of THEMES) for (const track of theme.railway ? [false, true] : 
       let hidden = 0, rims = 0;
       for (let c = 0; c < b.pos.length / 3; c++) {
         const v = ground.at(c), x = b.pos[c * 3], z = b.pos[c * 3 + 2];
+        // O corte da água na lateral da peça sobe com ela: no começo está rente ao leito, sem parede escura em pé diante do canal seco.
+        const pane = b.glass?.find((o) => c * 3 >= o && c * 3 < o + 18);
+        if (pane !== undefined) {
+          const foot = Math.min(...[0, 3, 6, 9, 12, 15].filter((o) => b.pos[pane + o] === x && b.pos[pane + o + 2] === z).map((o) => b.pos[pane + o + 1]));
+          panes++;
+          assert.ok(Math.abs(g.pos[v * 3 + 1] - want[0][v * 3 + 1] + b.pos[c * 3 + 1] - foot) < 2e-3, `${where}: o corte da água já em pé no começo`);
+          continue;
+        }
         if (!near(x, z)) assert.ok(!moved(v), `${where}: a obra mexeu no chão fora da via`);
       }
       // A estrada de terra e a de areia esperam estreitas, de ponta a ponta: a beira do lado de lá não pode aparecer pronta.
@@ -73,6 +81,7 @@ for (const theme of THEMES) for (const track of theme.railway ? [false, true] : 
     if (b.via) vias++;
     if (water) waters++;
   }
+  assert.ok(panes > 0, `${theme.id}: nenhum corte de água na partida`);
   assert.ok(vias > 3 && waters > 3, `${theme.id}: a partida quase não teve via (${vias}) ou água (${waters})`);
-  console.log(`${theme.id}${track ? ' com trilho' : ''}: ${vias} vias e ${waters} águas, a maior de ${longest.toFixed(1)} s, ${buried} pontos de beira escondidos no começo`);
+  console.log(`${theme.id}${track ? ' com trilho' : ''}: ${vias} vias e ${waters} águas, a maior de ${longest.toFixed(1)} s, ${buried} pontos de beira e ${panes} do corte da água escondidos no começo`);
 }

@@ -33,6 +33,8 @@ export interface Way { roads: [number, number][]; waters: [number, number][]; ov
 interface Part { i: Uint32Array; when: Float32Array; pos: Float32Array; col: Uint16Array; spl: Uint16Array; foot: Float32Array; rim: Float32Array; kind: ViaKind; row?: Float32Array }
 /** O leito descoberto: barro até a água o cobrir. */
 interface Mud { i: Uint32Array; when: Float32Array; col: Uint16Array; deep: Float32Array }
+/** O corte da água na lateral da peça: a beira de cima sobe com o nível, a de baixo é o leito. */
+interface Glass { i: Uint32Array; when: Float32Array; top: Float32Array; low: Float32Array; drop: number }
 interface Pool { i: Uint32Array; when: Float32Array; y: Float32Array; deep: Float32Array; drop: Float32Array }
 
 /** Quando cada camada começa e quanto leva para cruzar uma peça de lado a lado (s). */
@@ -61,6 +63,7 @@ export class Laying {
   private parts: Part[] = [];
   private pool: Pool | null = null;
   private mud: Mud | null = null;
+  private glass: Glass | null = null;
   private roadDone = false;
   private waterDone = false;
   private mudDone = false;
@@ -156,7 +159,7 @@ export class Laying {
   private readWater(b: TileBuild, from: readonly (readonly [number, number])[], skin: Skin) {
     const { pos, bed } = skin.arrays(), n = b.water.length / 3, slot = new Map<number, number>(), up: number[] = [];
     const root = (k: number): number => { while (up[k] !== k) k = up[k] = up[up[k]]; return k; };
-    const when: number[] = [];
+    const when: number[] = [], reach = (x: number, z: number) => Math.min(...from.map(([sx, sz]) => Math.hypot(x - sx, z - sz)));
     for (let c = 0; c < n; c++) {
       const v = skin.at(c);
       let k = slot.get(v);
@@ -164,7 +167,7 @@ export class Laying {
         slot.set(v, (k = slot.size));
         up.push(k);
         const x = b.water[c * 3], z = b.water[c * 3 + 2];
-        when.push(from.length ? Math.min(...from.map(([sx, sz]) => Math.hypot(x - sx, z - sz))) : -1);
+        when.push(from.length ? reach(x, z) : -1);
       }
       if (c % 3) up[root(k)] = root(slot.get(skin.at(c - (c % 3)))!);
     }
@@ -181,6 +184,17 @@ export class Laying {
       this.waterEnd = Math.max(this.waterEnd, when[k] < 0 ? WATER_T0 + WATER_RUN : p.when[k] + WATER_RISE);
     }
     this.pool = p;
+    const soil = this.ground.arrays().pos, pane = new Map<number, [number, number]>();
+    for (const at of b.glass ?? []) for (let c = at / 3; c < at / 3 + 6; c++) {
+      const x = b.pos[c * 3], y = b.pos[c * 3 + 1], z = b.pos[c * 3 + 2];
+      let foot = y;
+      for (let o = at; o < at + 18; o += 3) if (b.pos[o] === x && b.pos[o + 2] === z) foot = Math.min(foot, b.pos[o + 1]);
+      if (y - foot > 1e-6) pane.set(this.ground.at(c), [from.length ? WATER_T0 + (reach(x, z) / ACROSS) * WATER_RUN : -1, y - foot]);
+    }
+    if (pane.size) {
+      const i = Uint32Array.from(pane.keys()), of = [...pane.values()], top = Float32Array.from(i, (v) => soil[v * 3 + 1]);
+      this.glass = { i, top, when: Float32Array.from(of, (g) => g[0]), low: Float32Array.from(of, (g, k) => top[k] - g[1]), drop: Math.max(...p.drop) };
+    }
     // O chão e a água saem da mesma grade: o ponto do leito é o que tem o mesmo x e z.
     const name = (x: number, z: number) => Math.round(x * 1e4) * 131071 + Math.round(z * 1e4), over = new Map<number, number>();
     for (let c = 0; c < n; c++) {
@@ -253,14 +267,27 @@ export class Laying {
       this.waterDone = t >= this.waterEnd;
       const { pos, bed } = this.water!.arrays();
       let lo = Infinity, hi = 0;
+      const full = (when: number) => (this.waterDone ? 1 : Math.max(left, smooth(when < 0 ? (t - WATER_T0) / WATER_RUN : (t - when) / WATER_RISE)));
       for (let k = 0; k < w.i.length; k++) {
-        const v = w.i[k], u = this.waterDone ? 1 : Math.max(left, smooth(w.when[k] < 0 ? (t - WATER_T0) / WATER_RUN : (t - w.when[k]) / WATER_RISE)), low = (1 - u) * w.drop[k];
+        const v = w.i[k], u = full(w.when[k]), low = (1 - u) * w.drop[k];
         if (v < lo) lo = v;
         if (v > hi) hi = v;
         pos[v * 3 + 1] = w.y[k] - low;
         bed![v * 4 + 3] = w.deep[k] - low;
       }
       this.water!.touch(lo, hi - lo + 1);
+      const s = this.glass;
+      if (s) {
+        const soil = this.ground.arrays().pos;
+        lo = Infinity, hi = 0;
+        s.i.forEach((v, k) => {
+          const u = full(s.when[k]);
+          soil[v * 3 + 1] = u === 1 ? s.top[k] : Math.max(s.low[k], s.top[k] - (1 - u) * s.drop);
+          lo = Math.min(lo, v);
+          hi = Math.max(hi, v);
+        });
+        this.ground.touch(lo, hi - lo + 1);
+      }
     }
     const m = this.mud;
     if (m && !this.mudDone && m.i.length) {
