@@ -68,9 +68,10 @@ Na RTX 3060, quando o Roger quiser: o ritmo dos fiapos de areia e o sumiço das 
 O relâmpago nunca pisca a tela: é um clarão local no véu, um a cada 12 s em média (nunca menos de 9), com meio segundo para acender e dois para apagar (`tests/clima-ar.ts` confere o
 intervalo e o salto por quadro). Com movimento reduzido não há clarão, também quando a opção é ligada no meio da tempestade.
 
-Trocar de clima com a tempestade em cima da ilha segue a frente que sai: a escolha muda na hora, mas a luz, o vento na copa e a areia solta só
-passam à nova quando ela começa (`SkyDriver.skyKind`). Antes a cena clareava ou escurecia num quadro só; `tests/clima-ar.ts` troca cada clima por
-cada outro e mede o maior salto entre dois quadros.
+Trocar de clima nunca salta: tudo o que o clima faz à luz, à copa, às nuvens e à areia solta é um valor só (`SkyDriver.stepCast`), que persegue
+o clima de agora com velocidade limitada, e a frente que sai manda até deixar a ilha. Antes a cena clareava ou escurecia num quadro, inclusive
+da tempestade para o sol, que não é frente. `tests/clima-ar.ts` troca cada clima por cada outro, sol incluído, e testa cliques seguidos. Cada
+clima sozinho segue a curva de antes (diferença abaixo de 0,3%).
 
 ### Pranchas
 
