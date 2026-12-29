@@ -5,6 +5,7 @@
 // parede cresce sem esticar a janela e a sombra acompanha. Nenhum triângulo, programa ou draw call a mais pela casa em si.
 import * as THREE from 'three/webgpu';
 import type { Pool } from './pool';
+import type { Laying, ViaKind } from './laying';
 import type { Deco } from './tileBuilder';
 
 /** O que sobe por fiadas. Cada família: segundos por unidade de altura e limites da obra (s do mundo). */
@@ -24,6 +25,8 @@ const MOVES = /^(scaffold|sails|rotor|wheel:)/;
 /** Fim de toda obra da peça, contado do pouso. */
 const LAST = 26;
 const COURSES = 14;
+/** Plantas mais próximas que isto são da mesma mancha de lavoura. */
+const PATCH = 0.24;
 const tmp = new THREE.Matrix4(), tmp2 = new THREE.Matrix4(), v = new THREE.Vector3(), white = new THREE.Color('#ffffff');
 
 export interface Slot { pool: Pool; i: number }
@@ -40,6 +43,9 @@ interface Job {
   step: number;
   x: number; y: number; z: number; ry: number; w: number; d: number;
   scaffold: Slot | null;
+  /** Lado da casa por onde o material chega, revisto a cada volta de quem o traz (-1: só há água em redor). */
+  pile: number;
+  round: number;
   tall: boolean;
 }
 interface Row { k: number; t0: number; done: boolean; tree?: number; late?: boolean }
@@ -54,6 +60,10 @@ interface Site {
   rows: Row[];
   sowers: Sower[];
   end: number;
+  /** A via e a água da peça (`laying.ts`). */
+  lay: Laying | null;
+  road: boolean;
+  water: boolean;
 }
 
 export interface WorksHost {
@@ -63,14 +73,19 @@ export interface WorksHost {
   pool(key: string, x: number, z: number): Pool | null;
   shape(key: string): THREE.BufferGeometry | undefined;
   ground(x: number, z: number): number;
+  /** Há água ali? Ninguém trabalha dentro do canal. */
+  wet(x: number, z: number): boolean;
   dust(x: number, z: number, n: number): void;
   redrawShadow(): void;
   /** Batida de martelo ou de enxada naquele ponto. */
   noise(kind: 'hammer' | 'hoe', x: number, z: number): void;
   /** Uma obra acabou: a chaminé da peça já pode fumar. */
   finished(): void;
+  /** A via ou a água da peça ficou pronta: já se passa por ela. */
+  opened(key: number, what: 'road' | 'water'): void;
 }
 
+const xz = (p: readonly number[]) => [p[0], p[1]] as const;
 const SHIRTS = ['#b8744a', '#5b7a8c', '#a89a5e', '#8c5560'].map((c) => new THREE.Color(c));
 
 export class Works {
@@ -82,7 +97,7 @@ export class Works {
 
   /** A decoração espera a obra? (a peça que cai já desce como lote por construir). */
   static waits(key: string) {
-    return SOWN.test(key) || SPROUT.test(key) || key.startsWith('roof:') || LATE.test(key) || MOVES.test(key) || RISE.some(([r]) => r.test(key));
+    return key === 'lily' || SOWN.test(key) || SPROUT.test(key) || key.startsWith('roof:') || LATE.test(key) || MOVES.test(key) || RISE.some(([r]) => r.test(key));
   }
 
   private bounds(key: string) {
@@ -92,8 +107,8 @@ export class Works {
     return g.boundingBox!;
   }
 
-  begin(key: number, decos: readonly Deco[], slots: (Slot | null)[], at: number) {
-    const s: Site = { t0: at, slots, keys: decos.map((d) => d.key), full: [], colors: [], jobs: [], rows: [], sowers: [], end: 0 };
+  begin(key: number, decos: readonly Deco[], slots: (Slot | null)[], at: number, lay: Laying | null = null) {
+    const s: Site = { lay, road: !lay?.roadEnd, water: !lay?.waterEnd, t0: at, slots, keys: decos.map((d) => d.key), full: [], colors: [], jobs: [], rows: [], sowers: [], end: 0 };
     const roofs = new Map<string, number>();
     decos.forEach((d, k) => {
       const sl = slots[k];
@@ -111,7 +126,7 @@ export class Works {
       const h = box.max.y, world = h * sy;
       const dur = THREE.MathUtils.clamp(kind[1] * (world + (roof >= 0 ? 0.08 : 0)), kind[2], kind[3]);
       const tall = kind === RISE[0] || (kind === RISE[1] && world > 0.12);
-      s.jobs.push({ k, roof, t0: 0, dur, h, roofH: rb?.max.y ?? 0, step: -1, x: e[12], y: e[13], z: e[14], ry: Math.atan2(e[8], e[10]), w: (box.max.x - box.min.x) * sx, d: (box.max.z - box.min.z) * sz, scaffold: null, tall });
+      s.jobs.push({ k, roof, t0: 0, dur, h, roofH: rb?.max.y ?? 0, step: -1, x: e[12], y: e[13], z: e[14], ry: Math.atan2(e[8], e[10]), w: (box.max.x - box.min.x) * sx, d: (box.max.z - box.min.z) * sz, scaffold: null, pile: 0, round: -1, tall });
     });
     // As obras da peça começam em escada, e todas acabam dentro do prazo.
     s.jobs.sort((a, b) => b.dur - a.dur);
@@ -127,7 +142,9 @@ export class Works {
       s.end = Math.max(s.end, r * 9.5 + 14);
     });
     if (s.jobs.length) s.keys.forEach((k, i) => slots[i] && LATE.test(k) && s.rows.push({ k: i, t0: built - 0.8, done: false, late: true }));
-    if (!s.jobs.length && !s.rows.length) return false;
+    if (lay?.waterEnd) s.keys.forEach((k, i) => slots[i] && k === 'lily' && s.rows.push({ k: i, t0: lay.waterEnd - 0.4, done: false, late: true }));
+    if (lay) s.end = Math.max(s.end, lay.roadEnd, lay.end);
+    if (!s.jobs.length && !s.rows.length && !lay?.end) return false;
     this.sites.set(key, s);
     this.apply(s, 0, true);
     return true;
@@ -135,8 +152,18 @@ export class Works {
 
   /** Reparte a lavoura em faixas e dá um caminho em vaivém a cada semeador; a planta nasce quando ele passa. */
   private sow(s: Site, decos: readonly Deco[]) {
-    const ks = decos.map((d, k) => (s.slots[k] && SOWN.test(d.key) ? k : -1)).filter((k) => k >= 0);
-    if (!ks.length) return;
+    // Cada mancha tem a sua gente: ninguém atravessa o rio que corta a lavoura.
+    const left = new Set(decos.map((d, k) => (s.slots[k] && SOWN.test(d.key) ? k : -1)).filter((k) => k >= 0));
+    for (const seed of left) {
+      const ks = [seed];
+      left.delete(seed);
+      for (const a of ks) for (const b of left) if (Math.hypot(s.full[a][12] - s.full[b][12], s.full[a][14] - s.full[b][14]) < PATCH) left.delete(b), ks.push(b);
+      if (ks.length > 3) this.sowPatch(s, ks);
+      else for (const k of ks) s.rows.push({ k, t0: 2 + ((k * 0.618) % 1) * 9, done: false }), (s.end = Math.max(s.end, 17));
+    }
+  }
+
+  private sowPatch(s: Site, ks: number[]) {
     // As fileiras seguem o giro mais comum das plantas; sem ele, o lado comprido do campo.
     let cx = 0, cz = 0, xx = 0, zz = 0, xz = 0;
     for (const k of ks) (cx += s.full[k][12]), (cz += s.full[k][14]);
@@ -189,6 +216,7 @@ export class Works {
   }
 
   private apply(s: Site, t: number, all = false) {
+    s.lay?.apply(t);
     for (const j of s.jobs) {
       // Parede até 62% do tempo, telhado depois; a obra anda aos degraus, uma fiada de cada vez.
       const u = THREE.MathUtils.clamp((t - j.t0) / j.dur, 0, 1), step = t < j.t0 ? 0 : Math.floor(u * COURSES * 2) + 1;
@@ -261,9 +289,30 @@ export class Works {
     return this.step > 0 && Math.floor(t * rate + phase + 0.5) !== Math.floor((t - this.step) * rate + phase + 0.5);
   }
 
+  /** Quem abre a estrada: a turma anda aos lances, trabalha parada e muda de lugar quando a camada avança. */
+  private gang(lay: Laying, t: number) {
+    const work = 2.6, n = Math.floor(t / work), s = (n + THREE.MathUtils.smoothstep((t / work) % 1, 0.65, 1)) * work, busy = (t / work) % 1 < 0.68;
+    const at = (kind: ViaKind, key: Hand['key'], side: number, back: number, rate: number, shirt: number) => {
+      const f = lay.front(kind, s);
+      if (!f) return;
+      const x = f.x - f.tx * back - f.tz * side, z = f.z - f.tz * back + f.tx * side, c = (t * rate + shirt * 0.37) % 1;
+      // Parado, vira-se para o meio da via; andando, para a frente.
+      const [dx, dz] = busy ? [f.tz * Math.sign(side) + f.tx * 0.4, -f.tx * Math.sign(side) + f.tz * 0.4] : [f.tx, f.tz];
+      if (busy && this.beat(t, rate, shirt * 0.37)) this.h.noise(key === 'folk:axe' ? 'hammer' : 'hoe', x, z);
+      this.hand(key, x, z, Math.atan2(-dz, dx), busy ? Math.pow(Math.sin(Math.PI * c), 2) * 0.5 : 0, shirt, busy ? 0 : Math.abs(Math.sin(t * 8)) * 0.002);
+    };
+    if (!lay.way.over) at('bed', 'folk:hoe', 0.075, -0.03, 0.7, 0), at('bed', 'folk:hoe', -0.07, 0.05, 0.6, 1);
+    if (lay.iron) at('tie', 'folk:sack', 0.08, -0.04, 0, 2), at('rail', 'folk:axe', 0.07, 0.02, 1.1, 3), at('rail', 'folk:axe', -0.07, 0.07, 1, 0);
+    else if (!lay.gentle) {
+      const kind = lay.has('stone') ? 'stone' : 'pave';
+      at(kind, 'folk:axe', 0.06, 0.03, 1.2, 2), at(kind, 'folk:axe', -0.06, 0.08, 1, 3);
+    }
+  }
+
   /** Pedreiros e semeadores no instante `t` da obra. */
   private crew(s: Site, t: number) {
     let n = 0;
+    if (s.lay && t < s.lay.roadEnd) this.gang(s.lay, t);
     s.jobs.forEach((j, id) => {
       if (!j.tall || t < j.t0 - 0.5 || t > j.t0 + j.dur || n > 5) return;
       n += 2;
@@ -276,10 +325,13 @@ export class Works {
       const turn = Math.floor((t - j.t0) / 4.5), [x, z, a] = at((turn + id) % 4 === 2 ? 0 : (turn + id) % 4, ((turn * 0.37 + id * 0.21) % 1) * 1.2 - 0.6, 0.035);
       const c = (t * 1.25 + id) % 5;
       if (c < 4 && this.beat(t, 1.25, id)) this.h.noise('hammer', x, z);
-      this.hand('folk:axe', x, z, a + Math.PI / 2, c < 4 ? Math.pow(Math.sin(Math.PI * (c % 1)), 2) * 0.6 : 0, id);
+      if (!this.h.wet(x, z)) this.hand('folk:axe', x, z, a + Math.PI / 2, c < 4 ? Math.pow(Math.sin(Math.PI * (c % 1)), 2) * 0.6 : 0, id);
       // Quem traz: vai e volta entre a pilha e a porta.
-      const per = 7, w = ((t + id * 2.3) % per) / per, back = w > 0.5, k = back ? 2 - w * 2 : w * 2, f = THREE.MathUtils.smoothstep(k, 0.08, 0.92);
-      const [x0, z0] = at(0, 0.2, 0.04), [x1, z1] = at(0, 1.1, 0.2), dx = (x0 - x1) * (back ? -1 : 1), dz = (z0 - z1) * (back ? -1 : 1);
+      const per = 7, round = Math.floor((t + id * 2.3) / per);
+      if (round !== j.round) (j.round = round), (j.pile = [0, 2, 1, 3].find((e) => !this.h.wet(...xz(at(e, 1.1, 0.2))) && !this.h.wet(...xz(at(e, 0.2, 0.04)))) ?? -1);
+      if (j.pile < 0) return;
+      const w = ((t + id * 2.3) % per) / per, back = w > 0.5, k = back ? 2 - w * 2 : w * 2, f = THREE.MathUtils.smoothstep(k, 0.08, 0.92);
+      const [x0, z0] = at(j.pile, 0.2, 0.04), [x1, z1] = at(j.pile, 1.1, 0.2), dx = (x0 - x1) * (back ? -1 : 1), dz = (z0 - z1) * (back ? -1 : 1);
       this.hand('folk:sack', x1 + (x0 - x1) * f, z1 + (z0 - z1) * f, Math.atan2(-dz, dx), 0, id + 1, Math.abs(Math.sin(t * 8)) * 0.002);
     });
     for (const [id, w] of s.sowers.entries()) {
@@ -290,7 +342,7 @@ export class Works {
       const p = w.path[i - 1], q = w.path[Math.min(i, w.path.length - 1)], l = (w.len[i] ?? 0) - w.len[i - 1] || 1, k = THREE.MathUtils.clamp((d - w.len[i - 1]) / l, 0, 1);
       const dx = q[0] - p[0], dz = q[1] - p[1];
       if (this.beat(t, 2 / Math.PI, id / (2 * Math.PI) + 0.25)) this.h.noise('hoe', p[0] + dx * k, p[1] + dz * k);
-      this.hand('folk:hoe', p[0] + dx * k, p[1] + dz * k, Math.atan2(-dz, dx), 0.12 + 0.18 * Math.max(0, Math.sin(t * 4 + id)), id + 2);
+      if (!this.h.wet(p[0] + dx * k, p[1] + dz * k)) this.hand('folk:hoe', p[0] + dx * k, p[1] + dz * k, Math.atan2(-dz, dx), 0.12 + 0.18 * Math.max(0, Math.sin(t * 4 + id)), id + 2);
     }
   }
 
@@ -302,7 +354,7 @@ export class Works {
   tick() {
     this.used = 0;
     // Quem joga depressa não acumula canteiros: com mais de três abertos, todos andam mais rápido (no filme da partida também).
-    const dt = Math.max(0, Math.min(0.2, this.h.time - this.last)), rush = Math.max(0, this.sites.size - 3) * 0.6;
+    const dt = Math.max(0, Math.min(0.2, this.h.time - this.last)), rush = Math.max(0, [...this.sites.values()].filter((s) => !s.lay?.way.over).length - 3) * 0.6;
     this.last = this.h.time;
     this.step = dt * (1 + rush);
     if (rush) for (const s of this.sites.values()) s.t0 -= dt * rush;
@@ -311,6 +363,7 @@ export class Works {
     for (const [key, s] of this.sites) {
       const t = this.h.time - s.t0;
       this.apply(s, t);
+      this.open(key, s, t);
       if (t >= s.end) {
         this.sites.delete(key);
         this.h.finished();
@@ -319,13 +372,24 @@ export class Works {
     this.hands.length = Math.min(this.hands.length, this.used);
   }
 
+  private open(key: number, s: Site, t: number) {
+    if (!s.road && t >= s.lay!.roadEnd) (s.road = true), this.h.opened(key, 'road');
+    if (!s.water && t >= s.lay!.waterEnd) (s.water = true), this.h.opened(key, 'water');
+  }
+
+  /** A via (ou a água) da peça ainda não está pronta: carroça, trem e barco esperam. */
+  closed(key: number, boat: boolean) {
+    const s = this.sites.get(key);
+    return !!s && !(boat ? s.water : s.road);
+  }
+
   /** A peça foi refeita por causa de uma vizinha: as formas finais são outras, o ponto da obra é o mesmo. */
-  rebind(key: number, decos: readonly Deco[], slots: (Slot | null)[]) {
+  rebind(key: number, decos: readonly Deco[], slots: (Slot | null)[], lay: Laying | null = null) {
     const s = this.sites.get(key);
     if (!s) return;
     const at = s.t0;
     this.drop(key);
-    if (this.begin(key, decos, slots, at)) this.apply(this.sites.get(key)!, this.h.time - at, true);
+    if (this.begin(key, decos, slots, at, lay)) this.apply(this.sites.get(key)!, this.h.time - at, true);
   }
 
   /** As casas trocaram de forma (a vila mudou de era): a parede em obra segue na mesma fração da altura nova. */
@@ -352,6 +416,7 @@ export class Works {
   finish() {
     for (const [key, s] of [...this.sites]) {
       this.apply(s, 1e6, true);
+      this.open(key, s, 1e6);
       for (const j of s.jobs) if (j.scaffold) j.scaffold.pool.remove(j.scaffold.i);
       this.sites.delete(key);
       this.h.finished();

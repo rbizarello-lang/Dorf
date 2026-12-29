@@ -1120,6 +1120,8 @@ export class Life {
 
   /** Obras: as pás e a roda da peça esperam o prédio delas ficar pronto (`Works.holds`). */
   held: ((owner: number, x: number, z: number) => boolean) | null = null;
+  /** Obras: a estrada (ou a água) da peça ainda não está pronta (`Works.closed`). */
+  closed: (key: number, boat: boolean) => boolean = () => false;
 
   addSpinner(key: string, world: THREE.Matrix4, axis: 'x' | 'z', sx = world.elements[12], sz = world.elements[14]) {
     if (key !== 'sails' && key !== 'rotor' && key !== 'wheel' && !key.startsWith('wheel:')) return;
@@ -1213,7 +1215,7 @@ export class Life {
     const boatsCap = 20, carsCap = 12;
     if (this.lib.geo('boat')) {
       for (const net of networks(board, T.Water)) {
-        if (net.length < 2) continue;
+        if (net.filter((p) => !this.closed(p.key, true)).length < 2) continue;
         const keys = new Set(net.map((p) => p.key));
         const have = this.movers.filter((m) => m.boat && keys.has(m.tile.key)).length;
         const want = Math.min(4, 1 + Math.floor(net.length / (this.town ? 5 : 4)));
@@ -1222,7 +1224,7 @@ export class Life {
     }
     // A tropa vem antes dos carros: eles nascem longe da fila.
     if (this.town && townTrade && th.drove) {
-      for (const net of networks(board, T.Rail).filter((n) => n.length >= DROVE.net).sort((a, b) => b.length - a.length)) {
+      for (const net of networks(board, T.Rail).filter((n) => n.filter((p) => !this.closed(p.key, false)).length >= DROVE.net).sort((a, b) => b.length - a.length)) {
         const droves = this.movers.filter((m) => m.drove && !m.drove.leaving), here = droves.filter((m) => net.includes(m.tile));
         // Onde o trilho chegou não anda mais tropa.
         if (net.some((p) => this.onIron(p))) {
@@ -1240,8 +1242,8 @@ export class Life {
       for (const net of networks(board, T.Rail)) {
         // Detalhes vivos (onda V): a via de duas peças já tem a sua carroça (ou o seu trem), e a rede longa ganha uma a cada 6 peças,
         // até 3. Antes eram 3 peças para a primeira e 10 para a segunda: com 45 peças quase nenhum tabuleiro tinha veículo andando.
-        if (net.length < 2) continue;
-        const keys = new Set(net.map((p) => p.key)), laid = net.filter((p) => this.onIron(p)).length, iron = laid > 0;
+        if (net.filter((p) => !this.closed(p.key, false)).length < 2) continue;
+        const keys = new Set(net.map((p) => p.key)), laid = net.filter((p) => this.onIron(p) && !this.closed(p.key, false)).length, iron = net.some((p) => this.onIron(p));
         const here = this.movers.filter((m) => !m.boat && !m.folk && !m.drove && !m.leaving && keys.has(m.tile.key));
         // A ferrovia chegou: a carroça e o carro de boi saem dela, e o trem só entra com o trilho inteiro assentado.
         if (iron) for (const m of here) if (!m.iron) (m.leaving = true), (m.vis ??= 1);
@@ -1260,7 +1262,7 @@ export class Life {
     if (this.town) this.town.sync(board);
     else if (this.lib.geo('folk:sack')) {
       for (const net of networks(board, T.Rail)) {
-        if (net.length < 3) continue;
+        if (net.filter((p) => !this.closed(p.key, false)).length < 3) continue;
         const keys = new Set(net.map((p) => p.key));
         const have = this.movers.filter((m) => m.folk && keys.has(m.tile.key)).length;
         const want = Math.min(3, 1 + Math.floor(net.length / 8));
@@ -1466,7 +1468,7 @@ export class Life {
 
   private spawn(net: Placed[], boat: boolean, folk = false, tries = 8): Mover {
     const terr = boat ? T.Water : T.Rail;
-    const tile = net[Math.floor(Math.random() * net.length)];
+    const open = net.filter((p) => !this.closed(p.key, boat)), tile = open[Math.floor(Math.random() * open.length)];
     const exits = strictEdges(tile, terr);
     const b = exits[Math.floor(Math.random() * exits.length)];
     // Peça com 2+ bordas: nasce sobre o traçado (borda→borda). Nascer no centro deixaria o
@@ -1569,9 +1571,15 @@ export class Life {
     return planVoyage(this.board!, n, opposite(exit), terr, (a, b) => this.joins(a, b, boat), Math.random)?.exits ?? [];
   }
 
-  /** O barco não sobe nem desce cachoeira. */
+  /** O ponto fica na água (ou no leito) de uma peça assentada? */
+  afloat(x: number, z: number) {
+    const [q, r] = worldToHex(x, z), p = this.board?.tiles.get(hkey(q, r));
+    return !!p && !!this.town && (this.town.grid(p)?.shore(...this.town.local(p, x, z)) ?? 1) < 0.01;
+  }
+
+  /** Passa-se de uma peça à outra? O barco não sobe nem desce cachoeira, e ninguém entra na via em obra. */
   private joins(a: Placed, b: Placed, boat: boolean) {
-    return !boat || this.levelOf(a.q, a.r) === this.levelOf(b.q, b.r);
+    return !this.closed(b.key, boat) && (!boat || this.levelOf(a.q, a.r) === this.levelOf(b.q, b.r));
   }
 
   /** Entrou na peça `m.tile` pela borda `m.a`: segue a viagem ou, no destino, marca a parada e o que faz depois dela. */
@@ -1990,6 +1998,7 @@ export class Life {
         const t = this.time + b.phase;
         m4.copy(b.base).multiply(m4b.makeRotationX(Math.sin(t * 1.3) * 0.07));
         m4.multiply(m4b.makeTranslation(0, Math.sin(t * 1.7) * 0.004, 0));
+        if (b.owner !== undefined && this.closed(b.owner, true)) m4.scale(s3.setScalar(0));
         bp.set(i, m4, b.color);
       });
       bp.commit(this.bobbers.length);
@@ -2024,7 +2033,7 @@ export class Life {
       // De longe o peixe não aparece, mas o respingo do salto sim: a conta segue e só a matriz fica para depois.
       if (!this.fineNear) return;
       q4.setFromAxisAngle(UP, -heading);
-      m4.compose(v3.set(x, y, z), q4, s3.setScalar(1));
+      m4.compose(v3.set(x, y, z), q4, s3.setScalar(f.owner !== undefined && this.closed(f.owner, true) ? 0 : 1));
       if (pitch) m4.multiply(m4b.makeRotationZ(pitch));
       p.set(i, m4, f.color);
     });
