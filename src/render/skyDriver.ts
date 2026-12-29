@@ -7,7 +7,7 @@ import { HOUR_FADE, PASSAGE, PASSAGE_LINGER, PASSAGE_STOPS, fadeEase, passageAt,
 import type { Theme } from '../themes/types';
 import { ARTE, ARTE_ON, ART_DEFAULT, arteBuild, setArteOn, type ArteOpt, type ThemeArtResolved } from './arte';
 import { A } from './atmosphere';
-import { boardClarity } from './boardClarity';
+import { boardClarity, tempests } from './boardClarity';
 import type { CameraRig } from './cameraRig';
 import { CL } from './clouds';
 import type { EggLayer } from './eggLayer';
@@ -326,15 +326,28 @@ export class SkyDriver {
     return this.precip.front.value ? soakedAtCpu(x, z) : this.wetAt(x, z);
   }
 
+  /**
+   * O clima que manda na luz, no vento e na areia solta. A escolha (`wxKind`) muda na hora, mas a frente antiga ainda leva um segundo para
+   * sair: com o tipo novo e a força dela, a luz daria um salto num quadro só, e a troca de clima no meio da tempestade piscaria.
+   */
+  private get skyKind(): PassingWeather | null {
+    return (this.wxKind && this.precip.front.value ? this.air?.over : null) ?? this.wxKind;
+  }
+
+  /** Quanto o clima pesa sobre a ilha toda, de 0 a 1. */
+  private get weight() {
+    return this.wxAmt * (this.precip.front.value && this.air ? this.air.strength : 1);
+  }
+
   /** Força da tempestade sobre a ilha, de 0 a 1: a vegetação dobra mais (`U.gust`). */
   get storm() {
-    return this.wxKind === 'storm' && this.air ? this.wxAmt * this.air.strength : 0;
+    return this.skyKind === 'storm' ? this.weight : 0;
   }
 
   /** Quanto a areia solta corre rente ao chão: mais na tempestade dela, nada com chuva ou neve. */
   get loose() {
-    const k = this.wxKind;
-    return !k || k === 'sun' || k === 'fog' ? 1 : k === 'sand' ? 1 + 0.25 * this.wxAmt : 1 - this.wxAmt;
+    const k = this.skyKind;
+    return !tempests || !k || k === 'sun' || k === 'fog' ? 1 : k === 'sand' ? 1 + 0.25 * this.weight : 1 - this.weight;
   }
 
   /** Quantas vezes mais depressa o tempo de agora apaga os rastros: a neve os enche, a areia que corre os cobre. */
@@ -353,7 +366,6 @@ export class SkyDriver {
     const front = kind !== 'sun' && AR.has('frente') ? this.air : null;
     // Areia, nevasca e neblina só existem como frente (`?ar=base` as tira do botão).
     if (!front && kind !== 'rain' && kind !== 'snow' && kind !== 'sun') return;
-    if (this.air) this.air.calm = this.h.reducedMotion;
     const w = WX[kind];
     this.wx = { kind, age };
     this.wxKind = kind;
@@ -366,6 +378,7 @@ export class SkyDriver {
       // Já fora da ilha (o vídeo que começa com o chão secando), só o chão conta: sem as nuvens nem a luz da chuva.
       if (age > 0) this.wxAmt = front.active ? 1 : 0;
     } else this.air?.stop();
+    if (age > 0) U.clouds.value = THREE.MathUtils.lerp(this.cloudsBase, w.clouds, this.wxAmt);
     this.precip.setKind(w.kind, w.colors, front && w.drift === undefined && w.density ? 2.2 : w.density, front && kind === 'snow' ? 0.75 : w.size, w.drift);
     this.precip.setDetail(this.h.quality === 'low' ? 0.8 : WEATHER[this.h.quality]);
   }
@@ -374,6 +387,8 @@ export class SkyDriver {
   stepWeather(dt: number) {
     const w = this.wx;
     if (!w && this.wxAmt === 0) return;
+    // A cada passo: "Menos movimento" ligado no meio da tempestade apaga o relâmpago na hora.
+    if (this.air) this.air.calm = this.h.reducedMotion;
     if (w) w.age += dt;
     const front = this.precip.front.value > 0 && this.air;
     const target = w && (front ? front.active : w.age < WEATHER_SECONDS - WEATHER_FADE) ? 1 : 0;
@@ -384,7 +399,9 @@ export class SkyDriver {
     this.precip.setAmount(e * (k?.opacity ?? 0));
     this.precip.mesh.visible = e > 1e-3;
     if ((this.wxKind === 'rain' || this.wxKind === 'storm') && e > 0.05 && this.h.quality !== 'low') this.rainSplashes(dt, e);
-    U.clouds.value = THREE.MathUtils.lerp(this.cloudsBase, k?.clouds ?? this.cloudsBase, e);
+    // As nuvens também não saltam quando o tipo muda com o clima cheio.
+    const clouds = THREE.MathUtils.lerp(this.cloudsBase, k?.clouds ?? this.cloudsBase, e);
+    U.clouds.value += THREE.MathUtils.clamp(clouds - U.clouds.value, -d, d);
     if (this.wxAmt === 0 && target === 0) {
       this.wx = null;
       this.wxKind = null;
@@ -415,8 +432,8 @@ export class SkyDriver {
 
   /** O céu do tema com a luz do clima tocável por cima (mais fria e fraca na chuva, quente e limpa no sol). */
   private weatherSky(): Sky {
-    const s = this.sky, k = this.wxKind ? WX[this.wxKind] : null;
-    const e = this.wxAmt * this.wxAmt * (3 - 2 * this.wxAmt) * (this.precip.front.value && this.air ? (this.wxKind === 'storm' ? 0.85 : 0.55) * this.air.strength : 1);
+    const s = this.sky, kind = this.skyKind, k = kind ? WX[kind] : null;
+    const e = this.wxAmt * this.wxAmt * (3 - 2 * this.wxAmt) * (this.precip.front.value && this.air ? (kind === 'storm' ? 0.85 : 0.55) * this.air.strength : 1);
     if ((!k || e < 1e-3) && this.h.eggLayer.sky.k < 1e-3) return s;
     if (!k || e < 1e-3) return this.h.eggLayer.skyOver(s);
     const o = (this.wxSkyBuf ??= { ...s, bg: s.bg.clone(), fill: s.fill.clone(), line: s.line.clone(), sun: s.sun.clone(), sunDir: s.sunDir.clone(), hemiSky: s.hemiSky.clone(), hemiGround: s.hemiGround.clone() });

@@ -65,8 +65,12 @@ Na RTX 3060, quando o Roger quiser: o ritmo dos fiapos de areia e o sumiço das 
 | Tempestade de areia em véu ralo, com grãos que de perto liam como bolinhas amarelas | Parede baixa e densa, mais fechada na dianteira, fiapos no rumo do vento e mais areia assentada depois |
 | Nevasca com riscos duros sobre o mar | Massa mais macia e mais rala |
 
-O relâmpago nunca pisca a tela: é um clarão local no véu, um a cada 12 s, com meio segundo para acender e dois para apagar (`tests/clima-ar.ts` confere o
-intervalo e o salto por quadro). Com movimento reduzido não há clarão.
+O relâmpago nunca pisca a tela: é um clarão local no véu, um a cada 12 s em média (nunca menos de 9), com meio segundo para acender e dois para apagar (`tests/clima-ar.ts` confere o
+intervalo e o salto por quadro). Com movimento reduzido não há clarão, também quando a opção é ligada no meio da tempestade.
+
+Trocar de clima com a tempestade em cima da ilha segue a frente que sai: a escolha muda na hora, mas a luz, o vento na copa e a areia solta só
+passam à nova quando ela começa (`SkyDriver.skyKind`). Antes a cena clareava ou escurecia num quadro só; `tests/clima-ar.ts` troca cada clima por
+cada outro e mede o maior salto entre dois quadros.
 
 ### Pranchas
 

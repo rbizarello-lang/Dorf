@@ -220,7 +220,8 @@ async function createWorld(): Promise<World> {
   }
 }
 const world = await createWorld();
-if (world.air) world.air.onThunder = (delay, k) => sfx.thunder(delay, k);
+// O vídeo é desenhado fora do tempo real: o trovão dele não soa no jogo.
+if (world.air) world.air.onThunder = (delay, k) => void (capture.stage !== 'export' && sfx.thunder(delay, k));
 /**
  * Parada sem volta: a placa de vídeo caiu, ou o quadro falha sem parar. O jogo congelava em silêncio (o three só escreve no
  * console e deixa de desenhar); agora um cartão só, por cima de tudo, diz o que houve e oferece recarregar. A partida é gravada

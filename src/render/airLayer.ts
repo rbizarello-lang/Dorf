@@ -331,6 +331,11 @@ export class AirLayer {
     return this.age < 0 || this.leaving ? null : { wx: this.kind, age: this.age };
   }
 
+  /** A frente que está mesmo no mapa: na troca é a que sai, até a próxima começar (`now` já responde pela próxima). */
+  get over(): FrontKind | null {
+    return this.age < 0 ? null : this.kind;
+  }
+
   /** Força da frente sobre a ilha como um todo (luz geral e som), de 0 a 1. */
   get strength() {
     if (this.age < 0) return 0;

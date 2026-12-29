@@ -1065,7 +1065,7 @@ export class Sfx {
   /** Trovão distante: chega `delay` segundos depois do clarão, cresce devagar e rola até sumir. */
   thunder(delay: number, k: number) {
     const ctx = this.ctx;
-    if (!ctx || !this.amb) return;
+    if (!ctx || !this.amb || !this.enabled || this.vol.amb === 0 || ctx.state !== 'running') return;
     const t = ctx.currentTime + delay, src = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
     src.buffer = this.noiseBuffer(ctx);
     src.loop = true;

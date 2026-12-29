@@ -1,6 +1,8 @@
 // Clima em frente (src/render/front.ts): cada tempo atravessa a ilha e vai embora, a troca não deixa resto, o clima do lugar entra na
 // ordem do botão, `?ar=base` volta ao de antes, e a fumaça sai da boca da chaminé em toda era.
 import { AirLayer } from '../src/render/airLayer';
+import { U } from '../src/render/materials';
+import { SkyDriver } from '../src/render/skyDriver';
 import { AR, FRONT, FRONTS, flashAt, parseAr, rainAtCpu, type FrontKind } from '../src/render/front';
 import { Lib } from '../src/render/lib';
 import { CHIM } from '../src/render/chimneys';
@@ -132,6 +134,60 @@ for (const t of THEMES) {
     bright = Math.max(bright, FRONT.flash.value.y);
   }
   ok(bright === 0 && heard.length >= 2, 'com movimento reduzido só o trovão');
+  air.clear();
+}
+
+// Trocar de clima com o anterior em cima da ilha: a luz, o vento na copa, a areia solta e as nuvens seguem a frente que sai até a nova
+// começar. Com a força de uma e o tipo da outra, a cena escurecia ou acendia num quadro só (a tempestade pesa bem mais do que a neve).
+{
+  const FRONT_KINDS = Object.keys(FRONTS) as FrontKind[], DT = 1 / 30;
+  for (const from of FRONT_KINDS) for (const to of [...FRONT_KINDS, null]) {
+    if (from === to) continue;
+    const theme = THEMES[0], host = { theme, rig: { target: { x: 0, z: 0 }, dist: 10 }, quality: 'low', sprites: {}, reducedMotion: false, eggLayer: { sky: { k: 0 }, skyOver: (s: unknown) => s } };
+    const d = new SkyDriver(host as unknown as ConstructorParameters<typeof SkyDriver>[0]), air = new AirLayer(), id = `${from} → ${to ?? 'nada'}`;
+    d.air = air;
+    air.setIsle(0, 0, 6);
+    d.sky = d['skyOf'](theme, 'day');
+    d.setClouds(theme);
+    const see = () => {
+      const s = d['weatherSky']();
+      return [s.sunI / d.sky.sunI, s.hemiI / d.sky.hemiI, ...s.sun.toArray(), ...s.bg.toArray(), d.storm, d.loose, U.clouds.value];
+    };
+    let last = see(), jump = 0, dark = 1;
+    const go = (secs: number) => {
+      for (let t = 0; t < secs; t += DT) {
+        d.stepWeather(DT);
+        air.tick(DT, cam, '#ffffff', 0);
+        const now = see();
+        jump = Math.max(jump, ...now.map((v, i) => Math.abs(v - last[i])));
+        dark = Math.min(dark, now[0]);
+        last = now;
+      }
+    };
+    d.setWeather(from);
+    go(20);
+    ok(dark < 0.9, `${id}: o primeiro clima chega a pesar na luz (${dark.toFixed(2)})`);
+    d.setWeather(to);
+    go(30);
+    // A saída mais rápida leva 1,2 s: num quadro de 1/30 s a luz anda menos de 5%.
+    ok(jump < 0.05, `${id}: nada salta entre dois quadros (${jump.toFixed(3)})`);
+    air.clear();
+  }
+  // "Menos movimento" ligado no meio da tempestade.
+  const host = { theme: THEMES[0], rig: { target: { x: 0, z: 0 }, dist: 10 }, quality: 'low', sprites: {}, reducedMotion: false };
+  const d = new SkyDriver(host as unknown as ConstructorParameters<typeof SkyDriver>[0]), air = new AirLayer();
+  d.air = air;
+  air.setIsle(0, 0, 8);
+  d.setWeather('storm');
+  let before = 0, after = 0;
+  for (let t = 0; air.active; t += DT) {
+    host.reducedMotion = t > 28;
+    d.stepWeather(DT);
+    air.tick(DT, cam, '#ffffff', 0);
+    if (t > 28.1) after = Math.max(after, FRONT.flash.value.y);
+    else before = Math.max(before, FRONT.flash.value.y);
+  }
+  ok(before > 0.3 && after === 0, `ligar menos movimento no meio apaga o relâmpago (${before.toFixed(2)} antes, ${after.toFixed(2)} depois)`);
   air.clear();
 }
 

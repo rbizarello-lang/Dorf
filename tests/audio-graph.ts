@@ -117,7 +117,8 @@ const playAll = (weather = true) => {
   for (const k of ['station', 'watermill', 'lighthouse'] as const) sfx.special(k);
   for (const k of ['sinos', 'brilho', 'coro'] as const) sfx.egg(k);
   for (const k of ['chocalhos', 'tambor', 'corneta'] as const) sfx.scene(k);
-  for (const k of weather ? (['rain', 'snow', 'sun', null] as const) : (['sun'] as const)) sfx.weather(k);
+  for (const k of weather ? (['rain', 'storm', 'snow', 'sun', null] as const) : (['sun'] as const)) sfx.weather(k);
+  if (weather) sfx.thunder(1.5, 1);
   sfx.undo(); sfx.hammer(); sfx.note(3, 0); sfx.rotate(1); sfx.rotate(-1); sfx.record();
   sfx.gameOver(true); sfx.gameOver(false); sfx.perfect(6); sfx.quest(); sfx.fail(); sfx.invalid();
   for (let e = 0; e <= 3; e++) sfx.eraFanfare(e);
@@ -215,6 +216,7 @@ ok(made === before, `efeitos em 0 não criam nós (${made - before})`);
 sfx.setVolumes({ music: 0, sfx: 100, amb: 0 });
 before = made;
 run(200);
+sfx.thunder(1.5, 1);
 ok(made === before, `música e ambiente em 0 não agendam notas (${made - before} nós)`);
 sfx.setVolumes(VOLUME_FULL);
 sfx.setOutput(true, false);

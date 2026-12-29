@@ -176,7 +176,7 @@ const dice = (n: number, k: number) => {
   return v - Math.floor(v);
 };
 /**
- * Relâmpago da tempestade aos `age` segundos: um clarão lento e distante, um a cada 12 s ou mais, que acende em meio segundo e apaga em
+ * Relâmpago da tempestade aos `age` segundos: um clarão lento e distante, um a cada 12 s em média (nunca menos de 9), que acende em meio segundo e apaga em
  * dois. `side` (-1 a 1) é o lugar na largura da frente, `k` a força e `n` o número dele (o trovão conta por aqui).
  */
 export function flashAt(age: number): { side: number; k: number; n: number; delay: number } {
