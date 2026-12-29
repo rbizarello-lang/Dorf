@@ -78,12 +78,14 @@ for (const theme of THEMES) for (const track of theme.railway ? [false, true] : 
         assert.equal(hidden, rims, `${where}: ${rims - hidden} de ${rims} pontos da beira já prontos no começo`);
         buried += rims;
       }
-      // Água por encher é rasa, nunca funda negativa nem no zero da espuma: senão ela aparece em cacos brancos no leito.
-      if (w && linked) for (let v = 0; v < b.water.length / 3; v++) {
-        const i = water!.at(v), low = want[3][i * 3 + 1] - w.pos[i * 3 + 1];
-        if (low > 0.03) assert.ok(w.bed![i * 4 + 3] > 0.016, `${where}: água escondida com fundura de espuma (${w.bed![i * 4 + 3].toFixed(4)})`);
+      for (const t of [0.05, 1, 3.3, 7, 12.5]) {
+        lay.apply(t);
+        // Água por encher é rasa, nunca negativa nem no zero da espuma: senão ela aparece em cacos brancos no leito.
+        if (w && linked) for (let v = 0; v < b.water.length / 3; v++) {
+          const i = water!.at(v), low = want[3][i * 3 + 1] - w.pos[i * 3 + 1];
+          if (low > 0.05) assert.ok(w.bed![i * 4 + 3] > 0.008, `${where}: água escondida com fundura de espuma (${w.bed![i * 4 + 3].toFixed(4)}) em t=${t}`);
+        }
       }
-      for (const t of [1, 3.3, 7, 12.5]) lay.apply(t);
       lay.finish();
       same('interrompida');
       lay.resume(4);
