@@ -3600,10 +3600,10 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
    * Lugar da construção da interação: o de sempre (`synSpot`), se o pé dela couber no seco, ou o ponto firme mais perto dele. Sem sorteio.
    * `sizes`: raios do maior ao menor; o menor só entra quando o maior não cabe ou cairia longe ou rente à borda. Sem lugar nenhum (o setor virou lago), nulo.
    */
-  const seat = (s: { sector: number; kind: SynKind }, sizes: readonly number[]): V2 | null => {
-    const [x, z] = synSpot(s.sector, s.kind);
+  const seat = (home: V2, s: { sector: number; kind: SynKind }, sizes: readonly number[]): V2 | null => {
+    const [x, z] = home;
     // Construção com o pé no seco não se muda: a volta folgada (a do maior raio) só escolhe o lugar novo de quem precisa sair. O cercado enche o anel.
-    if (dryRing(x, z, s.kind === 'pasture' ? sizes[0] : sizes[sizes.length - 1])) return [x, z];
+    if (dryRing(x, z, s.kind === 'pasture' ? sizes[0] : sizes[sizes.length - 1])) return home;
     // O meio da peça fica para o marco, a praça ou o jardim.
     const core = busy || garden || opts.villageCore ? 0.24 : 0;
     const others = (opts.synergies ?? []).filter((o) => o.sector !== s.sector).map((o) => synSpot(o.sector, o.kind));
@@ -3611,11 +3611,11 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     for (const [n, r] of sizes.entries()) for (let i = 0; i <= 18; i++) for (let j = 0; j < (i ? 24 : 1); j++) {
       const d = i * 0.03, px = x + Math.cos(j * Math.PI / 12) * d, pz = z + Math.sin(j * Math.PI / 12) * d;
       // Rente à borda, a árvore da peça vizinha cairia em cima; na lavoura, a construção abriria um buraco nas fileiras.
-      const c = d + n * 0.04 + (edges[sectorAt(px, pz)] === T.Field ? 0.12 : 0) + (inHex(px, pz, r + 0.08) ? 0 : 0.15);
-      if (c + (offQuays(px, pz, r) ? 0 : 0.3) >= cost || (core && Math.hypot(px, pz) < core + r) || others.some(([ox, oz]) => Math.hypot(ox - px, oz - pz) < r + 0.13)) continue;
+      const c = d + n * 0.04 + (edges[sectorAt(px, pz)] === T.Field ? 0.12 : 0) + (inHex(px, pz, r + 0.08) ? 0 : 0.15) + (offQuays(px, pz, r) ? 0 : 0.3);
+      if (c >= cost || (core && Math.hypot(px, pz) < core + r) || others.some(([ox, oz]) => Math.hypot(ox - px, oz - pz) < r + 0.13)) continue;
       if (reserved.some(([rx, rz, rr]) => Math.hypot(rx - px, rz - pz) < rr + r * 0.8) || !dryRing(px, pz, r)) continue;
       best = [px, pz];
-      cost = c + (offQuays(px, pz, r) ? 0 : 0.3);
+      cost = c;
     }
     return best;
   };
@@ -3641,15 +3641,15 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     // roda gira na corrente, com o eixo para a água. Sem sorteio: só as bordas e o rio decidem. Uma roda só por peça: a peça
     // especial (o moinho d'água grande) já tem a sua.
     const byWater = s.kind === 'mill' && theme.millByWater && !opts.special && !millWheel && water.paths.length && !(shape.lake && water.idx.length >= 2);
-    const wm = byWater ? waterMillSpot(...synSpot(s.sector, s.kind), water.paths, sc, field) : null;
-    const at = wm ? synSpot(s.sector, s.kind) : seat(s, s.kind === 'pasture' ? PEN_SCALES.map((k) => k * PEN_R) : s.kind === 'mill' ? [0.1 * sc, 0.07 * sc] : [0.12, 0.1, 0.08]);
+    const home = synSpot(s.sector, s.kind), wm = byWater ? waterMillSpot(...home, water.paths, sc, field) : null;
+    const at = wm ? home : seat(home, s, s.kind === 'pasture' ? PEN_SCALES.map((k) => k * PEN_R) : s.kind === 'mill' ? [0.1 * sc, 0.07 * sc] : [0.12, 0.1, 0.08]);
     // O lago do Terra contínua às vezes toma o setor inteiro: a construção fica de fora, nunca dentro da água. O pasto ainda solta os bichos na margem.
     if (!at && s.kind !== 'pasture') continue;
-    const [x, z] = at ?? synSpot(s.sector, s.kind);
+    const [x, z] = at ?? home;
     // O pé de pedra do moinho de vento é largo: a reserva cresce, e o moleiro anda ao longo dele, não para o meio da peça (rio, estrada).
     const wide = s.kind === 'mill' && theme.mill === 'windmill';
     // Cercado que saiu do lugar de sempre guarda o anel inteiro: na margem nova já podia haver pomar ou casa.
-    const moved = Math.hypot(x - synSpot(s.sector, s.kind)[0], z - synSpot(s.sector, s.kind)[1]) > 1e-6;
+    const moved = x !== home[0] || z !== home[1];
     const ring = s.kind === 'pasture' ? PEN_R * (PEN_SCALES.find((k) => dryRing(x, z, k * PEN_R)) ?? 1) : 0.1;
     reserved.push([x, z, moved && s.kind === 'pasture' ? ring + 0.09 : wide ? 0.2 : 0.15]);
     // A que ficou onde sempre esteve só não pode acabar debaixo do telhado.
