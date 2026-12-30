@@ -252,6 +252,10 @@ const NB_BANK_FREE = 0.15;
 /** Relevo suave: do canto preso por uma vizinha, em quanto a borda aberta da peça com rio ou via desce até a cota do miolo. */
 const OPEN_RIM = 0.4;
 const ROAD_HW = 0.1;
+/** A parada da estrada e do trilho, na escala da estação especial: a cobertura passa da cabeça de quem espera. `STOP_OUT` = do meio da parada à beira da via. */
+const STOP_SCALE = 1.4, STOP_OUT = 0.06;
+/** Do meio da parada ao portal da vila, ao longo da via: a meia largura dela (0,17) e a meia espessura dele. */
+const STOP_GATE = 0.23;
 /** Paiol de época (`Theme.store`): a escala da instância e o quanto ela recua da via, além do lugar do silo de aduelas. */
 const STORE_SCALE = 1.25, STORE_BACK = 0.04;
 /**
@@ -923,6 +927,28 @@ function nearestOnPaths(x: number, z: number, paths: Path[]) {
         best = { d, p: [px, pz], t: [dx / l, dz / l], hw };
       }
     }
+  }
+  return best;
+}
+
+/**
+ * Ponto da via mais perto de (x, z) que deixa `away` de distância de `gate`, na mesma beira. A parada cresce para os dois lados dela
+ * e entrava no pilar do portal. Só das coordenadas, sem sorteio; `null` quando a beira não tem lugar.
+ */
+function besideGate(x: number, z: number, paths: Path[], gate: V2, away: number, out: number) {
+  const n = nearestOnPaths(x, z, paths), side = (p: V2, t: V2) => (x - p[0]) * -t[1] + (z - p[1]) * t[0];
+  if (Math.hypot(n.p[0] - gate[0], n.p[1] - gate[1]) >= away) return n;
+  let best: typeof n | null = null, bd = Infinity;
+  for (const path of paths) for (let k = 0; k < path.pts.length - 1; k++) for (let u = 0; u < 4; u++) {
+    const [ax, az] = path.pts[k], [bx, bz] = path.pts[k + 1], l = Math.hypot(bx - ax, bz - az);
+    if (l < 1e-6) continue;
+    const p: V2 = [ax + ((bx - ax) * u) / 4, az + ((bz - az) * u) / 4], t: V2 = [(bx - ax) / l, (bz - az) / l], d = Math.hypot(p[0] - n.p[0], p[1] - n.p[1]);
+    if (d >= bd || Math.hypot(p[0] - gate[0], p[1] - gate[1]) < away) continue;
+    const s = Math.sign(side(p, t)) || 1, q: V2 = [p[0] - t[1] * s * (path.hw + out), p[1] + t[0] * s * (path.hw + out)];
+    // Na curva fechada e no cruzamento, a beira de um trecho cai em cima do outro: confere o meio e as duas pontas do eixo dela (a quina da frente ainda pode passar uns 0,04 da beira).
+    if ([-0.15, 0, 0.15].some((k) => nearestOnPaths(q[0] + t[0] * k, q[1] + t[1] * k, paths).d < (k ? 0.015 : out * 0.8))) continue;
+    bd = d;
+    best = { d: n.d, p, t, hw: path.hw };
   }
   return best;
 }
@@ -2672,6 +2698,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     return topColor(i, (x * bz - z * bx) * k, (ax * z - az * x) * k, x, z);
   };
   const reserved: [number, number, number][] = [];
+  // O portal da via, quando a peça tem: a parada se afasta dele, também onde o trilho o tirou, para a peça não mudar com a chegada do trem.
+  let gateAt: V2 | undefined;
   const taken: V2[] = [];
   const free = (x: number, z: number, minD: number) => {
     for (const [tx, tz] of taken) if ((tx - x) ** 2 + (tz - z) ** 2 < minD * minD) return false;
@@ -3202,6 +3230,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const gk = gates.length > 1 ? Math.floor(mulberry32((seed ^ 0x6a7e5) >>> 0)() * gates.length) : 0;
       // O portal é da estrada: sob ele o trem não passa. O lugar dele continua livre, para o resto da peça não mudar.
       if (!iron) D(`gate:${gk}`, n.p[0], BED_Y, n.p[1], yawTo(-n.t[1], n.t[0]), 1, WHITE);
+      gateAt = n.p;
       reserved.push([n.p[0], n.p[1], 0.17]);
     }
   }
@@ -3549,19 +3578,26 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         reserved.push([wx, wz, 0.08], [hx, hz, 0.13]);
       }
       if (edges[i] === T.Village && edges[j] === T.Rail && !station && road.paths.length) {
-        const n = nearestOnPaths(tx0, tz0, road.paths);
+        const own = nearestOnPaths(tx0, tz0, road.paths), n = (gateAt && besideGate(tx0, tz0, road.paths, gateAt, STOP_GATE, STOP_OUT)) || own;
         let px = tx0 - n.p[0], pz = tz0 - n.p[1];
+        // Longe do portal, a beira é a da via, não a direção do canto.
+        if (n.p !== own.p) {
+          const s = Math.sign(px * -n.t[1] + pz * n.t[0]) || 1;
+          px = -n.t[1] * s;
+          pz = n.t[0] * s;
+        }
         const l = Math.hypot(px, pz) || 1;
         px /= l;
         pz /= l;
-        const sx = n.p[0] + px * (ROAD_HW + 0.045), sz = n.p[1] + pz * (ROAD_HW + 0.045);
-        if (Math.hypot(sx, sz) > INR - 0.12) continue;
+        const sx = n.p[0] + px * (ROAD_HW + STOP_OUT), sz = n.p[1] + pz * (ROAD_HW + STOP_OUT);
+        if (Math.hypot(sx, sz) > INR - 0.17) continue;
         station = true;
         // Na estrada, a parada do lugar; onde a via é de trilho, a plataforma. As duas têm frente (+z do kit), que olha para a via.
         // No dique ela fica sobre o aterro: no pé dele, só o telhado saía da grama.
         const stop = epoch?.station && theme.vehicle !== 'steam' && !(opts.railway && theme.railway);
-        D(stop ? 'station' + EPOCH_ALT : 'station', sx, stop && theme.road === 'dike' ? DIKE_H - 0.002 : BED_Y, sz, stop || (epochPieces && theme.platform) ? yawTo(-pz, px) : yawTo(n.t[0], n.t[1]), 1, WHITE);
-        reserved.push([sx, sz, 0.14]);
+        D(stop ? 'station' + EPOCH_ALT : 'station', sx, stop && theme.road === 'dike' ? DIKE_H - 0.002 : BED_Y, sz, stop || (epochPieces && theme.platform) ? yawTo(-pz, px) : yawTo(n.t[0], n.t[1]), STOP_SCALE, WHITE);
+        // Comprida e rasa: três discos ao longo dela, com folga para a meia largura da casa vizinha.
+        for (const k of [-0.1, 0, 0.1]) reserved.push([sx - pz * k, sz + px * k, 0.19]);
       }
       if (edges[i] === T.Field && edges[j] === T.Rail && road.paths.length && rng() < 0.4) {
         const n = nearestOnPaths(tx0, tz0, road.paths);

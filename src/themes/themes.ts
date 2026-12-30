@@ -17,7 +17,6 @@ export type * from './types';
 // catálogo, porque o teste do mangue (tests/eggs.ts) o lê.
 export const THEMES: Theme[] = [holanda, egito, oriental, brasil, inverno, chamonix, provenca, novainglaterra, capadocia];
 
-
 /** `?tom=base`: devolve a cor e a luz de antes (`Theme.tomBefore`). Vem antes de `restoreSnow`. */
 export function restoreTones(themes: Theme[]): void {
   for (const th of themes) if (th.tomBefore) Object.assign(th, th.tomBefore);

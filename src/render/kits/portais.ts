@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu';
 import type { KPart, Prims } from './inverno';
+import { arch as archCurve, box, cut, foot, gateway, leaf, pane, rect, roofZ, XY, type P2 } from './recorte';
 
 // Portais dos temas novos (`Theme.gate`, `GateStyle`): o portal de aldeia da Provença com o campanário de ferro, o arco de
-// treliça da Nova Inglaterra e o portal de caravançarai da Capadócia. Convenção dos portais do lib: a estrada passa ao longo
+// treliça da Nova Inglaterra, o portal de caravançarai da Capadócia e a porta de cidade da Holanda. Convenção dos portais do lib: a estrada passa ao longo
 // de z pelo vão no meio, os pilares ficam em ±x e a base está em y = 0. `main` é a cor da estrutura e `top` a do detalhe.
 
 /**
@@ -134,5 +135,81 @@ export function kervansarayGeometry(P: Prims, [main, top]: [string, string]): TH
       parts.push({ geo: P.cone(0.009, 0.012, 4).rotateX(Math.PI).translate(x, y, -D / 2 + 0.02), color: main, grad: [0.75, 1.05, y - 0.012, y] });
     }
   }
+  return P.kit(parts);
+}
+
+/**
+ * Porta de cidade holandesa (stadspoort), como a Amsterdamse Poort de Haarlem: a passagem em arco pleno com aduelas de pedra, as duas
+ * torres oitavadas de telhado em agulha, a empena de degraus dos dois lados e, na cumeeira, a torrinha do relógio com o cata-vento.
+ * O tijolo leva as faixas claras (speklagen). As duas faces são iguais: a rua passa por baixo. `[tijolo, pedra]`.
+ */
+export function stadspoortGeometry(P: Prims, [brick, stone]: [string, string], win: string): THREE.BufferGeometry {
+  const HW = 0.09, SPRING = 0.082, D = 0.038, X = 0.136, TOP = 0.212, SLATE = '#46525e', DOORS = '#2f5a48', GOLD = '#d9a53c';
+  const parts: KPart[] = [];
+  const add = (geo: THREE.BufferGeometry, color: string, extra: Partial<KPart> = {}) => { parts.push({ geo, color, ...extra }); };
+  const grad = (h: number): Partial<KPart> => ({ grad: [0.78, 1.06, 0, h] });
+  add(cut(XY, gateway(-X, X, 0, [[X, TOP], [-X, TOP]], 0, HW, SPRING, 10), D, -D, { back: true, skip: foot(0) }), brick, grad(TOP));
+  for (const s of [1, -1]) {
+    const face = s * D, out = s * (D + 0.004), one = { skip: foot(0) };
+    // O arco: a volta de pedra, a pedra-chave e o friso por cima.
+    add(cut(XY, [...archCurve(0, HW + 0.014, SPRING, 10), ...archCurve(0, HW, SPRING, 10).reverse()], out, face, one), stone);
+    for (const x of [-1, 1]) add(cut(XY, rect(x * (HW + 0.007), 0, 0.014, SPRING), out, face, one), stone, grad(SPRING));
+    for (let i = 1; i < 6; i += 2) {
+      const a = (i / 6) * Math.PI, r = HW + 0.008;
+      add(cut(XY, rect(0, -0.009, 0.013, 0.019), out + s * 0.0012, out, one).rotateZ(a - Math.PI / 2).translate(r * Math.cos(a), SPRING + r * Math.sin(a), 0), brick);
+    }
+    add(cut(XY, [[-0.007, SPRING + HW - 0.004], [0.007, SPRING + HW - 0.004], [0.011, SPRING + HW + 0.022], [-0.011, SPRING + HW + 0.022]], out + s * 0.003, face), stone);
+    // A empena de degraus, com a lousa de pedra em cada degrau.
+    const steps: [number, number][] = [[0.118, 0.018], [0.09, 0.036], [0.062, 0.054], [0.034, 0.072]];
+    const side: P2[] = steps.flatMap(([x, h]): P2[] => [[x, TOP + h - 0.018], [x, TOP + h]]);
+    const z0 = s * (D + 0.002), z1 = s * (D - 0.008);
+    add(cut(XY, [...side, ...side.map(([x, y]): P2 => [-x, y]).reverse()], z0, z1, { back: true, skip: foot(TOP) }), brick, { grad: [0.9, 1.08, TOP, TOP + 0.08] });
+    for (const [i, [x, h]] of steps.entries()) {
+      const w = i === steps.length - 1 ? x : 0.03;
+      for (const e of i === steps.length - 1 ? [0] : [-1, 1]) add(box(i === steps.length - 1 ? 2 * x + 0.004 : w, 0.004, 0.014, e * (x - w / 2 + 0.002), TOP + h, s * (D - 0.003)), stone);
+    }
+    // Faixa clara, as janelas de venezianas e o escudo dourado.
+    const sd = s > 0 ? 'b' : 'f';
+    add(leaf(sd, rect(0, TOP + 0.0315, 0.122, 0.0045), z0), stone);
+    for (const x of [-0.038, 0.038]) parts.push(...pane({ window: win }, sd, x, TOP + 0.006, 0.013, 0.02, z0, stone, '#8c2f2a'));
+    parts.push(...pane({ window: win }, sd, 0, TOP + 0.041, 0.012, 0.018, z0, stone, '#8c2f2a'));
+    add(leaf(sd, [[-0.009, TOP + 0.026], [-0.009, TOP + 0.013], [0, TOP + 0.003], [0.009, TOP + 0.013], [0.009, TOP + 0.026]], z0, 0.002), stone);
+    add(leaf(sd, [[-0.0065, TOP + 0.0235], [-0.0065, TOP + 0.0135], [0, TOP + 0.0065], [0.0065, TOP + 0.0135], [0.0065, TOP + 0.0235]], z0, 0.003), GOLD);
+    // A cornija entre as torres e a folha do portão, aberta contra a parede.
+    add(box(2 * X, 0.006, 0.008, 0, TOP - 0.008, s * (D + 0.002)), stone);
+    add(box(0.003, 0.1, 0.034, s * (HW - 0.0018), 0.002, 0.012), DOORS);
+    for (const y of [0.02, 0.078]) add(box(0.0042, 0.005, 0.034, s * (HW - 0.0018), y, 0.012), '#2c2a28');
+    // As torres: soco de pedra, faixas claras, seteiras, beiral e o telhado em agulha com o pomo.
+    const cx = s * 0.15, R = 0.034, H = 0.216, turn = Math.PI / 8;
+    const drum = (r0: number, r1: number, y: number, h: number) => new THREE.CylinderGeometry(r1, r0, h, 8, 1, true).rotateY(turn).translate(cx, y + h / 2, 0);
+    add(drum(R + 0.005, R + 0.002, 0, 0.022), stone, grad(0.03));
+    add(drum(R, R * 0.96, 0.02, H - 0.02), brick, grad(H));
+    for (const y of [0.066, 0.112, 0.158]) add(drum(R + 0.0006, R + 0.0004, y, 0.006), stone);
+    add(new THREE.CylinderGeometry(R + 0.007, R + 0.001, 0.008, 8).rotateY(turn).translate(cx, H + 0.003, 0), stone);
+    for (const [y, h] of [[0.128, 0.02], [0.18, 0.02]]) for (const f of ['f', 'b'] as const) {
+      add(leaf(f, rect(cx, y - 0.002, 0.012, h + 0.004), (f === 'f' ? -1 : 1) * R * 0.925), stone);
+      add(leaf(f, rect(cx, y, 0.007, h), (f === 'f' ? -1 : 1) * R * 0.925, 0.0025), win, { glow: 1 });
+    }
+    add(new THREE.CylinderGeometry(0.014, R + 0.009, 0.05, 8, 1, true).rotateY(turn).translate(cx, H + 0.032, 0), SLATE, { grad: [0.84, 1.1, H, H + 0.09] });
+    add(new THREE.ConeGeometry(0.014, 0.046, 8, 1, true).rotateY(turn).translate(cx, H + 0.08, 0), SLATE, { grad: [0.84, 1.1, H, H + 0.09] });
+    add(new THREE.SphereGeometry(0.0042, 5, 4).translate(cx, H + 0.105, 0), GOLD);
+  }
+  // O telhado entre as duas empenas e a torrinha do relógio.
+  add(roofZ(2 * D - 0.012, 0.22, 0.062, TOP - 0.001, 0, 0, 0.004), SLATE, { grad: [0.86, 1.08, TOP, TOP + 0.07] });
+  const C = TOP + 0.05;
+  add(box(0.04, 0.052, 0.04, 0, C, 0), '#f1ead8', { grad: [0.88, 1.04, C, C + 0.05] });
+  add(box(0.047, 0.005, 0.047, 0, C + 0.05, 0), stone);
+  for (let k = 0; k < 4; k++) {
+    const dial = (r: number, d: number, n: number) => new THREE.CircleGeometry(r, n).translate(0, C + 0.034, 0.02 + d).rotateY((k * Math.PI) / 2);
+    add(dial(0.0135, 0.0008, 12), '#2d4a66');
+    add(dial(0.0108, 0.0016, 12), '#f8f1dc', { glow: 0.3 });
+    add(new THREE.PlaneGeometry(0.0016, 0.0085).translate(0, C + 0.038, 0.0224).rotateY((k * Math.PI) / 2), '#2c2a28');
+    add(new THREE.PlaneGeometry(0.006, 0.0016).translate(0.003, C + 0.034, 0.0224).rotateY((k * Math.PI) / 2), '#2c2a28');
+  }
+  // Bulbo de ardósia, lanternim e o cata-vento.
+  const bulb: [number, number][] = [[0.0275, 0], [0.0295, 0.009], [0.021, 0.022], [0.008, 0.03], [0.0065, 0.04], [0, 0.056]];
+  add(new THREE.LatheGeometry(bulb.map(([r, y]) => new THREE.Vector2(r, y)), 8).rotateY(Math.PI / 8).translate(0, C + 0.055, 0), SLATE, { grad: [0.84, 1.12, C + 0.055, C + 0.1] });
+  add(P.cyl(0.0011, 0.0011, 0.026, 4, 0, C + 0.108), GOLD);
+  add(P.box(0.017, 0.007, 0.0012, 0.004, C + 0.12), GOLD);
   return P.kit(parts);
 }

@@ -1096,10 +1096,11 @@ export const FIRE_H = 0.2;
 function flameMaterial(tall = 0.1, dusk = false) {
   const m = new THREE.MeshBasicNodeMaterial({ fog: false });
   const h = positionGeometry.y.div(tall), turn = hash(instanceIndex.add(7)).mul(6.2832);
-  m.positionNode = displaced((p, t) => {
+  m.positionNode = displaced((p, t, _now, pw) => {
     const k = h.mul(h).mul(0.0085), up = t.mul(4.2).add(turn).sub(h.mul(3.4));
     const wave = vec3(sin(up).mul(k), sin(t.mul(2.7).add(turn)).mul(h).mul(0.005), sin(up.mul(0.83).add(1.9)).mul(k)).mul(tall * 10);
-    if (!dusk) return wave;
+    // A faixa da era estica a torre (`lift`): a chama sobe com o braseiro, que fica a uns 0,4 do pé dela.
+    if (!dusk) return wave.add(vec3(0, positionGeometry.y.add(0.4).mul(0.15).mul(eraBand(pw, t)), 0));
     const lit = smoothstep(0.12, 0.6, U.night);
     // `p` já vem no lugar da instância, com a escala e o giro dela: de dia tudo recolhe ao pé da fogueira.
     return wave.mul(lit).add(attribute('im3', 'vec4').xyz.sub(p).mul(float(1).sub(lit)));

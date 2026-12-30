@@ -4,6 +4,70 @@
 
 Base: `5fc14ab35a7ccda1fbb3acf953a2836f968c19c9`, com telemetria ampliada do `#bench` (sem mudança no desenho). São **72 medições**: nove temas × dia/noite × Alta/Ultra × Clássico/Relevo. Inclui a arquitetura dos Alpes, a vegetação nova, as duas ondas da iluminação e as tulipas do #211.
 
+## Medidas de 29 e 30 de dezembro de 2026, 4K
+
+Feitas pelo Gemini no computador do Roger, na `main` `34dee877` (até o #408): RTX 3060, driver 621.01, Chrome 159 com WebGPU, 3840×2160 internos (2560×1440 com densidade 1,5), dia, placa livre (2.296 de 12.288 MiB), nenhum erro no console. GPU é a mediana por quadro.
+
+**Obras no tempo (#405): custo nenhum.** Dez rodadas, Holanda, três obras abertas, com e sem `?obra=base`:
+
+| Caso | De perto, com / sem (ms) | Vista de jogo, com / sem (ms) |
+|---|---:|---:|
+| 61 peças, Alta | 10,09 / 10,09 | 10,22 / 10,27 |
+| 300 peças, Alta | 12,93 / 12,90 | 9,87 / 9,89 |
+| 1.000 peças, Alta | 15,61 / 15,63 | 13,96 / 13,93 |
+| 300 peças, Ultra | 21,61 / 21,75 | 16,98 / 16,96 |
+
+O p99 do quadro é o mesmo com e sem obra, e a repetição do caso de 300 peças bateu em menos de 1%: é a régua de quanto vale uma diferença nesta placa.
+
+**O zoom até a vila não trava mais (#387).** O zoom de 22 a 4,5 em perfil novo do Chrome: pior quadro de 33,5 ms na Holanda com 1.000 peças e de 33,4 na Nova Inglaterra com 300, nenhum acima de 50. Em 27/12 eram 133 e 150.
+
+**Plantas fora da tela (#390).** GPU em ms, com o recorte e com `?plantas=base`:
+
+| Câmera | Holanda, 1.000 peças | Nova Inglaterra, 300 peças |
+|---|---:|---:|
+| parada em 28 | 17,57 / 18,92 | 14,23 / 14,77 |
+| parada em 22 | 18,74 / 21,64 | 15,59 / 16,70 |
+| parada em 16 | 17,72 / 21,01 | 14,97 / 16,09 |
+| parada em 10,5 | 18,65 / 22,10 | 15,64 / 17,07 |
+| zoom de 22 a 4,5 | 18,39 / 21,80 | 15,49 / 17,09 |
+
+No zoom, a Holanda foi de 42,7 a 50,2 quadros por segundo e a Nova Inglaterra, de 53,5 a 59,0.
+
+**WebGL2 contra WebGPU**, três rodadas alternadas, Alta (medianas). O WebGPU é o padrão; o WebGL2 só entra onde ele falta.
+
+| Caso | WebGPU | WebGL2 | Pior quadro, WebGPU / WebGL2 |
+|---|---:|---:|---:|
+| Holanda, 1.000 peças | 18,35 ms, ~50 FPS | 21,88 ms, ~43 FPS | 33,5 / 100 a 117 ms |
+| Perfil de celular, 300 peças, de perto | 4,71 ms | 12,84 ms, 59,4 FPS | 17,6 / 67 a 83 ms |
+
+A pausa do WebGL2 se repete nas seis rodadas. Por software, na mesma cena e com a câmera chegando do mesmo jeito, nenhum programa é compilado e nenhuma textura sobe depois da chegada. A suspeita que resta é o próprio medidor (`?gpu` abre uma consulta por passe e as relê), que o SwiftShader não tem: só a placa responde, medindo sem `&gpu`. A memória dedicada varia demais entre rodadas iguais (385 a 1.028 MiB no celular com WebGPU, 1.268 a 1.832 na Holanda) para provar qualquer coisa.
+
+**Sombra do Ultra e CPU da vida (#362)**, `?bench=grande`, Holanda, 1.000 peças, `3e9ba349` → `34dee877`:
+
+| | CPU | GPU (p95) | GPU de perto (p95) |
+|---|---:|---:|---:|
+| Alta | 9,3 → 6,4 | 14,9 → 15,3 (16,9 → 16,8) | 14,5 → 16,9 (16,3 → 19,2) |
+| Ultra | 11,4 → 8,6 | 24,6 → 25,1 | 22,7 → 26,8 (28,9 → 34,2) |
+
+A CPU caiu uns 3 ms, para o valor esperado do #362 (~7,7 e ~8,7) ou menos, mas a conta soma tudo o que entrou no meio. A GPU de perto subiu 2,4 ms na Alta e 4,1 no Ultra, onde a vista de perto passou de 59 a 30 quadros por segundo, e isso não é do #362: entre os dois commits há 44 entregas. O caminho na Alta: 14,5 (`3e9ba349`, medida agora), 14,9 (`3e5fbba`), 15,7 (`90d58b2c`, com as casas da rua) e 16,9 agora.
+
+**Borda da lavoura na encosta (#385)**, Provença, 300 peças, de perto, `63436bd1` (antes) → `ccc8d643` (com o #385): Relevo 13,00 → 12,93 na Alta e 22,90 → 23,31 no Ultra; Terra contínua 12,38 → 12,66 e 21,36 → 22,02. Custa até 0,3 ms na Alta, que segue a 60 quadros por segundo, e de 0,4 a 0,7 no Ultra. Um quadro de 216,7 ms saiu no Relevo do Ultra, com o #385, numa rodada só; as duas versões são de antes do preparo dos estandartes (#387), que tirou uma pausa desse tamanho. Falta repetir na versão de hoje.
+
+**Maquete, `7848ddbf` → `34dee877`**, Holanda, 300 peças, semente 42:
+
+| | Mapa inteiro | De perto |
+|---|---:|---:|
+| Alta | 15,36 → 16,30 | 15,64 → 16,29 |
+| Ultra | 24,63 → 27,11 | 26,04 → 28,44 |
+
+O relatório pôs o aumento na conta das levas 31 e 32 e do #396, mas ele não se separa assim:
+
+- entre os dois commits há 15 PRs, onze deles de imagem, e não três (também as estradas, o tamanho das casas, as folhas, os rastros, as tempestades e as obras);
+- **as duas versões foram medidas em estações diferentes.** Desde o #398 a estação muda aos poucos: com 300 peças a versão nova está em 2,3 (outono com a neve começando, em manchas) e a antiga em 2,0 (outono puro). Com 1.000 peças é 1,3 contra 1,0, e isso vale também para a tabela do #362. Por software, a passagem custa uns 3% a mais que o outono, num aumento de 7 a 12%; o resto continua com a estação fixa, mas perto demais do ruído (3 a 4%) para dizer de que PR é.
+- As 244 draw calls do mapa inteiro na Alta, contra 156, são o quadro que refaz a sombra (a cada 0,25 s com a câmera parada, mais vezes com ela andando), e o retrato pega um ou outro. Na rodada das obras, com 61 peças, a mesma cena deu 142 e 234 em duas rodadas.
+
+Por isso o roteiro agora pede `&estacao=1` em toda comparação entre versões.
+
 ## Medidas de 27 de dezembro de 2026, 4K
 
 Feitas pelo Gemini no computador do Roger, na `main` `90d58b2c` (casas da rua no tabuleiro, #382): RTX 3060, Chrome com WebGPU, 3840×2160 internos, Alta, de dia, uma rodada de cada.
