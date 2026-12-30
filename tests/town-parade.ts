@@ -127,25 +127,30 @@ assert(hits / samples < 0.01, 'gente do cortejo dentro das coisas');
 const off = [...bad].filter(([k]) => k.endsWith('fora do mapa')).map((e) => e.join(' '));
 assert(!off.length, `gente do cortejo fora do mapa: ${off.join(', ')}`);
 
-// Com a câmera longe a fila cresce junto e o varal abre a curva: em nenhum caminho, em nenhum ponto dele, um carregador passa da beira do mapa.
+// Com a câmera longe a fila cresce junto e o varal abre a curva: desenhada pelo `Life`, em nenhum ponto de nenhum caminho alguém passa da beira.
 {
-  const { board, life } = setup(12), pr = life.parade!, raw = pr as unknown as { launch(f: Life['focus']): void };
-  let ways = 0, off = 0, small = 0;
-  for (let n = 0; n < 25; n++) {
-    pr.now = null;
-    for (let t = 0; t < 60 && !pr.now; t++) raw.launch(life.focus), life.town!.update(0.001, life.focus.x, life.focus.z, 12, true);
-    if (!pr.now) continue;
-    const o: Parade = pr.now, far = Math.min(o.size, 3.43), total = o.cum[o.cum.length - 1];
-    ways++;
-    small += +(far < 1.5);
-    for (const k of [1, (1 + far) / 2, far]) for (let d = 0; d <= total; d += 0.006) {
-      const m = pr.at(o, d - 0.45 * k, 0.12 * k), c = Math.cos(m.heading) * k, z = Math.sin(m.heading) * k;
-      if (m.vis > 0) for (const f of [-0.18, 0.18]) for (const r of [-0.036, 0.036]) off += +!board.tiles.has(hkey(...worldToHex(m.x + c * f - z * r, m.z + z * f + c * r)));
+  let ways = 0, off = 0, small = 0, top = 0;
+  for (const seed of [42, 12]) {
+    const { board, life } = setup(seed), pr = life.parade!, raw = pr as unknown as { launch(f: Life['focus']): void };
+    for (let n = 0; n < 20; n++) {
+      pr.now = null;
+      for (let t = 0; t < 60 && !pr.now; t++) raw.launch(life.focus), life.town!.update(0.001, life.focus.x, life.focus.z, 12, true);
+      if (!pr.now) continue;
+      const o: Parade = pr.now, total = o.cum[o.cum.length - 1];
+      ways++;
+      let far = 0;
+      for (const dist of [14, 34]) for (o.s = 0; o.s <= total; o.s += 0.015) {
+        life.update(0, dist);
+        assert.equal(pr.now, o, 'o cortejo sumiu com o relógio parado');
+        for (const d of drawn(life)) if (d.k > 0.01) (far = Math.max(far, d.k)), (off += +!board.tiles.has(hkey(...worldToHex(d.x, d.z))));
+      }
+      top = Math.max(top, far);
+      small += +(far < 1.5);
     }
   }
-  console.log(`de longe: ${ways} caminhos, ${off} pontos do varal fora do mapa, ${small} em que a fila quase não cresce`);
-  assert(ways > 15 && !off, 'o varal crescido de longe passa da beira do mapa');
-  assert(small < ways / 3, 'de longe a fila quase não cresce');
+  console.log(`de longe: ${ways} caminhos, ${off} figuras fora do mapa, a maior ${top.toFixed(2)} vezes a de perto, ${small} em que a fila quase não cresce`);
+  assert(ways > 25 && !off, 'gente do cortejo fora do mapa com a câmera longe');
+  assert(top > 3 && small < ways / 3, 'de longe a fila quase não cresce');
 }
 
 // Noite e chuva: quem está no caminho volta, e nenhum outro sai enquanto durar.

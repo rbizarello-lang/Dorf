@@ -153,7 +153,9 @@ export class Procession {
       const path = this.trace(plan.p, plan.start, this.h.legsTo(plan.nodes, goal.i), goal.at);
       if (!path) return;
       const tight = narrow(path), long = path.length * STEP, snags = this.snags(path);
-      const score = long < FILE_LONG + 0.5 || tight > TIGHT || snags === 1 ? 0 : (Math.min(4, long) - Math.max(0, long - 4) * 0.6) * (1 - 6 * tight) * Math.max(0.05, 1 - 5 * snags) * (1 - 0.75 * shaded(path)) * (0.4 + 0.6 * (this.roomy(path) / SIZES[SIZES.length - 1]));
+      let score = long < FILE_LONG + 0.5 || tight > TIGHT || snags === 1 ? 0 : (Math.min(4, long) - Math.max(0, long - 4) * 0.6) * (1 - 6 * tight) * Math.max(0.05, 1 - 5 * snags) * (1 - 0.75 * shaded(path));
+      // Entre dois caminhos bons vence o que deixa a fila crescer de longe; medir isso custa, então só no que ainda pode vencer.
+      if (score > plan.top) score *= 0.4 + 0.6 * (this.roomy(path) / SIZES[SIZES.length - 1]);
       if (score > plan.top) (plan.top = score), (plan.best = path);
       return;
     }
@@ -297,7 +299,8 @@ export class Procession {
     o.vis = Math.max(0, Math.min(1, o.vis + (o.leaving ? -dt : dt) * 0.8));
     if (o.leaving && o.vis <= 0) return this.end();
     for (const m of o.path) m.room += Math.max(-dt * 0.3, Math.min(dt * 0.3, m.fit - m.room));
-    o.size += Math.max(-dt * 0.4, Math.min(dt * 0.4, o.cap - o.size));
+    // Encolhe depressa: enquanto não cabe, há gente fora do mapa.
+    o.size += Math.max(-dt * 2.5, Math.min(dt * 0.4, o.cap - o.size));
     const total = o.cum[o.cum.length - 1], head = this.at(o, o.s);
     // Noite, chuva ou areia: volta para o templo de onde estiver.
     if (o.phase !== 'volta' && (this.asleep || this.h.wetAt(head.x, head.z))) this.back(o);
