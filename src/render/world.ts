@@ -327,6 +327,9 @@ function dashGeometry(fluid: boolean): THREE.BufferGeometry {
   return mergeGeometries(dashes)!;
 }
 
+/** O pó das obras sai em dobro, para se ver em volta da parede (`?po=base`, como antes). Na virada de era não: até 48 casas e o Centro dividem o lote de 420 partículas. */
+const WORK_DUST = soilDust ? 2 : 1;
+
 /** Zoom a que a câmera chega para acompanhar uma figura (já mais perto, fica como está). */
 const FOLLOW_DIST = 4.6;
 
@@ -2843,8 +2846,7 @@ export class World {
       shape: (key) => w.lib.geo(key) ?? undefined,
       ground: (x, z) => 0.005 + w.heightAt(x, z) + w.riseAt(x, z),
       wet: (x, z) => w.life.afloat(x, z),
-      // O dobro do que a obra pede, para se ver. Na virada de era não: até 48 casas e o Centro dividem o lote de 420 partículas.
-      dust: (x, z, n, r) => w.burst(x, z, 'dust', n * 2, 0, 0, r),
+      dust: (x, z, n, r) => w.burst(x, z, 'dust', n * WORK_DUST, 0, 0, r),
       redrawShadow: () => { w.shadowClock = 0.25; },
       noise: (kind, x, z) => {
         const vol = 1 - THREE.MathUtils.smoothstep(Math.hypot(w.camera.position.x - x, w.camera.position.y, w.camera.position.z - z), 2, 13);
@@ -3836,7 +3838,7 @@ export class World {
         const a = pool.mesh.instanceMatrix.array;
         for (let i = 0; i < pool.count; i++) {
           const d = Math.hypot(a[i * 16 + 12] - x, a[i * 16 + 14] - z);
-          if (d < best) (best = d), (dust = () => this.houseDust(pool.mesh.geometry, a, i, 10));
+          if (d < best) (best = d), (dust = () => this.houseDust(pool.mesh.geometry, a, i, 5 * WORK_DUST));
         }
       }
       dust();
@@ -4630,7 +4632,7 @@ export class World {
         if (!d.cleared && tt >= SCAFFOLD_DOWN) {
           // A obra acabou: o andaime some numa nuvem de poeira.
           d.cleared = true;
-          for (const p of d.live.worldOf('scaffold')) this.burst(p.x, p.z, 'dust', 16, 0, 0, 0.18);
+          for (const p of d.live.worldOf('scaffold')) this.burst(p.x, p.z, 'dust', 8 * WORK_DUST, 0, 0, 0.18);
         }
         if (!this.building) d.live.setDecoScale((i, n, key) => {
           if (key === 'scaffold') {
