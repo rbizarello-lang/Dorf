@@ -135,6 +135,7 @@ export class Growth {
       this.growSet(g.pool, g.i, tmpM2.fromArray(g.to), g.color);
       return false;
     });
+    if (!this.grows.length) this.h.closeDirty = true;
   }
   /** Leva a onda ao fim já (desfazer): cada instância na forma final, as que saíam soltam a vaga. */
   finishGrow() {

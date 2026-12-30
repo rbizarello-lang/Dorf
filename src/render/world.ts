@@ -3338,7 +3338,9 @@ export class World {
         const i = f.pool.add(tmpM, f.d.color);
         // O celeiro e a árvore que a peça ganhou agora são construído e muda, como os da peça nova. O que só mudou de lugar (a vizinha
         // empurra a casa uns centímetros) já estava pronto: troca na onda, sem virar canteiro.
-        const moved = () => gone[f.d.key.split(':')[0]]?.some(([x, z]) => Math.hypot(x - f.m[12], z - f.m[14]) < 0.12);
+        // A casa abre caminho para o marco do miolo e anda mais.
+        const kind = f.d.key.split(':')[0], near = kind === 'wall' || kind === 'roof' ? 0.35 : 0.12;
+        const moved = () => gone[kind]?.some(([x, z]) => Math.hypot(x - f.m[12], z - f.m[14]) < near);
         if (grow && !f.from && sitesLong && this.building && Works.waits(f.d.key) && !moved()) born.add(k);
         else if (grow) this.growth.growFrom(f.pool, i, f.d.key, f.from, tmpM, f.d.color);
         return { pool: f.pool, i };

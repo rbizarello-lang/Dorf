@@ -145,6 +145,18 @@ for (const { id } of THEMES) {
   assert.ok(g.works.holds(t.key, ...at(born)), 'as pás giram antes de o moinho novo existir');
   assert.ok(!g.works.holds(t.key, ...at(old)), 'o prédio pronto perdeu as pás por causa do vizinho em obra');
 }
+// A peça refeita com tudo fora do lugar encerra a obra: nem gente parada nem lote de casa velha.
+{
+  const g = table('holanda', 5, 30), before = g.renew();
+  g.run(8);
+  assert.ok(g.works.hands.length > 0, 'ninguém na reforma');
+  for (const t of g.tiles) {
+    for (const s of t.slots) if (s) of(s.pool).a[s.i]![12] += 0.3;
+    g.works.rebind(t.key, t.decos, t.slots);
+  }
+  assert.equal(g.works.sites.size + g.works.hands.length, 0, 'obra encerrada deixou gente no mapa');
+  assert.ok([...before.values()].every((l) => l.disposed && !l.live), 'obra encerrada deixou casa velha');
+}
 // A obra aberta no meio da onda do tabuleiro que cresce parte da forma final, e a onda não mexe mais no que ela tomou.
 {
   const m = new THREE.Matrix4(), half = Float32Array.from(m.elements), a = new Lot('wall:0'), b = new Lot('tree:x'), white = new THREE.Color();

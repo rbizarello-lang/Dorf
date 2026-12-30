@@ -149,6 +149,8 @@ export class Works {
     this.sweep();
   }
   private sweep() {
+    // Sem obra aberta o `tick` não roda mais: a última gente não pode ficar no mapa.
+    if (!this.sites.size) this.hands.length = 0;
     if (!this.before.size || [...this.sites.values()].some((s) => s.mode === 'reforma')) return;
     for (const p of this.before.values()) p.dispose();
     this.before.clear();
@@ -561,7 +563,7 @@ export class Works {
     }
     // Estrada pronta que vira ferrovia: só a via está em obra; as casas e a lavoura da peça já estavam feitas.
     if (s.lay?.way.over) (decos = []), (slots = []);
-    this.drop(key);
+    this.shut(key);
     if (this.begin(key, decos, slots, at, lay, s.mode)) this.apply(this.sites.get(key)!, this.h.time - at, true);
     // O que a obra de antes ainda fechava e a nova já não refaz abre no próximo quadro: ninguém mais avisaria a cachoeira e quem espera a via.
     const now = this.sites.get(key);
@@ -569,6 +571,7 @@ export class Works {
     else {
       if (!s.road) this.h.opened(key, 'road');
       if (!s.water) this.h.opened(key, 'water');
+      this.sweep();
     }
   }
 
@@ -586,6 +589,10 @@ export class Works {
 
   /** Solta a obra sem escrever nas instâncias da peça (ela vai sair ou ser refeita). */
   drop(key: number) {
+    this.shut(key);
+    this.sweep();
+  }
+  private shut(key: number) {
     const s = this.sites.get(key);
     if (!s) return;
     this.strip(s);

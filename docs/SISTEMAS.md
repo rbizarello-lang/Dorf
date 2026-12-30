@@ -166,6 +166,7 @@ desfazer, o filme da partida e "menos movimento" mostram tudo na forma final.
   se olha, seis no máximo. O que se corta (`CUT`) vira restolho com feixes, alguém recolhe e outro planta de novo; vinha, chá, café, tulipa e abóbora
   se colhem no pé. Cada lavoura é colhida uma vez por outono (`reaped`).
 - **Chegada:** o celeiro e a árvore que a vizinha faz a peça ganhar (`rebakeHill`, `fresh` sem `from`) são construído e muda, como na peça nova.
+  O que só mudou de lugar (planta até 0,12; casa até 0,35, porque o marco do miolo a empurra) já estava pronto e troca na onda, sem canteiro.
 - **Peça refeita no meio:** `rebind` casa as instâncias por kit e lugar, porque a obra de modo só conhece parte da peça.
 - **Gente:** até 40 na reforma toda, primeiro nas casas mais perto de onde se olha (`WorksHost.eye`).
 - `tests/obras-longas.ts` cobra nos nove temas a casa numa forma só, os prazos, a volta exata e a sobra zero. `__sobe(n)` sobe a vila; `__lida(t)`
