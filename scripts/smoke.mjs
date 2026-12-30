@@ -235,8 +235,9 @@ const BUDGET = {
   // E para 3401 e 1170: a tempestade (frente, relâmpago, trovão e ícone) e a areia em fiapos somam 3,2 e 1,2.
   // E para 3408 e 1173: a leva 33 do estudo visual (lavanda, cereais, chama, moitas e palmeiras de perto, pás em grade) soma 5,7 e 2,3;
   // só geometria em código, sem textura.
+  // E para 3411: a poeira na cor do solo (`dustAt`, o grão de terra na partícula e o gancho `__poeira`) soma 3,2 e 1,1; a de antes fica em `?po=base`.
   pacote: {
-    'pacote (KB)': [3405, 3408],
+    'pacote (KB)': [3408, 3411],
     'pacote comprimido (KB)': [1172, 1173],
   },
 };

@@ -9,7 +9,8 @@ import type { Theme } from '../themes/types';
 import type { CameraRig } from './cameraRig';
 import type { Chunk, WaterRange } from './chunk';
 import type { FallLayer } from './falls';
-import type { Sprites } from './fx';
+import type { Soil, Sprites } from './fx';
+import { soilDust } from './boardClarity';
 import type { HarborLayer } from './harbors';
 import type { Lib } from './lib';
 import type { Life } from './life';
@@ -49,6 +50,8 @@ export interface PlaceEffectsHost {
   /** Encostas: casas ainda por refazer, e a faixa da água de cada peça assentada (a carga das entregas sai da água pronta). */
   readonly hillQueue: number[];
   readonly waterSlots: ReadonlyMap<number, WaterRange & { chunk: Chunk }>;
+  /** A cor do pó em cada ponto (`null` = água ou barro). */
+  readonly soil: Soil;
   heightAt(x: number, z: number): number;
   riseAt(x: number, z: number): number;
   /** O ponto já com o deslocamento do desenho fluido. */
@@ -265,9 +268,11 @@ export class PlaceEffects {
     }
   }
 
-  burst(x: number, z: number, kind: 'dust' | 'sparkle', n: number, y = 0, lift = 0) {
+  /** `r` = raio de onde o pó sai: a peça inteira ou o pé de uma casa. */
+  burst(x: number, z: number, kind: 'dust' | 'sparkle', n: number, y = 0, lift = 0, r = 0.86) {
     const h = this.h.heightAt(x, z) + lift;
-    if (kind === 'dust') this.h.sprites.dust(x, z, tc(this.h.theme.smoke), n, h);
+    if (kind === 'dust' && soilDust) this.h.sprites.soilPuff(x, z, this.h.soil, n, r, h);
+    else if (kind === 'dust') this.h.sprites.dust(x, z, tc(this.h.theme.smoke), n, h);
     else this.h.sprites.sparkle(x, z, tc(this.h.theme.sparkle), n, y + h);
   }
 

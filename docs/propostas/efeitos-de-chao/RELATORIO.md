@@ -80,3 +80,24 @@ clima sozinho segue a curva de antes (diferença abaixo de 0,3%).
 ### Falta
 
 Na RTX 3060, quando o Roger quiser: o ritmo do relâmpago, o volume do trovão e a leitura do tabuleiro com a tempestade em cima.
+
+## Poeira na cor do solo (`?po=base` volta)
+
+Pedido do Roger em 30/12/2026, depois de jogar: a cor da poeira deve ser condizente com a do solo; unificada em cinza, parece fumaça.
+
+A causa: o pó do pouso, das obras e da virada de era usava `Theme.smoke`, a cor da fumaça das chaminés, e todo pó levava a luz do céu (`FX.ambient`),
+azulada. A forma também era de vapor: bola macia que sobe e incha, cortada em linha reta onde o cartão entrava no chão.
+
+| O que era | O que passou a ser |
+|---|---|
+| Cor da fumaça, igual em todo o mapa | Cor do chão debaixo de cada partícula: a terra do tema (`Theme.dust`), puxada para a da rua ou da via; neve onde há neve; nada na água nem no chão molhado |
+| Luz do céu | Luz que o chão recebe, com meio sol: com o sol inteiro o pó acendia laranja na rua à sombra |
+| Bola que sobe e incha | Nuvem baixa e achatada, com grão, que corre para fora, freia e se rasga em fiapos |
+
+Medida (a mesma cena parada, com e sem pó; cor na tela em Lab, no contorno da peça): antes o pó clareava o chão de 4 a 7 pontos e lhe tirava cor (de 3 a 10
+pontos no amarelo) em oito temas; agora fica a até 4 pontos da claridade do chão e a até 5 do amarelo dele, sempre um pouco mais para o vermelho da terra. No
+Inverno a neve levantada some contra a neve, como antes. À noite ele não acende. `tests/solo.ts` recusa pó cinza em qualquer terreno de qualquer tema.
+
+- `poeira.jpg`: o anel do pouso nos nove temas, antes e depois.
+
+Falta julgar com o jogo andando: o ritmo com que o pó corre e assenta.

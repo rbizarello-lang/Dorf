@@ -1,7 +1,8 @@
 // O chão que reage (`livingSoil`): folhas caídas por tema, chão que continua molhado depois da chuva e poeira só na via solta e seca.
 import { AirLayer } from '../src/render/airLayer';
 import { rainAtCpu, soakedAtCpu, type FrontKind } from '../src/render/front';
-import { dustColor, looseRoad } from '../src/render/looseRoad';
+import { T } from '../src/core/tiles';
+import { dustAt, dustColor, looseRoad } from '../src/render/looseRoad';
 import { THEMES } from '../src/themes/themes';
 import { withSafeColors } from '../src/ui/a11y';
 import * as THREE from 'three/webgpu';
@@ -57,6 +58,24 @@ for (const t of THEMES) {
   ok(looseRoad(t) === LOOSE[t.id], `${t.id}: via ${t.road} ${LOOSE[t.id] ? 'devia' : 'não devia'} soltar pó`);
   ok(dustColor(t, 0).getHex() === new THREE.Color(t.roadLook?.bed ?? t.roadBed).getHex(), `${t.id}: a seco o pó tem a cor da via`);
   ok(dustColor(t, 1).getHex() === new THREE.Color(t.smoke).getHex(), `${t.id}: com neve no chão sobe neve`);
+}
+
+// O pó tem a cor do solo, nunca o cinza da fumaça (pedido do Roger, 30/12/2026): terra é quente (vermelho > verde > azul) e tem cor de sobra; o
+// limite é daqui, lido do hexadecimal, sem passar pela conta do jogo. Na água não sobe pó, e na neve sobe neve.
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const dry = [T.Grass, T.Forest, T.Wheat, T.Village, T.Rail, null];
+for (const t of THEMES) {
+  const [r, g, b] = rgb(t.dust);
+  ok(/^#[0-9a-f]{6}$/i.test(t.dust) && r > g && g > b && (r - b) / r > 0.18, `${t.id}: a terra do pó (${t.dust}) é cinza ou fria`);
+  ok(dustAt(t, T.Water, 0) === null, `${t.id}: da água não sobe pó`);
+  for (const at of dry) {
+    const c = dustAt(t, at, 0)!, [r, g, b] = rgb(`#${c.getHexString()}`), smoke = rgb(t.smoke);
+    ok(r >= g && g > b && (r - b) / r > 0.12, `${t.id}, terreno ${at}: pó acinzentado (#${c.getHexString()})`);
+    ok(Math.hypot(r - smoke[0], g - smoke[1], b - smoke[2]) > 40, `${t.id}, terreno ${at}: pó na cor da fumaça`);
+    ok(dustAt(t, at, 0) !== c, `${t.id}: a partícula guarda a cor, então ela não pode ser reaproveitada`);
+    const s = rgb(`#${dustAt(t, at, 1)!.getHexString()}`);
+    ok(Math.min(...s) > 225 && s[2] >= s[0], `${t.id}, terreno ${at}: com neve no chão devia subir neve (${s})`);
+  }
 }
 
 if (fails) process.exit(1);

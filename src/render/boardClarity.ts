@@ -68,6 +68,8 @@ export const earlyRails = typeof window !== 'undefined' && !on('trilho', 'cedo')
  * da estrada, só no chão seco. `?solo=base` ou `#solo=base` volta ao de antes.
  */
 export const livingSoil = on('solo');
+/** Poeira na cor do chão de onde sai, com a luz dele, baixa e com grão (`Theme.dust`, `dustAt`). `?po=base` ou `#po=base` volta à de antes, na cor da fumaça. */
+export const soilDust = on('po');
 /** Rastros na neve, na areia e no barro (`trackLayer.ts`). `?rastros=base` ou `#rastros=base` os tira. */
 export const tracks = on('rastros');
 /** A tempestade no botão de clima, a tempestade de areia em parede baixa e a nevasca sem riscos duros. `?tempestade=base` ou `#tempestade=base` volta ao de antes. */

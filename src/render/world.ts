@@ -36,9 +36,9 @@ import { Life } from './life';
 import { HarborLayer } from './harbors';
 import { MAQUETE_MARGIN, Maquete, type MiniPart } from './maquete';
 import { CLOUD_TOP, PADDY_PITCH, U, setVillageGround, makeVoidMaterial, slotAlpha, slotBlob, slotFocus, slotFoot, slotHex, slotRest, softShadowFilter, RANGE } from './materials';
-import { dustColor, looseRoad } from './looseRoad';
+import { dustAt, dustColor, looseRoad } from './looseRoad';
 import { soilAt, TrackLayer } from './trackLayer';
-import { boardHouses, easyGait, fieldLots, figures, greenLots, livingSoil, sites, tracks, warmZoom } from './boardClarity';
+import { boardHouses, easyGait, fieldLots, figures, greenLots, livingSoil, sites, soilDust, tracks, warmZoom } from './boardClarity';
 import { meadowRegion, plantLot, tulipRegion } from './tulipRegion';
 import { A, fogNode } from './atmosphere';
 import { CL, CloudSky } from './clouds';
@@ -69,7 +69,8 @@ import { taauSplit, upscaleSplit } from './upscale';
 import { SkyEnv } from './sky';
 import { AirLayer } from './airLayer';
 import { AR } from './front';
-import { FX, Fireflies, Sprites, Weather } from './fx';
+import { FX, Fireflies, Sprites, Weather, type Soil } from './fx';
+import { sectorOf } from './walkGrid';
 import { LiveTile } from './liveTile';
 import { PreviewView } from './preview';
 import { NIGHT_FRAME, goldenAmount } from './nightLight';
@@ -851,7 +852,7 @@ export class World {
     this.life.groundRise = (x, z) => this.riseAt(x, z);
     this.life.onSmoke = (x, y, z, k) => this.sprites.smoke(x, y, z, tc(this.theme.smoke), U.wind.value, k);
     this.life.held = (owner, x, z) => this.works.holds(owner, x, z);
-    this.life.onDust = (x, y, z, k) => this.sprites.wheelDust(x, y, z, livingSoil ? dustColor(this.theme, U.snow.value) : tc(this.theme.smoke), k);
+    this.life.onDust = (x, y, z, k) => this.sprites.wheelDust(x, y, z, soilDust && livingSoil ? dustAt(this.theme, T.Rail, U.snow.value)! : livingSoil ? dustColor(this.theme, U.snow.value) : tc(this.theme.smoke), k);
     if (tracks) {
       this.tracks = new TrackLayer();
       this.scene.add(this.tracks.mesh);
@@ -2249,7 +2250,7 @@ export class World {
         for (let i = 0; i < pool.count && dustLeft > 0; i++) {
           const x = a[i * 16 + 12], z = a[i * 16 + 14];
           if (Math.abs(x - tx) > view || Math.abs(z - tz) > view) continue;
-          this.burst(x, z, 'dust', 5);
+          this.burst(x, z, 'dust', 5, 0, 0, 0.12);
           dustLeft--;
         }
       }
@@ -2835,7 +2836,7 @@ export class World {
       pool: (key, x, z) => { const [q, r] = worldToHex(x, z); return w.pool(key, q, r); },
       shape: (key) => w.lib.geo(key) ?? undefined,
       ground: (x, z) => 0.005 + w.heightAt(x, z) + w.riseAt(x, z),
-      dust: (x, z, n) => w.burst(x, z, 'dust', n),
+      dust: (x, z, n) => w.burst(x, z, 'dust', n, 0, 0, 0.1),
       redrawShadow: () => { w.shadowClock = 0.25; },
       noise: (kind, x, z) => {
         const vol = 1 - THREE.MathUtils.smoothstep(Math.hypot(w.camera.position.x - x, w.camera.position.y, w.camera.position.z - z), 2, 13);
@@ -3737,6 +3738,7 @@ export class World {
       get chimneys() { return w.chimneys; },
       get hillQueue() { return w.hillQueue; },
       get waterSlots() { return w.waterSlots; },
+      get soil() { return w.soil; },
       heightAt: (x, z) => w.heightAt(x, z),
       riseAt: (x, z) => w.riseAt(x, z),
       fl: (x, z) => w.fl(x, z),
@@ -3756,9 +3758,35 @@ export class World {
     this.effects.flushBirds(x, z);
   }
 
-  burst(x: number, z: number, kind: 'dust' | 'sparkle', n: number, y = 0, lift = 0) {
-    this.effects.burst(x, z, kind, n, y, lift);
+  burst(x: number, z: number, kind: 'dust' | 'sparkle', n: number, y = 0, lift = 0, r?: number) {
+    this.effects.burst(x, z, kind, n, y, lift, r);
   }
+
+  /** A poeira no foco da câmera (gancho `__poeira`); devolve a cor dela. */
+  raiseDust(kind: 'pouso' | 'obra' | 'roda', age?: number) {
+    const { x, z } = this.rig.target, y = this.heightAt(x, z) + this.riseAt(x, z);
+    if (age !== undefined) this.sprites.clear();
+    if (kind === 'roda') {
+      for (let i = 0; i < 10; i++) {
+        this.life.onDust(x + (i - 5) * 0.06, y, z, 1);
+        this.sprites.update(0.15);
+      }
+    } else if (kind === 'obra') this.burst(x, z, 'dust', 8, 0, 0, 0.12);
+    else if (soilDust) this.sprites.soilPuff(x, z, this.soil, 30, 0.92, y, true);
+    else this.sprites.dustRing(x, z, tc(this.theme.smoke), 30, y);
+    if (age !== undefined) {
+      this.timeScale = 0;
+      for (let t = 0; t < age; t += 0.05) this.sprites.update(0.05);
+    }
+    return this.soil(x, z)?.getHexString() ?? null;
+  }
+
+  /** A cor do pó que sai deste ponto: a do chão dele, neve solta onde há neve, e nada na água nem no barro. */
+  private readonly soil: Soil = (x, z) => {
+    if (this.skyDriver.mudAt(x, z) > 0.25) return null;
+    const [ux, uz] = this.warp ? this.warp.inverse(x, z) : [x, z], [q, r] = worldToHex(ux, uz), p = this.board?.get(q, r), at = hexToWorld(q, r);
+    return dustAt(this.theme, p ? p.edges[sectorOf(ux - at.x, uz - at.z)] : null, Math.max(U.snow.value, this.skyDriver.whiteAt(x, z)));
+  };
 
   /** Distância (no plano) de (x, z) à cachoeira mais próxima; Infinity se o mapa não tem nenhuma. */
   nearestFall(x: number, z: number): number {
@@ -4502,6 +4530,7 @@ export class World {
           this.growth.startWave(d.placed, this.time - tt);
           this.ripple(g.position.x, g.position.z, 1, tt);
           if (landing === 'base') this.burst(g.position.x, g.position.z, 'dust', 22);
+          else if (soilDust) this.sprites.soilPuff(g.position.x, g.position.z, this.soil, 30, 0.92, this.heightAt(g.position.x, g.position.z), true);
           else this.sprites.dustRing(g.position.x, g.position.z, tc(this.theme.smoke), 30, this.heightAt(g.position.x, g.position.z));
           this.eggLayer.fire(d.placed);
           if (this.theme.sluice) this.playSluice(d.placed);
@@ -4520,7 +4549,7 @@ export class World {
         if (!d.cleared && tt >= SCAFFOLD_DOWN) {
           // A obra acabou: o andaime some numa nuvem de poeira.
           d.cleared = true;
-          for (const p of d.live.worldOf('scaffold')) this.burst(p.x, p.z, 'dust', 8);
+          for (const p of d.live.worldOf('scaffold')) this.burst(p.x, p.z, 'dust', 8, 0, 0, 0.12);
         }
         if (!this.building) d.live.setDecoScale((i, n, key) => {
           if (key === 'scaffold') {
