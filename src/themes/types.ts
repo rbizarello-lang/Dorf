@@ -802,8 +802,6 @@ export interface Theme {
   // --- chão
   /** Cor do chão de cada terreno (índice = T). */
   ground: [string, string, string, string, string, string];
-  /** O `ground` de antes da onda 2 do visual (vila como foco de valor): `?chao=base` o devolve, para capturas antes e depois. */
-  groundBefore?: [string, string, string, string, string, string];
   /**
    * Cores do entorno seco (`surround` 'areia' ou 'chapada'): [areia ou capim, terra das manchas]. Sem o campo elas saem do chão do
    * tema (`ground[0]` e `ground[2]`), e a ilha se confunde com o plano em volta.

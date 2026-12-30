@@ -30,12 +30,6 @@ const HOUSES_BEFORE: HouseKind[] = [
     { weight: 0.06, body: 'cottage', trimStyle: 'caiado', roof: 'cross', walls: ['#fbf7ee', '#f1e3c0', '#f2a888', '#f2c88a', '#bfd8e0'], roofs: ['#b5542f', '#c4623a', '#a44a2c', '#8a4a32'], trim: '#2f7a52', minor: true },
 ];
 
-/** `?marco=brasil-base`: as ermidas e a chance de marco de antes das ermidas térreas (ver `main.ts`). */
-export const BRASIL_LANDMARK_BASE = {
-  landmarks: [{ kind: 'ermida', weight: 0.35, colors: ['#fbf7ee', '#b5542f', '#2f6fa8'] }],
-  landmarkChance: 0.13,
-} satisfies Partial<Theme>;
-
 /** Base das serras e chapadões do entorno; o tema e o `tomBefore` partem dela. */
 const RELIEF_BASE: NonNullable<Theme['relief']> = { amp: 0.75, style: 'serra', levels: 2, rock: '#b0583a', crown: '#3f7a44', range: { height: 3.2, density: 0.7, spread: 1.45, form: 'domo', giant: { form: 'serra', scale: 1.45, share: 0.14 }, treeline: 0.9, pasture: 99, snowline: 99, forest: '#3f7a44', meadow: '#b9ad5c', stone: '#b0603f' } };
 
@@ -76,7 +70,6 @@ export const brasil: Theme = {
   // O mar de morros em volta: capim de serra verde e frio com a neblina da manhã parada nos vales, contra o cerrado claro, os
   // telhados e a terra vermelha da ilha. O oliva fechado de antes pesava em volta dela.
   surroundColors: ['#a6bd8a', '#96705a'],
-  groundBefore: ['#c4b05a', '#4a7d45', '#a5663f', '#cdb98f', '#a8b88a', '#bba690'],
   side: '#9a5a38',
   sideDark: '#57301f',
   water: '#4f9fa8',

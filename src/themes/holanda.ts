@@ -41,7 +41,6 @@ export const holanda: Theme = {
   hemiGround: '#7e8a6a',
   hemiIntensity: 1.4,
   ground: ['#7da64e', '#5b8a44', '#7a6a48', '#d2c5aa', '#7da64e', '#7da64e'],
-  groundBefore: ['#7da64e', '#5b8a44', '#7a6a48', '#a89a86', '#7da64e', '#7da64e'],
   side: '#6e5a48',
   sideDark: '#3c3028',
   water: '#5f8f93',

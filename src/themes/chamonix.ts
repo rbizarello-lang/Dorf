@@ -54,7 +54,6 @@ export const chamonix: Theme = {
   hemiIntensity: 1.55,
   // Prado claro de verão, vila de cal e cascalho claro: longe do chão do Oriente (a paleta medida pela thread de novos temas).
   ground: ['#a0bc5a', '#4a6a42', '#c4b659', '#d0c9b6', '#a9b4ae', '#96968a'],
-  groundBefore: ['#84a35d', '#516c45', '#a2a155', '#b2ad94', '#9ca9a4', '#90917f'],
   side: '#717573',
   sideDark: '#454b4e',
   // Água de degelo: turquesa leitosa, com margem de cascalho claro.
