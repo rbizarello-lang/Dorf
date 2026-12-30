@@ -23,6 +23,22 @@ const lathe = (pts: [number, number][], seg: number) => new THREE.LatheGeometry(
 const pyramid = (half: number, h: number, y: number) => new THREE.ConeGeometry(half * Math.SQRT2, h, 4).rotateY(Math.PI / 4).translate(0, y + h / 2, 0);
 
 /**
+ * Pano pendurado pela beira de cima (na origem), de duas faces: preso no fio e solto embaixo, ondula em `z` a partir de `ph`. `shirt` abre as mangas
+ * dos lados do alto. O pé sai um pouco torto, porque barra em nível lê como tábua.
+ */
+function cloth(w: number, h: number, ph: number, shirt: boolean): THREE.BufferGeometry {
+  const at = (u: number, v: number): [number, number, number] => [(u - 0.5) * w * (1 - 0.08 * v * Math.sin(ph)), -h * v * (1 + 0.07 * Math.sin(u * 4 + ph)), h * 0.17 * v * Math.sin(u * 5.2 + v * 1.3 + ph)];
+  const quads: [number, number, number][][] = [], N = 3;
+  for (let i = 0; i < N; i++) quads.push([at(i / N, 0), at(i / N, 1), at((i + 1) / N, 1), at((i + 1) / N, 0)]);
+  if (shirt) for (const s of [-1, 1]) quads.push([[s * w * 0.46, 0, 0], [s * w * 0.46, -h * 0.34, 0], [s * w * 0.98, -h * 0.56, h * 0.05], [s * w * 1.06, -h * 0.26, h * 0.05]]);
+  const pos = quads.flatMap(([a, b, c, d]) => [a, b, c, a, c, d, a, c, b, a, d, c]).flat();
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/**
  * Enfeite de vila. A cor da instância tinge o que é pano, toldo, planta, barro ou pedra (o tema escolhe as cores em `details.props`);
  * a madeira usa a cor do tronco do tema.
  */
@@ -30,12 +46,13 @@ export function propGeometry(prop: PropKit, wood: THREE.ColorRepresentation): TH
   const parts: Part[] = [];
   switch (prop) {
     case 'varal': {
-      // Dois esteios, o fio e quatro panos de tamanhos diferentes: dois na cor da instância, dois crus. Cada pano vira um pouco no
-      // fio (vento): de qualquer lado se vê algum de chapa, e o varal não some quando a câmera o pega de quina.
-      parts.push({ geo: cyl(0.0018, 0.0022, 0.043, 5, -0.037, 0, 0), color: wood }, { geo: cyl(0.0018, 0.0022, 0.043, 5, 0.037, 0, 0), color: wood });
-      parts.push({ geo: box(0.074, 0.0008, 0.0008, 0, 0.0395, 0), color: '#d8d0c0' });
-      const cloth: [number, number, number, boolean][] = [[-0.024, 0.013, 0.021, false], [-0.008, 0.014, 0.014, true], [0.008, 0.01, 0.023, true], [0.024, 0.013, 0.016, false]];
-      cloth.forEach(([x, w, h, dyed], i) => parts.push({ geo: box(w, h, 0.0012, 0, 0.0395 - h, 0).rotateY((i % 2 ? -1 : 1) * (0.35 + i * 0.12)).translate(x, 0, 0), color: dyed ? '#ffffff' : '#f3eee2', tint: dyed ? 1 : 0, grad: [0.86, 1.04, 0.0395 - h, 0.0395] }));
+      // Dois esteios que cedem ao peso, o fio com barriga e a roupa: lençol, camisa de mangas abertas, toalha e outro lençol, dois na
+      // cor da instância e dois crus. Cada peça ondula no vento e vira um pouco no fio: chapa reta lia como placa pregada.
+      parts.push({ geo: strut([-0.0355, 0, 0], [-0.038, 0.043, 0], 0.002), color: wood }, { geo: strut([0.0355, 0, 0], [0.038, 0.043, 0], 0.002), color: wood });
+      const line = (x: number) => 0.0395 - 0.0022 * (1 - (x / 0.0375) ** 2), knots = [-0.0375, 0, 0.0375];
+      for (let i = 0; i < 2; i++) parts.push({ geo: strut([knots[i], line(knots[i]), 0], [knots[i + 1], line(knots[i + 1]), 0], 0.0005), color: '#d8d0c0' });
+      const wear: [number, number, number, boolean, boolean][] = [[-0.0245, 0.0135, 0.022, false, false], [-0.0085, 0.0105, 0.015, true, true], [0.0085, 0.01, 0.0235, true, false], [0.0245, 0.0135, 0.0165, false, false]];
+      wear.forEach(([x, w, h, dyed, shirt], i) => parts.push({ geo: cloth(w, h, 0.9 + i * 1.7, shirt).rotateY((i % 2 ? -1 : 1) * (0.2 + i * 0.09)).translate(x, line(x), 0), color: dyed ? '#ffffff' : '#f3eee2', tint: dyed ? 1 : 0, grad: [0.84, 1.04, line(x) - h, line(x)] }));
       break;
     }
     case 'banca': {

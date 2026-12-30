@@ -18,136 +18,102 @@ const MESA_H = 0.58;
  * encostado nele e uma torre estreita e solta, de alturas diferentes. O conjunto cabe na pegada da serra (`PEAK_REACH`),
  * para o tileBuilder tratar as duas igual.
  */
-const MESA_BLOCKS: readonly { x: number; z: number; R: number; H: number; strata: number; n: number; nFar: number }[] = [
-  { x: -0.05, z: 0.02, R: 0.31, H: PEAK.h * MESA_H, strata: 6, n: 14, nFar: 8 },
-  { x: 0.33, z: 0.2, R: 0.21, H: PEAK.h * MESA_H * 0.62, strata: 4, n: 10, nFar: 6 },
-  { x: 0.1, z: -0.34, R: 0.14, H: PEAK.h * MESA_H * 0.92, strata: 4, n: 8, nFar: 6 },
+const MESA_BLOCKS: readonly { x: number; z: number; R: number; H: number; n: number; nFar: number }[] = [
+  { x: -0.05, z: 0.02, R: 0.31, H: PEAK.h * MESA_H, n: 14, nFar: 8 },
+  { x: 0.29, z: 0.17, R: 0.23, H: PEAK.h * MESA_H * 0.62, n: 10, nFar: 6 },
+  { x: 0.1, z: -0.3, R: 0.17, H: PEAK.h * MESA_H * 0.92, n: 8, nFar: 6 },
 ];
 
+const smooth = (a: number, b: number, x: number) => THREE.MathUtils.smoothstep(x, a, b);
+
 /**
- * Falésia de arenito: um conjunto de 3 blocos de alturas diferentes, cada um com o contorno recortado (reentrâncias e
- * esporões vêm de harmônicas e de um entalhe, então a versão leve tem a mesma silhueta), estratos de espessura
- * variável que ora saem, ora recuam (o duro sai, o mole recua), topo levemente inclinado e talude de detritos no pé,
- * com alguns blocos caídos. `tint = 1` na rocha (recebe a cor da instância); o pé e o topo de areia têm cor fixa.
- * A versão leve tem menos lados e menos estratos.
+ * Falésia de arenito: 3 massas de alturas diferentes, cada uma uma pele contínua do talude ao topo. O contorno tem
+ * contrafortes e uma ravina que se abrem para baixo, a parede inclina e ondula, a quina de cima é gasta e o topo, abaulado.
+ * O estrato é só cor, em faixas estreitas e levemente inclinadas: anéis que saíam e recuavam liam como lajes empilhadas.
+ * `tint = 1` na rocha (recebe a cor da instância); o pé e o topo de areia têm cor fixa. A versão leve tem a mesma
+ * silhueta, com menos lados e menos anéis.
  */
 export function mesaGeometry(o: { foot: THREE.ColorRepresentation; far?: boolean }): THREE.BufferGeometry {
   const rng = mulberry32(0x3e5a11);
-  const pos: number[] = [];
-  const col: number[] = [];
-  const tint: number[] = [];
-  const foot = new THREE.Color(o.foot);
-  const cap = new THREE.Color('#dcc58c');
-  const c = new THREE.Color();
-  const vert = (p: V3, color: THREE.Color, t: number) => {
-    pos.push(...p);
-    col.push(color.r, color.g, color.b);
-    tint.push(t);
-  };
-  const face = (a: V3, b: V3, d: V3, ca: THREE.Color, cb: THREE.Color, cd: THREE.Color, ta: number, tb: number, td: number, ox: number, oz: number) => {
-    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
-    const vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
-    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    const mx = (a[0] + b[0] + d[0]) / 3 - ox, mz = (a[2] + b[2] + d[2]) / 3 - oz;
-    if (nx * mx + nz * mz + ny * 0.3 < 0) {
-      [b, d] = [d, b];
-      [cb, cd] = [cd, cb];
-      [tb, td] = [td, tb];
-    }
-    vert(a, ca, ta);
-    vert(b, cb, tb);
-    vert(d, cd, td);
-  };
-  MESA_BLOCKS.forEach((blk, k) => {
-    const { x: ox, z: oz, R, H } = blk;
-    const N = o.far ? blk.nFar : blk.n;
-    // Contorno: harmônicas de fases sorteadas e um entalhe fundo (a ravina), os mesmos em todos os anéis e nas duas versões.
-    const ph = [rng() * 6.28, rng() * 6.28, rng() * 6.28];
-    const am = [0.13 + rng() * 0.07, 0.09 + rng() * 0.06, 0.06 + rng() * 0.05];
-    const notchA = rng() * 6.28, notchW = 0.32 + rng() * 0.2, notchD = 0.34 + rng() * 0.12;
-    const contour = (a: number) => {
+  const foot = new THREE.Color(o.foot), cap = new THREE.Color('#dcc58c');
+  const pos: number[] = [], nor: number[] = [], col: number[] = [], tint: number[] = [];
+  MESA_BLOCKS.forEach(({ x: ox, z: oz, R, H, n, nFar }, k) => {
+    const N = o.far ? nFar : n + 2;
+    const ph = [rng() * 6.28, rng() * 6.28, rng() * 6.28], am = [0.1 + rng() * 0.06, 0.08 + rng() * 0.05, 0.05 + rng() * 0.04];
+    const notchA = rng() * 6.28, notchW = 0.34 + rng() * 0.2, notchD = 0.24 + rng() * 0.1, tilt = 0.06 + rng() * 0.05, dir = rng() * 6.28, seam = rng() * 6.28;
+    /** Raio do contorno no ângulo `a` e na altura `t` (0 a 1): os contrafortes somem no alto, a ravina fica funda no meio. */
+    const contour = (a: number, t: number) => {
       let dn = Math.abs(a - notchA) % (Math.PI * 2);
       if (dn > Math.PI) dn = Math.PI * 2 - dn;
-      return 1 + am[0] * Math.sin(2 * a + ph[0]) + am[1] * Math.sin(3 * a + ph[1]) + am[2] * Math.sin(5 * a + ph[2]) - notchD * Math.exp(-((dn / notchW) ** 2));
+      const but = am[0] * Math.sin(2 * a + ph[0]) + am[1] * Math.sin(3 * a + ph[1] + t * 0.5) + am[2] * (1.5 - t) * Math.sin(6 * a + ph[2] - t * 0.6);
+      return 1 + but - notchD * Math.exp(-((dn / notchW) ** 2)) * (0.45 + 0.75 * Math.sin(Math.PI * Math.min(1, t + 0.15)));
     };
-    // Estratos de espessura variável: fronteiras entre o talude e o topo, e o valor (claro, escuro...) de cada faixa.
-    const talusTop = 0.17 + rng() * 0.07;
-    const ws = Array.from({ length: blk.strata }, () => 0.45 + rng());
-    const wsum = ws.reduce((a2, b2) => a2 + b2, 0);
-    const bounds: number[] = [talusTop];
-    ws.forEach((w) => bounds.push(bounds[bounds.length - 1] + (w / wsum) * (0.97 - talusTop)));
-    const bandVal = ws.map((_, i) => (i % 2 ? 0.82 : 1.08) * (0.93 + rng() * 0.14));
-    const bulge = ws.map((_, i) => (i % 2 ? 0.93 : 1.0) * (0.97 + rng() * 0.06));
-    // Topo inclinado: um lado sobe e o outro desce até ~10% da altura.
-    const tilt = (0.05 + rng() * 0.05) * (rng() < 0.5 ? -1 : 1), tiltDir = rng() * 6.28;
-    // Anéis [fração da altura, raio em frações de R, faixa de cima]; o de baixo afunda no chão.
-    const full: [number, number, number][] = [[-0.06, 1.34, -1], [talusTop, 1.04, -1]];
-    bounds.slice(1).forEach((hh, i) => full.push([hh, bulge[i], i]));
-    full.push([1, 0.86, blk.strata - 1]);
-    const rings = o.far ? [full[0], full[1], full[Math.ceil(full.length / 2)], full[full.length - 1]] : full;
-    const verts: V3[][] = rings.map(([hh, rr], ri) =>
+    // Perfil [altura, raio, parte do contorno]: talude côncavo, parede inclinada com um ombro, quina gasta e topo abaulado.
+    const full: [number, number, number][] = [[-0.06, 1.42, 0.45], [0.07, 1.2, 0.6], [0.22, 1.03, 0.95], [0.42, 0.97, 1], [0.58, 0.9, 1], [0.72, 0.8, 1], [0.84, 0.72, 1], [0.94, 0.56, 1], [1, 0.3, 0.8]];
+    const prof = o.far ? [full[0], full[2], full[5], full[7]] : full;
+    const ring = prof.map(([t, r, w], ri) =>
       Array.from({ length: N }, (_, i) => {
-        const a = ((i + (o.far ? 0 : Math.sin(i * 12.9 + k) * 0.18)) / N) * Math.PI * 2;
-        const cf = contour(a);
-        const r = R * rr * (hh < talusTop - 0.01 ? 1 + (cf - 1) * 0.5 : cf) * (o.far ? 1 : 0.985 + 0.03 * Math.abs(Math.sin(i * 7.7 + ri * 3.1 + k)));
-        return [ox + Math.cos(a) * r, H * hh + (hh > 0 ? tilt * H * hh * Math.cos(a - tiltDir) * (r / R) : 0), oz + Math.sin(a) * r] as V3;
+        const a = ((i + (o.far ? 0 : Math.sin(i * 12.9 + k) * 0.16)) / N) * Math.PI * 2;
+        const rr = R * r * (1 + (contour(a, t) - 1) * w) * (o.far ? 1 : 1 + 0.018 * Math.sin(i * 7.7 + ri * 3.1 + k));
+        // O alto sobe e desce em volta: ombros e selas no lugar da beira em nível, que lia como tampo cortado.
+        const lift = 1 + tilt * 2 * Math.cos(a - dir) * (rr / R) + 0.1 * t * Math.sin(3 * a + ph[0]) * (rr / R) + 0.06 * t * Math.sin(5 * a + ph[1]) * (rr / R);
+        return [ox + Math.cos(a) * rr, H * (t > 0 ? t * lift : t), oz + Math.sin(a) * rr] as V3;
       }),
     );
-    const put = (a: V3, b: V3, d: V3, band: number) => {
-      const yc = (a[1] + b[1] + d[1]) / 3;
-      const talus = band < 0;
-      const f = (talus ? 1 : bandVal[band]) * (0.97 + rng() * 0.06) * (talus ? 0.98 + 0.12 * (1 - Math.max(0, yc) / (H * talusTop)) : 1);
-      // O talude clareia na direção da areia do pé; a parede leva o estrato; o pé afundado (y < 0,015) tem a cor do chão.
-      c.setRGB(f * (talus ? 1.06 : 1), f * (talus ? 1.03 : 0.98), f * (talus ? 0.96 : 0.9));
-      const base = c.clone();
-      const vc = (p: V3) => (p[1] < 0.015 ? foot : base);
-      const vt = (p: V3) => (p[1] < 0.015 ? 0 : 1);
-      face(a, b, d, vc(a), vc(b), vc(d), vt(a), vt(b), vt(d), ox, oz);
-    };
-    for (let ri = 0; ri + 1 < rings.length; ri++) {
-      const band = rings[ri + 1][2];
+    const v: V3[] = ring.flat();
+    // O cume fica no meio do último anel, um nada acima: numa altura fixa ele virava ponta, com os gomos em estrela.
+    const last = ring[ring.length - 1];
+    v.push([0, 1, 2].map((h) => last.reduce((m, q) => m + q[h], 0) / N + (h === 1 ? H * 0.025 : 0)) as V3);
+    const tri: [number, number, number][] = [];
+    for (let ri = 0; ri + 1 < ring.length; ri++)
       for (let i = 0; i < N; i++) {
-        const j = (i + 1) % N;
-        const a = verts[ri][i], b = verts[ri][j], d = verts[ri + 1][j], e = verts[ri + 1][i];
-        if ((i + ri + k) % 2) {
-          put(a, b, d, band);
-          put(a, d, e, band);
-        } else {
-          put(a, b, e, band);
-          put(b, d, e, band);
+        const a = ri * N + i, b = ri * N + ((i + 1) % N), d = b + N, e = a + N;
+        if ((i + ri + k) % 2) tri.push([a, e, d], [a, d, b]);
+        else tri.push([a, e, b], [b, e, d]);
+      }
+    for (let i = 0; i < N; i++) tri.push([(ring.length - 1) * N + i, v.length - 1, (ring.length - 1) * N + ((i + 1) % N)]);
+    // Normal de cada vértice: a média das faces em volta. A face entra com um terço da sua na parede, para a rocha não virar argila lisa, e quase nada no topo.
+    const vn = v.map(() => new THREE.Vector3()), fn = tri.map(([a, b, d]) => new THREE.Vector3(v[b][0] - v[a][0], v[b][1] - v[a][1], v[b][2] - v[a][2]).cross(new THREE.Vector3(v[d][0] - v[a][0], v[d][1] - v[a][1], v[d][2] - v[a][2])));
+    tri.forEach((t, i) => t.forEach((q) => vn[q].add(fn[i])));
+    vn.forEach((q) => q.normalize());
+    const c = new THREE.Color(), q = new THREE.Vector3();
+    tri.forEach((t, i) => {
+      fn[i].normalize();
+      for (const id of t) {
+        const [x, y, z] = v[id], up = vn[id].y, h = y / H;
+        q.copy(vn[id]).multiplyScalar(up > 0.7 ? 12 : 2).add(fn[i]).normalize();
+        // Estrato: um anel claro, um escuro, na mesma ordem de longe e com a força variando em volta; onda mais fina que os anéis se perdia
+        // entre os vértices. O pé e o topo levam a areia.
+        const ri = Math.floor(id / N), layer = o.far ? [0, 2, 5, 7][ri] ?? 9 : ri;
+        const f = (0.94 + (layer % 2 ? 0.16 : -0.24) * (0.75 + 0.35 * Math.sin(2 * Math.atan2(z - oz, x - ox) + seam))) * (0.88 + 0.16 * Math.min(1, Math.max(0, h) * 1.3));
+        const low = y < 0.015, sand = low ? 1 : smooth(0.8, 0.98, up) * smooth(0.5, 0.9, h) * 0.75;
+        c.setRGB(f * 1.03, f ** 1.25 * 0.98, f ** 1.6 * 0.91).lerp(low ? foot : cap, sand);
+        pos.push(x, y, z);
+        nor.push(q.x, q.y, q.z);
+        col.push(c.r, c.g, c.b);
+        tint.push(1 - sand);
+      }
+    });
+    // Blocos caídos no pé do maciço (só na versão cheia).
+    if (k === 0 && !o.far)
+      for (let j = 0; j < 5; j++) {
+        const a = 0.4 + j * 1.25 + rng() * 0.4, rr = R * (1.3 + rng() * 0.2) * (1 + (contour(a, 0) - 1) * 0.6), s = 0.02 + rng() * 0.028, f = 0.9 + rng() * 0.16;
+        const g = new THREE.IcosahedronGeometry(s, 0).scale(1, 0.7, 0.8).rotateY(rng() * 3).translate(ox + Math.cos(a) * rr, s * 0.25, oz + Math.sin(a) * rr);
+        const gp = g.getAttribute('position'), gn = g.getAttribute('normal');
+        for (let u = 0; u < gp.count; u++) {
+          pos.push(gp.getX(u), gp.getY(u), gp.getZ(u));
+          nor.push(gn.getX(u), gn.getY(u), gn.getZ(u));
+          col.push(f * 1.03, f * 0.98, f * 0.9);
+          tint.push(1);
         }
       }
-    }
-    // Topo de areia clara, com um leve abaulado no meio.
-    const top = verts[verts.length - 1];
-    const apex: V3 = [ox, H * 1.02, oz];
-    for (let i = 0; i < N; i++) {
-      const j = (i + 1) % N;
-      face(top[i], top[j], apex, cap, cap, cap, 0, 0, 0, ox, oz);
-    }
-    // Blocos caídos no pé do maciço (só na versão cheia): octaedros achatados de rocha, no talude.
-    if (k === 0 && !o.far) {
-      for (let q = 0; q < 6; q++) {
-        const a = 0.4 + q * 1.05 + rng() * 0.4, rr = R * (1.38 + rng() * 0.22) * contour(a), s = 0.022 + rng() * 0.03;
-        const cx = ox + Math.cos(a) * rr, cz = oz + Math.sin(a) * rr, cy = s * 0.2;
-        const g = new THREE.OctahedronGeometry(s, 0).rotateY(rng() * 3);
-        const pp = g.attributes.position as THREE.BufferAttribute;
-        const f = 0.9 + rng() * 0.2;
-        c.setRGB(f * 1.04, f, f * 0.9);
-        const rc = c.clone();
-        for (let t = 0; t < pp.count; t += 3) {
-          const tv = [0, 1, 2].map((u) => [cx + pp.getX(t + u), cy + pp.getY(t + u) * 0.62, cz + pp.getZ(t + u)] as V3);
-          face(tv[0], tv[1], tv[2], rc, rc, rc, 1, 1, 1, cx, cz);
-        }
-      }
-    }
   });
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
-  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
-  g.setAttribute('tint', new THREE.BufferAttribute(new Float32Array(tint), 1));
-  g.setAttribute('glow', new THREE.BufferAttribute(new Float32Array(tint.length), 1));
-  g.computeVertexNormals();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('tint', new THREE.Float32BufferAttribute(tint, 1));
+  g.setAttribute('glow', new THREE.Float32BufferAttribute(new Float32Array(tint.length), 1));
   return g;
 }
 
