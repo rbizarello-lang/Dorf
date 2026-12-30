@@ -37,7 +37,7 @@ for (const theme of THEMES) {
   const mid = board.list.reduce((a, p) => ((a.x += hexToWorld(p.q, p.r).x / board.list.length), (a.z += hexToWorld(p.q, p.r).z / board.list.length), a), { x: 0, z: 0 });
   for (const easy of [false, true]) {
     // Na Nova Inglaterra, uma semente em que os rebanhos de antes se cruzavam.
-    Math.random = mulberry32(theme.id === 'novainglaterra' ? 1 : seed);
+    Math.random = mulberry32(theme.id === 'novainglaterra' ? 2 : seed);
     const life = new Life(lib, new THREE.Group());
     life.reset(theme);
     const town = life.town!;
@@ -116,6 +116,20 @@ for (const theme of THEMES) {
         }
       }
     }
+    // Quem é quem não muda com a câmera: a camisa clareia no zoom, e a calça e a hora dos gestos ficam. O elenco vem depois dos outros no lote.
+    const who = (near: number) => {
+      life.update(0, near);
+      const seen = new Map<object, string>();
+      for (const [kit, slots] of Object.entries(town.slots)) {
+        const p = pools.get(kit), pose = p?.mesh.geometry.getAttribute('iPose').array;
+        slots.forEach((w, k) => w && pose && seen.set(w, `${kit} ${Math.floor((pose[(p!.count - slots.length + k) * 4 + 2] - 2048) / 32)}`));
+      }
+      return seen;
+    };
+    const far = who(12);
+    let toilers = 0;
+    for (let near = 11.5; near >= 5; near -= 0.5) for (const [w, id] of who(near)) if (far.has(w)) toilers += +/sack|hoe|axe/.test(id), assert.equal(id, far.get(w), `com a câmera a ${near}, alguém trocou de calça`);
+    assert(toilers > 50, `só ${toilers} medidas de quem leva saco, enxada ou machado`);
     looks[+easy].gazes += gazes, looks[+easy].snaps += snaps;
     one.met += met, one.near += near, one.trips += trips, one.walk += walk, one.jolt += jolt, one.wall += wall;
   }

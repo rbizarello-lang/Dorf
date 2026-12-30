@@ -441,12 +441,12 @@ export class Works {
     j.old = null;
   }
 
-  private hand(key: Hand['key'], x: number, z: number, ry: number, lean: number, shirt: number, bob = 0) {
+  private hand(key: Hand['key'], x: number, z: number, ry: number, lean: number, shirt: number) {
     if (this.used >= CREW) return;
     const h = (this.hands[this.used++] ??= { key, m: new THREE.Matrix4(), color: white });
     h.key = key;
     h.color = SHIRTS[shirt % SHIRTS.length];
-    h.m.makeRotationY(ry).setPosition(x, this.h.ground(x, z) + bob, z);
+    h.m.makeRotationY(ry).setPosition(x, this.h.ground(x, z), z);
     if (lean) h.m.multiply(tmp2.makeRotationZ(-lean));
   }
 
@@ -465,7 +465,7 @@ export class Works {
       // Parado, vira-se para o meio da via; andando, para a frente.
       const [dx, dz] = busy ? [f.tz * Math.sign(side) + f.tx * 0.4, -f.tx * Math.sign(side) + f.tz * 0.4] : [f.tx, f.tz];
       if (busy && this.beat(t, rate, shirt * 0.37)) this.h.noise(key === 'folk:axe' ? 'hammer' : 'hoe', x, z);
-      this.hand(key, x, z, Math.atan2(-dz, dx), busy ? Math.pow(Math.sin(Math.PI * c), 2) * 0.5 : 0, shirt, busy ? 0 : Math.abs(Math.sin(t * 8)) * 0.002);
+      this.hand(key, x, z, Math.atan2(-dz, dx), busy ? Math.pow(Math.sin(Math.PI * c), 2) * 0.5 : 0, shirt);
     };
     if (!lay.way.over) at('bed', 'folk:hoe', 0.075, -0.03, 0.7, 0), at('bed', 'folk:hoe', -0.07, 0.05, 0.6, 1);
     if (lay.iron) at('tie', 'folk:sack', 0.08, -0.04, 0, 2), at('rail', 'folk:axe', 0.07, 0.02, 1.1, 3), at('rail', 'folk:axe', -0.07, 0.07, 1, 0);
@@ -498,7 +498,7 @@ export class Works {
       if (j.pile < 0) return;
       const w = ((t + id * 2.3) % per) / per, back = w > 0.5, k = back ? 2 - w * 2 : w * 2, f = THREE.MathUtils.smoothstep(k, 0.08, 0.92);
       const [x0, z0] = at(j.pile, 0.2, 0.04), [x1, z1] = at(j.pile, 1.1, 0.2), dx = (x0 - x1) * (back ? -1 : 1), dz = (z0 - z1) * (back ? -1 : 1);
-      this.hand('folk:sack', x1 + (x0 - x1) * f, z1 + (z0 - z1) * f, Math.atan2(-dz, dx), 0, id + 1, Math.abs(Math.sin(t * 8)) * 0.002);
+      this.hand('folk:sack', x1 + (x0 - x1) * f, z1 + (z0 - z1) * f, Math.atan2(-dz, dx), 0, id + 1);
     });
     for (const [id, w] of s.sowers.entries()) {
       const reap = s.mode === 'safra';
@@ -522,7 +522,7 @@ export class Works {
     if (hoe && this.beat(t, 2 / Math.PI, id / (2 * Math.PI) + 0.25)) this.h.noise('hoe', x, z);
     if (this.h.wet(x, z)) return;
     if (sickle) this.hand(key, x, z, ry + 0.55 * Math.sin(t * 2.6 + id), 0.16, id + 2);
-    else this.hand(key, x, z, ry, hoe ? 0.12 + 0.18 * Math.max(0, Math.sin(t * 4 + id)) : 0.05, id + 2 + shirt, hoe ? 0 : Math.abs(Math.sin(t * 6)) * 0.002);
+    else this.hand(key, x, z, ry, hoe ? 0.12 + 0.18 * Math.max(0, Math.sin(t * 4 + id)) : 0.05, id + 2 + shirt);
   }
 
   private shade = 0;
