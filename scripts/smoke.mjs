@@ -561,13 +561,16 @@ for (const c of chosen) {
     await until(1);
     const a = await street();
     if (!a?.bar || !a.ui) errors.push('passeio: a barra não apareceu ou a interface do jogo não saiu');
-    // Um dos quatro rumos está livre: anda em cada um até sair do lugar.
+    // Um dos quatro rumos está livre: anda em cada um até sair do lugar. Os quatro seguidos fecham um quadrado, e com o mesmo número de
+    // quadros em cada um a câmera volta ao ponto exato de onde saiu.
+    let walked = a;
     for (const k of ['w', 'a', 's', 'd']) {
       await page.keyboard.down(k);
       await draw(4);
       await page.keyboard.up(k);
+      walked = await street();
+      if (walked.x !== a.x || walked.z !== a.z) break;
     }
-    const walked = await street();
     if (walked.x === a.x && walked.z === a.z) errors.push('passeio: nenhuma das teclas WASD saiu do lugar');
     const p0 = c.backend === 'webgl2' ? await page.evaluate(() => window.__programs()) : 0;
     await page.keyboard.press('Escape');
