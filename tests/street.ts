@@ -13,7 +13,7 @@ import { Life } from '../src/render/life';
 import { FOV_STREET, NEAR, STREET, StreetView } from '../src/render/street';
 import { buildTile, waterReach } from '../src/render/tileBuilder';
 import { EYE_CLEAR, SKIN, WalkGrid, groundOf, type WalkGround } from '../src/render/walkGrid';
-import { THEMES } from '../src/themes/themes';
+import { THEMES, themeById } from '../src/themes/themes';
 
 const DT = 1 / 60, FOV = 32;
 /** A câmera de mapa: alta, olhando para baixo, de lado. */
@@ -101,10 +101,12 @@ const step = (s: StreetView, snap = false) => {
 
 // --- nos nove temas, uma partida de verdade; em dois deles também com o encaixe fluido do Relevo e da Terra, que desloca as casas.
 const lib = new Lib();
-for (const [theme, warp] of [...THEMES.map((t) => [t, null] as const), ...[0, 4].map((i) => [THEMES[i], new Warp(0x2a)] as const)]) {
+// A última é uma ilha maior, em que a chegada já caiu num vão com lugar aberto na mesma peça: ali só se chega, não se passeia.
+const OUTINGS = [...THEMES.map((t) => [t, null, 42, 30] as const), ...[0, 4].map((i) => [THEMES[i], new Warp(0x2a), 42, 30] as const), [themeById('inverno'), new Warp(3), 3, 60]] as const;
+for (const [theme, warp, seed, size] of OUTINGS) {
   lib.applyTheme(theme);
-  const game = new Game(42, { ...DEFAULT_RULES, ...theme.rules }, []), rnd = mulberry32(5);
-  while (game.current && game.board.list.length < 30) {
+  const game = new Game(seed, { ...DEFAULT_RULES, ...theme.rules }, []), rnd = mulberry32(seed === 42 ? 5 : seed + 5);
+  while (game.current && game.board.list.length < size) {
     const m = game.bestMove(rnd);
     if (!m) break;
     game.rot = m.rot;
@@ -162,7 +164,7 @@ for (const [theme, warp] of [...THEMES.map((t) => [t, null] as const), ...[0, 4]
   const tileAt = (x: number, z: number) => board.get(...worldToHex(...(warp ? warp.inverse(x, z) : [x, z] as const)));
   const open = (x: number, z: number) => town.stroll(x, z);
   // Chão que se alcança a partir de um ponto, em área do mundo (a peça tem 2,6); para de contar em 1.
-  const C = 0.025, area = (from: readonly [number, number]) => {
+  const area = (from: readonly [number, number], C = 0.025) => {
     const seen = new Set<string>(), todo = [[0, 0]];
     for (let cell = todo.pop(); cell && seen.size * C * C < 1; cell = todo.pop()) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const i = cell[0] + a, k = cell[1] + b, id = `${i},${k}`;
@@ -178,14 +180,23 @@ for (const [theme, warp] of [...THEMES.map((t) => [t, null] as const), ...[0, 4]
     while (d < 1 && !touches(x - Math.sin(yaw) * d, z - Math.cos(yaw) * d, 0.004)) d += 0.01;
     return d;
   };
+  // Se a peça tem lugar aberto, visto por fora do jogo: a conta fina a partir de pontos espalhados nela.
+  const roomy = (p: (typeof board.list)[number]) => {
+    const c = hexToWorld(p.q, p.r);
+    for (let i = -10; i <= 10; i++) for (let k = -10; k <= 10; k++) {
+      const x = c.x + i * 0.1, z = c.z + k * 0.1;
+      if (tileAt(x, z) === p && open(x, z) && area([x, z], 0.0125) > 0.4) return true;
+    }
+    return false;
+  };
   let arrivals = 0, nose = 0, blind = 0, kept = 0, shut = 0;
-  for (const p of board.list) for (let n = 0; n < 4; n++) {
+  for (const p of board.list) for (let n = 0; n < (size > 30 ? 6 : 4); n++) {
     const c = hexToWorld(p.q, p.r), yaw = rnd() * 6.28, x = c.x + rnd() - 0.5, z = c.z + rnd() - 0.5, got = town.arrive(x, z, yaw);
     if (!got) continue;
     arrivals++;
     assert(open(...got.at), `${theme.id}: a chegada caiu onde não se pisa`);
     // Num vão só se a peça não tem lugar aberto.
-    if (area(got.at) < 0.25) shut += +(area(town.foothold(x, z)!) >= 0.25);
+    if (area(got.at, 0.0125) < 0.22) shut += +roomy(tileAt(x, z)!);
     const see = ahead(...got.at, got.yaw);
     nose += +(see < 0.15);
     blind += +(see < 0.4);
@@ -197,6 +208,7 @@ for (const [theme, warp] of [...THEMES.map((t) => [t, null] as const), ...[0, 4]
   assert(nose <= arrivals * 0.03 && blind <= arrivals * 0.1, `${theme.id}: das ${arrivals} chegadas, ${nose} dão com o nariz numa parede e ${blind} mal veem a rua`);
   assert.equal(shut, 0, `${theme.id}: ${shut} chegadas num vão, com lugar aberto na mesma peça`);
   assert(kept > arrivals * 0.4, `${theme.id}: só ${kept} de ${arrivals} chegadas ficam perto do rumo do mapa`);
+  if (size > 30) continue;
   let entries = 0, far = 0;
   for (const p of board.list) {
     const c = hexToWorld(p.q, p.r), at = town.foothold(c.x, c.z);

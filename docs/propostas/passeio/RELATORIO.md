@@ -167,7 +167,7 @@ Dois achados da quarta auditoria (30/12/2026): no Brasil o passeio começava a u
 
 - **A chegada** ia para o ponto livre mais perto e olhava para onde o mapa estava virado, sem ver o que havia na frente: 18% a 28% das vezes dava com o nariz numa parede. Agora `Town.arrive` compara os pontos em volta em 24 rumos e escolhe o que tem a rua à frente, perto do ponto e do rumo pedidos; o vão entre casas de onde mal se sai só serve se a peça não tem outro lugar.
 - **A folga** até a parede era contada da casa do mapa, e a casa de perto passa dela: a porta, a moldura e o degrau avançam até 0,037. De 6% a 16% do tempo andando a câmera estava nessa faixa. Agora a folga conta com esse avanço (`SKIN`, em `walkGrid.ts`).
-- **Os testes:** `tests/street-houses.ts` mede quanto cada forma de perto passa da pegada do mapa e cobra que caiba na folga; `tests/street.ts` faz 1.248 chegadas nos nove temas e no encaixe fluido do Relevo, cobra que não deem numa parede nem num vão, e que quem anda nunca entre na porta nem na moldura.
+- **Os testes:** `tests/street-houses.ts` mede quanto cada forma de perto passa da pegada do mapa e cobra que caiba na folga; `tests/street.ts` faz 1.578 chegadas nos nove temas e no encaixe fluido do Relevo, cobra que não deem numa parede nem num vão, e que quem anda nunca entre na porta nem na moldura.
 - **Prancha:** `pranchas/chegada.jpg` (antes e depois do mesmo ponto). O tabuleiro não muda.
 
 ## Conferência (26/12/2026)

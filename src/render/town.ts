@@ -911,46 +911,46 @@ export class Town {
     return s && s.p.def.edges[sectorOf(...s.at)];
   }
 
-  /** Os pontos em que se pisa na peça de (x, z), do mais perto ao mais longe, fora dos vãos fechados. */
-  private *footholds(x: number, z: number): Generator<V2> {
-    const s = this.spot(x, z);
+  /** Os pontos em que se pisa na peça de (x, z), na ordem de `WalkGrid.spacious`; `room` diz quanto se anda a partir dali (1 = `ROOM.area`, um lugar; menos, um vão). */
+  private *footholds(x: number, z: number): Generator<{ at: V2; room: () => number }> {
+    const s = this.spot(x, z), known = new Map<string, number>();
     for (const f of (s && this.need(s.p)?.spacious(...s.at)) || []) {
       const [wx, , wz] = this.world(s!.p, f);
-      if (this.stroll(wx, wz)) yield [wx, wz];
+      if (this.stroll(wx, wz)) yield { at: [wx, wz], room: () => this.room(s!.p, f, known) };
     }
   }
 
-  /** O primeiro ponto da lista de onde se sai andando (`ROOM`), e não um vão entre casas; null se todos são vãos. */
-  private roomy<P extends { at: V2 }>(list: Iterable<P>): P | null {
-    const shut: V2[] = [], most = ROOM.area / ROOM.step ** 2;
-    for (const p of list) {
-      const [x, z] = p.at;
-      // Vizinho de um ponto já visitado: é o mesmo vão.
-      if (shut.some((q) => Math.hypot(q[0] - x, q[1] - z) < ROOM.step * 0.72)) continue;
-      const seen = new Set(['0,0']), todo: V2[] = [[0, 0]];
-      for (let n = 0; n < todo.length && todo.length < most; n++) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const i = todo[n][0] + a, k = todo[n][1] + b, id = `${i},${k}`;
-        // Também no meio do passo: na divisa há faixa fechada mais estreita que ele.
-        if (seen.has(id) || ![0.5, 0].every((f) => this.stroll(x + (i - a * f) * ROOM.step, z + (k - b * f) * ROOM.step))) continue;
-        seen.add(id);
-        todo.push([i, k]);
-      }
-      if (todo.length >= most) return p;
-      for (const [i, k] of todo) shut.push([x + i * ROOM.step, z + k * ROOM.step]);
-    }
-    return null;
-  }
-
-  /** O ponto livre mais perto de (x, z) de onde se sai andando ou, se a peça só tem vãos, o mais perto; null se ela não tem chão que se pise. */
-  foothold(x: number, z: number): V2 | null {
-    let first: V2 | null = null;
-    const each = function* (all: Iterable<V2>) {
-      for (const at of all) {
-        first ??= at;
-        yield { at };
-      }
+  /** O chão que se alcança andando do ponto `f` da peça, em partes de `ROOM.area` (até 1). Todos os pontos caem na mesma malha: `known` guarda a resposta dos já visitados. */
+  private room(p: Placed, f: V2, known: Map<string, number>): number {
+    const { area, step } = ROOM, todo: V2[] = [[Math.round(f[0] / step), Math.round(f[1] / step)]], seen = new Set([todo[0].join()]);
+    let size = known.get(todo[0].join()) ?? 0;
+    if (size) return size;
+    const free = (i: number, k: number) => {
+      const [x, , z] = this.world(p, [i * step, k * step]);
+      return this.stroll(x, z);
     };
-    return this.roomy(each(this.footholds(x, z)))?.at ?? first;
+    for (let n = 0; size < 1 && n < todo.length; n++) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const i = todo[n][0] + a, k = todo[n][1] + b, id = `${i},${k}`;
+      // Por dois trilhos lado a lado: há faixa fechada mais estreita que o passo, e fresta por onde só se passaria em linha exata.
+      if (seen.has(id) || ![0, 0.25, 0.5, 0.75, 1].every((f) => free(i - a * f - b / 4, k - b * f - a / 4) && free(i - a * f + b / 4, k - b * f + a / 4))) continue;
+      seen.add(id);
+      todo.push([i, k]);
+      size = Math.max(size, known.get(id) ?? 0, Math.min(1, (seen.size * step ** 2) / area));
+    }
+    size ||= step ** 2 / area;
+    for (const id of seen) known.set(id, size);
+    return size;
+  }
+
+  /** O ponto livre mais perto de (x, z) de onde se sai andando ou, se a peça só tem vãos, o do maior deles; null se ela não tem chão que se pise. */
+  foothold(x: number, z: number): V2 | null {
+    let best: V2 | null = null, most = 0;
+    for (const { at, room } of this.footholds(x, z)) {
+      const size = room();
+      if (size > most) (best = at), (most = size);
+      if (most === 1) break;
+    }
+    return best;
   }
 
   /**
@@ -958,19 +958,19 @@ export class Town {
    * livres a até `ARRIVE.reach` do mais perto, em 24 rumos; null se a peça não tem chão que se pise.
    */
   arrive(x: number, z: number, yaw: number): { at: V2; yaw: number } | null {
-    const spots: { at: V2; yaw: number; score: number }[] = [];
+    const spots: { at: V2; yaw: number; score: number; room: () => number }[] = [];
     let near = -1;
-    for (const at of this.footholds(x, z)) {
+    for (const { at, room } of this.footholds(x, z)) {
       const away = Math.hypot(at[0] - x, at[1] - z);
       if (near < 0) near = away;
       if (away > near + ARRIVE.reach && spots.length >= ARRIVE.few) break;
       if (spots.some((p) => Math.hypot(p.at[0] - at[0], p.at[1] - at[1]) < ARRIVE.apart)) continue;
       const face = this.face(at, yaw);
-      spots.push({ ...face, score: face.score - ARRIVE.away * (away - near) });
+      spots.push({ ...face, room, score: face.score - ARRIVE.away * (away - near) });
     }
-    const best = this.roomy(spots.sort((p, q) => q.score - p.score));
-    if (best || !spots.length) return best;
-    // Em volta só há vãos: vale o lugar aberto mais perto da peça, por longe que seja.
+    const best = spots.sort((p, q) => q.score - p.score).find((p) => p.room() === 1);
+    if (best || !spots.length) return best ?? null;
+    // Em volta só há vãos: vale o lugar aberto da peça, por longe que seja, ou o maior vão.
     return this.face(this.foothold(x, z)!, yaw);
   }
 

@@ -268,15 +268,15 @@ export class WalkGrid {
     return best;
   }
 
-  /** Os pontos livres, do mais perto de (x, z) ao mais longe, que não ficam num bolso (o vão entre casas, um quintal fechado): só nas regiões grandes; nenhum se a peça só tem bolsos. */
+  /** Os pontos livres, do mais perto de (x, z) ao mais longe: primeiro os das regiões grandes, depois os bolsos (o vão entre casas, um quintal, a beira que só se liga à peça ao lado); nenhum se a peça só tem bolsos. */
   spacious(x: number, z: number): V2[] {
     const size = new Uint16Array(256);
     let most = 0;
     for (const r of this.region) if (r) most = Math.max(most, ++size[r]);
     if (most < ROOM) return [];
-    const out: V2[] = [], far = (p: V2) => (p[0] - x) ** 2 + (p[1] - z) ** 2;
-    for (let c = 0; c < N * N; c++) if (this.cost[c] && size[this.region[c]] >= most * 0.4) out.push(at(c));
-    return out.sort((p, q) => far(p) - far(q));
+    const wide: V2[] = [], tight: V2[] = [], far = (p: V2) => (p[0] - x) ** 2 + (p[1] - z) ** 2;
+    for (let c = 0; c < N * N; c++) if (this.cost[c]) (size[this.region[c]] >= most * 0.4 ? wide : tight).push(at(c));
+    return [wide, tight].flatMap((l) => l.sort((p, q) => far(p) - far(q)));
   }
 
   /** Passagem no ponto da borda `e` deslocado `off` ao longo dela: a região e o custo (0 = fechada). `wide` pede folga de rebanho. */
