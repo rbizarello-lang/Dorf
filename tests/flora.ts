@@ -1,3 +1,4 @@
+import { valores } from './atributo';
 import { baseCrowns, setCrowns } from '../src/render/crowns';
 // Vegetação dos temas (estudo em docs/propostas/vegetacao/): a mata de cada tema precisa ser reconhecível pela SILHUETA, não só
 // pela cor. Confere, sem GPU: (1) cada árvore de cada tema monta, tem folhagem que a cor da instância tinge, fica de pé na origem e
@@ -174,7 +175,7 @@ for (const geo of new Set<TreeGeo>([...CLASSIC, ...FLORA_GEOS])) {
     ok(box.min.y > -0.012 && box.min.y < 0.2 && box.max.y <= MAX_HEIGHT, `tree:${geo} (nível ${l}) vai de ${box.min.y.toFixed(3)} a ${box.max.y.toFixed(2)} de altura (teto ${MAX_HEIGHT})`);
     ok(Math.max(Math.abs(box.min.x), box.max.x, Math.abs(box.min.z), box.max.z) < 0.26, `tree:${geo} (nível ${l}) sai do lugar da árvore no plano`);
     for (const p of parts) {
-      const a = p.geo.attributes.position.array as Float32Array;
+      const a = valores(p.geo.attributes.position);
       ok(a.every((v) => Number.isFinite(v)), `tree:${geo} (nível ${l}) tem vértice sem número`);
     }
     if (l === 0) return;
@@ -203,7 +204,7 @@ for (const theme of THEMES) {
     if (!g) continue;
     ok(x.where === 'floresta' && !!x.size, `${theme.id}: ${key} sem o lugar na mata (where) ou sem o raio de chão (size)`);
     ok(tris(g) <= MAX_ANCIA, `${theme.id}: ${key} tem ${tris(g)} triângulos (teto ${MAX_ANCIA})`);
-    const a = g.attributes.position.array as Float32Array;
+    const a = valores(g.attributes.position);
     ok(a.every((v) => Number.isFinite(v)), `${theme.id}: ${key} tem vértice sem número`);
     g.computeBoundingBox();
     const b = g.boundingBox!, sc = x.scale ?? 1, wide = Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z) * sc;
@@ -243,7 +244,7 @@ for (const k of ANCIA_KITS) ok([...anciaUse.values()].some((l) => l.includes(k))
   ok(leaves > 100, `folhas com a luz da massa: ${leaves}`);
   const marked = (theme: string, geo: string) => {
     lib.applyTheme(THEMES.find((t) => t.id === theme)!);
-    return (lib.closeGeo(`tree:${geo}`)!.getAttribute('tint').array as Float32Array).some((t) => t > 0.95 && t < 0.995);
+    return valores(lib.closeGeo(`tree:${geo}`)!.getAttribute('tint')).some((t) => t > 0.95 && t < 0.995);
   };
   // A mesma conta do material, com a folga que a interpolação pede: décimo inteiro nunca liga a pincelada, a massa de copa sempre liga.
   const paints = (t: number) => Math.abs(t * 10 - Math.floor(t * 10) - LEAF_MARK.at) <= LEAF_MARK.half;

@@ -145,6 +145,8 @@ const BUDGET = {
   // Em 28/12/2026 a medida passou a ser a exata (`--enable-precise-memory-info`, scripts/browser.mjs). Até ali o Chrome arredondava para o
   // degrau de cima, de ~6% cada: com o mesmo jogo a CI dava 97 ou 103 conforme a rodada, e 103 estourava o teto. A oscilação de 4 MB
   // anotada em 21/12 era isso. Exata, a mesma cena dá 95, 132 (300 peças na Alta) e 112 (na Baixa); os tetos ficaram.
+  // Em 30/12/2026 a `main` dava 102, 138 e 119. As formas do `Lib` passaram a ficar na memória uma vez só, já intercaladas (docs/DESEMPENHO.md):
+  // 90, 126 e 108. Os três tetos desceram junto, de 102, 146 e 121 para 97, 136 e 116.
   base: {
     // 59 desde o ponto 4 da auditoria (11/12/2026): os 4 programas do que só aparece de perto (metade fina das plantas, enfeites e a
     // sombra deles) compilam no aquecimento (`World.warmNear`), não no primeiro zoom. Não são programas a mais na sessão.
@@ -160,7 +162,7 @@ const BUDGET = {
     'instâncias': [15920, 18300],
     'triângulos de chão por peça': [1106, 1270],
     'bytes de chão por peça': [61513, 70700],
-    'memória JS (MB)': [95, 102],
+    'memória JS (MB)': [90, 97],
     cortes: [0, 0],
     // O que os lotes visíveis da vida (barcos, bichos, gente, moinhos) mandam à GPU por quadro, em KB, na cena deste caso, com o que
     // nela anda (ponto 5 da auditoria, 11/12/2026): só a faixa das instâncias que mudaram (`AnimPool.commit` em life.ts). Antes iam os
@@ -177,7 +179,7 @@ const BUDGET = {
     // Desceu de 1.791 mil em 30/12/2026: a sombra das casas, construções e marcos desenha só os triângulos grandes (`shadeFirst`), 1,75 → 1,63 milhão.
     'triângulos desenhados': [1629834, 1690000],
     'instâncias': [31973, 36800],
-    'memória JS (MB)': [132, 146],
+    'memória JS (MB)': [126, 136],
     cortes: [0, 0],
     // Baixados em 21/12/2026, quando o recorte justo dos blocos virou padrão: na mesma `main`, 244 → 234 chamadas e 3,22 → 3,09 milhões.
     // Em 26/12/2026 as até 40 casas mais próximas da câmera, a igreja e o Centro passaram a usar no tabuleiro a forma da rua (escolha do
@@ -200,7 +202,7 @@ const BUDGET = {
     'draw calls': [102, 118],
     'triângulos desenhados': [993927, 1143000],
     'instâncias': [24817, 28500],
-    'memória JS (MB)': [112, 121],
+    'memória JS (MB)': [108, 116],
     cortes: [0, 0],
   },
   // O `dist/index.html` que vai ao ar (arquivo único), em KB de 1000 bytes; o comprimido é o gzip padrão do Node (nível 6), perto do que o

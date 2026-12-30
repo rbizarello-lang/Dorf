@@ -1,6 +1,7 @@
 // Os dez níveis da vila (`src/core/levels.ts`) e a praça do Centro que cresce com eles (`src/render/plaza.ts`), em Node: a curva, as casas
 // de cada nível e, nos nove temas, o que cada nível põe na praça sem mudar o resto da peça inicial nem cobrir o Centro.
 import assert from 'node:assert/strict';
+import { valores } from './atributo';
 import { DEFAULT_RULES } from '../src/core/board';
 import { Game } from '../src/core/game';
 import { mulberry32 } from '../src/core/rng';
@@ -75,7 +76,7 @@ for (const theme of THEMES) {
 }
 
 // --- O cartão só promete casa nova quando a geometria de alguma casa muda de fato, e a mudança única de uma era fica para a virada dela.
-const posOf = (g: BufferGeometry) => Array.from(g.getAttribute('position').array as Float32Array, (v) => v.toFixed(4)).join();
+const posOf = (g: BufferGeometry) => Array.from(valores(g.getAttribute('position')), (v) => v.toFixed(4)).join();
 const newHouses: string[] = [];
 for (const theme of THEMES) {
   lib.applyTheme(theme);

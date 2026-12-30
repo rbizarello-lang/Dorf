@@ -3,6 +3,7 @@
 // exatamente como estavam, também quando a peça é refeita ou a era vira no meio do passeio.
 import assert from 'node:assert/strict';
 import * as THREE from 'three/webgpu';
+import { valores } from './atributo';
 import { mulberry32 } from '../src/core/rng';
 import { SECOND_LOOK, acabamento } from '../src/render/kits/acabamento';
 import { ACABAMENTOS } from '../src/render/kits/acabamentosDaRua';
@@ -123,7 +124,7 @@ const FARM = ['barn', 'shed', 'farm:house', 'farm:silo', 'farm:tank', 'farm:cart
         const { body, cloth } = acabamento(map, ACABAMENTOS[theme.streetHouses!], scale, center ? 1.3 : key.startsWith('mill') ? 1.1 : FARM.includes(key) ? 1 : 1.5);
         const tris = body.attributes.position.count / 3, before = (map.index?.count ?? map.attributes.position.count) / 3;
         assert(tris > before * 1.2 && tris <= TRIS, `${at}: ${tris} triângulos (no mapa, ${before})`);
-        const sway = (g: THREE.BufferGeometry) => [Math.min(...g.attributes.tint.array), Math.max(...g.attributes.tint.array)];
+        const sway = (g: THREE.BufferGeometry) => [Math.min(...valores(g.attributes.tint)), Math.max(...valores(g.attributes.tint))];
         assert.deepEqual(cloth ? sway(cloth) : [0, 0], sway(map), `${at}: a bandeira perdeu o tremular ou a cor`);
         if (cloth) {
           const pano: number[] = [];

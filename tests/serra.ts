@@ -2,6 +2,7 @@
 // maciço único (a área e a altura podem cair até 20%: a chapada é mais baixa, os pilares mais finos), a malha não tem furo e cabe no orçamento, a versão de longe tem a mesma silhueta, a mata abre clareira no pé, e o gelo
 // chega à borda da peça sem planta em cima.
 import * as THREE from 'three/webgpu';
+import { valores } from './atributo';
 import { edgeMid, INR } from '../src/core/hex';
 import { generateEdges, T } from '../src/core/tiles';
 import { mulberry32 } from '../src/core/rng';
@@ -143,7 +144,7 @@ for (const theme of THEMES) {
     if (!g) continue;
     const cover = !!lib.material(key).userData.cover, serra = key === 'peak' && theme.relief?.style === 'serra' && !theme.relief.granite;
     ok(cover === serra, `${theme.id}: "${key}" ${cover ? 'usa' : 'não usa'} o glow como cobertura`);
-    if (!cover && (g.array as Float32Array).some((v) => v > 0.5)) lit++;
+    if (!cover && valores(g).some((v) => v > 0.5)) lit++;
   }
 }
 ok(lit >= 2, `as chaminés e o mosteiro da Capadócia têm janela acesa (${lit})`);

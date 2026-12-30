@@ -3,6 +3,7 @@
 // próximas sem que o lote do mapa mude; a vaga de cada uma não muda enquanto ela está perto; e na volta nada fica para trás.
 import assert from 'node:assert/strict';
 import * as THREE from 'three/webgpu';
+import { valores } from './atributo';
 import { BARE, GOWN, HUMAN, PART } from '../src/render/gait';
 import { Figure } from '../src/render/kits/figura';
 import { setInstColor, Lib } from '../src/render/lib';
@@ -29,7 +30,7 @@ for (const theme of THEMES) {
   for (const [key, map] of lib.geos) {
     const make = map.userData.street as ((v: number) => Generator<void, THREE.BufferGeometry>) | undefined;
     if (!make) continue;
-    const folk = key.startsWith('folk:'), lod = (map.userData.lods as { start: number; count: number }[])[2], from = map.attributes.position.array;
+    const folk = key.startsWith('folk:'), lod = (map.userData.lods as { start: number; count: number }[])[2], from = valores(map.attributes.position);
     const b = new THREE.Box3();
     let legs = false;
     for (let i = lod.start; i < lod.start + lod.count; i++) legs ||= isLeg(map.attributes.joint.getW(i)), b.expandByPoint(new THREE.Vector3(from[i * 3], from[i * 3 + 1], from[i * 3 + 2]));

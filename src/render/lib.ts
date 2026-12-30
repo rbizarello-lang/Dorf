@@ -3845,6 +3845,9 @@ export class Lib {
       for (const g of [roof, farRoof]) finish(shadeFirst(g, 0.97));
     }
     this.coreMark = measureCoreMark(theme, this.geos, this.eraGeos.map((era) => era.map((g) => Math.max(top(g.wall), top(g.roof)))));
+    // Cada forma fica só com o array intercalado, o mesmo que os lotes mandam à GPU: com os soltos ao lado, a que está em uso ocupava a memória duas vezes.
+    // Daqui em diante os vértices se leem por `getX`, nunca por `.array`, que devolve o array intercalado inteiro.
+    for (const g of [...this.geos.values(), ...this.farGeos.values(), ...this.closeGeos.values(), ...this.eraGeos.flat().flatMap((e) => [e.wall, e.roof, e.farWall, e.farRoof])]) finish(packKit(g));
   }
 
   geo(key: string) {
