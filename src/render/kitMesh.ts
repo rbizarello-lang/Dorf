@@ -88,7 +88,7 @@ export type Shade = Range & { index: THREE.BufferAttribute };
 const KEEP = 0.94;
 /** Triângulos por fatia. */
 const SLICE = 4000;
-export function* shadeFirst(g: THREE.BufferGeometry): Generator<void, void> {
+export function* shadeFirst(g: THREE.BufferGeometry, keep = KEEP): Generator<void, void> {
   const p = g.attributes.position, idx = g.index, n = (idx ?? p).count / 3, area = new Float32Array(n), at = (i: number) => (idx ? idx.getX(i) : i);
   let all = 0;
   for (let t = 0; t < n; t++) {
@@ -101,7 +101,7 @@ export function* shadeFirst(g: THREE.BufferGeometry): Generator<void, void> {
   const sizes = area.slice().sort();
   yield;
   let sum = 0, k = n;
-  while (k > 0 && sum < all * KEEP) sum += sizes[--k];
+  while (k > 0 && sum < all * keep) sum += sizes[--k];
   const least = sizes[k], order = new (p.count > 65535 ? Uint32Array : Uint16Array)(n * 3);
   let o = 0, count = 0;
   for (const big of [true, false]) {

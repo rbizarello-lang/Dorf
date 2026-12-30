@@ -3830,12 +3830,17 @@ export class Lib {
     const top = (g: THREE.BufferGeometry) => (g.computeBoundingBox(), g.boundingBox!.max.y);
     // O tamanho das plantas na rua (`streetDetail.ts`); a matéria das paredes vai com a casa, acima.
     for (const geos of [this.geos, this.farGeos]) for (const [k, g] of geos) if (plantNear(k) !== undefined) g.userData.near = plantNear(k);
-    // Triângulos grandes na frente, para a sombra (`shadeFirst`), em toda construção. Planta, bicho e morro ficam como estão.
+    // Triângulos grandes na frente, para a sombra (`shadeFirst`), em toda construção. Planta, bicho e morro ficam como estão. A maravilha e o
+    // Centro também: há um de cada no mapa, e 6% da área deles já é uma cúpula ou uma bandeira (`tests/sombra-contorno.ts`).
     for (const [k, g] of [...this.geos, ...this.farGeos]) {
       const m = this.material(k);
-      if ((m === this.mats.deco || m === this.mats.reliefSoft || k === VERDE_KEY) && k !== 'hill' && !g.userData.lods && !g.userData.herd) finish(shadeFirst(g));
+      if ((m === this.mats.deco || m === this.mats.reliefSoft || k === VERDE_KEY) && !/^(hill|wonder:|center:)/.test(k) && !g.userData.lods && !g.userData.herd) finish(shadeFirst(g));
     }
-    for (const { wall, roof, farWall, farRoof } of this.eraGeos.flat()) for (const g of [wall, roof, farWall, farRoof]) finish(shadeFirst(g));
+    for (const { wall, roof, farWall, farRoof } of this.eraGeos.flat()) {
+      for (const g of [wall, farWall]) finish(shadeFirst(g));
+      // A chaminé é pequena perto do telhado e some da sombra com a parte de sempre.
+      for (const g of [roof, farRoof]) finish(shadeFirst(g, 0.97));
+    }
     this.coreMark = measureCoreMark(theme, this.geos, this.eraGeos.map((era) => era.map((g) => Math.max(top(g.wall), top(g.roof)))));
   }
 

@@ -16,7 +16,7 @@ function kitShape(material: THREE.Material, geometry: THREE.BufferGeometry): str
 }
 
 /**
- * Um kit de cada formato que o tema pode mostrar, na ordem da biblioteca. São mais de cem kits por tema e só de 8 a 10 formatos: preparar um
+ * Um kit de cada formato que o tema pode mostrar, na ordem da biblioteca. São mais de cem kits por tema e só de 9 a 11 formatos: preparar um
  * de cada basta para nenhuma construção compilar programa quando estreia. O formato que já está na tela não custa nada: o three acha
  * a montagem e o programa prontos.
  */
