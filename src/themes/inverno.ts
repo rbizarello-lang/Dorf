@@ -12,24 +12,9 @@ import type { HouseKind, Theme } from './types';
 // heddal.ts (a maravilha); a arquitetura, em docs/propostas/arquitetura/. O que ainda falta (casa de sauna, segundo
 // marco) está em docs/TEMAS.md.
 
-/** As casas de antes do estudo da arquitetura (`?arquitetura=base`, docs/propostas/arquitetura/). */
-const HOUSES_BEFORE: HouseKind[] = [
-    // Stuga vermelha (falu) de moldura branca. Pelo menos três cores de telhado escuras: telhado branco
-    // sobre chão branco é o risco de legibilidade do tema (a neve de telhado virá do shader). Telhado de
-    // uma família só, quente contra a neve fria: telha de madeira alcatroada (marrom quase preto), um
-    // vermelho de chapa e a turfa seca; o azul-ardósia e o verde se anulavam com o marrom (item 2.1).
-    { weight: 0.32, body: 'cottage', roof: 'gable', walls: ['#9a3b2e', '#8c4a2c', '#6b3a2e', '#b8863a', '#2f4a5c', '#d8c8a8', '#c9a77c'], roofs: ['#4a3c32', '#3c3029', '#56463a', '#8a3a2a', '#4e3e34', '#f4f7fb'], trim: '#f4f7fb', trimStyle: 'tabuado', chimney: true },
-    // Casa longa de turfa (Vikings): telhado de grama seca, com um toque de neve.
-    { weight: 0.3, body: 'long', roof: 'turf', walls: ['#8a6a48', '#7a5a3e', '#96744e', '#a8845a', '#5e4630', '#b89870'], roofs: ['#6e6a48', '#7a7450', '#625e40', '#74704c', '#cfdbe3'], trim: '#4a3626', trimStyle: 'tabuado', chimney: true },
-    { weight: 0.16, body: 'long', roof: 'gable', walls: ['#9a3b2e', '#7a2e24', '#d8c8a8', '#b8863a', '#2f4a5c'], roofs: ['#4a3c32', '#8a3a2a', '#3c3029', '#5a4a3c', '#56463a'], trim: '#f4f7fb', trimStyle: 'tabuado', chimney: true },
-    // Estabur e celeiro de turfa; casa de mercador de Bergen, estreita e alta.
-    { weight: 0.1, body: 'annex', roof: 'turf', walls: ['#8a6a48', '#7a5a3e', '#96744e', '#a8845a', '#5e4630'], roofs: ['#6e6a48', '#7a7450', '#625e40', '#74704c'], trim: '#4a3626', trimStyle: 'tabuado', chimney: true, minor: true },
-    { weight: 0.08, body: 'tall', roof: 'steep', walls: ['#9a3b2e', '#b8863a', '#2f4a5c', '#d8c8a8', '#6b3a2e'], roofs: ['#4a3c32', '#8a3a2a', '#3c3029', '#56463a'], trim: '#f4f7fb', trimStyle: 'tabuado', chimney: true, minor: true },
-];
-
 /**
  * Telhas de madeira avermelhada, telha de barro e turfa cor de palha: o que separa a casa da neve de longe é o matiz quente. Os quase
- * pretos (`ROOFS_BEFORE`) faziam da vila uma mancha, e os grisalhos (`ROOFS_GRAY`) sumiam no azul da sombra.
+ * pretos faziam da vila uma mancha, e os grisalhos (`ROOFS_GRAY`) sumiam no azul da sombra.
  */
 const HOUSES: HouseKind[] = [
   // Stuga: troncos e turfa no Vilarejo, depois a tábua vermelha (falu) de moldura branca. Telhado de uma família só, quente
@@ -39,7 +24,7 @@ const HOUSES: HouseKind[] = [
   { weight: 0.3, body: 'long', roof: 'turf', walls: ['#8a6a48', '#7a5a3e', '#96744e', '#a8845a', '#5e4630', '#b89870'], roofs: ['#a8935a', '#b5a066', '#9a8650', '#ae9a5e'], trim: '#4a3626', trimStyle: 'laft', chimney: true },
   { weight: 0.16, body: 'long', roof: 'gable', roofAt: { 1: 'turf' }, trimAt: { 1: 'laft' }, walls: ['#9a3b2e', '#7a2e24', '#d8c8a8', '#b8863a', '#d6ad55'], roofs: ['#9c6448', '#b04a34', '#855442', '#a46c4e', '#ab7450'], trim: '#f4f7fb', trimStyle: 'tabuado', chimney: 'pedra' },
   // Casa de troncos e turfa com o estabur encostado; a casa de mercador de Bergen, estreita e alta, que no Vilarejo é o loft de
-  // troncos. (A chaminé fica: tirá-la mudaria os sorteios da peça e o antes e depois de `?arquitetura=base` sairia em outra vila.)
+  // troncos. (A chaminé fica: tirá-la mudaria os sorteios da peça.)
   { weight: 0.1, body: 'annex', roof: 'turf', walls: ['#8a6a48', '#7a5a3e', '#96744e', '#a8845a', '#5e4630'], roofs: ['#a8935a', '#b5a066', '#9a8650', '#ae9a5e'], trim: '#4a3626', trimStyle: 'laft', chimney: true, minor: true },
   { weight: 0.08, body: 'tall', roof: 'steep', roofAt: { 1: 'turf' }, trimAt: { 1: 'laft' }, walls: ['#9a3b2e', '#b8863a', '#d6ad55', '#d8c8a8', '#6b3a2e'], roofs: ['#9c6448', '#b04a34', '#855442', '#ab7450'], trim: '#f4f7fb', trimStyle: 'tabuado', chimney: 'pedra', minor: true },
 ];
@@ -47,8 +32,6 @@ const HOUSES: HouseKind[] = [
 const ROOFS_GRAY = [['#877b6e', '#75706a', '#968a7a', '#9c5444', '#857466', '#f4f7fb'], ['#96906a', '#a49c72', '#878260', '#9a946e'], ['#877b6e', '#9c5444', '#75706a', '#94887a', '#968a7a'], ['#96906a', '#a49c72', '#878260', '#9a946e'], ['#877b6e', '#9c5444', '#75706a', '#968a7a']];
 /** O chão da vila na neve: pisado azulado entre as casas, caminhos e ruas mais fundos, neve fofa nos quintais e terra e palha à porta. No inverno não há horta. */
 const VILLAGE_GROUND: NonNullable<Theme['villageGround']> = { base: '#d3dde8', yard: '#fbfdff', path: '#8ea3c0', pave: '#c0cddc', litter: ['#7d6450', '#b79a5c'], cover: 0.02, tuft: 0.12, tread: 0.95, beds: false };
-/** Os mesmos tipos com os telhados escuros de antes (`?paleta=base`). */
-const ROOFS_BEFORE = [['#4a3c32', '#3c3029', '#56463a', '#8a3a2a', '#4e3e34', '#f4f7fb'], ['#6e6a48', '#7a7450', '#625e40', '#74704c'], ['#4a3c32', '#8a3a2a', '#3c3029', '#5a4a3c', '#56463a'], ['#6e6a48', '#7a7450', '#625e40', '#74704c'], ['#4a3c32', '#8a3a2a', '#3c3029', '#56463a']];
 
 export const inverno: Theme = {
   id: 'inverno',
@@ -104,15 +87,6 @@ export const inverno: Theme = {
     // Onda 2: a sorveira, que guarda os cachos de bagas vermelhas no inverno (a árvore plantada junto das casas, contra o azar).
     { geo: 'rowan', weight: 0.08, colors: ['#6a4c58', '#7a5a62'], alt: [1.8, 0.8, 0.3] },
   ],
-  // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
-  floraBefore: {
-    forest: [
-      { geo: 'conifer', weight: 0.48, colors: ['#2e5a4c', '#3b6b58', '#24493f', '#355f52'] },
-      { geo: 'spire', weight: 0.17, colors: ['#24493f', '#2a5446', '#1f4238'] },
-      { geo: 'birch', weight: 0.2, colors: ['#dfe9ee', '#cfdde4'] },
-      { geo: 'conifer', weight: 0.15, colors: ['#dfe9ee', '#cfdde4'] },
-    ],
-  },
   trunk: '#4b3a30',
   treesPerSector: [5, 8],
   // Estudo da arquitetura (docs/propostas/arquitetura/): as eras contam a história. No Sítio, só casas longas de troncos e turfa
@@ -121,10 +95,8 @@ export const inverno: Theme = {
   // chaminé de pedra (o tijolo é de outro lugar), e a casa comprida de tábua sobe para sobrado. A casa longa de turfa fica em todas.
   streetHouses: 'nordicas',
   houses: HOUSES,
-  paletteBefore: { houses: HOUSES.map((h, i) => ({ ...h, roofs: ROOFS_BEFORE[i] })) },
   // O Sítio: casas longas de troncos sob a turfa, um pouco menores, a madeira ainda crua.
   early: { roof: 'turf', trimStyle: 'laft', trim: '#4a3626', tone: '#e6dccb', scale: 0.88 },
-  archBefore: { houses: HOUSES_BEFORE, early: undefined, center: 'hall', centerScale: undefined, wonder: { name: 'Grande Stavkirke', core: 'stave', colors: ['#4a3226', '#3d4652', '#c9a24a'] } },
   jardim: 'inverno',
   landmark: 'stave',
   landmarkChance: 0.1,
@@ -138,7 +110,7 @@ export const inverno: Theme = {
   crops: [
     // O lago congelado no lugar da lavoura: gelo azulado com rachaduras e buracos de pesca, e um pesqueiro
     // (tenda, varal) em muitas parcelas. É a primeira cultura: a aba da emenda herda a cor dela.
-    { style: 'icefield', weight: 0.78, colors: ['#d4ebf8', '#c2e0f2', '#e4f3fb'], soil: '#3f7fb0', rim: '#2b5578', glaze: '#4c8cbc' },
+    { style: 'icefield', weight: 0.78, colors: ['#d4ebf8', '#c2e0f2', '#e4f3fb'], soil: '#3f7fb0' },
     // Um campo em cada quatro continua de cevada sob a neve (o laço com a economia dos vikings).
     { style: 'barley', weight: 0.22, colors: ['#d9c9a0', '#e6dbc0', '#cbbb92'], soil: '#dfe6ec' },
   ],
@@ -207,7 +179,6 @@ export const inverno: Theme = {
   // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
   migration: { kit: 'cisne', colors: ['#f6f4ee', '#1a1816', '#e8c43a'], n: [5, 9], every: 60 },
   skyBirds: { kit: 'corvo', colors: ['#17181c', '#22232a', '#101114'] },
-  birdsAdded: ['migration', 'skyBirds'],
   fauna: [
     { kind: 'moose', weight: 1, colors: ['#5a4636', '#4a3a2e', '#68503c'], where: 'floresta', chance: 0.14 },
     { kind: 'fox', weight: 1, colors: ['#f2f6f9', '#6f7986', '#b89c78'], time: ['tarde', 'noite'], where: 'prado', chance: 0.18 },
@@ -243,11 +214,10 @@ export const inverno: Theme = {
   roofSnow: 1,
   neveBefore: { diorama: { key: 1.15, fill: 0.85, lamps: 0.5 }, houses: HOUSES.map((h, i) => ({ ...h, roofs: ROOFS_GRAY[i] })), villageGround: { ...VILLAGE_GROUND, base: '#c3d0de', path: '#7e93b0', pave: '#b4c2d2' }, roofSnow: undefined },
   // Gelo no próprio chão do lago (05/12/2026): manchas de gelo limpo e leitoso, rachaduras e neve soprada, contínuas de peça em
-  // peça; poucos buracos, em volta das tendas, com o pescador ao lado. `?gelo=base` volta ao lago de lâmina e à moita de antes.
+  // peça; poucos buracos, em volta das tendas, com o pescador ao lado.
   // Segunda rodada (22/12/2026): azul-turquesa médio, sempre um degrau mais claro que o rio (água é borda estrita: os dois não se confundem).
   iceFields: { deep: '#3f83ab', milk: '#86bcd6', snow: '#eef3f7', shore: '#b2dedd', holes: 0.45 },
   lakeBefore: { iceFields: { deep: '#1f5b86', milk: '#6fa9cf', snow: '#eef3f7', holes: 0.45 } },
-  iceBefore: { iceFields: undefined, bush: ['#3b6b58', '#dfe9ee'], undergrowth: { bush: 'cushion', grass: 'straw', reed: 'dry' } },
   relief: { amp: 0.9, style: 'serra', peaksOutOfTown: true, form: 'alpina', levels: 2, snow: true, rock: '#56616f', range: { height: 5.2, density: 0.6, spread: 0.85, treeline: 0.45, pasture: 0.45, snowline: 1.1, forest: '#3c4f4a', meadow: '#dfe7ee', stone: '#5f6a78' } },
   // Luz de rua (estudo da luz, onda 2): o cesto de ferro com fogo sobre a estaca alcatroada.
   streetLight: { kit: 'tocha', color: '#3a2e26' },

@@ -29,12 +29,12 @@ const LOOKS: WallLook[] = ['reboco', 'tijolo', 'tabua', 'cantaria', 'ripa'];
 /** Do que a parede é feita, pelo acabamento da casa: [a de cor clara, a de cor escura]. Sem entrada = reboco nas duas. */
 const TRIM_LOOKS: Partial<Record<TrimStyle, readonly [WallLook, WallLook]>> = {
   tijolo: ['reboco', 'tijolo'], tabuado: ['ripa', 'ripa'], ianque: ['tabua', 'tabua'], laft: ['tabua', 'tabua'], troncos: ['tabua', 'tabua'],
-  chale: ['reboco', 'tabua'], koshi: ['reboco', 'ripa'], machiya: ['reboco', 'ripa'], pedra: ['cantaria', 'cantaria'],
+  chale: ['reboco', 'tabua'], machiya: ['reboco', 'ripa'], pedra: ['cantaria', 'cantaria'],
 };
 export const looksCode = (pale: WallLook, deep: WallLook) => 1 + LOOKS.indexOf(pale) + 8 * LOOKS.indexOf(deep);
 /** As duas aparências num número só, o `userData.near` da geometria da parede; 0 (sem marca) = não é parede de casa. */
 export function wallCode(k: Pick<HouseKind, 'architecture' | 'trimStyle'>) {
-  const cut = k.architecture === 'ashlar' || k.architecture === 'stepped' || k.architecture === 'drum';
+  const cut = k.architecture === 'ashlar';
   const [pale, deep] = cut ? (['cantaria', 'cantaria'] as const) : (k.trimStyle && TRIM_LOOKS[k.trimStyle]) || (['reboco', 'reboco'] as const);
   return looksCode(pale, deep);
 }

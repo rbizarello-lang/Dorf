@@ -1,5 +1,5 @@
 import { T } from '../core/tiles';
-import type { HouseKind, Theme } from './types';
+import type { Theme } from './types';
 
 // Brasil Dourado: fusão dos antigos Cerrado Dourado e Minas Colonial num Brasil interior, entre os
 // séculos XVIII e XIX e sem ano exato (o café em larga escala e a maria-fumaça mineira são do XIX).
@@ -17,27 +17,8 @@ const CAL = ['#fbf7ee', '#f7f2e6', '#fffaf0', '#f4eedd', '#f9f4e8', '#f6f0e0', '
 /** Telha de barro, sempre vermelha. */
 const TELHA = ['#b5542f', '#c4623a', '#a44a2c', '#8a4a32', '#d07a48', '#b86a44'];
 
-/** As casas de antes do estudo da arquitetura (`?arquitetura=base`, docs/propostas/arquitetura/). */
-const HOUSES_BEFORE: HouseKind[] = [
-    // Sobrado caiado de esquadria azul-colonial (Ouro Preto, Tiradentes): dois andares mais largos que altos, com sacada de ferro.
-    { weight: 0.35, body: 'sobrado', trimStyle: 'caiado', roof: 'colonial', walls: ['#fbf7ee', '#f4eedd', '#fffaf0', '#f1e3c0', '#f2a888', '#bfd8e0'], roofs: ['#b5542f', '#c4623a', '#a44a2c', '#8a4a32', '#d07a48', '#6f8f7a'], trim: '#2f6fa8' },
-    // Casa térrea de cores do Cerrado, numa gama menor que a de antes.
-    { weight: 0.35, body: 'cottage', trimStyle: 'caiado', roof: 'colonial', walls: ['#fbf7ee', '#f6e27a', '#8ec3e6', '#f19b8a', '#b9e1a4', '#f1e3c0'], roofs: ['#b5502f', '#c4623a', '#a8452a', '#8a4a32', '#6f9e8e'], trim: '#d19a2e' },
-    // Fazenda: casa comprida com varanda.
-    { weight: 0.2, body: 'long', trimStyle: 'caiado', roof: 'colonial', walls: ['#fbf7ee', '#eee6d6', '#f2a888', '#9fc0d0'], roofs: ['#b5542f', '#c4623a', '#8a4a32', '#d07a48'], trim: '#a8402f' },
-    // Paiol e cumeeira cruzada, raros.
-    { weight: 0.08, body: 'annex', trimStyle: 'caiado', roof: 'colonial', walls: ['#fbf7ee', '#eee6d6', '#f2a888', '#9fc0d0'], roofs: ['#b5542f', '#c4623a', '#8a4a32', '#d07a48'], trim: '#a8402f', minor: true },
-    { weight: 0.06, body: 'cottage', trimStyle: 'caiado', roof: 'cross', walls: ['#fbf7ee', '#f1e3c0', '#f2a888', '#f2c88a', '#bfd8e0'], roofs: ['#b5542f', '#c4623a', '#a44a2c', '#8a4a32'], trim: '#2f7a52', minor: true },
-];
-
-/** `?marco=brasil-base`: as ermidas e a chance de marco de antes das ermidas térreas (ver `main.ts`). */
-export const BRASIL_LANDMARK_BASE = {
-  landmarks: [{ kind: 'ermida', weight: 0.35, colors: ['#fbf7ee', '#b5542f', '#2f6fa8'] }],
-  landmarkChance: 0.13,
-} satisfies Partial<Theme>;
-
-/** Serras e chapadões do entorno de antes (`?paleta=base`). */
-const RELIEF_BEFORE: NonNullable<Theme['relief']> = { amp: 0.75, style: 'serra', levels: 2, rock: '#b0583a', crown: '#3f7a44', range: { height: 3.2, density: 0.7, spread: 1.45, form: 'domo', giant: { form: 'serra', scale: 1.45, share: 0.14 }, treeline: 0.9, pasture: 99, snowline: 99, forest: '#3f7a44', meadow: '#b9ad5c', stone: '#b0603f' } };
+/** Base das serras e chapadões do entorno; o tema e o `tomBefore` partem dela. */
+const RELIEF_BASE: NonNullable<Theme['relief']> = { amp: 0.75, style: 'serra', levels: 2, rock: '#b0583a', crown: '#3f7a44', range: { height: 3.2, density: 0.7, spread: 1.45, form: 'domo', giant: { form: 'serra', scale: 1.45, share: 0.14 }, treeline: 0.9, pasture: 99, snowline: 99, forest: '#3f7a44', meadow: '#b9ad5c', stone: '#b0603f' } };
 
 const CROPS: Theme['crops'] = [
   // A roça do ciclo do ouro (D3 do estudo da vegetação): milho, mandioca e cana são a maioria; o café, que só pesa em Minas
@@ -76,7 +57,6 @@ export const brasil: Theme = {
   // O mar de morros em volta: capim de serra verde e frio com a neblina da manhã parada nos vales, contra o cerrado claro, os
   // telhados e a terra vermelha da ilha. O oliva fechado de antes pesava em volta dela.
   surroundColors: ['#a6bd8a', '#96705a'],
-  groundBefore: ['#c4b05a', '#4a7d45', '#a5663f', '#cdb98f', '#a8b88a', '#bba690'],
   side: '#9a5a38',
   sideDark: '#57301f',
   water: '#4f9fa8',
@@ -112,27 +92,6 @@ export const brasil: Theme = {
     { geo: 'buriti', weight: 0.1, colors: ['#5f9a40', '#6aa545', '#548c3a'], near: 'agua' },
     { geo: 'palm', weight: 0.12, colors: ['#4f8a3a', '#5f9a40'] },
   ],
-  // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
-  floraBefore: {
-    forest: [
-      { geo: 'olive', weight: 0.24, colors: ['#7a9a4a', '#869f55', '#6a8a40'] },
-      { geo: 'blossom', weight: 0.14, colors: ['#f2c12e', '#f5cf3a', '#e8b21e'] },
-      { geo: 'blossom', weight: 0.09, colors: ['#e96fae', '#d85c9e', '#f18cc0'] },
-      { geo: 'blossom', weight: 0.04, colors: ['#f6efe4', '#efe4d2'] },
-      { geo: 'blossom', weight: 0.05, colors: ['#c58ad0', '#b872c8', '#d9a0d8'] },
-      { geo: 'round', weight: 0.2, colors: ['#3f7a44', '#4f8a48', '#35683c'] },
-      { geo: 'waxpalm', weight: 0.1, colors: ['#5f9a40', '#6aa545'] },
-      { geo: 'palm', weight: 0.12, colors: ['#4f8a3a', '#5f9a40'] },
-    ],
-    crops: [
-      { style: 'coffee', weight: 0.3, colors: ['#3f7a3a', '#4a8a40'], soil: '#8a4a30' },
-      { style: 'coffeebloom', weight: 0.14, colors: ['#3f7a3a', '#4a8a40'], soil: '#8a4a30' },
-      { style: 'sugarcane', weight: 0.3, colors: ['#86b04a', '#9cc457', '#78a442'], soil: '#a5603a' },
-      { style: 'corn', weight: 0.13, colors: ['#93b84a', '#a3c455'], soil: '#a06a44' },
-      { style: 'cotton', weight: 0.13, colors: ['#f8f6f0'], soil: '#a86a44' },
-    ],
-    terraces: { levels: 3, styles: ['coffee', 'coffeebloom'] },
-  },
   trunk: '#5a3b2a',
   treesPerSector: [3, 6],
   streetHouses: 'mineiras',
@@ -152,12 +111,6 @@ export const brasil: Theme = {
   ],
   // A primeira era é o arraial das lavras: pau a pique sem cal, coberto de sapé.
   early: { tone: '#d2b48c', roof: 'sape', scale: 0.88 },
-  archBefore: {
-    houses: HOUSES_BEFORE, early: undefined,
-    landmark: 'baroque', landmarks: undefined, landmarkScale: undefined, landmarkColors: ['#fbf7ee', '#b5542f', '#c9962e'],
-    center: undefined, centerScale: undefined,
-    wonder: { name: 'Santuário do Bom Jesus', core: 'church', colors: ['#fbf7ee', '#8a4a32', '#c9962e'] },
-  },
   // A igreja de irmandade, de torres cilíndricas e frontão sinuoso, domina o arraial; em parte das vilas, a capela das primeiras lavras.
   jardim: 'brasil',
   landmark: 'matriz',
@@ -263,7 +216,6 @@ export const brasil: Theme = {
   // Fauna do cerrado: a ema de dia, o lobo-guará do fim da tarde ao amanhecer e o tamanduá-bandeira de dia.
   // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
   migration: { kit: 'bigua', colors: ['#23211f', '#3b332c', '#c9b48a'], n: [9, 15], every: 45 },
-  birdsAdded: ['migration'],
   fauna: [
     { kind: 'rhea', weight: 0.4, colors: ['#423a32', '#50473d', '#362f29'], time: 'dia', chance: 0.22 },
     { kind: 'maned', weight: 0.3, colors: ['#d4692a', '#c85a24', '#dc7a34'], time: ['tarde', 'noite'], chance: 0.22 },
@@ -277,7 +229,7 @@ export const brasil: Theme = {
   // Os bandos de pássaros do céu são de araras, em pares: [corpo vermelho, asa amarela, ponta azul].
   skyBirds: { kit: 'arara', colors: ['#d8262c', '#f2c12e', '#2a5fc4'], n: [2, 4] },
   // Serras e chapadões de rocha avermelhada com mata no topo (sem neve).
-  relief: { ...RELIEF_BEFORE, rock: '#a5644a', before: { rock: RELIEF_BEFORE.rock! }, form: 'mesa', canopy: ['#5a9450', '#35713f'], range: { ...RELIEF_BEFORE.range!, forest: '#4c7055', meadow: '#86a066', stone: '#94705c', soft: 0.95, copses: 0.9 } },
+  relief: { ...RELIEF_BASE, rock: '#a5644a', before: { rock: RELIEF_BASE.rock! }, form: 'mesa', canopy: ['#5a9450', '#35713f'], range: { ...RELIEF_BASE.range!, forest: '#4c7055', meadow: '#86a066', stone: '#94705c', soft: 0.95, copses: 0.9 } },
   ambience: [
     { kind: 'cigarras', weight: 0.8 },
     { kind: 'aves', weight: 0.55 },
@@ -305,14 +257,7 @@ export const brasil: Theme = {
     surroundGrid: undefined,
     surroundLook: { relief: 0.28, scale: 3.6, stretch: 1.8, angle: 15, tint: '#9a8a58', patch: 0.32, tint2: '#b89a72', detail: 0.6 },
     surroundColors: ['#8b9a6c', '#96705a'],
-    relief: { ...RELIEF_BEFORE, rock: '#a5644a', before: { rock: RELIEF_BEFORE.rock! }, form: 'mesa', canopy: ['#5a9450', '#35713f'], range: { ...RELIEF_BEFORE.range!, forest: '#4a6650', meadow: '#8c9068', stone: '#94705c' } },
-  },
-  paletteBefore: {
-    ground: ['#c4b05a', '#4a7d45', '#a5663f', '#d9c69e', '#a8b88a', '#bba690'],
-    surroundColors: undefined,
-    grass: ['#b9ad52', '#c9bc60', '#a89c48'],
-    relief: RELIEF_BEFORE,
-    atmos: { haze: 0.9, hazeColor: '#f0e2c0', wind: 0.85, filter: [1.04, 1, 0.94] },
+    relief: { ...RELIEF_BASE, rock: '#a5644a', before: { rock: RELIEF_BASE.rock! }, form: 'mesa', canopy: ['#5a9450', '#35713f'], range: { ...RELIEF_BASE.range!, forest: '#4a6650', meadow: '#8c9068', stone: '#94705c' } },
   },
   roadLamps: true,
   // Luz de rua (estudo da luz, onda 2): o lampião de braço de ferro das vilas do ouro.

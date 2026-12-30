@@ -1,5 +1,5 @@
 import { T } from '../core/tiles';
-import type { HouseKind, Theme } from './types';
+import type { Theme } from './types';
 
 // Egito do Nilo: Novo Império, c. 1300 a.C. A Dádiva do Nilo (borda de rio encaixada vale +5) é a regra do tema.
 // Peça-assinatura (T2): a várzea. O chão perto do rio é a terra fértil (Kemet), coberta de verde, e o resto é duna dourada (Deshret):
@@ -11,21 +11,9 @@ const WALLS = ['#f6f1e4', '#f2ead8', '#f8f4ea', '#efe6d0', '#f4eede'];
 /** Barro batido do terraço. */
 const MUD = ['#c7ad7c', '#bfa372', '#cbb284', '#b89c6c'];
 
-// As casas de antes do estudo da arquitetura (`?arquitetura=base`): a faixa azul sob a laje, a laje escura e a casa de cúpula.
-const HOUSES_BEFORE: HouseKind[] = [
-  // Terraço de adobe com toldo listrado: o corpo de duas camadas, escada externa e sala em cima.
-  { weight: 0.3, body: 'terrace', roof: 'awning', walls: ['#eadbb8', '#e0c898', '#f0e4c4', '#e8d8b4', '#fbf4e0', '#f6eed8'], roofs: ['#8e6e46', '#7e6040', '#7a5a38', '#6f8f7a', '#a8704a', '#6b5a44'], trim: '#2a4b8d', trimStyle: 'faixa', door: '#3a2a1e' },
-  { weight: 0.29, body: 'cube', roof: 'flat', walls: ['#eadbb8', '#e0c898', '#f0e4c4', '#e8d8b4', '#fbf4e0', '#f6eed8'], roofs: ['#8e6e46', '#7e6040', '#7a5a38', '#6f8f7a', '#a8704a', '#6b5a44'], trim: '#2a4b8d', trimStyle: 'faixa' },
-  { weight: 0.2, body: 'cottage', roof: 'flat', walls: ['#e6d3a8', '#dcc59a', '#efe0bc', '#fff6e0', '#f2e8cc'], roofs: ['#8a6a44', '#7e6040', '#7a5a38', '#a8704a', '#6f8f7a'] },
-  { weight: 0.12, body: 'cube', roof: 'dome', walls: ['#e8d6b0', '#dcc596', '#f2e6c8', '#fff4dc'], roofs: ['#f4e8c0', '#6f9ab0', '#e8cc90', '#8a5a3a', '#a8c0b8'] },
-  { weight: 0.07, body: 'annex', roof: 'flat', walls: ['#e6d3a8', '#dcc59a', '#efe0bc', '#fff6e0', '#f2e8cc'], roofs: ['#8a6a44', '#7e6040', '#7a5a38', '#a8704a', '#6f8f7a'], minor: true },
-];
-
-export const EGITO_GROUND_BASE: Theme['ground'] = ['#c4aa74', '#7d8f52', '#b08a48', '#ccc4b2', '#d2c48c', '#deb066'];
-const EGITO_GROUND: Theme['ground'] = [...EGITO_GROUND_BASE];
-// O lodo entre os sulcos separa o trigo dourado da várzea, inclusive sob a luz quente.
-EGITO_GROUND[T.Field] = '#856333';
-const RELIEF_BEFORE: NonNullable<Theme['relief']> = { amp: 0.4, style: 'falesia', levels: 1, rock: '#c9a26a', range: { height: 3.2, density: 0.55, spread: 1.5, form: 'mesa', treeline: 0, pasture: 0, snowline: 99, stone: '#cfa870' } };
+// O lodo entre os sulcos (a lavoura, o terceiro) separa o trigo dourado da várzea, inclusive sob a luz quente.
+const EGITO_GROUND: Theme['ground'] = ['#c4aa74', '#7d8f52', '#856333', '#ccc4b2', '#d2c48c', '#deb066'];
+const RELIEF_BASE: NonNullable<Theme['relief']> = { amp: 0.4, style: 'falesia', levels: 1, rock: '#c9a26a', range: { height: 3.2, density: 0.55, spread: 1.5, form: 'mesa', treeline: 0, pasture: 0, snowline: 99, stone: '#cfa870' } };
 
 const CROPS: Theme['crops'] = [
   { style: 'wheat', weight: 0.35, colors: ['#e6b84a', '#d9a93c', '#efc65a'], soil: '#9a7440' },
@@ -58,7 +46,6 @@ export const egito: Theme = {
   // Areia do prado um pouco mais escura (L* 77 -> 71) e vila em pó de calcário claro e frio (67 -> 79): a vila
   // vira a mancha clara da ilha sem apagar as paredes caiadas, que são a assinatura do tema (item 2.1).
   ground: EGITO_GROUND,
-  groundBefore: ['#d4bc86', '#7d8f52', '#b08a48', '#b8a274', '#d2c48c', '#deb066'],
   side: '#a67c4a',
   sideDark: '#5e4128',
   water: '#2fb0aa',
@@ -85,14 +72,6 @@ export const egito: Theme = {
     // Onda 2: a tamargueira, moita alta de plumas rosadas que fecha a margem (dela era a madeira miúda do dia a dia).
     { geo: 'tamarisk', weight: 0.1, colors: ['#d8a8a2', '#cfa0a8', '#e0b8ac'], near: 'agua' },
   ],
-  // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
-  floraBefore: {
-    forest: [
-      { geo: 'palm', weight: 0.63, colors: ['#5f8f3c', '#6ea044', '#4f8238'] },
-      { geo: 'round', weight: 0.25, colors: ['#7a9c46', '#8aaa4e', '#6f9040'] },
-      { geo: 'umbrella', weight: 0.12, colors: ['#8fa060', '#9caa68', '#7f9256'] },
-    ],
-  },
   trunk: '#7a5a3a',
   treesPerSector: [3, 5],
   streetHouses: 'egipcias',
@@ -108,11 +87,6 @@ export const egito: Theme = {
   ],
   // A primeira era é a aldeia de antes da cal: o mesmo terraço, em tijolo de barro cru.
   early: { tone: '#d9c296', scale: 0.85 },
-  archBefore: {
-    houses: HOUSES_BEFORE, early: undefined,
-    landmark: 'pylon', landmarks: undefined, landmarkScale: undefined,
-    center: 'pyramid', centerScale: undefined,
-  },
   // O templo de pilone em escala domina a vila; em parte das vilas, a capela de túmulo com a pirâmide de tijolo (Deir el-Medina).
   jardim: 'egito',
   landmark: 'pilone',
@@ -201,7 +175,6 @@ export const egito: Theme = {
   // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
   migration: { kit: 'ibis', colors: ['#f1ede4', '#1d1a18', '#2a2522'], n: [7, 11] },
   skyBirds: { kit: 'abutre', colors: ['#eee6d6', '#1e1b18', '#e8b83a'] },
-  birdsAdded: ['migration', 'skyBirds'],
   fauna: [
     { kind: 'ox', weight: 1, colors: ['#f0e8d8', '#7a4a2a', '#2f2a28', '#c8a070'], where: 'prado', chance: 0.25 },
     { kind: 'ibis', weight: 0.65, colors: ['#f4f0e6', '#ece6d8'], time: 'dia', where: 'margem', chance: 0.4 },
@@ -211,11 +184,11 @@ export const egito: Theme = {
   coresBefore: { animals: ['#8a7a68', '#7a6a5a', '#9a8a76'], markTints: null },
   // Shaduf na margem: a água do Nilo levada ao campo.
   irrigation: true,
-  // Várzea: o chão perto do Nilo fica verde, e a lavoura guarda parte da cor da terra; longe do rio vale a duna de `ground`. Até 22/12/2026
-  // era terra negra (`paletteBefore`), que de longe lia como mancha queimada.
+  // Várzea: o chão perto do Nilo fica verde, e a lavoura guarda parte da cor da terra; longe do rio vale a duna de `ground`. A faixa de terra
+  // negra de antes lia de longe como mancha queimada.
   floodplain: { reach: 1.7, color: '#4d7a2c', field: 0.5 },
   // Falésias de arenito (estilo 'falesia') longe do rio, sem neve.
-  relief: { ...RELIEF_BEFORE, range: { ...RELIEF_BEFORE.range!, stone: '#ae8a74' } },
+  relief: { ...RELIEF_BASE, range: { ...RELIEF_BASE.range!, stone: '#ae8a74' } },
   // O deserto em volta: areia pálida ao sol, para a ilha dourada e a várzea verde serem a massa forte. O traço da grade das casas vazias é
   // próprio, porque o do `voidFill` some na areia clara.
   surroundGrid: '#a08058',
@@ -247,12 +220,6 @@ export const egito: Theme = {
   art: { land: 0.75, lutK: 0, shadow: [0.09, 0.14, 0.32] },
   grade: { shadow: '#4a6a9a', light: '#ffc86a', saturation: 1.04 },
   atmos: { haze: 1.2, hazeColor: '#dccbb2', wind: 0.65, filter: [1.02, 1, 0.95] },
-  paletteBefore: {
-    floodplain: { reach: 1.7, color: '#4f4326' },
-    surroundColors: undefined,
-    relief: RELIEF_BEFORE,
-    atmos: { haze: 1.45, hazeColor: '#e6d2a4', wind: 0.65, filter: [1.05, 1, 0.9] },
-  },
   // Luz de rua (estudo da luz, onda 2): o braseiro de barro sobre tripé de madeira.
   streetLight: { kit: 'braseiro', color: '#7a5a3a' },
   synergy: { lumber: 'Oficina de palmeira', mill: 'Celeiro real', pasture: 'Curral de gado', apiary: 'Colmeias de barro' },
