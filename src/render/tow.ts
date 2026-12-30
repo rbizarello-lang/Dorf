@@ -25,6 +25,8 @@ export interface TowHost {
   level(p: Placed): number;
   /** Os canais com caminho de sirga do tabuleiro de agora. */
   chains(): readonly TowChain<Placed>[];
+  /** A água da peça ainda está enchendo (obras no tempo)? */
+  closed(p: Placed): boolean;
   /** Há um barco nesse ponto da água? */
   taken(x: number, z: number): boolean;
 }
@@ -170,7 +172,7 @@ export class TowPath {
         (run = []), (ways = []);
       };
       for (const r of reaches) {
-        const way = this.way(r, this.h.grid(r.p)!);
+        const way = this.h.closed(r.p) ? null : this.way(r, this.h.grid(r.p)!);
         if (way) run.push(r), ways.push(way);
         else close();
       }
