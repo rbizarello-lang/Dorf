@@ -29,3 +29,15 @@ Estradas, trilhos e água. Como funciona e as armadilhas: `docs/SISTEMAS.md`, "L
 - A estrada começa como trilha, e não do nada: a peça precisa ser lida no instante do pouso, e quem joga tem de ver por onde a via sai.
 - A turma entra pela vizinha e anda com a frente da obra. A maior via medida leva 18,6 s; a água, uns 6 s.
 - Barco, carroça e trem esperam a via. Uma linha com peça em obra para o trem na peça anterior.
+
+## A leva 3 (`?obra=leva2` volta à anterior)
+
+Colheita, vila reformada e o que a paisagem ganha depois. Como funciona: `docs/SISTEMAS.md`, "Leva 3: a peça que já estava pronta". O que se decidiu:
+
+- A colheita é um evento do outono, e não um estado: guardar que lavoura está ceifada pediria save novo e deixaria o mapa pelado por vinte jogadas.
+  Corte, feixes, recolhimento e replantio cabem em uns 50 s.
+- A reforma guarda a casa velha até a vez dela, porque trocar tudo e depois erguer deixaria a vila sem casas por meio minuto.
+- Por software, 41 peças na Alta (Holanda, Provença, Egito), com a câmera já perto quando a vila sobe de nível, contra `?obra=leva2`: durante a
+  reforma, até 29 s, de 6% a 8% mais triângulos de perto (8% a 11% no quadro que refaz a sombra) e de 7% a 8% de longe (9% a 13% com a sombra); de
+  10 a 22 draw calls a mais. Fora da reforma, nada. É o preço de as duas vilas, a velha e a nova, dividirem o mapa.
+- Do estudo ficam para depois a igreja em etapas, a derrubada com serraria e a escavação dos sítios.

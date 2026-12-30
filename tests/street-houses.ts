@@ -234,7 +234,9 @@ const FARM = ['barn', 'shed', 'farm:house', 'farm:silo', 'farm:tank', 'farm:cart
   assert.equal(p.matrixAt(i, new Float32Array(16))[12], 50, 'a casa refeita perdeu a forma nova');
   once('peça refeita');
   // A era vira: devolve tudo, e as formas da era nova entram.
-  h.reset();
+  const lent = h.stats().houses, turned = h.turnEra();
+  assert.equal([...turned.who].reduce((n, [q, of]) => n + of.size * +q.tag.startsWith('wall:'), 0), lent, 'a reforma não soube que casas estavam de perto');
+  for (const q of turned.who.keys()) assert(turned.forms.get(q.tag)!.attributes.position.count > lib.geo(q.tag)!.attributes.position.count, `${q.tag}: a reforma ficou com a forma do mapa`);
   assert.equal(h.stats().houses, 0);
   once('virada de era');
   lib.setEra(3);

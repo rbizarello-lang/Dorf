@@ -87,3 +87,5 @@ export const boardHouses = streetShaders && (desktop || typeof window === 'undef
 export const sites = on('obra');
 /** A estrada, o trilho e a água em obra (`laying.ts`). `?obra=leva1` deixa só as casas, a lavoura e as mudas. */
 export const sitesVia = sites && on('obra', 'leva1');
+/** As obras em peça já pronta: a vila reformada casa a casa, a colheita e o que a paisagem ganha depois. `?obra=leva2` fica sem elas. */
+export const sitesLong = sitesVia && on('obra', 'leva2');
