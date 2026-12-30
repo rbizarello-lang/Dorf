@@ -3548,6 +3548,21 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     }
     return true;
   };
+  /** Onde a casa da margem (cabana do cais ou da roda d'água, nas construções internas) pode nascer: quem sai da água não vai para lá. */
+  let quays: V2[] | null = null;
+  const offQuays = (x: number, z: number, r: number) => {
+    if (!quays) {
+      quays = [];
+      if (field && water.paths.length) for (let i = 0; i < 6; i++) for (const j of [(i + 1) % 6, (i + 5) % 6]) {
+        if (edges[i] !== T.Village || edges[j] !== T.Water) continue;
+        const [cx, cz] = corner(j === (i + 1) % 6 ? j : i), tx = cx * 0.46, tz = cz * 0.46, sh = shoreFrom(field, tx, tz), n = nearestOnPaths(tx, tz, water.paths);
+        if (sh) quays.push([sh.x - sh.nx * 0.17, sh.z - sh.nz * 0.17]);
+        const l = Math.hypot(tx - n.p[0], tz - n.p[1]) || 1, d = n.hw + 0.11;
+        quays.push([n.p[0] + ((tx - n.p[0]) / l) * d, n.p[1] + ((tz - n.p[1]) / l) * d]);
+      }
+    }
+    return quays.every(([qx, qz]) => Math.hypot(qx - x, qz - z) >= r + 0.16);
+  };
   const synSpot = (sector: number, k: SynKind): V2 => edgeMid(sector).map((v) => v * synK(k)) as V2;
   /**
    * Lugar da construção da interação: o de sempre (`synSpot`), se o disco dela couber no seco, ou o ponto firme mais perto dele. Sem sorteio.
@@ -3564,21 +3579,26 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const d = i * 0.03, px = x + Math.cos(j * Math.PI / 12) * d, pz = z + Math.sin(j * Math.PI / 12) * d;
       // Rente à borda, a árvore da peça vizinha cairia em cima; na lavoura, a construção abriria um buraco nas fileiras.
       const c = d + n * 0.04 + (edges[sectorAt(px, pz)] === T.Field ? 0.12 : 0) + (inHex(px, pz, r + 0.08) ? 0 : 0.15);
-      if (c >= cost || (core && Math.hypot(px, pz) < core + r) || others.some(([ox, oz]) => Math.hypot(ox - px, oz - pz) < r + 0.13)) continue;
+      if (c + (offQuays(px, pz, r) ? 0 : 0.3) >= cost || (core && Math.hypot(px, pz) < core + r) || others.some(([ox, oz]) => Math.hypot(ox - px, oz - pz) < r + 0.13)) continue;
       if (reserved.some(([rx, rz, rr]) => Math.hypot(rx - px, rz - pz) < rr + r * 0.8) || !dryRing(px, pz, r)) continue;
       best = [px, pz];
-      cost = c;
+      cost = c + (offQuays(px, pz, r) ? 0 : 0.3);
     }
     return best;
   };
   /** O ponto a (`dx`, `dz`) da construção, ou o primeiro no seco em volta dela, à mesma distância. */
   const beside = (x: number, z: number, dx: number, dz: number): V2 => {
-    for (const t of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, Math.PI]) {
+    for (const far of [true, false]) for (const t of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, Math.PI]) {
       const c = Math.cos(t), n = Math.sin(t), px = x + dx * c - dz * n, pz = z + dx * n + dz * c;
-      if (dryRing(px, pz, 0.03)) return [px, pz];
+      if (dryRing(px, pz, 0.03) && (!t || !far || offQuays(px, pz, 0.03))) return [px, pz];
     }
     return [x + dx, z + dz];
   };
+  /** As construções de borda e a folga de cada uma: a casa da margem (cais, roda d'água), que entra depois sem olhar as reservas, desiste se cair em cima. */
+  const shifted: [number, number, number][] = [];
+  /** Quem trabalha em cada construção de borda. */
+  const hands: Deco[] = [];
+  const offShifted = (x: number, z: number) => shifted.every(([sx, sz, r]) => Math.hypot(sx - x, sz - z) >= r + 0.16);
   for (const s of opts.synergies ?? []) {
     const [mx, mz] = edgeMid(s.sector);
     const sails = theme.mill === 'windmill' || theme.mill === 'tower';
@@ -3589,20 +3609,25 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     // especial (o moinho d'água grande) já tem a sua.
     const byWater = s.kind === 'mill' && theme.millByWater && !opts.special && !millWheel && water.paths.length && !(shape.lake && water.idx.length >= 2);
     const wm = byWater ? waterMillSpot(...synSpot(s.sector, s.kind), water.paths, sc, field) : null;
-    const at = wm ? synSpot(s.sector, s.kind) : seat(s, s.kind === 'pasture' ? PEN_SCALES.map((k) => k * PEN_R) : s.kind === 'mill' ? [0.1 * sc, 0.07 * sc] : [0.12, 0.09, 0.06]);
+    const at = wm ? synSpot(s.sector, s.kind) : seat(s, s.kind === 'pasture' ? PEN_SCALES.map((k) => k * PEN_R) : s.kind === 'mill' ? [0.1 * sc, 0.07 * sc] : [0.12, 0.1, 0.08]);
     // O lago do Terra contínua às vezes toma o setor inteiro: a construção fica de fora, nunca dentro da água. O pasto ainda solta os bichos na margem.
     if (!at && s.kind !== 'pasture') continue;
     const [x, z] = at ?? synSpot(s.sector, s.kind);
     // O pé de pedra do moinho de vento é largo: a reserva cresce, e o moleiro anda ao longo dele, não para o meio da peça (rio, estrada).
     const wide = s.kind === 'mill' && theme.mill === 'windmill';
     // Cercado que saiu do lugar de sempre guarda o anel inteiro: na margem nova já podia haver pomar ou casa.
-    const moved = s.kind === 'pasture' && Math.hypot(x - synSpot(s.sector, s.kind)[0], z - synSpot(s.sector, s.kind)[1]) > 1e-6;
-    reserved.push([x, z, moved ? PEN_R * (PEN_SCALES.find((k) => dryRing(x, z, k * PEN_R)) ?? 1) + 0.09 : wide ? 0.2 : 0.15]);
+    const moved = Math.hypot(x - synSpot(s.sector, s.kind)[0], z - synSpot(s.sector, s.kind)[1]) > 1e-6;
+    const ring = s.kind === 'pasture' ? PEN_R * (PEN_SCALES.find((k) => dryRing(x, z, k * PEN_R)) ?? 1) : 0.1;
+    reserved.push([x, z, moved && s.kind === 'pasture' ? ring + 0.09 : wide ? 0.2 : 0.15]);
+    // A que ficou onde sempre esteve só não pode acabar debaixo do telhado.
+    shifted.push([x, z, moved ? ring : 1.2 * Math.max(...(opts.houses[0]?.eaves ?? [0.1])) - 0.16]);
     const ry = yawTo(mx, mz) + Math.PI / 2;
     // Aldeão do ofício, dentro da área reservada, entre a construção e o meio da peça (sem sorteio).
-    const out = (wide ? 0.21 : 0.13) - synIn, side = (wide ? 0.069 : 0.06) + synIn * 1.6, [wx, wz] = beside(x, z, -mx * out - mz * side, -mz * out + mx * side);
+    const out = (wide ? 0.21 : 0.13) - synIn, side = (wide ? 0.069 : 0.06) + synIn * 1.6, ox = -mx * out - mz * side, oz = -mz * out + mx * side, [wx, wz] = beside(x, z, ox, oz);
+    if (moved || Math.hypot(wx - x - ox, wz - z - oz) > 1e-6) shifted.push([wx, wz, 0.03]);
     if (s.kind === 'mill') D('folk:sack', wx, 0, wz, wide ? yawTo(mz, -mx) : yawTo(-mx, -mz), 1, shirt(s.sector), 'carry');
     else D(s.kind === 'lumber' ? 'folk:axe' : 'folk:hoe', wx, 0, wz, yawTo(x - wx, z - wz), 1, shirt(s.sector), s.kind === 'lumber' ? 'chop' : 'tend');
+    hands.push(decos[decos.length - 1]);
     if (s.kind === 'lumber') {
       D('logs', x, 0, z, ry, 1.25, WHITE);
       scaffold(x, z, ry, 0.2, 0.1);
@@ -3879,6 +3904,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       if (edges[i] === T.Village && edges[j] === T.Water && !watermill && field && (lakeTile || ((seed >>> 7) & 1) === 1)) {
         const s = shoreFrom(field, tx0, tz0);
         if (!s || field.e(s.x + s.nx * 0.16, s.z + s.nz * 0.16) > -0.02 || Math.hypot(s.x, s.z) > INR - 0.1) continue;
+        if (!offShifted(s.x - s.nx * 0.17, s.z - s.nz * 0.17)) continue;
         // Ao lado do moinho d'água o cais (cabana a 0,17 terra adentro, barco à frente) fica longe da casa e da roda dele.
         if (millWheel && (Math.hypot(s.x - s.nx * 0.17 - millAt[0], s.z - s.nz * 0.17 - millAt[1]) < 0.34 || Math.hypot(s.x - millAt[2], s.z - millAt[3]) < 0.3)) continue;
         watermill = true;
@@ -3898,7 +3924,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         px /= l;
         pz /= l;
         const wx = n.p[0] + px * (n.hw + 0.012), wz = n.p[1] + pz * (n.hw + 0.012);
-        if (Math.hypot(wx, wz) > INR - 0.08) continue;
+        if (Math.hypot(wx, wz) > INR - 0.08 || !offShifted(n.p[0] + px * (n.hw + 0.11), n.p[1] + pz * (n.hw + 0.11))) continue;
         watermill = true;
         if (theme.waterwheels !== false) D('wheel', wx, WATER_Y + 0.05, wz, yawTo(px, pz), 1, WHITE, 'spin-x');
         const hx = n.p[0] + px * (n.hw + 0.11), hz = n.p[1] + pz * (n.hw + 0.11);
@@ -4729,10 +4755,12 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const blocksEntry = (x: number, z: number) => court && x * court[0] + z * court[1] > 0 &&
     Math.abs(x * court[1] - z * court[0]) < 0.185 * (markR + 0.1);
   const pens = decos.filter(d => d.key === 'fence');
+  // O pé da construção de borda: casa nenhuma nasce em cima.
+  const works = decos.filter((d) => /^(logs|apiary|mill|mill:water)$/.test(d.key));
   // Distância do marco ou do cercado ao ponto mais próximo do beiral no referencial da casa.
   // A reserva inclui os 15% de crescimento possíveis da Paisagem viva.
   const clipsMark = (x: number, z: number, ry: number, i: number, sx: number, sz: number) => {
-    if (!landmarkRadius && !pens.length) return false;
+    if (!landmarkRadius && !pens.length && !works.length) return false;
     const e = opts.houses[i]?.eaves;
     if (!e) return false;
     const c = Math.cos(ry), sn = Math.sin(ry);
@@ -4741,7 +4769,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const b = Math.max(0, Math.abs(dx * sn + dz * c) - e[1] * sz * 1.15);
       return a * a + b * b < (radius + 0.012) ** 2;
     };
-    return (!!landmarkRadius && clips(x, z, landmarkRadius)) || pens.some(d => clips(x - d.x, z - d.z, 0.18 * d.sx));
+    return (!!landmarkRadius && clips(x, z, landmarkRadius)) || pens.some(d => clips(x - d.x, z - d.z, 0.18 * d.sx)) ||
+      works.some((d) => Math.abs((x - d.x) * c - (z - d.z) * sn) < e[0] * sx && Math.abs((x - d.x) * sn + (z - d.z) * c) < e[1] * sz);
   };
   // Sobrados (a torre estreita e o sobrado largo) ficam só nos lotes grandes, não nos pequenos nem nos galpões.
   const isTower = (b: string) => b === 'tall' || b === 'sobrado';
@@ -6779,15 +6808,16 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     return gap;
   };
   /**
-   * Quem cuida do cercado e a fogueira dele ficam no chão livre mais perto de onde nasceram: dentro da cerca, entre ela e os bichos, se
-   * couber, ou logo ao lado dela. A 0,14 do meio os dois caíam em cima dos bichos (29/12/2026).
+   * Quem cuida do cercado e a fogueira dele, quando nascem rente a um bicho, passam ao chão livre mais perto: dentro da cerca, entre ela e
+   * os bichos, se couber, ou logo ao lado dela. A 0,14 do meio os dois caíam em cima dos bichos (29/12/2026).
    */
   const tendPen = (pen: Deco) => {
     const R = PEN_R * pen.sx, others = decos.filter((d) => d.key === 'animal');
     for (const d of decos) {
       if ((d.key !== 'fire' && !d.key.startsWith('folk:')) || Math.hypot(d.x - pen.x, d.z - pen.z) > 0.24) continue;
       const a0 = Math.atan2(d.z - pen.z, d.x - pen.x);
-      search: for (const gap of [0.1, 0.085]) for (const r of [R - 0.05, R + 0.05, R + 0.08]) for (let j = 0; j < 24; j++) {
+      const crowded = others.some((o) => Math.hypot(o.x - d.x, o.z - d.z) < 0.1) || homeRoom(d.x, d.z) < 0.03;
+      if (crowded) search: for (const gap of [0.1, 0.085]) for (const r of [R - 0.05, R + 0.05, R + 0.08]) for (let j = 0; j < 24; j++) {
         const a = a0 + Math.ceil(j / 2) * (j % 2 ? 1 : -1) * (Math.PI / 12), x = pen.x + Math.cos(a) * r, z = pen.z + Math.sin(a) * r;
         if (others.some((o) => Math.hypot(o.x - x, o.z - z) < gap) || homeRoom(x, z) < 0.03 || !dryRing(x, z, 0.03)) continue;
         d.x = x;
@@ -6805,10 +6835,17 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const foothold = (x: number, z: number, others: readonly Deco[]): V2 | null => {
     for (let i = 0; i <= 14; i++) for (let j = 0; j < (i ? 16 : 1); j++) {
       const px = x + Math.cos(j * Math.PI / 8) * i * 0.03, pz = z + Math.sin(j * Math.PI / 8) * i * 0.03;
+      if (garden && Math.hypot(px, pz) < gardenR + 0.05) continue;
       if (dryRing(px, pz, 0.045) && homeRoom(px, pz) >= 0.05 && others.every((o) => Math.hypot(o.x - px, o.z - pz) >= 0.12)) return [px, pz];
     }
     return null;
   };
+  // Quem trabalha na construção de borda e ficou debaixo de uma casa (a fundação o tiraria da peça) dá um passo para o lado.
+  for (const d of hands) if (homeRoom(d.x, d.z) < 0.02) {
+    const at = foothold(d.x, d.z, decos.filter((o) => o !== d && !!o.anim));
+    if (at) [d.x, d.z] = at;
+    d.y = groundY(d.x, d.z);
+  }
   const loose: Deco[] = [];
   let herdSeen = 0;
   const settleHerd = () => {

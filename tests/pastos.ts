@@ -87,7 +87,16 @@ for (const [mode, seed] of [['classico', 31], ['classico', 18], ['relevo', 6], [
             fail(`${at}: ${d.key} sobre a água`);
             break;
           }
+          // Quem trabalha nela está por perto, e nenhuma casa cai em cima da construção: o meio dela fica fora de todo beiral.
+          const hand = b.decos.find((o) => /^folk:(axe|hoe|sack)$/.test(o.key) && Math.hypot(o.x - d.x, o.z - d.z) < 0.32);
+          if (!hand) fail(`${at}: ${d.key} sem ninguém trabalhando`);
+          else if (wet(hand.x, hand.z)) fail(`${at}: ${hand.key} de ${d.key} na água`);
+          for (const h of b.decos) if (h.key.startsWith('wall:')) {
+            const e = lib.houseMeta[Number(h.key.slice(5))].eaves!, dx = d.x - h.x, dz = d.z - h.z, c = Math.cos(h.ry), n = Math.sin(h.ry);
+            if (Math.abs(dx * c - dz * n) < e[0] * h.sx && Math.abs(dx * n + dz * c) < e[1] * h.sz) fail(`${at}: ${d.key} dentro de uma casa`);
+          }
         }
+        if (d.key === 'fire' && wet(d.x, d.z)) fail(`${at}: fogueira na água`);
         if (d.key !== 'fence') continue;
         pens++;
         let posts = 0;
