@@ -207,7 +207,8 @@ export function warpBuild(b: TileBuild, e: ArrayLike<number>, w: Warp): TileBuil
     const [sx, sz] = shift(0, 0);
     for (let i = b.pond; i < water.length; i += 3) water[i] = b.water[i] + sx, water[i + 1] = b.water[i + 1], water[i + 2] = b.water[i + 2] + sz;
   }
-  const out: TileBuild = { ...b, pos, water, decos, ascents, chimneys, falls, fall: { ...b.fall, pos: pts(b.fall.pos) }, foam: { ...b.foam, pos: pts(b.foam.pos) } };
+  const via = b.via && { ...b.via, axis: b.via.axis.map((a) => a.map((_, i) => { const k = i & ~1; return a[i] + shift(a[k], a[k + 1])[i & 1]; })) };
+  const out: TileBuild = { ...b, via, pos, water, decos, ascents, chimneys, falls, fall: { ...b.fall, pos: pts(b.fall.pos) }, foam: { ...b.foam, pos: pts(b.foam.pos) } };
   done.add(out);
   return out;
 }
