@@ -1,23 +1,10 @@
 import { T } from '../core/tiles';
-import type { HouseKind, Theme } from './types';
+import type { Theme } from './types';
 
 // Holanda Dourada: o tema padrão e o modelo histórico dos demais (pôlderes, canais, moinhos e tulipas, século XVII).
 // T1 (rodada 3): terra ganha da água, plana e medida a régua. A Estrada é um dique (aterro gramado com caminho de tijolo),
 // o Bosque é alameda de álamos em fileira reta, as casas ganham empenas de sino e de pescoço, o canal é turvo e o barco é
 // o tjalk. Luz de Vermeer: sombras frias e realces âmbar. Chuva fina pelo clima tocável (sem pólen no ar).
-
-/** As casas de antes do estudo da arquitetura (`?arquitetura=base`, docs/propostas/arquitetura/). */
-const HOUSES_BEFORE: HouseKind[] = [
-    // Casas de empena: tijolo vermelho e alaranjado, creme e arenito; o preto-alcatroado fica nos celeiros (anexos).
-    // Telhados em famílias de terracota e ardósia quente; a ardósia se concentra nas casas de canal.
-    // A empena escalonada é a principal; a de pescoço e a de sino são as das ruas ricas do canal.
-    { weight: 0.3, body: 'tall', roof: 'stepgable', walls: ['#d8a888', '#e8dcc4', '#c66a44', '#a85a3c', '#9a4a32', '#f1e6d2', '#e2c9a8'], roofs: ['#a94f34', '#b65b3d', '#87422f', '#74402f', '#9c6548'], trim: '#f1e6d2', chimney: true },
-    { weight: 0.2, body: 'tall', roof: 'neck', walls: ['#e8dcc4', '#d8a888', '#c66a44', '#e2c9a8', '#a85a3c', '#f1e6d2'], roofs: ['#6b6560', '#585755', '#8e4935', '#a45438'], trim: '#f1e6d2', chimney: true },
-    { weight: 0.14, body: 'tall', roof: 'bell', walls: ['#c66a44', '#b8643e', '#d8a888', '#a85a3c', '#e2c9a8', '#9a4a32'], roofs: ['#675e56', '#7b4434', '#a2563b', '#594f49'], trim: '#e4d8bc', chimney: true },
-    { weight: 0.28, body: 'cottage', roof: 'gable', walls: ['#f1e6d2', '#e8dcc4', '#d99a74', '#c66a44', '#b0563a', '#fbf3e6'], roofs: ['#aa5338', '#995036', '#bd704b', '#85432f'], trim: '#f1e6d2', chimney: true },
-    { weight: 0.1, body: 'tall', roof: 'steep', walls: ['#d8a888', '#e8dcc4', '#c66a44', '#a85a3c', '#9a4a32', '#f1e6d2', '#e2c9a8'], roofs: ['#a94f34', '#b65b3d', '#87422f', '#74402f', '#9c6548'], trim: '#f1e6d2', chimney: true, minor: true },
-    { weight: 0.08, body: 'annex', roof: 'gable', walls: ['#2f2a28', '#3e3530', '#4a3a30', '#e8dcc4', '#c66a44'], roofs: ['#975037', '#7e4130', '#685b4f'], trim: '#f1e6d2', chimney: true, minor: true },
-];
 
 /** O que o inverno da Holanda muda no tabuleiro; a luz e a neve soprada entram no tema (`?tom=base` fica só com isto). */
 const WINTER = { leaf: { color: '#6e5c4a', amount: 0.72, share: 0.85 }, ground: { color: '#a8a27a', amount: 0.3 }, fieldRest: '#bba272' };
@@ -41,7 +28,6 @@ export const holanda: Theme = {
   hemiGround: '#7e8a6a',
   hemiIntensity: 1.4,
   ground: ['#7da64e', '#5b8a44', '#7a6a48', '#d2c5aa', '#7da64e', '#7da64e'],
-  groundBefore: ['#7da64e', '#5b8a44', '#7a6a48', '#a89a86', '#7da64e', '#7da64e'],
   side: '#6e5a48',
   sideDark: '#3c3028',
   water: '#5f8f93',
@@ -70,18 +56,6 @@ export const holanda: Theme = {
     { geo: 'birch', weight: 0.06, colors: ['#5f8f52', '#6c9d5a'] },
     { geo: 'puff', weight: 0.02, colors: ['#c9803a', '#b8553a'] },
   ],
-  // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
-  floraBefore: {
-    forest: [
-      { geo: 'poplar', weight: 0.42, colors: ['#3a7a4e', '#2f6e48', '#437f50'] },
-      { geo: 'poplar', weight: 0.14, colors: ['#5f8f52', '#6c9d5a'] },
-      { geo: 'willow', weight: 0.12, colors: ['#5f8a4a', '#6d9852'] },
-      { geo: 'oak', weight: 0.14, colors: ['#2f7a52', '#3a8454', '#2b6e4e'] },
-      { geo: 'puff', weight: 0.1, colors: ['#245a4a', '#2d6a50'] },
-      { geo: 'birch', weight: 0.06, colors: ['#5f8f52', '#6c9d5a'] },
-      { geo: 'puff', weight: 0.02, colors: ['#c9803a', '#b8553a'] },
-    ],
-  },
   forestRows: true,
   trunk: '#5a4232',
   treesPerSector: [4, 7],
@@ -105,12 +79,6 @@ export const holanda: Theme = {
   early: { tone: '#b09a7a', roof: 'reed', trim: '#cdbb96', trimStyle: 'tabuado' },
   // Casas de canal: parede com parede, na mesma linha de fachada (H2).
   rows: { scale: [0.8, 0.98] },
-  archBefore: {
-    houses: HOUSES_BEFORE, early: undefined, rows: undefined,
-    landmark: 'windmill', landmarks: undefined, landmarkScale: undefined, landmarkColors: ['#e6dac0', '#4a3a30', '#5a4030'],
-    center: undefined, centerScale: undefined, wonder: { name: 'Paço Municipal', core: 'civic', colors: ['#e9dcc4', '#4a4f5a', '#b8923f'] },
-    barn: { style: 'schuur', colors: ['#302a26', '#b3583d', '#e2c89d'] },
-  },
   // Marcos em escala (H5): o moinho de galeria da cidade (base de tijolo, corpo e boné de junco escuro) e a torre de igreja
   // de tijolo com a coroa, à maneira de De Keyser; os dois passam das cumeeiras. O moinho baixo do pôlder (`mill`) segue as
   // mesmas cores.
@@ -198,7 +166,6 @@ export const holanda: Theme = {
   // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
   migration: { kit: 'ganso-bravo', colors: ['#8a8378', '#958f85', '#e8893a'], n: [9, 13] },
   skyBirds: { kit: 'kievit', colors: ['#24332c', '#1a241f', '#f2f0e8'] },
-  birdsAdded: ['migration', 'skyBirds'],
   fauna: [
     // Ovelhas nos diques e nos pastos, cavalos de tração nas parcelas e patos nos canais.
     { kind: 'sheep', weight: 1, colors: ['#ffffff', '#fbf7ee', '#ffffff'], time: 'dia', where: 'prado', chance: 0.3 },
@@ -217,6 +184,7 @@ export const holanda: Theme = {
   towboat: ['#2f5a4a', '#e8dcc0', '#d9c08a'],
   lily: '#5f8a42',
   smoke: '#f4f4f4',
+  dust: '#b0946c',
   weather: { kind: 'none', colors: ['#ffffff', '#f3efe0'], density: 0 },
   sparkle: '#fff6d0',
   // A bandeira do Príncipe (laranja, branco e azul), a da República até meados do século XVII.

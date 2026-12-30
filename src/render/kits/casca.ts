@@ -14,7 +14,7 @@ export const barkCode = (c: Casca) => -21 - CASCAS.indexOf(c);
 const POR_ESPECIE: Partial<Record<TreeGeo, Casca>> = {
   conifer: 'placa', spire: 'placa', scots: 'placa', umbrella: 'placa', larch: 'placa', arolla: 'placa', akamatsu: 'placa', aleppo: 'placa', whitepine: 'placa', niwaki: 'placa',
   sugi: 'fibra', cypress: 'fibra', birch: 'betula', birchbare: 'betula', plane: 'platano',
-  palm: 'anel', doum: 'anel', buriti: 'anel', waxpalm: 'anel',
+  palm: 'anel', doum: 'anel', buriti: 'anel',
   blossom: 'lisa', momiji: 'lisa', rowan: 'lisa', openpoplar: 'lisa', orange: 'lisa',
 };
 export const barkOf = (geo: TreeGeo): Casca => POR_ESPECIE[geo] ?? 'sulco';

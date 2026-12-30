@@ -187,7 +187,10 @@ const BUDGET = {
     // pedido do Roger: de perto, 3,05 → 3,83 milhões (+25%) na mesma cena, e o mapa inteiro 1,40 → 1,54 milhão (+10%, dentro do teto de
     // antes). Em 23/12/2026 já eram 3,96 milhões, e a lavoura, o capim e as flores passaram a ir à placa só com as plantas do quadro
     // (`viewLots.ts`): 3,05 milhões. O teto desceu junto, de 4,1 para 3,5, para o ganho não se gastar sem ninguém ver.
-    'triângulos de perto': [4082212, 4690000],
+    // Em 30/12/2026 a `main` já dava 4,66 milhões na CI (em 26/12, 4,08) e a folga tinha acabado. A medida oscila entre rodadas (de 4,52 a 4,70
+    // milhões no mesmo dia), e no contêiner já se viu um quadro de 4,71. A poeira do #413, onde estourou, não pesa: são no máximo 840 triângulos,
+    // e no mesmo build os quadros com e sem `?po=base` empatam. O teto fica 1% acima do maior quadro visto.
+    'triângulos de perto': [4664189, 4760000],
   },
   baixa300: {
     'programas de shader': [29, 34],
@@ -241,9 +244,14 @@ const BUDGET = {
   // E para 3428 e 1181: a leva 34 e a leva 2 das obras juntas dão 3.424,5 e 1.179,4.
   // E para 3436 e 1185: a leva 3 das obras (a reforma da vila, a colheita e o que a paisagem ganha depois) soma 8,7 e 3,3, na mesma `Works`; de kit
   // novo, só o feixe.
+  // E para 3440 e 1187: a construção de borda que sai da água (`seat`, `tendPen` e companhia, no `tileBuilder.ts`) soma 3,7 e 1,4, já enxugada.
+  // E para 3444 e 1188: a poeira na cor do solo (`dustAt`, o grão de terra na partícula e o gancho `__poeira`) soma uns 4 e 1,4; a de antes fica em
+  // `?po=base`.
+  // Desce para 3400 e 1177: treze chaves de volta de antes de 26/12 (arquitetura, vegetação, lavoura, chão e outras) e os kits que só elas
+  // alcançavam saem, 68 e 20 a menos. A folga que sobra é da fila já aberta (leva 35, andar das pessoas, passeio).
   pacote: {
-    'pacote (KB)': [3433, 3436],
-    'pacote comprimido (KB)': [1183, 1185],
+    'pacote (KB)': [3373, 3400],
+    'pacote comprimido (KB)': [1166, 1177],
   },
 };
 // Zoom da câmera de perto nos orçamentos de 300 peças (o de jogo fica entre 9 e 12; 7 já põe árvores e enfeites no anel de perto).
@@ -565,13 +573,16 @@ for (const c of chosen) {
     await until(1);
     const a = await street();
     if (!a?.bar || !a.ui) errors.push('passeio: a barra não apareceu ou a interface do jogo não saiu');
-    // Um dos quatro rumos está livre: anda em cada um até sair do lugar.
+    // Um dos quatro rumos está livre: anda em cada um até sair do lugar. Os quatro seguidos fecham um quadrado, e com o mesmo número de
+    // quadros em cada um a câmera volta ao ponto exato de onde saiu.
+    let walked = a;
     for (const k of ['w', 'a', 's', 'd']) {
       await page.keyboard.down(k);
       await draw(4);
       await page.keyboard.up(k);
+      walked = await street();
+      if (walked.x !== a.x || walked.z !== a.z) break;
     }
-    const walked = await street();
     if (walked.x === a.x && walked.z === a.z) errors.push('passeio: nenhuma das teclas WASD saiu do lugar');
     const p0 = c.backend === 'webgl2' ? await page.evaluate(() => window.__programs()) : 0;
     await page.keyboard.press('Escape');

@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Kits do Inverno Nórdico: rena, alce e raposa-do-ártico, trenó, lago congelado (gelo, buracos de pesca e
-// o pesqueiro com tenda e varal), pórtico de dragões, stavkirke da maravilha e o troll do easter egg.
+// o pesqueiro com tenda e varal), pórtico de dragões e o troll do easter egg.
 // Ficam num arquivo à parte para não disputar o lib.ts com os outros temas. As primitivas (box, cyl,
 // cone...) vêm do lib.ts por injeção (`Prims`), sem import em ciclo: elas dependem de estado do módulo
 // dele (a versão leve das árvores).
@@ -129,23 +129,6 @@ export function sledGeometry(P: Prims, [body, det]: [string, string]): { head: T
   return { head, car };
 }
 
-// ---------------------------------------------------------------- lago congelado
-
-/**
- * Um trecho do lago gelado: três rachaduras claras em estrela e um buraco redondo de pesca, de lábio de neve, fora do
- * centro. A instância tinge as rachaduras (azul-claro); o buraco é sempre água escura. Chato como uma decalque.
- */
-export function icefieldGeometry(P: Prims): THREE.BufferGeometry {
-  const crack = (len: number, ang: number, dx: number, dz: number): KPart => ({ geo: P.box(len, 0.0012, 0.0048).rotateY(ang).translate(dx, 0.0006, dz), color: '#fff', tint: 1 });
-  return P.kit([
-    crack(0.095, 0.2, 0, 0),
-    crack(0.07, 1.3, 0.012, -0.004),
-    crack(0.06, -0.9, -0.014, 0.006),
-    { geo: P.cyl(0.027, 0.027, 0.002, 7, -0.025, 0, 0.026), color: '#f4fbff' },
-    { geo: P.cyl(0.0185, 0.0185, 0.002, 7, -0.025, 0.0005, 0.026), color: '#0f2c42' },
-  ]);
-}
-
 // ---------------------------------------------------------------- pórtico de dragões
 
 /**
@@ -179,55 +162,6 @@ export function dragonGateGeometry(P: Prims, [main, top]: [string, string]): THR
     { geo: P.box(0.27, 0.004, 0.024, 0, 0.152), color: top },
   );
   return P.kit(parts);
-}
-
-// ---------------------------------------------------------------- maravilha: stavkirke
-
-/**
- * Partes da grande stavkirke (maravilha da era IV): galeria baixa em volta (svalgang), nave de empena íngreme,
- * três andares escalonados de telhado em pirâmide, flecha com cruz e cabeças de dragão nas cumeeiras.
- * `c0` = madeira escura das paredes, `c1` = telhado de ripas, `c2` = detalhe (ouro, cruz, dragões).
- */
-export function staveWonderParts(P: Prims, [c0, c1, c2]: [string, string, string], win: Col): KPart[] {
-  const gable = (w: number, rh: number, d: number, y: number) => new THREE.CylinderGeometry(1, 1, 1, 3, 1).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(w, rh / 1.5, d / 1.732).translate(0, y + rh / 3, 0);
-  const parts: KPart[] = [];
-  // Galeria baixa: parede e telhado de uma água em volta da nave.
-  parts.push(
-    { geo: P.box(0.42, 0.07, 0.3), color: c0, grad: [0.8, 1.05, 0, 0.07] },
-    { geo: P.pyramid(0.5, 0.07, 0.38, 0.07), color: c1 },
-  );
-  // Nave: o corpo e o telhado íngreme de duas águas, com a cumeeira para a frente.
-  parts.push({ geo: P.box(0.3, 0.1, 0.2, 0, 0.07), color: c0, grad: [0.85, 1.05, 0.07, 0.17] }, { geo: gable(0.34, 0.14, 0.24, 0.17), color: c1 });
-  // Três andares escalonados de torre central, cada um menor, com telhado em pirâmide.
-  let y = 0.2;
-  for (let i = 0; i < 3; i++) {
-    const s = 1 - i * 0.26;
-    parts.push(
-      { geo: P.box(0.15 * s, 0.1, 0.15 * s, 0, y), color: c0, grad: [0.85, 1.05, y, y + 0.1] },
-      { geo: P.pyramid(0.24 * s, 0.085, 0.24 * s, y + 0.08), color: c1 },
-      { geo: P.box(0.008, 0.026, 0.004, 0, y + 0.036, 0.0755 * s + 0.001), color: win, glow: 1 },
-    );
-    y += 0.15;
-  }
-  // Flecha, cruz e a ponta dourada.
-  parts.push(
-    { geo: P.cone(0.022, 0.14, 4, 0, y - 0.04).rotateY(Math.PI / 4), color: c1 },
-    { geo: P.box(0.004, 0.04, 0.004, 0, y + 0.1), color: c2 },
-    { geo: P.box(0.022, 0.004, 0.004, 0, y + 0.122), color: c2 },
-  );
-  // Cabeças de dragão nas duas pontas da cumeeira da nave e nos cantos dos andares.
-  for (const s of [1, -1]) {
-    parts.push(
-      { geo: P.strut([0, 0.31, s * 0.12], [0, 0.345, s * 0.15], 0.012), color: c0 },
-      { geo: at(P.cone(0.007, 0.034, 4), 0, 0.345, s * 0.15, s * 1.25), color: c2 },
-      { geo: at(P.cone(0.004, 0.026, 3), 0, 0.352, s * 0.14, -s * 0.4), color: c2 },
-    );
-  }
-  for (const [x, z] of [[0.09, 0.09], [-0.09, 0.09], [0.09, -0.09], [-0.09, -0.09]]) parts.push({ geo: at(P.cone(0.006, 0.03, 4), x, 0.255, z, 0, 0, -Math.sign(x) * 0.7), color: c2 });
-  // Portal e janelas da nave.
-  parts.push({ geo: P.box(0.045, 0.06, 0.008, 0, 0.0, 0.152), color: '#2a1e16' }, { geo: P.pyramid(0.06, 0.03, 0.02, 0.06).translate(0, 0, 0.152), color: c1 });
-  for (const x of [-0.09, -0.045, 0.045, 0.09]) parts.push({ geo: P.box(0.014, 0.024, 0.004, x, 0.1, 0.1005), color: win, glow: 1 });
-  return parts;
 }
 
 // ---------------------------------------------------------------- easter egg: troll

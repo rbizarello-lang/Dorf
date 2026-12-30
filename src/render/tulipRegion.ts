@@ -19,7 +19,7 @@ export function plantLot(key: string, varieties: number) {
   const base = fine ? key.slice(0, -1) : key;
   if (base === 'bush') return 'bounds';
   if (base === 'grass' || base === 'flower' || base === 'reed') return fine ? 'bounds' : 'strip';
-  if (base.startsWith('crop:') && base !== 'crop:icefield') {
+  if (base.startsWith('crop:')) {
     if (fine) return 'bounds';
     // Cada espécie abre uma chamada por talhão. Reservamos a grade dupla
     // para monoculturas e para as tulipas adultas já recortadas em Campos.

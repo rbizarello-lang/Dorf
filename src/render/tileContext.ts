@@ -22,7 +22,7 @@ import { flowBase } from './pieceSig';
 import type { Quality } from './post';
 import type { PlazaSpec } from './plaza';
 import { bandMargins } from './tulipFields';
-import { LEVEL_STEP, RIO, joinsCrops, tileCrop, resolveFlow, waterReach, waterShape, riceField, type BuildOpts, type NbWater } from './tileBuilder';
+import { LEVEL_STEP, RIO, tileCrop, resolveFlow, waterReach, waterShape, riceField, type BuildOpts, type NbWater } from './tileBuilder';
 import { trackOf, type TowTrack } from './towTrack';
 import { canHostCore, coreBase, type CoreHost } from './villageMark';
 
@@ -449,7 +449,7 @@ export class TileContext {
   }
   /** De qual semente sai a cultura desta peça: assentada, a que ela tomou ao entrar; no ar, a do campo a que se uniria ali. */
   cropSeedAt(def: TileDef, at: At, board: Board | null = this.h.board): number {
-    if (!board || !joinsCrops() || !def.edges.includes(T.Field)) return def.seed;
+    if (!board || !def.edges.includes(T.Field)) return def.seed;
     const here = board.get(at.q, at.r), seeds = this.cropMap(board);
     if (here) return here.def === def ? seeds.get(here.key) ?? def.seed : def.seed;
     return joinedCrop(at.q, at.r, rotateEdges(def.edges, at.rot), def.seed, seeds, (k) => board.tiles.get(k));
@@ -550,9 +550,12 @@ export class TileContext {
     const crop = this.cropSig(def, at, board);
     return `${hillSignature(o.hill)}|${o.skirt?.map(Number).join('') ?? ''}|${o.bay?.join(',') ?? ''}|${o.rapids?.join(',') ?? ''}|${o.lone?.map(Number).join('') ?? ''}|${o.sluice?.join(',') ?? ''}|a:${o.ascent?.map(Number).join('') ?? ''}|n:${o.nbSig ?? ''}|v:${this.h.spanSig(at)}${margins ? '|f:' + margins : ''}${towSig(o.tow)}${stepSig(o.steps)}${crop}${o.railway ? RAIL_MARK : ''}`;
   }
-  /** Quanto o chão sobe nesse ponto do mundo (já deslocado pelo fluido): a soma da encosta da peça que o cobre. */
-  riseAt(x: number, z: number): number {
-    if (!this.h.hillsOn || !this.h.board || !this.h.surfaces.size) return 0;
+  /**
+   * Quanto o chão sobe nesse ponto do mundo (já deslocado pelo fluido): a soma da encosta da peça que o cobre. `falling` é a peça que acaba de
+   * tocar o chão, que ainda não está entre as assentadas (`surfaces`).
+   */
+  riseAt(x: number, z: number, falling?: { key: number; hill?: HillSurface }): number {
+    if (!this.h.hillsOn || !this.h.board || !(this.h.surfaces.size || falling)) return 0;
     let ux = x, uz = z;
     if (this.h.unwarp) {
       const u = this.h.unwarp(x, z, UNWARP_OUT);
@@ -568,7 +571,7 @@ export class TileContext {
     if (dq > dr && dq > ds) q = -r - s;
     else if (dr > ds) r = -q - s;
     const p = this.h.board.get(q, r);
-    const hill = p && this.h.surfaces.get(p.key);
+    const hill = p && (falling?.key === p.key ? falling.hill : this.h.surfaces.get(p.key));
     if (!p || !hill || hill.flat) return 0;
     const dx = ux - 1.5 * HEX_R * q, dz = uz - SQRT3 * HEX_R * (r + q * 0.5);
     const c = COS6[p.rot], sn = SIN6[p.rot];

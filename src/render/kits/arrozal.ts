@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { KPart, Prims } from './inverno';
 import { loft, sculpt, type V3 } from './escultura';
 
-// Kits da lavoura em curvas de nível (Theme.terraces.contour, o arrozal do Oriente): o trecho de sebe do chá e o varal de
+// Kits da lavoura do Oriente (o chá e o arrozal): o trecho de sebe do chá e o varal de
 // secagem do arroz. Seguem o contrato dos kits de lib.ts (cor por vértice, `tint` = a cor da instância tinge a parte) e saem
 // esculpidos (normais suaves): no chabatake a fileira é uma almofada redonda e contínua, não uma fila de pés soltos.
 

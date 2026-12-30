@@ -22,7 +22,6 @@ export const guanabara: Theme = {
   // Vila em saibro claro, puxado para o rosado, a mancha mais clara da ilha (item 2.1; era '#a59d8d', L* 65,
   // abaixo do prado). O creme puro somia as fachadas pastel em ΔE (tests/legibility.ts): o rosado as separa.
   ground: ['#a5b465', '#42754b', '#9f6849', '#e2c0a0', '#8fb8a5', '#aca69c'],
-  groundBefore: ['#a5b465', '#42754b', '#9f6849', '#a59d8d', '#8fb8a5', '#aca69c'],
   side: '#8e8c82',
   sideDark: '#555951',
   water: '#3496ac',
@@ -43,11 +42,12 @@ export const guanabara: Theme = {
   treesPerSector: [4, 6],
   // Telhas de barro entre sobrados claros e volumes de laje, como no casario da orla.
   houses: [
-    { weight: 0.46, body: 'sobrado', roof: 'hip', walls: ['#fdf3e3', '#f8ddbb', '#f0cec5', '#d7e7ea'], roofs: ['#a44c31', '#bf643e', '#a6543d'], trim: '#c5b39b', trimStyle: 'caiado' },
-    { weight: 0.32, body: 'tall', roof: 'flat', walls: ['#f8ecda', '#d8e7eb', '#f4dfbb'], roofs: ['#e4ded2', '#e4e7e6', '#f1e7d4'], trim: '#b7babe', trimStyle: 'caiado' },
-    { weight: 0.22, body: 'cottage', roof: 'gable', walls: ['#ffe9d8', '#fbe1b7', '#d9e7e0'], roofs: ['#b14e31', '#a2543f', '#b76549'], trim: '#a1b2a7', trimStyle: 'caiado' },
+    { weight: 0.46, body: 'sobrado', roof: 'gable', walls: ['#fdf3e3', '#f8ddbb', '#f0cec5', '#d7e7ea'], roofs: ['#a44c31', '#bf643e', '#a6543d'], trim: '#c5b39b', trimStyle: 'rotula' },
+    { weight: 0.32, body: 'tall', roof: 'flat', walls: ['#f8ecda', '#d8e7eb', '#f4dfbb'], roofs: ['#e4ded2', '#e4e7e6', '#f1e7d4'], trim: '#b7babe', trimStyle: 'rotula' },
+    { weight: 0.22, body: 'cottage', roof: 'gable', walls: ['#ffe9d8', '#fbe1b7', '#d9e7e0'], roofs: ['#b14e31', '#a2543f', '#b76549'], trim: '#a1b2a7', trimStyle: 'rotula' },
   ],
   eraHouses: false,
+  center: 'camara',
   landmark: 'none',
   landmarkChance: 0,
   landmarkColors: ['#f9eddc', '#aa5c43', '#6c777b'],
@@ -120,6 +120,7 @@ export const guanabara: Theme = {
   boatColors: ['#e5ddd2', '#fcf6e9'],
   lily: '#567c4b',
   smoke: '#e7e3d9',
+  dust: '#b98a66',
   weather: { kind: 'none', colors: ['#ffffff', '#d9ebe8'], density: 0 },
   sparkle: '#f3edd8',
   ui: { accent: '#147583', panel: '#f1f8f6', ink: '#183736', soft: '#456460', frame: 'papel', emblem: 'caravela' },
@@ -131,7 +132,7 @@ export const guanabara: Theme = {
   blessingNames: { cartographers: 'Cartógrafos da baía', builders: 'Mestres de cantaria', pilgrims: 'Visitantes da orla' },
   folk: { skin: '#a77960', hat: 'straw', hatColor: '#d8c59e' },
   levels: ['Povoado', 'Arraial', 'Vila', 'Vila do porto', 'Bairro', 'Bairro do bonde', 'Cidade', 'Cidade dos morros', 'Cidade das praias', 'Cidade Maravilhosa'],
-  wonder: { name: 'Paço da Baía', core: 'civic', colors: ['#f8e9d5', '#ab674e', '#80918a'] },
+  wonder: { name: 'Paço da Baía', core: 'matosinhos', colors: ['#f8e9d5', '#ab674e', '#80918a'] },
   music: { scale: [0, 2, 4, 7, 9], timbre: 'pluck' },
   // Segredo causado por quem joga (J5.2): o canal comprido que chega à mata cria um mangue na beira d'água, e os
   // caranguejos-uçá passam a viver em volta dele (vestígio vivo: ficam na peça, andando de lado).

@@ -36,10 +36,10 @@ import { Life } from './life';
 import { HarborLayer } from './harbors';
 import { MAQUETE_MARGIN, Maquete, type MiniPart } from './maquete';
 import { CLOUD_TOP, PADDY_PITCH, U, setVillageGround, makeVoidMaterial, slotAlpha, slotBlob, slotFocus, slotFoot, slotHex, slotRest, softShadowFilter, RANGE } from './materials';
-import { dustColor, looseRoad } from './looseRoad';
+import { dustAt, dustColor, looseRoad } from './looseRoad';
 import { soilAt, TrackLayer } from './trackLayer';
 import { seasonAt } from '../core/seasons';
-import { boardHouses, easyGait, fieldLots, figures, greenLots, livingSoil, sites, sitesLong, sitesVia, tracks, warmZoom } from './boardClarity';
+import { boardHouses, easyGait, fieldLots, figures, greenLots, livingSoil, sites, sitesLong, sitesVia, soilDust, tracks, warmZoom } from './boardClarity';
 import { meadowRegion, plantLot, tulipRegion } from './tulipRegion';
 import { A, fogNode } from './atmosphere';
 import { CL, CloudSky } from './clouds';
@@ -71,7 +71,8 @@ import { taauSplit, upscaleSplit } from './upscale';
 import { SkyEnv } from './sky';
 import { AirLayer } from './airLayer';
 import { AR } from './front';
-import { FX, Fireflies, Sprites, Weather } from './fx';
+import { FX, Fireflies, Sprites, Weather, type Soil } from './fx';
+import { sectorOf } from './walkGrid';
 import { LiveTile } from './liveTile';
 import { PreviewView } from './preview';
 import { NIGHT_FRAME, goldenAmount } from './nightLight';
@@ -79,11 +80,11 @@ import { FallLayer } from './falls';
 import { RangeLayer } from './rangeLayer';
 import { MAGRA, setMagra } from './magra';
 import { skirtWidth } from './terrain';
-import { Surfaces } from './hillSurface';
+import { Surfaces, type HillSurface } from './hillSurface';
 import { Warp, isWarped, warpBuild } from './fluid';
 import { groundOf } from './walkGrid';
 import { CHIM } from './chimneys';
-import { LEVEL_STEP, forestDark, TILE_T, buildTile, riceField, tileCrop, decoMatrix, riverAxis, tc, waterReach, waterShape, type BuildOpts, type Deco, type TileBuild } from './tileBuilder';
+import { LEVEL_STEP, FOREST_DARK, TILE_T, buildTile, riceField, tileCrop, decoMatrix, riverAxis, tc, waterReach, waterShape, type BuildOpts, type Deco, type TileBuild } from './tileBuilder';
 import { LUZ, WEATHER_SECONDS, tintOf, type Luz, type LuzSpec, type PassingWeather, type Sky, type TimeOfDay } from './skyPalette';
 import { contactAt, fxAtContact, landingPlant, landingPose, type LandingMode } from './landing';
 import { coreBase } from './villageMark';
@@ -353,14 +354,15 @@ export class World {
     return street;
   }
 
-  /** Começa o passeio no ponto livre mais perto de (x, z); falso se ali não há chão que se pise. */
-  enterStreet(x: number, z: number, yaw = this.rig.yaw) {
-    const at = this.life.town?.foothold(x, z);
-    if (!at) return false;
+  /** Começa o passeio perto de (x, z), de frente para a rua (com `yaw`, no ponto livre mais perto e nesse rumo); falso se ali não há chão que se pise. */
+  enterStreet(x: number, z: number, yaw?: number) {
+    const { town } = this.life, spot = yaw === undefined ? town?.arrive(x, z, this.rig.yaw) : { at: town?.foothold(x, z), yaw };
+    if (!spot?.at) return false;
+    const { at } = spot;
     this.street ??= this.makeStreet();
     this.follow(null);
     if (!this.street.active) this.aloft = { dist: this.rig.goalDist, yaw: this.rig.goalYaw };
-    this.street.enter(at[0], at[1], yaw);
+    this.street.enter(at[0], at[1], spot.yaw);
     this.rig.goal.set(at[0], 0, at[1]);
     this.rig.goalDist = Math.min(this.rig.goalDist, 7);
     return true;
@@ -857,7 +859,7 @@ export class World {
     this.life.held = (owner, x, z) => this.works.holds(owner, x, z) || this.upkeep.holds(owner, x, z);
     // A peça que ainda cai já está no tabuleiro: nada nasce nela antes do pouso.
     this.life.closed = (key, boat) => this.works.closed(key, boat) || (this.building && !this.baked.has(key));
-    this.life.onDust = (x, y, z, k) => this.sprites.wheelDust(x, y, z, livingSoil ? dustColor(this.theme, U.snow.value) : tc(this.theme.smoke), k);
+    this.life.onDust = (x, y, z, k) => this.sprites.wheelDust(x, y, z, soilDust && livingSoil ? dustAt(this.theme, T.Rail, U.snow.value)! : livingSoil ? dustColor(this.theme, U.snow.value) : tc(this.theme.smoke), k);
     if (tracks) {
       this.tracks = new TrackLayer();
       this.scene.add(this.tracks.mesh);
@@ -1169,7 +1171,7 @@ export class World {
     U.cliffSoil.value.set(theme.side);
     U.cliffDark.value.set(theme.sideDark);
     U.cliffFloor.value = -TILE_T;
-    for (let k = 0; k < 4; k++) U.landCol[k].value.set(theme.ground[k]).multiplyScalar(k === T.Forest ? forestDark() : 1);
+    for (let k = 0; k < 4; k++) U.landCol[k].value.set(theme.ground[k]).multiplyScalar(k === T.Forest ? FOREST_DARK : 1);
     U.yard.value.set(theme.ground[T.Grass]).lerp(YARD_TMP.set(theme.bush[0]), 0.55);
     setVillageGround(theme.villageGround);
     this.eggClear();
@@ -2265,7 +2267,7 @@ export class World {
         for (let i = 0; i < pool.count && dustLeft > 0; i++) {
           const x = a[i * 16 + 12], z = a[i * 16 + 14];
           if (Math.abs(x - tx) > view || Math.abs(z - tz) > view) continue;
-          this.burst(x, z, 'dust', 5);
+          this.houseDust(geo, a, i);
           dustLeft--;
         }
       }
@@ -2919,7 +2921,11 @@ export class World {
       shape: (key) => w.lib.geo(key) ?? undefined,
       ground: (x, z) => 0.005 + w.heightAt(x, z) + w.riseAt(x, z),
       wet: (x, z) => w.life.afloat(x, z),
-      dust: (x, z, n) => w.burst(x, z, 'dust', n),
+      dust: (x, z, n, r) => {
+        // Só o que está à vista: o pó de longe ocuparia o lugar do de perto.
+        const at = w.rig.target, view = w.rig.dist * 0.8;
+        if (!soilDust || (Math.abs(x - at.x) < view && Math.abs(z - at.z) < view)) w.effects.workDust(x, z, n, r);
+      },
       redrawShadow: () => { w.shadowClock = 0.25; },
       noise: (kind, x, z) => {
         const vol = 1 - THREE.MathUtils.smoothstep(Math.hypot(w.camera.position.x - x, w.camera.position.y, w.camera.position.z - z), 2, 13);
@@ -3250,7 +3256,7 @@ export class World {
       rec.chunk.replaceGround(rec, b, m);
       // O leito e a água seguem o chão da peça (a encosta muda onde a linha d'água corta o chão), com a Paisagem viva ligada ou não (D52):
       // a reconstrução integral sempre desenha a água sobre o chão final.
-      // Vale também para a água sem borda de rio: os patamares alagados (`Theme.terraces.flooded`) seguem a encosta do mesmo jeito.
+      // Vale também para a água sem borda de rio: a água do arrozal segue a encosta do mesmo jeito.
       {
         const slot = this.waterSlots.get(p.key);
         if (slot) slot.chunk.replaceWater(slot, b, m);
@@ -3881,6 +3887,7 @@ export class World {
       get chimneys() { return w.chimneys; },
       get hillQueue() { return w.hillQueue; },
       get waterSlots() { return w.waterSlots; },
+      get soil() { return w.soil; },
       wholeWater: (key, read) => w.wholeWater(key, read),
       heightAt: (x, z) => w.heightAt(x, z),
       riseAt: (x, z) => w.riseAt(x, z),
@@ -3901,9 +3908,59 @@ export class World {
     this.effects.flushBirds(x, z);
   }
 
-  burst(x: number, z: number, kind: 'dust' | 'sparkle', n: number, y = 0, lift = 0) {
-    this.effects.burst(x, z, kind, n, y, lift);
+  burst(x: number, z: number, kind: 'dust' | 'sparkle', n: number, y = 0, lift = 0, r?: number) {
+    this.effects.burst(x, z, kind, n, y, lift, r);
   }
+
+  /** A poeira no foco da câmera (gancho `__poeira`); devolve a cor dela. */
+  raiseDust(kind: 'pouso' | 'obra' | 'roda', age?: number) {
+    const { x, z } = this.rig.target, y = this.heightAt(x, z) + this.riseAt(x, z);
+    if (age !== undefined) this.sprites.clear();
+    if (kind === 'roda') {
+      for (let i = 0; i < 10; i++) {
+        this.life.onDust(x + (i - 5) * 0.06, y, z, 1);
+        this.sprites.update(0.15);
+      }
+    } else if (kind === 'obra') {
+      // A casa mais perto do foco, com o pó do fim da obra dela; as de perto voltam ao lote delas, como na virada de era.
+      this.streetHouses.reset();
+      let best = Infinity, dust = () => {};
+      for (const [id, pool] of this.pools) {
+        if (!poolKey(id).startsWith('wall:')) continue;
+        const a = pool.mesh.instanceMatrix.array;
+        for (let i = 0; i < pool.count; i++) {
+          const d = Math.hypot(a[i * 16 + 12] - x, a[i * 16 + 14] - z);
+          if (d < best) (best = d), (dust = () => this.houseDust(pool.mesh.geometry, a, i, soilDust ? 10 : 5));
+        }
+      }
+      dust();
+    } else if (soilDust) this.landingDust(x, z);
+    else this.sprites.dustRing(x, z, tc(this.theme.smoke), 30, y);
+    if (age !== undefined) {
+      this.timeScale = 0;
+      for (let t = 0; t < age; t += 0.05) this.sprites.update(0.05);
+    }
+    return this.soil(x, z)?.getHexString() ?? null;
+  }
+
+  /** Pó em volta da casa `i` de um lote: sai do pé da parede (metade da diagonal dela), não de dentro. */
+  private houseDust(geo: THREE.BufferGeometry, a: ArrayLike<number>, i: number, n = 5) {
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    const { min, max } = geo.boundingBox!, o = i * 16;
+    this.burst(a[o + 12], a[o + 14], 'dust', n, 0, 0, (Math.hypot(max.x - min.x, max.z - min.z) / 2) * Math.hypot(a[o], a[o + 2]));
+  }
+
+  /** O anel de pó do pouso; `falling` é a peça que toca o chão, ainda fora das assentadas. */
+  private landingDust(x: number, z: number, falling?: { key: number; hill?: HillSurface }) {
+    this.sprites.soilPuff(x, z, this.soil, (px, pz) => this.heightAt(px, pz) + this.context.riseAt(px, pz, falling), 30, 0.92, true);
+  }
+
+  /** A cor do pó que sai deste ponto: a do chão dele, neve solta onde há neve, e nada na água nem no barro. */
+  private readonly soil: Soil = (x, z) => {
+    if (this.skyDriver.mudAt(x, z) > 0.25) return null;
+    const [ux, uz] = this.warp ? this.warp.inverse(x, z) : [x, z], [q, r] = worldToHex(ux, uz), p = this.board?.get(q, r), at = hexToWorld(q, r);
+    return dustAt(this.theme, p ? p.edges[sectorOf(ux - at.x, uz - at.z)] : null, Math.max(U.snow.value, this.skyDriver.whiteAt(x, z)));
+  };
 
   /** Distância (no plano) de (x, z) à cachoeira mais próxima; Infinity se o mapa não tem nenhuma. */
   nearestFall(x: number, z: number): number {
@@ -4648,6 +4705,7 @@ export class World {
           this.growth.startWave(d.placed, this.time - tt);
           this.ripple(g.position.x, g.position.z, 1, tt);
           if (landing === 'base') this.burst(g.position.x, g.position.z, 'dust', 22);
+          else if (soilDust) this.landingDust(g.position.x, g.position.z, { key: d.placed.key, hill: d.live.build.hill });
           else this.sprites.dustRing(g.position.x, g.position.z, tc(this.theme.smoke), 30, this.heightAt(g.position.x, g.position.z));
           this.eggLayer.fire(d.placed);
           if (this.theme.sluice) this.playSluice(d.placed);
@@ -4666,7 +4724,7 @@ export class World {
         if (!d.cleared && tt >= SCAFFOLD_DOWN) {
           // A obra acabou: o andaime some numa nuvem de poeira.
           d.cleared = true;
-          for (const p of d.live.worldOf('scaffold')) this.burst(p.x, p.z, 'dust', 8);
+          for (const p of d.live.worldOf('scaffold')) this.effects.workDust(p.x, p.z, 8, 0.18);
         }
         if (!this.building) d.live.setDecoScale((i, n, key) => {
           if (key === 'scaffold') {

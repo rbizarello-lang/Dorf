@@ -58,35 +58,6 @@ function strut(a: V3, b: V3, w: number) {
 }
 
 /**
- * Niwaki: pinheiro podado de jardim. Tronco torcido e três "nuvens" de agulhas achatadas e deslocadas, cada uma
- * de um lado do tronco (a copa em camadas da pintura, e não o guarda-sol do `umbrella`). Perene: o material não
- * tinge a copa com a estação (EVERGREEN em lib.ts). `far` = versão leve do zoom aberto (octaedros).
- */
-export function niwakiGeometry(trunk: Col, far: boolean): THREE.BufferGeometry {
-  const pad = (r: number, sx: number, sy: number, sz: number, x: number, y: number, z: number, g0: number): Part => ({
-    geo: far ? new THREE.OctahedronGeometry(r, 0).scale(sx, sy, sz).translate(x, y, z) : ball(r, sx, sy, sz, x, y, z, 0),
-    color: '#fff',
-    tint: 1,
-    grad: [0.7, 1.12, g0, g0 + r * sy * 2.2],
-  });
-  const parts: Part[] = [];
-  if (far) {
-    parts.push({ geo: new THREE.PlaneGeometry(0.03, 0.3).translate(0, 0.15, 0), color: trunk });
-  } else {
-    parts.push({ geo: strut([0, 0, 0], [-0.012, 0.13, 0.006], 0.03), color: trunk, grad: [0.8, 1.05, 0, 0.13] });
-    parts.push({ geo: strut([-0.012, 0.12, 0.006], [0.02, 0.22, -0.008], 0.022), color: trunk });
-    parts.push({ geo: strut([0.02, 0.21, -0.008], [0.004, 0.3, 0.004], 0.016), color: trunk });
-    // Galhos que seguram as nuvens, de um lado e do outro.
-    parts.push({ geo: strut([-0.012, 0.12, 0.006], [-0.075, 0.15, 0.03], 0.012), color: trunk });
-    parts.push({ geo: strut([0.02, 0.21, -0.008], [0.075, 0.235, -0.03], 0.012), color: trunk });
-  }
-  parts.push(pad(0.075, 1.3, 0.3, 1.1, -0.07, 0.165, 0.03, 0.1));
-  parts.push(pad(0.07, 1.25, 0.3, 1.1, 0.075, 0.25, -0.028, 0.18));
-  parts.push(pad(0.055, 1.2, 0.32, 1.05, 0.004, 0.325, 0.004, 0.27));
-  return kit(parts);
-}
-
-/**
  * Garça-branca: corpo esguio, pescoço em S, bico amarelo e pernas longas. Anda devagar pela margem com o mesmo passeio
  * dos outros bichos; a cor da instância tinge o corpo (branco, ou cinza-azulado para a garça-real).
  */

@@ -2,16 +2,6 @@ import { T } from '../core/tiles';
 import type { HouseKind, Theme } from './types';
 
 const WHITE = '#f4f1e8';
-/** Telha de madeira (shingle) de cedro ou pinho, cinza do tempo ou parda. */
-const SHINGLE = ['#6e655c', '#6e6558', '#5e5852', '#6a5a4a'];
-
-// As casas e a primeira era de antes da rodada de arquitetura (`?arquitetura=base`).
-const HOUSES_BEFORE: HouseKind[] = [
-  { weight: 0.45, body: 'cottage', roof: 'gable', architecture: 'saltbox', walls: ['#f2eee4', '#f6f2ea', '#ebe5d6'], roofs: ['#6e655c', '#7a6e62', '#5e5852'], trim: '#2f4a3a', trimStyle: 'caiado', chimney: true },
-  { weight: 0.35, body: 'long', roof: 'gable', architecture: 'frontgable', walls: ['#8e2f22', '#9a3626', '#7e2a1e'], roofs: ['#5e5852', '#6e655c'], trim: '#ede8dc', trimStyle: 'tabuado' },
-  { weight: 0.2, body: 'tall', roof: 'hip', architecture: 'federal', walls: ['#ede8dc', '#e8e0cc'], roofs: ['#4e4c50', '#5a5654'], trim: '#2f4a3a', trimStyle: 'caiado', chimney: true },
-];
-const EARLY_BEFORE: Theme['early'] = { tone: '#8f7c66', roof: 'reed', trim: '#5a4a3a', trimStyle: 'tabuado', scale: 0.85 };
 
 // Nova Inglaterra no outono (estudo "Novos temas para o Retalhos", 03/12/2026): Vermont e New Hampshire entre 1820 e
 // 1860, a era de ouro dos muros de pedra e das pontes cobertas, antes da guerra e das fábricas. O ano fica travado no
@@ -41,8 +31,6 @@ const HOUSES: HouseKind[] = [
 ];
 /** Os telhados da leva 2, na ordem de `HOUSES` (`?tom=base`). */
 const ROOFS_GREY = [GREY_SHINGLE, GREY_SHINGLE, GREY_SHINGLE, ['#7c7874', '#89837c'], ['#857f78', '#958b7e']];
-/** Os telhados de antes, na ordem de `HOUSES` (`?paleta=base`). */
-const ROOFS_BEFORE = [SHINGLE, SHINGLE, SHINGLE, ['#4e4c50', '#5a5654'], ['#5e5852', '#6e655c']];
 
 const CROPS: Theme['crops'] = [
   { style: 'shock', weight: 0.45, colors: ['#d2b46a', '#c4a55a', '#dcc078'], soil: '#8a6e48' },
@@ -126,16 +114,6 @@ export const novainglaterra: Theme = {
     { geo: 'birch', weight: 0.12, colors: ['#cfa63c', '#d4b450', '#a3a046'] },
   ],
   leafClumps: 1,
-  // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
-  floraBefore: {
-    forest: [
-      { geo: 'round', weight: 0.4, colors: ['#b3321f', '#c8421f', '#a82a1a'] },
-      { geo: 'oak', weight: 0.25, colors: ['#d9741e', '#c8641a', '#e08a2a'] },
-      { geo: 'birch', weight: 0.15, colors: ['#e0b02b', '#e8c040'] },
-      { geo: 'conifer', weight: 0.2, colors: ['#2f4a3a', '#38553f'] },
-    ],
-    slopeTrees: ['conifer', 'round'],
-  },
   trunk: '#584936',
   treesPerSector: [6, 9],
   // Rodada própria de arquitetura (21/12/2026, docs/propostas/arquitetura/NOVAINGLATERRA.md): a casa de tábuas com as
@@ -144,14 +122,8 @@ export const novainglaterra: Theme = {
   // velha e o frontão, a nova. Molduras e cunhais brancos; persianas e porta verde-escuras ou pretas.
   streetHouses: 'ianques',
   houses: HOUSES,
-  paletteBefore: {
-    houses: HOUSES.map((h, i) => ({ ...h, roofs: ROOFS_BEFORE[i] })),
-    landmarkColors: ['#ede8dc', '#6a5f55', '#2f4a3a'],
-    landmarks: [{ kind: 'schoolhouse', weight: 0.35, colors: ['#8e2f22', '#5e5852', '#ede8dc'] }],
-  },
   // Sem a flâmula da última era nos sobrados: bandeira no telhado de casa não é da vila ianque.
   pennants: false,
-  archBefore: { houses: HOUSES_BEFORE, early: EARLY_BEFORE, eraHouses: false, pennants: undefined },
 
   // Marco: a casa de reunião congregacional de tábuas brancas, com a torre de campanário, lanterna e agulha, em escala e esculpida.
   jardim: 'novainglaterra',
@@ -251,7 +223,6 @@ export const novainglaterra: Theme = {
   coresBefore: { animals: ['#1e1a18', '#efe8dc', '#8a5a3a'] },
   // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
   skyBirds: { kit: 'corvo', colors: ['#141519', '#1e1f25', '#0e0f12'] },
-  birdsAdded: ['skyBirds'],
   fauna: [
     { kind: 'deer', weight: 1, colors: ['#8a6247', '#aa7c58'], where: 'floresta', chance: 0.2 },
     { kind: 'moose', weight: 0.5, colors: ['#4a3a2a', '#5a4434'], where: 'agua', chance: 0.12 },
@@ -261,6 +232,7 @@ export const novainglaterra: Theme = {
   boatColors: ['#76563e', '#b19571'],
   lily: '#dce6d6',
   smoke: '#d6dad7',
+  dust: '#a98560',
   weather: { kind: 'leaves', colors: ['#c8421f', '#e0a02b'], density: 0.35 },
   ownWeather: { kind: 'fog' },
   sparkle: '#f4f5de',
