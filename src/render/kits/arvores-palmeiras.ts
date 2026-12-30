@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { Part } from '../lib';
 import type { TreeGeo } from '../../themes/types';
 import { sweep } from './escultura';
-import { bole, bough, crown, curve, frond, parts, rind, rnd, tuft, type Col, type Lod, type V3 } from './arvore';
+import { bole, curve, frond, parts, rind, rnd, type Col, type Lod, type V3 } from './arvore';
 
 // Palmeiras e formas especiais (bambu, cacto, árvores de poste) em estilo de miniatura (ferramentas e contrato em
 // arvore.ts). Um `case` por espécie; espécie sem `case` devolve null e fica com o desenho de antes.
@@ -257,51 +257,6 @@ export function palmeira(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
           }
         });
         out.push({ geo: flat(tris), color: '#fff', tint: 1, dome });
-      }
-      return out;
-    }
-    case 'waxpalm': {
-      // Palmeira-de-cera: o fuste claro, altíssimo e fino, com anéis, é a espécie; a copa é pequena, de poucas frondes
-      // arqueadas com folíolos, no alto.
-      const top: V3 = [0.006, 0.46, 0.002], path: V3[] = [[0, 0, 0], [-0.004, 0.2, 0.004], top];
-      const out: Part[] = parts(bole(path, 0.015, 0.0105, '#d8d2c2', lod, { flare: 0.4, bark: 0.06, light: [0.85, 1.05] }));
-      if (lod === 0) out.push(...rings(curve(path, 14), 0.0118, 6, '#b9b2a0', 0.1, 0.92));
-      out.push({ geo: new THREE.OctahedronGeometry(0.03, lod === 0 ? 1 : 0).scale(1.2, 0.65, 1.2).translate(top[0], top[1] - 0.004, top[2]), color: '#fff', tint: 1, grad: [0.85, 1.1, 0.2, 0.35], round: lod === 0 });
-      const n = lod === 2 ? 5 : lod === 1 ? 6 : 8;
-      for (let i = 0; i < n; i++) {
-        const up = i % 2 === 0, a = (i / n) * Math.PI * 2 + 0.4;
-        out.push(...plume([top[0], top[1], top[2]], a, 0.15 * (0.92 + rnd(i, 6) * 0.14), lod === 2 ? 0.032 : 0.025, lod, { rise: up ? 0.5 : 0.2, droop: (up ? 0.5 : 0.7) * (lod === 2 ? 1.3 : 1), teeth: 4 }));
-      }
-      if (lod === 0) out.push({ geo: new THREE.OctahedronGeometry(0.012, 0).translate(top[0], top[1] - 0.022, top[2]), color: '#5a6a3a' });
-      return out;
-    }
-    case 'olive': {
-      // Oliveira: tronco curto e torto que abre em dois braços; copa larga e baixa em três tufos achatados, prateados.
-      const fork: V3 = [0.016, 0.085, 0.004], a: V3 = [-0.05, 0.15, 0.012], b: V3 = [0.07, 0.145, -0.02];
-      const out: Part[] = parts(
-        bole([[0, 0.006, 0], [0.006, 0.045, 0.002], fork], 0.022, 0.017, trunk, lod, { fork: true, flare: 0.5, bark: 0.2 }),
-        bough(fork, a, 0.014, 0.008, trunk, lod, 0.008),
-        bough(fork, b, 0.013, 0.008, trunk, lod, 0.01),
-        lod === 0 && bough(fork, [0.006, 0.17, 0.03], 0.009, 0.006, trunk, lod, 0.004),
-      );
-      const o = { s: [1.4, 0.55, 1.25] as V3, lobes: 0.3, flat: 0.45, light: [0.74, 1.1] as [number, number] };
-      out.push(...crown(0.075, [-0.06, 0.18, 0.012], 61, lod, { ...o, sprigs: 4, up: 0.5 }));
-      out.push(...crown(0.07, [0.075, 0.172, -0.02], 62, lod, { ...o, sprigs: 4, up: 0.5 }));
-      out.push(tuft(0.055, [0.0, 0.215, 0.034], 63, lod, { ...o, s: [1.3, 0.55, 1.2] }));
-      return out;
-    }
-    case 'poplar': {
-      // Álamo colunar: três massas alongadas na vertical, coladas, que dão a coluna estreita de uma alameda de pôlder;
-      // dois raminhos laterais quebram o fuso no nível 0 e o tronco é curto.
-      const o = { lobes: 0.22, flat: 0.12, light: [0.78, 1.08] as [number, number] };
-      const out: Part[] = [];
-      if (lod < 2) out.push(...parts(bole([[0, 0, 0], [0.002, 0.04, 0], [0, 0.085, 0.001]], 0.012, 0.0105, trunk, lod, { flare: 0.7, bark: 0.14 })));
-      out.push(tuft(0.075, [0, 0.19, 0], 71, lod, { ...o, s: [0.7, 1.45, 0.7] }));
-      out.push(tuft(0.066, [0.005, 0.29, 0.002], 72, lod, { ...o, s: [0.62, 1.55, 0.62] }));
-      out.push(tuft(0.052, [-0.002, 0.395, 0], 73, lod, { ...o, s: [0.55, 1.7, 0.55] }));
-      if (lod === 0) {
-        out.push(tuft(0.032, [0.036, 0.23, 0.012], 74, lod, { ...o, small: true, s: [0.9, 1.5, 0.9] }));
-        out.push(tuft(0.03, [-0.034, 0.33, -0.01], 75, lod, { ...o, small: true, s: [0.9, 1.5, 0.9] }));
       }
       return out;
     }

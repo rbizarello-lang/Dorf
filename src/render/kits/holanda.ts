@@ -72,18 +72,6 @@ export function dutchGableParts(style: 'bell' | 'neck' | 'spout', w: number, d: 
 
 // ---------------------------------------------------------------- árvore
 
-/** Álamo (choupo-da-lombardia): coluna estreita e alta de três blocos, para as alamedas e os cortinados de pôlder. */
-export function poplarParts(trunk: THREE.ColorRepresentation, far: boolean): Part[] {
-  const blob = (r: number, sx: number, sy: number, y: number) => {
-    const g = far ? new THREE.OctahedronGeometry(r, 0) : new THREE.IcosahedronGeometry(r, 0);
-    return g.scale(sx, sy, sx).translate(0, y, 0);
-  };
-  return [
-    ...(far ? [] : [{ geo: new THREE.CylinderGeometry(0.0105, 0.015, 0.07, 5, 1, true).translate(0, 0.035, 0), color: trunk, grad: [0.8, 1.05, 0, 0.07] as [number, number, number, number] }]),
-    { geo: blob(0.082, 0.62, 1.55, 0.2), color: '#fff', tint: 1, grad: [0.78, 1.0, 0.06, 0.34] },
-    { geo: blob(0.058, 0.55, 1.7, 0.37), color: '#fff', tint: 1, grad: [0.9, 1.1, 0.24, 0.5] },
-  ];
-}
 
 // ---------------------------------------------------------------- plantação
 

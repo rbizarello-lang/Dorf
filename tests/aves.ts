@@ -1,7 +1,7 @@
 // Aves do céu (estudo das aves, dezembro de 2026): todo tema tem o bando de arribação em V (`Theme.migration`) e as aves do
 // lugar que dão voltas sobre o tabuleiro (`Theme.skyBirds`), e nenhum par de temas tem as duas iguais. Cada ave monta, abre
 // as asas em z (o `Life` bate as asas escalando z), fica simétrica, achatada, de cor assada (a instância não tinge), no tamanho
-// do seu papel e no orçamento de triângulos. A chave de antes (`birdsAdded`) só tira o que o estudo pôs.
+// do seu papel e no orçamento de triângulos.
 import type * as THREE from 'three/webgpu';
 import { Lib } from '../src/render/lib';
 import { THEMES } from '../src/themes/themes';
@@ -38,7 +38,6 @@ for (const theme of THEMES) {
   const key = `${theme.migration.kit}+${theme.skyBirds.kit}`;
   ok(!pairs.has(key), `${id}: as mesmas aves de ${pairs.get(key)} (${key})`);
   pairs.set(key, id);
-  for (const k of theme.birdsAdded ?? []) ok(theme[k] !== undefined, `${id}: birdsAdded lista ${k}, que o tema não tem`);
   lib.applyTheme(theme);
   for (const [pool, lo, hi, maxTris] of [['bird', 0.025, 0.1, 320], ['migrant', 0.07, 0.18, 420]] as const) {
     const g = lib.geo(pool);
