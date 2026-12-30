@@ -1,5 +1,4 @@
 import * as THREE from 'three/webgpu';
-import { packPose } from './materials';
 import { KitMesh } from './kitMesh';
 import type { AnimPool } from './life';
 import { type Lib, instGeometry, packed } from './lib';
@@ -146,15 +145,14 @@ export class StreetFigures {
   }
 
   private copy(id: string, { mesh, of }: Lot, x: number, z: number) {
-    const g = mesh.geometry, m = mesh.instanceMatrix.array as Float32Array, pose = g.getAttribute('iPose'), ink = g.getAttribute('iColor'), human = !!this.forms.get(id)!.userData.knee, loose = LOOSE.test(id);
+    const g = mesh.geometry, m = mesh.instanceMatrix.array as Float32Array, pose = g.getAttribute('iPose'), ink = g.getAttribute('iColor'), loose = LOOSE.test(id);
     of.forEach((o, s) => {
       if (!o) return;
       const { pool, i } = o, src = pool.mesh, a = src.instanceMatrix.array, p = src.geometry.getAttribute('iPose').array, c = src.geometry.getAttribute('iColor').array;
       const d = Math.hypot(a[i * 16 + 12] - x, a[i * 16 + 14] - z), k = loose ? 1 + GROW * THREE.MathUtils.smoothstep(STREET_CUT.value.z - d, 0, 0.45) : 1;
       for (let j = 0; j < 16; j++) m[s * 16 + j] = a[i * 16 + j] * (j < 12 ? k : 1);
       const was = pose.array[s * 4 + 2];
-      // Gente não pasta: a parte inteira da pose leva a hora do joelho.
-      const now = human ? packPose(0.5 - 0.45 * pool.pace(i), ((p[i * 4 + 2] % 1) - 0.5) * Math.PI * 2) : p[i * 4 + 2];
+      const now = p[i * 4 + 2];
       pose.setXYZW(s, p[i * 4] * k, p[i * 4 + 1] * k, now, was || now);
       for (let j = 0; j < 3; j++) ink.array[s * 3 + j] = c[i * 3 + j];
     });

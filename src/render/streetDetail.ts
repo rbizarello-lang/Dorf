@@ -229,8 +229,6 @@ export function melt(color: N, packed: N): N {
 export const STREET_CUT = uniform(new THREE.Vector3());
 /** 1 no lote do mapa cuja forma de perto já está pronta (`userData.near`). */
 export const STREET_LENT: N = streetShaders ? ofKit(0) : float(0);
-/** Quanto a perna comprida da rua segue o passo do mapa, e quanto o joelho dobra (rad). */
-export const STRIDE_NEAR = 0.72, KNEE = 0.95;
 
 /**
  * O acabamento da figura de perto, por cima da cor dela: trama do pano, lã, pelo, pena, palha. `stuff` é o `glow` do vértice, negativo só no

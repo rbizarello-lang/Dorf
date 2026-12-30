@@ -79,6 +79,7 @@ const ALL = [
   ['street'],
   ['street-houses'],
   ['street-figures'],
+  ['andar'],
   ['street-things'],
   ['street-trees'],
   ['slices'],

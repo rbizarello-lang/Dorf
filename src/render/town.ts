@@ -28,7 +28,7 @@ const GATES = [0, 0.08, -0.08, 0.16, -0.16, 0.24, -0.24, 0.32, -0.32];
 /** Dois moradores que se cruzam a menos disto param para conversar, com esta chance por encontro. */
 const CHAT_NEAR = 0.075, CHAT_CHANCE = 0.4;
 
-export const TOWN_KITS = ['folk:walk', 'folk:sack', 'folk:basket', 'folk:hoe', 'folk:axe', 'folk:watch', 'folk:barrow'] as const;
+export const TOWN_KITS = ['folk:walk', 'folk:sack', 'folk:basket', 'folk:moca', 'folk:hoe', 'folk:axe', 'folk:watch', 'folk:barrow'] as const;
 type TownKit = (typeof TOWN_KITS)[number];
 /** Viajantes: um grupo a cada tanto, no máximo, e por quanto tempo ele espera o chão da peça nova ficar pronto (segundos do mundo). */
 const GUESTS_EVERY = 24, GUESTS_WAIT = 8;
@@ -208,7 +208,7 @@ export class Town {
   /** O rebanho em festa do tema (`Theme.fete`); null = não tem. Só um por vez vai enfeitado. */
   fete: Fete | null = null;
   /** Quem ocupa cada vaga do lote de cada kit; null = vaga livre. */
-  readonly slots: Record<TownKit, (Walker | null)[]> = { 'folk:walk': [], 'folk:sack': [], 'folk:basket': [], 'folk:hoe': [], 'folk:axe': [], 'folk:watch': [], 'folk:barrow': [] };
+  readonly slots: Record<TownKit, (Walker | null)[]> = { 'folk:walk': [], 'folk:sack': [], 'folk:basket': [], 'folk:moca': [], 'folk:hoe': [], 'folk:axe': [], 'folk:watch': [], 'folk:barrow': [] };
   /** Bichos por rebanho e cores deles; o `Life` escolhe pelo tema. */
   herdSize = 12;
   /** Distância entre eles na fila. */
@@ -507,10 +507,18 @@ export class Town {
     }
     if (!kit) return;
     w.load = this.h.has(kit) ? kit : 'folk:sack';
-    w.kit = this.lit(w) ? 'folk:watch' : w.load;
+    w.kit = this.lit(w) ? 'folk:watch' : this.look(w);
     const list = this.slots[w.kit], free = list.indexOf(null);
     w.slot = free < 0 ? list.length : free;
     list[w.slot] = w;
+  }
+
+  /** Quem é que leva aquilo: dos que andam de mãos livres, metade são moças; a cesta vai na cabeça, no braço ou fica em casa. */
+  private look(w: Walker): TownKit {
+    const who = (w.beat * 7.3) % 1, moca = this.h.has('folk:moca');
+    if (w.load === 'folk:walk') return moca && who < 0.5 ? 'folk:moca' : w.load;
+    if (w.load === 'folk:basket') return who < 0.45 ? w.load : who < 0.75 && moca ? 'folk:moca' : 'folk:walk';
+    return w.load;
   }
 
   // --- O dia da vila (leva 2) ------------------------------------------------------------------------------------------------------

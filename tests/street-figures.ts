@@ -3,6 +3,7 @@
 // próximas sem que o lote do mapa mude; a vaga de cada uma não muda enquanto ela está perto; e na volta nada fica para trás.
 import assert from 'node:assert/strict';
 import * as THREE from 'three/webgpu';
+import { BARE, GOWN, HUMAN, PART } from '../src/render/gait';
 import { Figure } from '../src/render/kits/figura';
 import { setInstColor, Lib } from '../src/render/lib';
 import { AnimPool } from '../src/render/life';
@@ -14,8 +15,12 @@ import { THEMES, themeById } from '../src/themes/themes';
 const lib = new Lib();
 /** Teto de triângulos de uma figura e de um conjunto (barco com a tripulação, carroça com o cavalo). */
 const ONE = 16_000, GROUP = 72_000;
-/** Do joelho (`SHANK`, kits/figura.ts) e do pasto (`life.ts`). */
-const SHANK = 10, GRAZE = 1.19;
+/** Do pasto (`life.ts`). */
+const GRAZE = 1.19;
+/** O que uma junta de gente pode ser (`gait.ts`); no braço, a unidade é quanto ele está ocupado. */
+const CODES = new Set<number>([PART.leg, PART.leg + BARE, PART.leg + GOWN, PART.leg + BARE + GOWN, PART.body, PART.skirt, PART.skirt + GOWN, PART.head, PART.wheel, PART.tool]);
+/** Perna: de bicho (a roda e o vaivém também) ou de gente. */
+const isLeg = (w: number) => w !== 0 && (Math.abs(w) < HUMAN || (Math.abs(w) >= PART.leg && Math.abs(w) < PART.arm));
 
 // --- as formas
 let forms = 0, heavy: [string, number] = ['', 0];
@@ -27,7 +32,7 @@ for (const theme of THEMES) {
     const folk = key.startsWith('folk:'), lod = (map.userData.lods as { start: number; count: number }[])[2], from = map.attributes.position.array;
     const b = new THREE.Box3();
     let legs = false;
-    for (let i = lod.start; i < lod.start + lod.count; i++) legs ||= map.attributes.joint.getW(i) !== 0, b.expandByPoint(new THREE.Vector3(from[i * 3], from[i * 3 + 1], from[i * 3 + 2]));
+    for (let i = lod.start; i < lod.start + lod.count; i++) legs ||= isLeg(map.attributes.joint.getW(i)), b.expandByPoint(new THREE.Vector3(from[i * 3], from[i * 3 + 1], from[i * 3 + 2]));
     for (const v of folk ? [0, 1, 2, 3] : [0]) {
       const at = `${theme.id}, ${key}, rosto ${v}`, g = finish(make(v)), p = g.attributes.position, j = g.attributes.joint, tris = p.count / 3;
       forms++;
@@ -44,10 +49,15 @@ for (const theme of THEMES) {
       let left = 0, right = 0, knee = 0, odd = 0, neck = false, dip = Infinity;
       for (let i = 0; i < p.count; i++) {
         const w = j.getW(i);
-        if (w > 0) left++;
-        if (w < 0) right++;
-        if (Math.abs(w) >= SHANK) knee++;
-        else if (Math.abs(w) > 1.001 && Math.abs(w) !== 2 && (Math.abs(w) < 3 || Math.abs(w) > 4.001)) odd = w;
+        if (isLeg(w) && w > 0) left++;
+        if (isLeg(w) && w < 0) right++;
+        if (Math.abs(w) >= HUMAN) {
+          const code = Math.abs(w);
+          if (code >= PART.leg && code < PART.arm && j.getZ(i) > 0 && j.getZ(i) <= 2) knee++;
+          if (!CODES.has(code) && (code < PART.arm || code >= PART.arm + 1)) odd = w;
+          continue;
+        }
+        if (Math.abs(w) > 1.001 && Math.abs(w) !== 2 && (Math.abs(w) < 3 || Math.abs(w) > 4.001)) odd = w;
         neck ||= !!j.getZ(i);
         if (!j.getZ(i)) continue;
         const t = GRAZE * j.getZ(i);
@@ -55,8 +65,7 @@ for (const theme of THEMES) {
       }
       // Entre 1 e 3 (fora o 2 das rodas miúdas) a perna giraria com a roda, como hélice (`Figure.onWheels`).
       assert(!odd, `${at}: peso de perna ${odd}`);
-      assert(!(knee && neck), `${at}: joelho e pasto dividem a mesma parte da pose`);
-      if (folk && legs) assert(left && right && (knee || !/^folk:(walk|sack)$/.test(key)), `${at}: anda sem perna ou sem joelho (${left}, ${right}, ${knee})`);
+      if (folk && legs) assert(left && right && (knee || !/^folk:(walk|sack|moca|axe|hoe|basket|watch)$/.test(key)), `${at}: anda sem perna ou sem joelho (${left}, ${right}, ${knee})`);
       if (/^(animal|fauna)/.test(key)) assert(dip === Infinity || dip > -0.008, `${at}: no pasto o focinho afunda ${dip.toFixed(4)}`);
       g.dispose();
     }
