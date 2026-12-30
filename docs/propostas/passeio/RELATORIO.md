@@ -161,6 +161,15 @@ Pedidos do Roger em 28/12/2026 (01:33Z a 01:45Z), com imagens do jogo: "casinha 
 - **Pranchas:** `pranchas/anexos.jpg` e `pranchas/celeiros.jpg` (antes e depois do mesmo ponto).
 - **Falta:** a RTX 3060.
 
+## A chegada colada à porta e a câmera no caixilho
+
+Dois achados da quarta auditoria (30/12/2026): no Brasil o passeio começava a um palmo de uma porta, e na Holanda a câmera entrava na moldura da janela. Os dois aconteciam nos nove temas (90 peças por tema, em duas sementes).
+
+- **A chegada** ia para o ponto livre mais perto e olhava para onde o mapa estava virado, sem ver o que havia na frente: 18% a 28% das vezes dava com o nariz numa parede. Agora `Town.arrive` compara os pontos em volta em 24 rumos e escolhe o que tem a rua à frente, perto do ponto e do rumo pedidos; o vão entre casas de onde mal se sai só serve se a peça não tem outro lugar.
+- **A folga** até a parede era contada da casa do mapa, e a casa de perto passa dela: a porta, a moldura e o degrau avançam até 0,037. De 6% a 16% do tempo andando a câmera estava nessa faixa. Agora a folga conta com esse avanço (`SKIN`, em `walkGrid.ts`).
+- **Os testes:** `tests/street-houses.ts` mede quanto cada forma de perto passa da pegada do mapa e cobra que caiba na folga; `tests/street.ts` faz 1.256 chegadas nos nove temas e no Relevo e cobra que não deem numa parede.
+- **Prancha:** `pranchas/chegada.jpg` (antes e depois do mesmo ponto). O tabuleiro não muda.
+
 ## Conferência (26/12/2026)
 
 - **Mapa:** sete vistas contra a `main`. Quatro saem idênticas pixel por pixel; holanda, noite e vila-perto mudam só no enquadramento automático, que desvia da barra (um botão a mais, 46 px), e com `?passeio=0` saem idênticas também.

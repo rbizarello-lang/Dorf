@@ -18,6 +18,10 @@ type V2 = [number, number];
 
 /** Até onde se procura, em volta de quem passeia na rua, a peça ao lado que põe algo para cá da divisa. */
 const OVERHANG = 0.3;
+/** A chegada do passeio: até onde do ponto livre mais perto se procura (e quantos pontos ao menos), de quanto em quanto, em quantos rumos, até onde se olha, o mínimo à frente, e o que custam a meia-volta e a distância. */
+const ARRIVE = { reach: 0.45, few: 12, apart: 0.1, ways: 24, view: 1.4, nose: 0.6, turn: 0.3, away: 0.5 };
+/** O que é lugar para passear, e não um vão entre casas: a área que se alcança andando dali (a peça tem 2,6) e o passo da conta. */
+const ROOM = { area: 0.3, step: 0.05 };
 /** Teto do elenco e quanto dele cabe numa peça de vila. */
 export const CAST_MAX = 150;
 const TILE_CAST = 7;
@@ -906,12 +910,86 @@ export class Town {
     return s && s.p.def.edges[sectorOf(...s.at)];
   }
 
-  /** Onde o passeio desce: o ponto livre mais perto de (x, z), na peça dele, fora dos vãos fechados; null se ela não tem chão que se pise. */
+  /** Os pontos em que se pisa na peça de (x, z), do mais perto ao mais longe, fora dos vãos fechados. */
+  private *footholds(x: number, z: number): Generator<V2> {
+    const s = this.spot(x, z);
+    for (const f of (s && this.need(s.p)?.spacious(...s.at)) || []) {
+      const [wx, , wz] = this.world(s!.p, f);
+      if (this.stroll(wx, wz)) yield [wx, wz];
+    }
+  }
+
+  /** O primeiro ponto da lista de onde se sai andando (`ROOM`), e não um vão entre casas; se todos são vãos, o primeiro. */
+  private roomy<P extends { at: V2 }>(list: Iterable<P>): P | null {
+    const shut: V2[] = [], most = ROOM.area / ROOM.step ** 2;
+    let first: P | null = null;
+    for (const p of list) {
+      first ??= p;
+      const [x, z] = p.at;
+      // Vizinho de um ponto já visitado: é o mesmo vão.
+      if (shut.some((q) => Math.hypot(q[0] - x, q[1] - z) < ROOM.step * 0.72)) continue;
+      const seen = new Set(['0,0']), todo: V2[] = [[0, 0]];
+      for (let n = 0; n < todo.length && todo.length < most; n++) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const i = todo[n][0] + a, k = todo[n][1] + b, id = `${i},${k}`;
+        if (seen.has(id)) continue;
+        seen.add(id);
+        if (this.stroll(x + i * ROOM.step, z + k * ROOM.step)) todo.push([i, k]);
+      }
+      if (todo.length >= most) return p;
+      for (const [i, k] of todo) shut.push([x + i * ROOM.step, z + k * ROOM.step]);
+    }
+    return first;
+  }
+
+  /** O ponto livre mais perto de (x, z); null se a peça não tem chão que se pise. */
   foothold(x: number, z: number): V2 | null {
-    const s = this.spot(x, z), f = s && this.need(s.p)?.spacious(...s.at);
-    if (!f) return null;
-    const [wx, , wz] = this.world(s.p, f);
-    return this.stroll(wx, wz) ? [wx, wz] : null;
+    const all = this.footholds(x, z);
+    return this.roomy({ *[Symbol.iterator]() { for (const at of all) yield { at }; } })?.at ?? null;
+  }
+
+  /**
+   * Onde o passeio desce e para onde olha: perto de (x, z) e do giro que o mapa tinha, mas com a rua à frente e não uma parede. Compara os pontos
+   * livres a até `ARRIVE.reach` do mais perto, em 24 rumos; null se a peça não tem chão que se pise.
+   */
+  arrive(x: number, z: number, yaw: number): { at: V2; yaw: number } | null {
+    const spots: { at: V2; yaw: number; score: number }[] = [], n = ARRIVE.ways, sight = new Float64Array(n);
+    let near = -1;
+    for (const at of this.footholds(x, z)) {
+      const away = Math.hypot(at[0] - x, at[1] - z);
+      if (near < 0) near = away;
+      // Longe só se perto não há de onde sair: a lista segue até achar um lugar.
+      if (away > near + ARRIVE.reach && spots.length >= ARRIVE.few) break;
+      if (spots.some((p) => Math.hypot(p.at[0] - at[0], p.at[1] - at[1]) < ARRIVE.apart)) continue;
+      for (let k = 0; k < n; k++) sight[k] = this.sight(...at, yaw + (k * 2 * Math.PI) / n, ARRIVE.view);
+      const best = { at, yaw, score: -Infinity };
+      for (let k = 0; k < n; k++) {
+        // O meio da tela pesa mais que os lados: numa rua as casas ficam mesmo dos dois lados.
+        const see = (d: number) => sight[(k + d + n) % n], view = 0.4 * see(0) + 0.2 * (see(1) + see(-1)) + 0.1 * (see(2) + see(-2));
+        const clear = (Math.min(1, see(-1) / ARRIVE.nose) + Math.min(1, see(0) / ARRIVE.nose) + Math.min(1, see(1) / ARRIVE.nose)) / 3;
+        const score = view / ARRIVE.view + clear - ARRIVE.turn * (Math.min(k, n - k) / (n / 2)) - ARRIVE.away * (away - near);
+        if (score > best.score) (best.score = score), (best.yaw = yaw + ((k > n / 2 ? k - n : k) * 2 * Math.PI) / n);
+      }
+      spots.push(best);
+    }
+    return this.roomy(spots.sort((p, q) => q.score - p.score));
+  }
+
+  /** Até onde quem está em (x, z) enxerga no rumo `yaw`, até `far`: para numa parede, num tronco, no morro e na beira da ilha. */
+  sight(x: number, z: number, yaw: number, far: number) {
+    const ux = -Math.sin(yaw), uz = -Math.cos(yaw), near = new Set<Placed>(), y = this.footY(x, z) ?? 0;
+    for (let d = 0; d < far; d += 0.1) {
+      const s = this.spot(x + ux * d, z + uz * d);
+      if (!s || this.h.lift(x + ux * d, z + uz * d) > y + 0.09) {
+        far = d;
+        break;
+      }
+      near.add(s.p);
+    }
+    for (const p of near) {
+      const [ax, az] = this.inTile(p, x, z), [bx, bz] = this.inTile(p, x + ux, z + uz);
+      far = this.need(p)?.sight(ax, az, bx - ax, bz - az, far) ?? far;
+    }
+    return far;
   }
 
   /** Traça o trecho dentro da peça de agora, da posição em que está até a próxima passagem ou até o fim da viagem. */

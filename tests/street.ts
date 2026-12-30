@@ -133,12 +133,12 @@ for (const [theme, warp] of [...THEMES.map((t) => [t, null] as const), ...[0, 4]
   life.sync(board);
   // A folga medida por fora do jogo: a pegada mais perto de um ponto, onde a coisa está desenhada, em qualquer peça em volta.
   const grids = new Map(grounds.map(([p, g]) => [p, new WalkGrid(g)]));
-  const touches = (x: number, z: number) => {
+  const touches = (x: number, z: number, room = EYE_CLEAR) => {
     for (const [p, g] of grids) {
       const o = hexToWorld(p.q, p.r), a = (p.rot * Math.PI) / 3, dx = x - o.x, dz = z - o.z;
       if (Math.hypot(dx, dz) > 1.6) continue;
       const at: [number, number] = [dx * Math.cos(a) + dz * Math.sin(a), dz * Math.cos(a) - dx * Math.sin(a)];
-      const hit = g.hits([at, at], EYE_CLEAR - 1e-6);
+      const hit = g.hits([at, at], room - 1e-6);
       if (hit) return hit;
     }
     return null;
@@ -156,6 +156,28 @@ for (const [theme, warp] of [...THEMES.map((t) => [t, null] as const), ...[0, 4]
     }
     return seen.size * C * C;
   };
+  // A chegada olha para a rua: anda-se em linha reta até a primeira pegada, medida por fora do jogo (o que só passa rente ao lado não conta), e não pode ser logo ali.
+  const ahead = (x: number, z: number, yaw: number) => {
+    let d = 0;
+    while (d < 1 && !touches(x - Math.sin(yaw) * d, z - Math.cos(yaw) * d, 0.004)) d += 0.01;
+    return d;
+  };
+  let arrivals = 0, nose = 0, blind = 0, kept = 0;
+  for (const p of board.list) for (let n = 0; n < 4; n++) {
+    const c = hexToWorld(p.q, p.r), yaw = rnd() * 6.28, got = town.arrive(c.x + rnd() - 0.5, c.z + rnd() - 0.5, yaw);
+    if (!got) continue;
+    arrivals++;
+    assert(open(...got.at), `${theme.id}: a chegada caiu onde não se pisa`);
+    const see = ahead(...got.at, got.yaw);
+    nose += +(see < 0.15);
+    blind += +(see < 0.4);
+    kept += +(Math.abs(got.yaw - yaw) < 0.8);
+  }
+  console.log(`${theme.id}: ${arrivals} chegadas, ${nose} no nariz, ${blind} curtas, ${kept} no rumo`);
+  assert(arrivals > board.list.length * 3, `${theme.id}: só ${arrivals} chegadas`);
+  // Antes: 18% a 28% com o nariz na parede e 35% a 48% sem ver 0,4 à frente.
+  assert(nose <= arrivals * 0.03 && blind <= arrivals * 0.1, `${theme.id}: das ${arrivals} chegadas, ${nose} dão com o nariz numa parede e ${blind} mal veem a rua`);
+  assert(kept > arrivals * 0.4, `${theme.id}: só ${kept} de ${arrivals} chegadas ficam perto do rumo do mapa`);
   let entries = 0, far = 0;
   for (const p of board.list) {
     const c = hexToWorld(p.q, p.r), at = town.foothold(c.x, c.z);

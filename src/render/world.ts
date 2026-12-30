@@ -352,14 +352,15 @@ export class World {
     return street;
   }
 
-  /** Começa o passeio no ponto livre mais perto de (x, z); falso se ali não há chão que se pise. */
-  enterStreet(x: number, z: number, yaw = this.rig.yaw) {
-    const at = this.life.town?.foothold(x, z);
-    if (!at) return false;
+  /** Começa o passeio perto de (x, z), de frente para a rua (com `yaw`, no ponto livre mais perto e nesse rumo); falso se ali não há chão que se pise. */
+  enterStreet(x: number, z: number, yaw?: number) {
+    const { town } = this.life, spot = yaw === undefined ? town?.arrive(x, z, this.rig.yaw) : { at: town?.foothold(x, z), yaw };
+    if (!spot?.at) return false;
+    const { at } = spot;
     this.street ??= this.makeStreet();
     this.follow(null);
     if (!this.street.active) this.aloft = { dist: this.rig.goalDist, yaw: this.rig.goalYaw };
-    this.street.enter(at[0], at[1], yaw);
+    this.street.enter(at[0], at[1], spot.yaw);
     this.rig.goal.set(at[0], 0, at[1]);
     this.rig.goalDist = Math.min(this.rig.goalDist, 7);
     return true;

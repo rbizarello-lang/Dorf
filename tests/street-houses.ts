@@ -14,13 +14,35 @@ import { AnimPool } from '../src/render/life';
 import { Pool } from '../src/render/pool';
 import { finish } from '../src/render/slices';
 import { StreetHouses } from '../src/render/streetHouses';
+import { barnSize, FARM_SIZE } from '../src/render/livingBuild';
 import { FOOT_HALF } from '../src/render/tileBuilder';
 import { markScale } from '../src/render/villageMark';
+import { EYE_CLEAR, SKIN } from '../src/render/walkGrid';
 import { housesAtEra } from '../src/themes/progress';
 import { THEMES, themeById } from '../src/themes/themes';
 
 const lib = new Lib();
 const WALL_TRIS = 10_000, ROOF_TRIS = 5_000;
+
+/** Quanto as formas da rua passam da pegada do mapa, do chão aos olhos de quem passeia (0,11 do mundo): por lado, na medida do kit posto na escala `s`. */
+const juts = (key: string, parts: THREE.BufferGeometry[], s: number) => {
+  const box = [Infinity, -Infinity, Infinity, -Infinity], a = new THREE.Vector3(), b = new THREE.Vector3();
+  const grow = (v: THREE.Vector3) => {
+    box[0] = Math.min(box[0], v.x);
+    box[1] = Math.max(box[1], v.x);
+    box[2] = Math.min(box[2], v.z);
+    box[3] = Math.max(box[3], v.z);
+  };
+  for (const g of parts) for (let i = 0, p = g.attributes.position as THREE.BufferAttribute; i < p.count; i++) {
+    a.fromBufferAttribute(p, i);
+    b.fromBufferAttribute(p, i % 3 === 2 ? i - 2 : i + 1);
+    for (const y of [0.012, 0.03, 0.05, 0.11 / s]) if ((a.y < y) !== (b.y < y)) grow(a.clone().lerp(b, (y - a.y) / (b.y - a.y)));
+    if (a.y >= 0.012 && a.y <= 0.11 / s) grow(a);
+  }
+  const f = lib.foot(key, 0, s);
+  return f ? Math.max(f[0] - box[0], box[1] - f[1], f[2] - box[2], box[3] - f[3]) : -Infinity;
+};
+let jut = 0;
 
 // --- as formas
 let forms = 0;
@@ -54,6 +76,12 @@ for (const theme of THEMES) {
         assert(a.max.y < b.max.y + 0.06, `${at}: ${part} mais alto que a casa do mapa (${a.max.y.toFixed(3)} contra ${b.max.y.toFixed(3)})`);
         if (part === 'wall') assert(Math.abs(a.min.y) < 1e-4, `${at}: a parede não pisa no chão`);
       }
+      // Quem passeia para antes da porta e da moldura, e não dentro delas; e antes do bloco da encosta, que passa da parede.
+      const out = juts(`wall:${i}`, [made.wall, made.roof], 1.42), base = lib.foot(`wall:${i}`, 0, 1.42)!;
+      jut = Math.max(jut, out);
+      assert(out <= SKIN.wall, `${at}: a forma da rua passa ${out.toFixed(3)} da pegada do mapa, e a folga do passeio é ${SKIN.wall}`);
+const { w, d } = BODY[k.body], block = Math.max(w * FOOT_HALF + Math.max(base[0], -base[1]), d * FOOT_HALF + Math.max(base[2], -base[3]));
+      assert(block <= SKIN.wall + EYE_CLEAR / 2, `${at}: o bloco da encosta passa ${block.toFixed(3)} da pegada do mapa, e quem passeia entra nele`);
       // Na encosta a casa pisa num bloco mais alto que os olhos: onde ela passa da beira dele, não se vê o lado de dentro.
       const hw = BODY[k.body].w * FOOT_HALF, hd = BODY[k.body].d * FOOT_HALF, shut = fechaPorBaixo(made.wall, hw, hd), box = made.wall.boundingBox!;
       assert(shut.attributes.position.count / 3 <= WALL_TRIS, `${at}: ${shut.attributes.position.count / 3} triângulos com o fecho de baixo`);
@@ -74,6 +102,7 @@ for (const theme of THEMES) {
   }
 }
 assert(forms >= 9 * 4 * 4, `só ${forms} casas da rua`);
+assert(jut > SKIN.wall * 0.8, `a folga do passeio (${SKIN.wall}) sobra: a forma que mais avança passa ${jut.toFixed(3)}`);
 
 // --- igreja, moinho, Centro e as construções do campo: a forma do mapa, coberta
 let marks = 0;
@@ -107,6 +136,8 @@ const FARM = ['barn', 'shed', 'farm:house', 'farm:silo', 'farm:tank', 'farm:cart
         for (const [name, a] of Object.entries(body.attributes)) assert(a.array.every(Number.isFinite), `${at}: ${name} com número inválido`);
         // A tinta só marca a parede: a cor da instância é branca e não pode sobrar tinta pela metade.
         assert(body.attributes.tint.array.every((t) => t === 0 || t === 1 || Math.abs(t - SECOND_LOOK) < 1e-6), `${at}: tinta fora das três marcas`);
+        const s = key === 'barn' ? barnSize(theme.barn.style) : key.startsWith('farm:') ? FARM_SIZE : scale, out = juts(key, cloth ? [body, cloth] : [body], s) * s;
+        assert(out <= SKIN.other, `${at}: a forma da rua passa ${out.toFixed(3)} da pegada do mapa, e a folga do passeio é ${SKIN.other}`);
         // Nada sai do lugar: a caixa é a do mapa, com a folga da telha e da moldura.
         map.computeBoundingBox();
         body.computeBoundingBox();
