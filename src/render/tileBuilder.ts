@@ -1718,7 +1718,7 @@ function insidePoly(x: number, z: number, pts: V2[]) {
   return inside;
 }
 
-/** Água rasa sobre o chão (lago de lâmina, comporta, tanque de jardim): triângulos da lâmina no mesmo formato da `WaterBuf`, sem correnteza. */
+/** Água rasa sobre o chão (comporta, tanque de jardim): triângulos da lâmina no mesmo formato da `WaterBuf`, sem correnteza. */
 class PaddyBuf {
   pos: number[] = [];
   flow: number[] = [];
@@ -1966,8 +1966,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   /** O ponto está no corpo d'água: só ali a água cobre o chão abaixo da linha d'água e corta a lateral (ver `WaterBuf`). */
   const inWater = (x: number, z: number) => !!field && field.e(x, z) < BANK_W;
   const wb = wField ? new WaterBuf(wField, inWater) : null;
-  // Lâminas d'água da peça fora dos rios (o gelo das parcelas e o lago do jardim): vai para o mesmo mesh da água dos rios.
-  const pad = theme.crops.some((c) => c.glaze) || theme.jardim ? new PaddyBuf() : null;
+  // Lâminas d'água da peça fora dos rios (a comporta e o tanque do jardim): vai para o mesmo mesh da água dos rios.
+  const pad = theme.jardim ? new PaddyBuf() : null;
 
   // --- Topo: 6 setores subdivididos, com cores misturadas nas divisas. Peças com rio
   // usam uma malha mais fina para o leito e as margens inclinadas.
@@ -3773,16 +3773,12 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const pts: V2[] = cell.pts;
       const cx = pts.reduce((s, q) => s + q[0], 0) / sides;
       const cz = pts.reduce((s, q) => s + q[1], 0) / sides;
-      // Lago com lâmina (CropKind.glaze): as parcelas se emendam na mesma altura (degraus de 0,6 mm só contra o z-fighting),
-      // e a lâmina, as rachaduras e o pesqueiro assentam sobre ela.
-      // Gelo no chão (Theme.iceFields): sem a lâmina, sem a margem dura e rente ao chão, como o arrozal do campo grande.
+      // Gelo no chão (Theme.iceFields): a parcela rente ao chão, como o arrozal do campo grande.
       const iceCell = icy && crop.style === 'icefield';
-      const glaze = crop.glaze && !iceCell ? tc(crop.glaze) : null;
-      // Chão contínuo (`CHAO_CAMPO`): a célula simples não desenha o próprio remendo e as plantas descem ao chão do setor. Arrozal, gelo e
-      // lâmina (`glaze`) e margem dura são desenho: esses continuam na malha.
-      const bare = CHAO_CAMPO.continuo && !crop.glaze && !crop.rim && !theme.paddyFields;
-      const h = bare ? 0.0005 : glaze ? 0.006 + k * 0.0006 : iceCell ? 0.0025 + k * 0.0002 : 0.006 + k * 0.002;
-      const hTop = glaze ? 0.0013 : 0;
+      // Chão contínuo (`CHAO_CAMPO`): a célula simples não desenha o próprio remendo e as plantas descem ao chão do setor. Arrozal e gelo
+      // são desenho: esses continuam na malha.
+      const bare = CHAO_CAMPO.continuo && !iceCell && !theme.paddyFields;
+      const h = bare ? 0.0005 : iceCell ? 0.0025 + k * 0.0002 : 0.006 + k * 0.002;
       // De longe a parcela precisa "ler" como a cultura: a terra puxa a cor da planta.
       const tintAmt = crop.style === 'rice' ? 0.2 : crop.style === 'tulip' || crop.style === 'bulb' || crop.style === 'lavender' ? 0.1 : 0.42;
       const sc0 = vary(plantRng, soil.clone().lerp(tc(crop.colors[0]), tintAmt), 0.08);
@@ -3790,10 +3786,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       // Sem parede lateral: o leque tem dois anéis, o interno na cor da terra e o externo
       // (bisel de ~0,04, altura 0) misturado ao chão, para a parcela se fundir ao prado.
       const gc = groundCols[i];
-      // Margem dura (CropKind.rim): o bisel acaba na cor da margem, não no chão, e com o peso cheio da plantação (a neve do
-      // `fieldSnow` não a cobre).
-      const rim = crop.rim && !iceCell ? tc(crop.rim) : null;
-      const edge = rim ?? sc.clone().lerp(gc, 0.6);
+      const edge = sc.clone().lerp(gc, 0.6);
       const clampIn = (x: number, z: number): V2 => {
         for (let e = 0; e < 6; e++) {
           const [mx, mz] = edgeMid(e);
@@ -3842,12 +3835,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       };
       const grow = 1 + 0.05 / rad;
       const outer = pts.map(([x, z]) => clampIn(cx + (x - cx) * grow, cz + (z - cz) * grow));
-      const spIn: Splat = [0, 0, 0.6, 0], spOut: Splat = rim ? [0, 0, 0.8, 0] : [0, 0, 0.25, 0];
-      // Lâmina sobre a parcela inteira (no mesmo mesh da água: reflexo do céu e brilho do sol).
-      if (glaze) pad?.fan(pts.map(([x, z]) => [cx + (x - cx) * 1.02, cz + (z - cz) * 1.02] as V2), h + 0.0012, glaze, crop.glazeDepth ?? 0.014);
+      const spIn: Splat = [0, 0, 0.6, 0], spOut: Splat = [0, 0, 0.25, 0];
       // Gelo no chão: o leque em grade miúda e igual (as arestas que dois triângulos dividem têm os mesmos pontos), para o `drape`
-      // das Encostas não abrir frestas nem degraus entre os triângulos compridos do leque (sem a lâmina por cima, elas apareciam
-      // como fios escuros). O leque é o do contorno de cantos vivos (`LavCell.sharp`): o arredondado abria um triângulo de chão
+      // das Encostas não abrir frestas nem degraus entre os triângulos compridos do leque (elas apareciam como fios escuros). O leque é o do contorno de cantos vivos (`LavCell.sharp`): o arredondado abria um triângulo de chão
       // onde três talhões se encontram.
       const iceStart = g.pos.length;
       if (iceCell) {
@@ -3899,7 +3889,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         g.tri([a[0], h, a[1]], [bo[0], 0.001, bo[1]], [b[0], h, b[1]], sc, edge, sc, UP, spIn, spOut, spIn);
       }
       if (iceCell && lakeStudy) iceSpans.push([iceStart, g.pos.length]);
-      fieldSpots.push([cx, cz, rad, glaze || TALL_CROPS.has(crop.style) ? -1 : h]);
+      fieldSpots.push([cx, cz, rad, TALL_CROPS.has(crop.style) ? -1 : h]);
       // Fileiras: direção aleatória por parcela; densidade cai com a qualidade.
       const inner = pts; // 100% do polígono: a escala e o descarte nas plantas fazem o recuo
       const old = pts.map(([x, z]) => [cx + (x - cx) * 0.86, cz + (z - cz) * 0.86] as V2);
@@ -3929,7 +3919,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           }
           return null;
         };
-        const y = h + hTop;
+        const y = h;
         if (crop.dry && pLife.racks) {
           const at = racksLeft > 0 ? spot(0.1) : null;
           if (at) {
@@ -3979,8 +3969,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           if (isLush && !rowCol) c = c.lerp(LUSH, 0.22);
           if (stepped[i] && paddyStrength(i, x, z) > 0.4 && onPaddyBank(hill!.at(x, z, true))) continue; // nada se planta no barranco
           if (!iceCell) {
-            if (hedgeRow) D(`row:${crop.style}`, x, h + hTop, z, yaw, [(step * TEA_ROW_OVER) / rice.TEA_ROW_LEN, s, s], c);
-            else D(`crop:${crop.style}`, x, h + hTop, z, yaw, s, c);
+            if (hedgeRow) D(`row:${crop.style}`, x, h, z, yaw, [(step * TEA_ROW_OVER) / rice.TEA_ROW_LEN, s, s], c);
+            else D(`crop:${crop.style}`, x, h, z, yaw, s, c);
           }
         }
       }
@@ -3999,7 +3989,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         if (camp) {
           // Duas em cada cinco são a cabana de tábua sobre patins; as outras, a tenda de varas (gerador à parte: o rng da peça não muda).
           const kr = mulberry32((seed ^ 0x9e5ca) + i * 131 + k * 17);
-          D(kr() < 0.4 ? 'icehut' : 'icecamp', x, h + hTop, z, yaw, randRange(kr, 0.94, 1.1), tent);
+          D(kr() < 0.4 ? 'icehut' : 'icecamp', x, h, z, yaw, randRange(kr, 0.94, 1.1), tent);
           reserved.push([x, z, 0.14]);
         }
         // Gelo no chão (Theme.iceFields): no lugar de um buraco em cada planta, poucos buracos de verdade, por um gerador à parte (o

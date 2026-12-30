@@ -316,12 +316,6 @@ export interface CropKind {
   soil: string;
   /** Plantação drenada: no arrozal (`Theme.paddyFields`) fica sem lâmina d'água (o arroz maduro, dourado sobre lama). */
   dry?: boolean;
-  /** Margem dura da parcela: o bisel acaba nesta cor (e com o peso cheio da plantação, sem a neve do `fieldSnow`) em vez de se fundir ao chão. */
-  rim?: string;
-  /** Lâmina rasa e espelhada sobre a parcela inteira (o gelo do lago congelado), no material da água; esta é a cor do leito. As parcelas ficam na mesma altura, para se emendarem numa mancha só. */
-  glaze?: string;
-  /** Coluna d'água da lâmina (padrão 0,014): menos fica mais branco (a água rasa congela no inverno), mais fica mais azul e escura. */
-  glazeDepth?: number;
 }
 
 /**
@@ -1003,12 +997,12 @@ export interface Theme {
     steps?: { bank: string; grass: string; bund: string };
   };
   /**
-   * Lago congelado no campo grande (pedido do Roger em 05/12/2026: a lâmina plana do `glaze` aparecia em lóbulos azuis de piscina
+   * Lago congelado no campo grande (pedido do Roger em 05/12/2026: a lâmina d'água plana de antes aparecia em lóbulos azuis de piscina
    * onde o chão curvo descia, e os buracos de pesca carimbavam o lago inteiro): a peça cuja lavoura é `icefield` leva o gelo no
    * PRÓPRIO chão, desenhado pelo material (`U.iceField`): gelo limpo e escuro (`deep`) e leitoso (`milk`) em manchas largas do
    * mundo, rachaduras finas e línguas de neve soprada (`snow`) no rumo do vento, tudo contínuo de peça em peça e sem lâmina. Os
    * buracos de pesca são poucos (`holes` é a chance de um talhão sem tenda ganhar um, com o pescador ao lado) e ficam em volta das
-   * tendas. Sem o campo, o lago de antes (`glaze`, `rim` e o buraco em cada planta).
+   * tendas.
    */
   iceFields?: { deep: string; milk: string; snow: string; shore?: string; holes?: number };
   /** As cores do gelo de antes da segunda rodada (`?lago=base`). */
@@ -1337,8 +1331,6 @@ export interface Theme {
    * inteiro, como os Alpes, também o nome, a paleta e as eras).
    */
   archBefore?: Partial<Omit<Theme, 'id' | 'archBefore'>>;
-  /** O lago congelado de antes do gelo no chão (`iceFields`) e a moita de antes: `?gelo=base` os põe de volta. */
-  iceBefore?: Partial<Pick<Theme, 'iceFields' | 'bush' | 'undergrowth'>>;
   /**
    * A primeira era do tema, no lugar da taipa e palha de todos: o tom que multiplica a parede, o telhado que toma o lugar dos
    * telhados trabalhados, o acabamento (e a cor dele) e a escala. Omitir = taipa clara e palha em meio cilindro, sem acabamento.

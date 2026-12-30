@@ -1894,7 +1894,7 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
       return kit(parts);
     }
     case 'icefield':
-      return inv.icefieldGeometry(PRIMS);
+      throw new Error('o gelo não tem kit por planta: o material do chão desenha o lago');
     case 'hydro':
       return kit([
         { geo: box(0.05, 0.012, 0.03), color: '#cfd6de' },
@@ -3962,13 +3962,12 @@ export class Lib {
       set('crop:lavender', prov.lavenderRowGeometry(PRIMS));
       set('crop:lavender-shoot', prov.lavenderRowGeometry(PRIMS, true));
     }
-    for (const c of theme.crops) if (!this.geos.has(`crop:${c.style}`)) set(`crop:${c.style}`, cropGeometry(c.style));
+    for (const c of theme.crops) if (c.style !== 'icefield' && !this.geos.has(`crop:${c.style}`)) set(`crop:${c.style}`, cropGeometry(c.style));
     // Versão leve de longe das plantações (O6): só quando corta ao menos um quarto dos triângulos (o trigo de 63 fica com 12; a tulipa
-    // de 114, com 18). A lavanda das faixas tem a sua versão leve no próprio kit. O gelo (`icefield`) fica de fora: é
-    // chato, de discos, e a haste em cartão das primitivas de longe os poria de pé.
+    // de 114, com 18). A lavanda das faixas tem a sua versão leve no próprio kit.
     for (const c of theme.crops) {
       const key = `crop:${c.style}`, full = this.geos.get(key);
-      if (!full || this.farGeos.has(key) || c.style === 'icefield') continue;
+      if (!full || this.farGeos.has(key)) continue;
       const far = cropFarGeometry(c.style, band?.style === 'lavender' && c.style === 'lavender' ? () => prov.lavenderRowGeometry(PRIMS, false, true) : undefined);
       if (far && far.attributes.position.count <= full.attributes.position.count * 0.75) this.farGeos.set(key, far);
       else far?.dispose();
@@ -4342,7 +4341,7 @@ export class Lib {
     if (leaf) return this.mats[leaf];
     if (key === 'bush' || key === 'bush:fruta') return this.mats.foliage;
     if (key === VERDE_KEY) return this.mats.evergreen;
-    if (key === 'crop:icefield' || key === 'icehole') return this.mats.ice;
+    if (key === 'icehole') return this.mats.ice;
     if (this.restCrop && key.startsWith(this.restCrop)) return this.mats.cropRest;
     if (key.startsWith('crop:') || key === 'grass' || key === 'reed' || key === 'flower') return this.mats.crop;
     if (this.domeKeys.has(key)) return this.mats.glass;

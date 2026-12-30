@@ -129,23 +129,6 @@ export function sledGeometry(P: Prims, [body, det]: [string, string]): { head: T
   return { head, car };
 }
 
-// ---------------------------------------------------------------- lago congelado
-
-/**
- * Um trecho do lago gelado: três rachaduras claras em estrela e um buraco redondo de pesca, de lábio de neve, fora do
- * centro. A instância tinge as rachaduras (azul-claro); o buraco é sempre água escura. Chato como uma decalque.
- */
-export function icefieldGeometry(P: Prims): THREE.BufferGeometry {
-  const crack = (len: number, ang: number, dx: number, dz: number): KPart => ({ geo: P.box(len, 0.0012, 0.0048).rotateY(ang).translate(dx, 0.0006, dz), color: '#fff', tint: 1 });
-  return P.kit([
-    crack(0.095, 0.2, 0, 0),
-    crack(0.07, 1.3, 0.012, -0.004),
-    crack(0.06, -0.9, -0.014, 0.006),
-    { geo: P.cyl(0.027, 0.027, 0.002, 7, -0.025, 0, 0.026), color: '#f4fbff' },
-    { geo: P.cyl(0.0185, 0.0185, 0.002, 7, -0.025, 0.0005, 0.026), color: '#0f2c42' },
-  ]);
-}
-
 // ---------------------------------------------------------------- pórtico de dragões
 
 /**
