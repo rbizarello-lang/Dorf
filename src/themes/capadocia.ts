@@ -235,6 +235,7 @@ export const capadocia: Theme = {
   boatColors: ['#76563e', '#b19571'],
   lily: '#dce6d6',
   smoke: '#d6dad7',
+  dust: '#dba07a',
   weather: { kind: 'dust', colors: ['#ecdcc4', '#e0c8a8'], density: 0.22 },
   ownWeather: { kind: 'sand', veil: ['#b98a68', '#ead0b2'], coat: '#dfc6a8', air: '#e8cfb2' },
   sparkle: '#f4ecd8',

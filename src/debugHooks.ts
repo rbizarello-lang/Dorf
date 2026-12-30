@@ -57,6 +57,7 @@ export interface DebugWindow {
   __arteAjuste?: (o: Parameters<World['arteAjuste']>[0]) => unknown;
   __weather?: (kind: PassingWeather | null, age?: number) => void;
   __ripple?: (age: number) => void;
+  __poeira?: (kind?: 'pouso' | 'obra' | 'roda', age?: number) => string | null;
   __vento?: (on: number) => void;
   __fusao?: (on: number) => void;
   __estacaoMeio?: (s: number | null) => void;
@@ -507,6 +508,9 @@ export function installDebugHooks(ctx: DebugCtx) {
     if (kind !== null && !Object.hasOwn(WX, kind)) return;
     setWeather(kind, age);
   };
+  // A poeira no foco da câmera: o anel do pouso, o pé da casa mais perto ou o rastro de uma roda. Com `age` (segundos), congela o mundo nessa idade
+  // dela, para a captura por software. Devolve a cor do pó ali.
+  dbg.__poeira = (kind = 'obra', age) => world.raiseDust(kind, age);
   dbg.__ripple = (age) => world.ripple(world.rig.target.x, world.rig.target.z, 1, age);
   // Ritmo do mundo (A4): liga e desliga um vento só e a fusão da estação e da hora ao vivo (mesma ilha, antes e depois); congela
   // a estação num ponto da troca (`s` contínua de 0 a 4: 2,5 = meio outono e meio inverno; null solta); congela a troca de hora para
