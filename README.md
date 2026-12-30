@@ -112,7 +112,7 @@ A terceira entrega encerra a viagem e cada peça restante vale 30 pontos. A viag
 | vila + prado | pasto com animais |
 | plantação + prado | colmeias |
 
-Algumas construções aparecem sozinhas dentro das peças, sem pontuar: vila à beira do rio ganha roda d'água (menos no Egito), plantação irrigada fica mais verde e alta, vila junto à ferrovia ganha estação e plantação junto dela ganha o paiol da época do tema. No Brasil, na Provença e na Nova Inglaterra a ferrovia chega com a vila: na terceira era, a estrada de quatro peças ou mais (três, na quarta) vira trilho, peça a peça, com o trem da época e a estação no fim da linha.
+Algumas construções aparecem sozinhas dentro das peças, sem pontuar: vila à beira do rio ganha roda d'água (menos no Egito), plantação irrigada fica mais verde e alta, vila junto à ferrovia ganha estação e plantação junto dela ganha o paiol da época do tema. No Brasil, na Provença e na Nova Inglaterra a ferrovia chega com a vila: da terceira era em diante, a estrada de três peças ou mais vira trilho, peça a peça, com o trem da época e a estação no fim da linha.
 
 | Ação | Mouse / teclado | Toque |
 |---|---|---|

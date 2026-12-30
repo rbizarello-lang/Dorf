@@ -123,6 +123,7 @@ src/render/
   turning.ts     como um corpo vira: giro com teto, que cresce com o passo (`steer`, `spinTo`); bicho, cão e quem segue nas filas
   tow.ts         a barca puxada a cavalo: percurso no meio do rio e na margem, paradas, volta e corda (a regra dos canais em `core/towpath.ts`)
   fete.ts        os rebanhos em festa (tabuleiro vivo, leva 3), um por tipo: quem vai na fila, a que distância do pastor e de que lado
+  dyes.ts        as roupas do elenco, de perto e com a câmera longe: a cor que se destaca do chão de cada tema
   parade.ts      o cortejo (tabuleiro vivo, leva 3): de que templo sai, por onde passa a fila larga, marcha, parada na margem e volta
   towTrack.ts    o caminho de sirga dentro de uma peça: por onde a trilha passa na margem
   street.ts      passeio na rua: a fusão da câmera, o céu e os passos (`World.enterStreet`, `leaveStreet`); streetGrass.ts é a relva em volta de quem anda, streetDetail.ts o que só se vê a um palmo do olho (tamanho das plantas, pedrinhas e folhas no chão, a matéria das paredes: `STREET_REAL`, 0 no mapa), e `ui/passeio.ts` o botão, as teclas e o arraste

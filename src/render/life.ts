@@ -8,6 +8,7 @@ import { TOW_MAST } from './kits/barcos';
 import { balloonInWay } from './balloonClear';
 import { packPose } from './materials';
 import { clearLife, easyGait, figures, ironRoads, livelyBoard, townDay, townTrade } from './boardClarity';
+import { folkDyes } from './dyes';
 import { AR } from './front';
 import { retire } from './retire';
 import { widen } from './updateRange';
@@ -1017,12 +1018,7 @@ export class Life {
     if (this.parade) this.parade.on = !!th.parade;
     this.linen = (th.parade?.linen ?? []).map((c) => new THREE.Color(c));
     this.town.trades = (townTrade && th.trades) || [];
-    // Roupa clara e viva: de longe a camisa é o que se vê da pessoa, e o pardo dos telhados some na terra batida.
-    const roofs = th.houses.flatMap((h) => h.roofs), linen = new THREE.Color('#f3ead6');
-    this.shirts = [new THREE.Color(th.ui.accent), linen, new THREE.Color(th.ui.accent).lerp(linen, 0.35), ...roofs.slice(0, 3).map((c) => new THREE.Color(c).lerp(linen, 0.3)), linen];
-    // As três tinturas de todo lugar e época: garança, gauda e índigo.
-    if (clearLife) this.shirts.push(...['#cf4a34', '#e6b03c', '#3d74ad'].map((c) => new THREE.Color(c)));
-    this.vivid = this.shirts.map((c) => (c === linen ? c : c.clone().offsetHSL(0, 0.18, 0.09)));
+    [this.shirts, this.vivid] = folkDyes(th);
     this.town.shirts = this.shirts.length;
     // O bicho do pasto já é de rebanho (as ovelhas da Provença, as cabras da Capadócia)? É ele.
     const own = th.animals.kind === 'sheep' || th.animals.kind === 'goat';

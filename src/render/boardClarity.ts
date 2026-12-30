@@ -55,6 +55,8 @@ export const townTrade = townDay && on('vida', 'leva2');
 export const easyGait = townTrade && on('vida', 'leva3');
 /** Vida legível na vista de jogo: de longe, roupa mais viva, barcos e aves maiores e poeira atrás das filas. `?vida=leva4` fica sem isso. */
 export const clearLife = easyGait && on('vida', 'leva4');
+/** Roupa que se destaca do chão de cada tema na vista de jogo (`dyes.ts`). `?vida=leva5` fica com os pastéis de antes. */
+export const dyedFolk = clearLife && on('vida', 'leva5');
 /** A bandeira de cada época (`Theme.flag`). `?bandeiras=base` ou `#bandeiras=base` volta às flâmulas lisas. */
 export const themeFlags = figures && on('bandeiras');
 /** As peças de época (`Theme.epoch`, `Theme.platform`). `?epoca=base` ou `#epoca=base` volta às peças iguais em todos os temas. */

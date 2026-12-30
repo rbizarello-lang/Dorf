@@ -109,7 +109,7 @@ export const novainglaterra: Theme = {
   sleeper: '#5f4939',
   vehicle: 'oxcart',
   // Na era da Vila da praça chega a ferrovia, como em Vermont em 1848: locomotiva de chaminé em balão e carros amarelos.
-  railway: { era: 2, min: [4, 3], train: 'ianque', bed: '#8f8473', rail: '#6b6864', sleeper: '#5a4636', colors: ['#24405c', '#b5332a', '#d9a93c'], depot: ['#c9a25a', '#7a3b2a', '#5a5550'] },
+  railway: { era: 2, min: [3, 3], train: 'ianque', bed: '#8f8473', rail: '#6b6864', sleeper: '#5a4636', colors: ['#24405c', '#b5332a', '#d9a93c'], depot: ['#c9a25a', '#7a3b2a', '#5a5550'] },
   terminus: 'store',
   platform: { deck: 'tabua', wall: '#c9a25a', wood: '#7a3b2a', roof: '#5a5550', trim: '#f4efe2' },
   epoch: { station: { kit: 'diligencia' }, ruin: { kit: 'porao' }, watermill: { kit: 'moinho-tabuas' } },

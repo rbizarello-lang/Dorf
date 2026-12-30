@@ -4,6 +4,7 @@
 import { T } from '../src/core/tiles';
 import { THEMES } from '../src/themes/themes';
 import { NIGHT_DEEP, NIGHT_LIGHT } from '../src/render/nightLight';
+import { colorGap, folkDyes, walkGround } from '../src/render/dyes';
 import { frameColors } from '../src/ui/frames';
 import { SAFE_TERRAIN, withSafeColors } from '../src/ui/a11y';
 
@@ -53,6 +54,18 @@ for (const th of THEMES) {
   console.log(`  ${th.id.padEnd(9)} telhado ΔE mín ${roof.worst.toFixed(0).padStart(3)} (${pct(roof.low)} abaixo de ${ROOF_MIN})  parede ΔE mín ${wall.worst.toFixed(0).padStart(3)} (${pct(wall.low)} abaixo de ${WALL_MIN})${bad ? '  ← ilegível' : ''}`);
 }
 console.log(`Legibilidade: ${THEMES.length} temas, ${failed} com casas que somem no chão da vila`);
+
+// A roupa da gente na vista de jogo (quarta auditoria, ponto 10): com a câmera longe, só o linho pode ter cor parecida com a do chão por onde
+// se anda (rua, vila e prado), e nenhuma roupa perde contraste ao ficar longe.
+const DYE_FAR = 30;
+for (const th of THEMES) {
+  const grounds = walkGround(th), apart = (c: Parameters<typeof colorGap>[0]) => Math.min(...grounds.map((g) => colorGap(c, g)));
+  const [near, far] = folkDyes(th), pale = far.filter((c) => apart(c) < DYE_FAR).length;
+  if (near.length !== far.length || pale > 1 || far.some((c, i) => apart(c) < Math.min(DYE_FAR, apart(near[i])))) {
+    failed++;
+    console.error(`  ${th.id}: ${pale} de ${far.length} roupas somem no chão com a câmera longe (${far.map((c) => apart(c).toFixed(0)).join(' ')})`);
+  }
+}
 
 // Vila como foco de valor (item 2.1 de docs/propostas/visual-2/PLANO.md): o Brasil lê bem de longe
 // porque o chão da vila é a mancha mais clara da ilha e os telhados têm uma cor dominante. A regra:
