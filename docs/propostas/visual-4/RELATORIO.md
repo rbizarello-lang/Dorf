@@ -638,4 +638,18 @@ Achados da quarta auditoria (30/12), na mesma leva. De perto a pedra do Egito va
 
 **Lições:** folha estreita em pé lê como espinho de cacto; folha larga deitada lê como sebe. A cor da peça vizinha não serve para saber se há lavoura do outro lado: duas peças de lavanda diferem o bastante para abrir uma faixa entre elas.
 
-**Sobras:** as empenas de fundo dos marcos dos outros sete temas não foram revistas; um trecho curto da reta ainda aparece onde a vizinha tem lavoura só no canto; na falésia do Brasil o claro muda numa reta entre duas faces.
+**Sobras:** as empenas de fundo dos marcos dos outros sete temas não foram revistas (feito na leva 36); um trecho curto da reta ainda aparece onde a vizinha tem lavoura só no canto; na falésia do Brasil o claro muda numa reta entre duas faces.
+
+# Leva 36: fundos e lados dos marcos (30/12/2026)
+
+Sobra da leva 35, com o sinal do coordenador. Os 17 marcos foram fotografados de trás e pelos dois lados. Dez já estavam resolvidos (`kerk`, `stellingmolen`, `meetinghouse`, `bizantina`, `bulbo`, `campanile`, `gojunoto`, `jinja`, `pigeonnier`, `schoolhouse`); sete tinham parede lisa. Prancha: `leva-36.jpg`.
+
+- **Igreja de madeira do Inverno** (`stave`): abside do coro com telhado próprio sob o beiral, entre duas janelas.
+- **Capela da Provença** (`romanica`): três frestas na abside e um óculo na empena.
+- **Igreja escavada da Capadócia** (`kilise`): três celas e um pombal, com os furos dos ninhos num painel mais claro.
+- **Templo do Egito** (`pilone`): pilastras e faixa nos lados do pátio, e frestas nas torres. **Capela** (`capela`): estela de topo redondo na parede do fundo, contrafortes e barra no muro.
+- **Matriz e ermida do Brasil** (`nave`): cunhais, cimalha e óculo na empena do fundo, na cor da portada; duas janelas na base da torre da ermida.
+
+Só a versão de perto muda, pelo caminho do ateliê (`scripts/blender/marcos.py` e `paisagens.py`, iguais ao porte por `node scripts/marcos.mjs confere`). Altura, raio e silhueta de longe iguais. Custo por marco, de perto: +124 a +352 triângulos (`matriz` 5.846 para 5.970; `kilise` 2.324 para 2.676), num objeto que aparece poucas vezes por partida, e +1,3 KB no pacote (3.388,7 de 3.400). Nenhuma draw call nova.
+
+**Sobras:** a fila de lanternas da Provença, conferida na semente 5, passa por dentro da mata e quase não se vê; o defeito é o caminho, não só a luz.

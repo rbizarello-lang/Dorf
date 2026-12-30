@@ -2,7 +2,7 @@
 // papiriforme, o bulbo, a escadaria, a nave caiada e o beiral de cantos arrebitados. Portadas linha a linha, como em `marcos-oficina.ts`.
 import { C, type Oficina, type V3, cos, sin, pi } from './marcos-oficina';
 
-const { gold, stone, cream, teal, sand, lapis, tile, brick, basalt, copper, bark, slate } = C;
+const { gold, stone, cream, teal, glow, sand, lapis, tile, brick, basalt, copper, bark, slate } = C;
 
 export function wing(o: Oficina, y: number, z: number, w: number) {
   const { near, skin, rod, disk } = o;
@@ -84,13 +84,18 @@ export function stair(o: Oficina, y: number, w: number, n: number, c: string = s
   for (let i = 0; i < (near ? n : 1); i++) rect(0, y + 0.11 * i, near ? 0.101 * i : 0, w - i * 0.12, 1.12 - 0.22 * i, near ? 0.11 : 0.1 * n, c, 0.04);
 }
 
-export function nave(o: Oficina, w: number, d: number, h: number, y: number, c: string, paint: string) {
-  const { near, rect, endwall, gable, window, rod } = o;
+export function nave(o: Oficina, w: number, d: number, h: number, y: number, c: string, paint: string, trim: string) {
+  const { near, rect, endwall, gable, window, rod, disk } = o;
   rect(0, y, 0, w, d, h, c, 0.15);
   endwall(0, y, h - 0.05, w, d, 1.48, c);
   gable(0, y, h - 0.16, w + 0.5, d + 0.44, 1.76, paint, brick);
   if (near) {
     window(0, y + d / 2 - 0.02, h - 2.62, 0.72, 1.84, stone, pi);
+    // A empena do fundo: cunhais e cimalha na cor da portada e um óculo.
+    for (const s of [-1, 1]) rect(s * (w / 2 - 0.08), y + d / 2 - 0.08, 0.37, 0.34, 0.34, h - 0.49, trim);
+    rect(0, y + d / 2, h - 0.2, w + 0.1, 0.2, 0.18, trim);
+    disk(0, y + d / 2, h + 0.52, 0.36, trim, -0.1);
+    disk(0, y + d / 2, h + 0.52, 0.23, glow, -0.16);
     rect(0, y, 0, w + 0.18, d + 0.12, 0.37, basalt, 0.09);
     for (const s of [-1, 1]) {
       for (let j = 0; j < 3; j++) window((s * w) / 2, y + d * 0.27 * (j - 1), h - 2.37, 0.61, 1.68, stone, (s * pi) / 2);

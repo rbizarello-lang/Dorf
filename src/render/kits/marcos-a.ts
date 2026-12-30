@@ -14,7 +14,7 @@ void pale;
 
 // Igreja de madeira em pé (stavkirke) norueguesa: telhados escalonados em escamas, nave baixa, torre central e cruz.
 function stave(o: Oficina) {
-  const { near, rect, post, hip, gable, endwall, window, door, cross, rod } = o;
+  const { near, rect, lathe, post, hip, gable, endwall, window, door, cross, rod } = o;
   const tar = '402a26';
   const bark = '743929';
   const shade = '272737';
@@ -75,6 +75,12 @@ function stave(o: Oficina) {
         rod([0, side * (y + 0.09), z + 0.61], [0, side * (y + 0.4), z + 0.61], 0.14, oak, 0.07);
       }
     }
+  }
+  if (near) {
+    // Os fundos: a abside do coro, com telhado próprio sob o beiral, entre duas janelas.
+    lathe(0, 3.2, [[0, 1.3], [0.5, 1.3], [0.52, 1.18], [2.08, 1.18], [2.12, 1.46], [2.78, 0]], ['807b77', '807b77', bark, tar, snow]);
+    window(0, 4.27, 0.82, 0.36, 1.02, oak, Math.PI);
+    for (const j of [-1, 1]) window(1.92 * j, 3.275, 0.86, 0.42, 1.18, oak, Math.PI);
   }
 }
 
@@ -197,7 +203,7 @@ function stellingmolen(o: Oficina) {
 
 // Igreja românica provençal: nave de pedra clara com telhado de telha, absidíolos, fachada com campanário de arcada e rosácea.
 function romanica(o: Oficina) {
-  const { near, rect, lathe, post, rod, gable, endwall, window, door, cross, ball, frontArc } = o;
+  const { near, rect, lathe, post, rod, gable, endwall, window, door, cross, ball, frontArc, turn } = o;
   const { cos, sin, PI: pi } = Math;
   const sand = 'eac18a';
   const terracotta = 'ca6037';
@@ -251,6 +257,14 @@ function romanica(o: Oficina) {
       rod([0.55 * cos(a), -3.5, 4.51 + 0.55 * sin(a)], [-0.55 * cos(a), -3.5, 4.51 - 0.55 * sin(a)], 0.058, wood);
     }
     for (const s of [-1, 1]) window(s * 1.83, -3.13, 1.22, 0.39, 1.59, cream);
+    // Os fundos: três frestas na abside e um óculo na empena, acima do telhado dela.
+    for (const i of [-1, 0, 1]) {
+      const a = pi + (i * pi) / 3;
+      const [x, y] = turn([0, -1.64, 0], a, 0, 3.22);
+      window(x, y, 1.12, 0.36, 1.32, trim, a);
+    }
+    rod([0, 3.38, 4.78], [0, 3.5, 4.78], 0.35, trim, null, 8);
+    rod([0, 3.38, 4.78], [0, 3.56, 4.78], 0.22, glow, null, 8);
   }
 }
 

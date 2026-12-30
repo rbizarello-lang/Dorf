@@ -88,6 +88,13 @@ function pilone(o: Oficina) {
     rect(0, 2.85, 3.81, 3.53, 1.96, 0.21, lapis);
     rect(0, 2.85, 4.02, 3.71, 2.09, 0.19, sand);
     disk(0, 3.71, 3.19, 0.35, gold, -0.13);
+    // Os lados do pátio, com pilastras e faixa, e as frestas das escadas nas torres.
+    for (const s of [-1, 1]) {
+      rect(s * 3.81, 1.94, 2.94, 0.1, 3.6, 0.2, lapis);
+      for (let i = 0; i < 4; i++) rect(s * 3.81, 0.59 + i * 0.9, 0.14, 0.13, 0.26, 2.6, ochre);
+      for (const z of [2.6, 4.3]) rect(s * (4.08 - 0.06 * z), -0.51, z, 0.16, 0.24, 0.62, ink);
+      rect(s * 2.42, 0.5, 4.7, 0.24, 0.16, 0.62, ink);
+    }
   }
   rect(0, 2.85, 0, 3.41, 1.78, 3.91, stone, 0.1);
   rect(0, 1.93, 0, 1.41, 0.18, 2.69, ink);
@@ -129,7 +136,7 @@ function pilone(o: Oficina) {
 
 // Capela caiada com pátio aberto e pequena pirâmide sobre o santuário.
 function capela(o: Oficina) {
-  const { near, rect, post, taper, disk } = o;
+  const { near, rect, post, taper, disk, arch } = o;
   // Pátio aberto, caixa caiada e pequena pirâmide sobre o santuário.
   rect(0, 0, 0, 5.76, 7.05, 0.22, sand, 0.08);
   for (const s of [-1, 1]) {
@@ -163,6 +170,15 @@ function capela(o: Oficina) {
     for (const s of [-1, 1]) rect(s * 1.93, 3.37, 0.2, 0.22, 0.18, 3.31, stone);
     rect(0, 3.36, 2.72, 4.16, 0.14, 0.18, ochre);
     rect(0, 3.38, 2.93, 4.16, 0.16, 0.1, lapis);
+    // A estela da parede do fundo e os contrafortes do muro.
+    arch(0, 3.38, 0.42, 0.72, 2.04, ochre, pi, 0.1);
+    arch(0, 3.46, 0.56, 0.56, 1.74, cream, pi, 0.06);
+    disk(0, 3.5, 1.82, 0.23, gold, -0.08);
+    for (const z of [0.78, 1.12]) rect(0, 3.53, z, 0.74, 0.05, 0.14, lapis);
+    for (const s of [-1, 1]) {
+      rect(s * 2.87, 0, 0.34, 0.06, 6.4, 0.3, ochre);
+      for (let i = 0; i < 4; i++) rect(s * 2.9, -2.44 + 1.43 * i, 0, 0.18, 0.46, 1.92, sand);
+    }
   }
   rect(0, -0.47, 0.23, 1.91, 0.18, 2.79, ochre);
   rect(0, -0.59, 0.23, 1.43, 0.14, 2.58, ink);
@@ -215,7 +231,7 @@ function capela(o: Oficina) {
 // Igreja matriz de empena com volutas, óculo e duas torres de cúpula bulbosa.
 function matriz(o: Oficina) {
   const { near, skin, rect, lathe, post, rod, window, door, cross, disk, turn } = o;
-  nave(o, 4.55, 6.51, 4.61, 0.61, cal, tile);
+  nave(o, 4.55, 6.51, 4.61, 0.61, cal, tile, stone);
   // A empena se eleva em duas volutas, com o óculo emoldurado no centro.
   const p: [number, number][] = [
     [-2.28, 4.18],
@@ -315,7 +331,7 @@ function matriz(o: Oficina) {
 // Ermida caiada com torre de sino de capelinha e telhado de quatro águas.
 function ermida(o: Oficina) {
   const { near, rect, post, hip, window, door, cross, ball, disk, turn } = o;
-  nave(o, 4.88, 6.56, 4.32, 0.1, cal, tile);
+  nave(o, 4.88, 6.56, 4.32, 0.1, cal, tile, cobalt);
   for (const s of [-1, 1]) {
     window(s * 1.16, -3.18, 2.74, 0.58, 1.18, cobalt);
     if (near) {
@@ -347,6 +363,8 @@ function ermida(o: Oficina) {
       post(X, Y, 6.55, 0.59, 0.093, stone);
       ball(X, Y, 7.19, 0.14, cream);
     }
+    window(x + 1.13, y, 1.9, 0.34, 1.1, cobalt, pi / 2);
+    window(x + 0.55, y + 1.13, 1.9, 0.34, 1.1, cobalt, pi);
   }
   rect(-2.75, -3.49, 0, 0.75, 0.74, 0.47, stone, 0.12);
   cross(-2.75, -3.49, 0.46, 2.63, wood);
