@@ -77,7 +77,7 @@ export function marcherFigure(kind: Marcher, folk: Folk, d: Detail) {
     f.ball(29, 32, 3, 2, 1.4, 2, '#ff9a4a', { glow: 1 });
   } else {
     // Oferenda: a bandeja no alto, com pães, uvas e lótus.
-    person(f, folk, { hands: [[6, 49, 8], [6, 49, -8]], skirt: '#f2ead8' });
+    person(f, folk, { hands: [[6, 49, 8], [6, 49, -8]], skirt: '#f2ead8', walk: true });
     f.add(new THREE.CylinderGeometry(13, 11, 2, f.pick(6, 8, 12)).translate(2, 51, 0), '#c98a3a');
     for (const [x, z, r, c] of ([[-4, -3, 4.6, '#d9a25a'], [6, 4, 4.4, '#7a3a5a'], [4, -6, 4, '#8fae5a'], [-3, 5, 3.8, '#d9a25a']] as const).slice(0, f.pick(2, 4, 4))) f.ball(x, 54, z, r, r * 0.8, r, c);
     if (!f.far) for (const a of [0.4, 2.2, 4.3]) f.leaf([[2, 53, 0], [2 + Math.cos(a) * 5, 64, Math.sin(a) * 5 - 1.6], [2 + Math.cos(a) * 6, 67, Math.sin(a) * 6], [2 + Math.cos(a) * 5, 64, Math.sin(a) * 5 + 1.6]], '#8fb0ea');

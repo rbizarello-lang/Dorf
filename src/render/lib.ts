@@ -2513,7 +2513,7 @@ function lanternFolkGeometry(folk: { skin: string; hat: HatStyle; hatColor: stri
  * Aldeão de 0,05 de altura (0,07 depois da escala), olhando para +x, com o pé na origem: calça, camisa (cor da
  * instância), cabeça, chapéu do tema e a ferramenta do ofício.
  */
-function folkKit(tool: 'axe' | 'hoe' | 'sack' | 'staff' | 'wash' | 'plain' | 'rod' | 'walk' | 'basket' | 'watch' | 'plant', folk: { skin: string; hat: HatStyle; hatColor: string }, wood: Col) {
+function folkKit(tool: 'axe' | 'hoe' | 'sack' | 'staff' | 'wash' | 'plain' | 'rod' | 'walk' | 'basket' | 'watch' | 'plant' | 'moca', folk: { skin: string; hat: HatStyle; hatColor: string }, wood: Col) {
   const { skin, hat, hatColor } = folk;
   if (tool === 'plant') {
     // Quem planta ou colhe o arroz: de pé na lâmina, o tronco dobrado para a frente (+x), o chapéu de palha largo e cônico virado
@@ -3745,6 +3745,7 @@ export class Lib {
     if (span === 'muralha') set('muralha:guard', guardGeometry(PRIMS, this.span!.wall[2]));
     const folkGeometry = (t: Tool, f: typeof folk, wood: string) => (figures ? withLods((d) => folkFigure(t, f, wood, d), FIGURE.folk) : folkKit(t, f, wood));
     for (const t of ['axe', 'hoe', 'sack', 'walk', 'basket', 'watch'] as const) set(`folk:${t}`, folkGeometry(t, folk, theme.trunk));
+    if (figures) set('folk:moca', folkGeometry('moca', folk, theme.trunk));
     // Ofícios em cadeia (`Theme.trades`): um volume de cada carga e o carrinho de mão.
     if (theme.trades) {
       for (const g of theme.trades) set(`good:${g}`, withLods((d) => goodFigure(g, d), FIGURE.folk));

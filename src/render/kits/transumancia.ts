@@ -88,8 +88,8 @@ function felt(f: Figure, x: number, y: number, s: number) {
 /** O pastor da frente: a capa comprida de burel, aberta sobre a camisa, a sacola e o cajado mais alto que ele. */
 function shepherd(f: Figure, folk: Folk) {
   person(f, { ...folk, hat: 'none' }, { hands: [[12.4, 28, 6.4], [2, 20, -7]], walk: true, legs: '#54463a' }, 0, 0, 0, 1.04, LINEN);
-  f.column([[9, 8.6, 10.4, -1.2], [22, 7, 9.2, -0.8], [32, 5.8, 8.6, -0.4], [37, 3.6, 4.8, -0.2]], f.pick(5, 7, 10), BUREL, { soft: 60, grad: [0.76, 1.1, 9, 36] }, 0, [false, true]);
-  f.leaf([[4.6, 36.4, -1.4], [6.4, 24, -2.6], [7.8, 9.6, -4], [7.8, 9.6, 4], [6.4, 24, 2.6], [4.6, 36.4, 1.4]], LINEN);
+  f.worn(0, 17.7, 34, false, () => f.column([[9, 8.6, 10.4, -1.2], [22, 7, 9.2, -0.8], [32, 5.8, 8.6, -0.4], [37, 3.6, 4.8, -0.2]], f.pick(5, 7, 10), BUREL, { soft: 60, grad: [0.76, 1.1, 9, 36] }, 0, [false, true]));
+  f.worn(0, 17.7, 34, false, () => f.leaf([[4.6, 36.4, -1.4], [6.4, 24, -2.6], [7.8, 9.6, -4], [7.8, 9.6, 4], [6.4, 24, 2.6], [4.6, 36.4, 1.4]], LINEN));
   if (!f.far) {
     f.column([[34.4, 6, 7.8, -0.4], [37.6, 4, 5, -0.2]], f.pick(4, 6, 8), '#a1764f', { soft: 60 }, 0, [false, false]);
     f.leaf([[7, 21.6, -3], [7, 24, -3], [7, 24, 3], [7, 21.6, 3]], RED);

@@ -35,9 +35,8 @@ for (const theme of THEMES) {
     return [p.key, groundOf(b, p.def, p.rot, (k, side, sy) => lib.foot(k, side, sy), rails, () => waterReach(p.def.edges, p.def.seed, undefined, p.def.special))] as const;
   });
   const mid = board.list.reduce((a, p) => ((a.x += hexToWorld(p.q, p.r).x / board.list.length), (a.z += hexToWorld(p.q, p.r).z / board.list.length), a), { x: 0, z: 0 });
-  for (const easy of [false, true]) {
-    // Na Nova Inglaterra, uma semente em que os rebanhos de antes se cruzavam.
-    Math.random = mulberry32(theme.id === 'novainglaterra' ? 1 : seed);
+  const start = (easy: boolean, luck: number) => {
+    Math.random = mulberry32(luck);
     const life = new Life(lib, new THREE.Group());
     life.reset(theme);
     const town = life.town!;
@@ -48,8 +47,13 @@ for (const theme of THEMES) {
     Object.assign(life.focus, { ...mid, dist: 20 });
     life.update(DT, 20);
     town.settle();
-    // Rebanhos: cada marcha reserva as peças por onde passa, e um não atravessa o outro (antes, sim).
-    if (theme.id === 'novainglaterra') {
+    return { life, town };
+  };
+  // Rebanhos: cada marcha reserva as peças por onde passa, e um não atravessa o outro (antes, sim). O cruzamento de antes depende do sorteio e
+  // do mapa: procura entre oito sementes a primeira em que ele aparece, e é nela que o passo natural tem de passar.
+  if (theme.id === 'novainglaterra') {
+    const cross = (easy: boolean, luck: number) => {
+      const { life, town } = start(easy, luck);
       let through = 0, march = 0;
       for (let t = 0; t < 400; t += DT) {
         life.update(DT, 20);
@@ -57,11 +61,17 @@ for (const theme of THEMES) {
         for (const o of herds) march += +(o.wait <= 0);
         for (let i = 0; i < herds.length; i++) for (let j = 0; j < i; j++) if (herds[i].beasts.some((p) => herds[j].beasts.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < 0.035))) through += DT;
       }
-      console.log(`${theme.id.padEnd(10)} ${easy ? 'natural' : 'antes  '} ${town.herds.length} rebanhos, ${(march * DT).toFixed(0)} s de marcha, ${through.toFixed(1)} s um dentro do outro`);
-      assert(easy || through > 2, 'a semente dos rebanhos não mostra mais o cruzamento de antes');
-      if (easy) assert(through < 0.5 && march * DT > 300, 'rebanhos se atravessam ou deixaram de andar');
-      continue;
-    }
+      console.log(`${theme.id.padEnd(10)} ${easy ? 'natural' : 'antes  '} semente ${luck}: ${town.herds.length} rebanhos, ${(march * DT).toFixed(0)} s de marcha, ${through.toFixed(1)} s um dentro do outro`);
+      return { through, march: march * DT };
+    };
+    const luck = [1, 2, 3, 4, 5, 6, 7, 8].find((n) => cross(false, n).through > 2);
+    assert(luck, 'nenhuma das oito sementes mostra o cruzamento de antes');
+    const now = cross(true, luck);
+    assert(now.through < 0.5 && now.march > 300, 'rebanhos se atravessam ou deixaram de andar');
+    continue;
+  }
+  for (const easy of [false, true]) {
+    const { life, town } = start(easy, seed);
     const last = new Map<object, { x: number; z: number; v: number; phase: string }>(), one = sum[+easy];
     // O corpo de quem anda, lido na matriz que vai para a placa: inclinado = o eixo de cima deixou de apontar para cima.
     const { pools } = life as unknown as { pools: Map<string, { count: number; mesh: THREE.InstancedMesh }> };
@@ -116,6 +126,20 @@ for (const theme of THEMES) {
         }
       }
     }
+    // Quem é quem não muda com a câmera: a camisa clareia no zoom, e a calça e a hora dos gestos ficam. O elenco vem depois dos outros no lote.
+    const who = (near: number) => {
+      life.update(0, near);
+      const seen = new Map<object, string>();
+      for (const [kit, slots] of Object.entries(town.slots)) {
+        const p = pools.get(kit), pose = p?.mesh.geometry.getAttribute('iPose').array;
+        slots.forEach((w, k) => w && pose && seen.set(w, `${kit} ${Math.floor((pose[(p!.count - slots.length + k) * 4 + 2] - 2048) / 32)}`));
+      }
+      return seen;
+    };
+    const far = who(12);
+    let toilers = 0;
+    for (let near = 11.5; near >= 5; near -= 0.5) for (const [w, id] of who(near)) if (far.has(w)) toilers += +/sack|hoe|axe/.test(id), assert.equal(id, far.get(w), `com a câmera a ${near}, alguém trocou de calça`);
+    assert(toilers > 50, `só ${toilers} medidas de quem leva saco, enxada ou machado`);
     looks[+easy].gazes += gazes, looks[+easy].snaps += snaps;
     one.met += met, one.near += near, one.trips += trips, one.walk += walk, one.jolt += jolt, one.wall += wall;
   }
