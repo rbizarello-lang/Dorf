@@ -104,7 +104,7 @@ Padrão ligado onde o tema pede (`Theme.trades` e `Theme.towboat`, na Holanda; `
 
 ### Passo natural e leitura de longe (23/12/2026)
 
-Padrão ligado; `?vida=leva3` tira as duas partes. A chave é `easyGait` (`boardClarity.ts`) e chega ao elenco por `Town.easy`.
+Padrão ligado; `?vida=leva3` tira as duas partes, menos o passo de `gait.ts` e a figura de cada um, que não têm chave. A chave é `easyGait` (`boardClarity.ts`) e chega ao elenco por `Town.easy`.
 
 - **Andar.** Cada pessoa tem a velocidade dela e um `pace` de 0 a 1 (`Town.ease`): ganha passo ao sair, freia na curva fechada, ao chegar e quando para para conversar ou para olhar uma peça ou o cortejo (`Town.coast`). A cada quatro quadros `yieldTo` olha quem está a até 0,1 à frente: de quem vem ou está parado, desvia pela direita, só para chão livre; atrás de quem vai mais devagar, segura o passo; no cruzamento, um dos dois espera.
 - **Dar passagem (`Town.makeWay`).** O `Life` entrega a cada quadro os corpos que ocupam a estrada (`convoys`: carros, o que eles puxam e cada figura das filas, no tamanho da vez). Quem está na faixa de um deles, andando ou parado, vai para o lado livre mais perto (`Walker.aside`, até 0,085) e só volta quando o último passa; quem vai atravessar espera na beira enquanto o comboio anda. Fila parada se atravessa pelo vão entre uma figura e outra.

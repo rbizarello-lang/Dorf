@@ -1,4 +1,4 @@
-// O andar da gente (`src/render/gait.ts`), em Node, sem GPU: em todo tema e em todo ofício que anda, nos três níveis do mapa e no da rua, o pé
+// O andar da gente (`src/render/gait.ts`), em Node, sem GPU: em todo tema e em todo ofício que anda, nos dois níveis do mapa que têm pés (o de longe não tem) e no da rua, o pé
 // que apoia fica parado no chão enquanto o corpo passa, nenhum pé afunda nem os dois saem do chão, as pernas se alternam, o joelho não
 // vira ao contrário e nada salta entre um quadro e o seguinte. O teste mede os vértices da sola no mundo, sem ler as curvas do passo.
 import assert from 'node:assert/strict';
@@ -6,16 +6,17 @@ import * as THREE from 'three/webgpu';
 import { GOWN_STEP, heave, human, HUMAN, NUMBERS, PART, STRIDE } from '../src/render/gait';
 import { Figure } from '../src/render/kits/figura';
 import { Lib } from '../src/render/lib';
-import { AnimPool } from '../src/render/life';
+import { AnimPool, Life } from '../src/render/life';
+import { strideOf } from '../src/render/materials';
 import { finish } from '../src/render/slices';
 import { THEMES } from '../src/themes/themes';
 
 const lib = new Lib(), STEPS = 48, MIL = 1000;
 /** Quem anda: o resto fica parado no lugar ou vai montado. */
 const WALKERS = /^(folk:(walk|sack|basket|moca|watch|hoe|axe|barrow|staff|estandarte|sacerdote|carregador|oferenda)|fete:(pastor|fecho)|drove:.*|egg:folk)$/;
-const worst = { slip: [0, ''], mapSlip: [0, ''], sink: [0, ''], float: [0, ''], jump: [0, ''] } as Record<string, [number, string]>;
+const worst = { slip: [0, ''], mapSlip: [0, ''], sink: [0, ''], float: [0, ''], knee: [-9, ''], jump: [0, ''] } as Record<string, [number, string]>;
 const note = (k: string, v: number, at: string) => { if (v > worst[k][0]) worst[k] = [v, at]; };
-let kits = 0, upright = 0;
+let kits = 0, upright = 0, knees = 0;
 const only = process.env.ANDAR_TEMA;
 
 function walk(at: string, g: THREE.BufferGeometry, from: number, count: number, street: boolean) {
@@ -42,6 +43,20 @@ function walk(at: string, g: THREE.BufferGeometry, from: number, count: number, 
   }
   for (const two of people.values()) {
     assert(two[0].length && two[1].length, `${at}: falta uma perna`);
+    // As pernas se alternam, e o joelho fica à frente da linha do quadril ao tornozelo (parado, quase nela).
+    const mean = (v: number[], f: number) => { const q = v.filter((_, k) => k % Math.ceil(v.length / 40) === 0).map((i) => where(i, f)); return [0, 1].map((c) => q.reduce((s, r) => s + r[c], 0) / q.length); };
+    const cross: number[] = [], sorted = two.map((v) => ({ v, foot: v.filter((i) => j.getZ(i) > 1.9), knee: v.filter((i) => j.getZ(i) > 0.3 && j.getZ(i) < 0.7), shin: v.filter((i) => j.getZ(i) >= 1 && j.getZ(i) < 1.6) }));
+    for (let n = 0; n < STEPS; n += 2) {
+      const f = n / STEPS, feet = sorted.map(({ foot }) => mean(foot, f)[0] - f * cycle - j.getX(two[0][0]));
+      cross.push(feet[0] - feet[1]);
+      for (const { v, knee, shin } of sorted) {
+        const hip = [j.getX(v[0]) + f * cycle, j.getY(v[0]) - heave(NUMBERS, f, 1)];
+        if (!knee.length || !shin.length) continue;
+        const low = Math.min(...shin.map((i) => p.getY(i))), a = mean(shin.filter((i) => p.getY(i) < low + 0.002), f), b = mean(knee, f), t = (b[1] - hip[1]) / (a[1] - hip[1]);
+        note('knee', (hip[0] + (a[0] - hip[0]) * t - b[0]) * MIL, at), knees++;
+      }
+    }
+    assert(Math.max(...cross) > cycle * 0.25 && Math.min(...cross) < -cycle * 0.25, `${at}: as pernas não se alternam (${cross.map((c) => (c * MIL).toFixed(0)).join(' ')})`);
     // A sola: o que encosta no chão com a figura parada.
     const soles = two.map((v) => { const low = Math.min(...v.map((i) => p.getY(i))); const sole = v.filter((i) => p.getY(i) < low + 0.0012); return sole.filter((_, k) => k % Math.ceil(sole.length / 80) === 0); });
     const rest = soles.map((v) => Math.min(...v.map((i) => p.getY(i))));
@@ -72,10 +87,37 @@ for (const theme of THEMES) {
   }
 }
 Figure.variant = 0;
+
+// Na ladeira a matriz inclina com o chão (`Life.seat`) e o passo é o mesmo do plano; quem trabalha curvado é que dá passos curtos.
+{
+  const theme = THEMES.find((t) => t.id === (only ?? 'provenca'))!;
+  lib.applyTheme(theme);
+  const life = new Life(lib, new THREE.Group());
+  life.reset(theme);
+  const force = (key: string, slope: number) => {
+    const pool = (life as unknown as { pool(k: string): AnimPool | undefined }).pool(key);
+    if (!pool) return null;
+    const m = new THREE.Matrix4(), DT = 1 / 60;
+    for (let n = 0; n < 240; n++) {
+      life.update(DT, 6);
+      m.makeTranslation(n * DT * 0.05, 0, 0);
+      m.elements[1] = slope;
+      pool.count = Math.max(pool.count, 1);
+      pool.set(0, m);
+    }
+    return strideOf(pool.mesh.geometry.getAttribute('iPose').array[2]);
+  };
+  for (const key of ['folk:walk', 'fete:pastor', 'fete:fecho', 'drove:lead']) {
+    const flat = force(key, 0), hill = force(key, 0.2);
+    if (flat !== null) assert(flat > 0.9 && hill === flat, `${key}: na ladeira a força do passo vai de ${flat} para ${hill}`);
+  }
+  assert(force('folk:hoe', 0.2)! < 0.5 && force('folk:hoe', 0)! > 0.9, 'quem capina curvado dá passo inteiro');
+}
 // Os tetos: patinar em parte do que o corpo anda, o resto em milésimos (a pessoa da rua tem 70 deles de altura). No mapa a sola tem poucos
 // vértices e a carga inclina o corpo, por isso a folga maior; o pé que vem pelo ar anda até quatro vezes o corpo num quadro.
-const MAX: Record<string, number> = { slip: 0.25, mapSlip: 0.4, sink: 0.5, float: 1.1, jump: 5 };
+const MAX: Record<string, number> = { slip: 0.25, mapSlip: 0.4, sink: 0.5, float: 1.1, knee: 1.5, jump: 5 };
 for (const [k, [v, at]] of Object.entries(worst)) assert(v <= MAX[k], `${k}: ${v.toFixed(3)}, teto ${MAX[k]} (${at})`);
 assert(upright < 0.02, `quem anda ereto na rua patina ${upright.toFixed(3)}`);
+assert(knees > 100, 'nenhum joelho medido');
 assert(only || kits > 150, `só ${kits} figuras medidas`);
 console.log(`andar: ${kits} figuras nos nove temas; ${Object.entries(worst).map(([k, [v]]) => `${k} ${v.toFixed(2)}`).join(', ')}`);

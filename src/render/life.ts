@@ -99,7 +99,7 @@ let lifeSent = 0;
  * Passo das figuras (`kits/figura.ts`), tirado do próprio caminho: o lote mede quanto cada instância andou desde o quadro anterior e
  * gira as pernas (vão e vêm, `stride` unidades por ciclo, `swing` rad) ou as rodas (`radius`). Quem para volta a ficar de pé.
  */
-type Gait = { stride: number; swing: number; stiff?: boolean } | { radius: number };
+type Gait = { stride: number; swing: number; stiff?: boolean; toils?: boolean } | { radius: number };
 /** O menor passo de quem anda (parte do passo inteiro) e a marcha do passo inteiro, no tamanho do kit. */
 const SHORT = 0.35, BRISK = 0.045;
 /** O `dt` do mundo neste quadro: 0 (foto, pausa) mantém a pose. */
@@ -108,6 +108,8 @@ let gaitExp7 = 0;
 const WALK = { stride: STRIDE, swing: SWING };
 /** O cortejo da barca: os carregadores estão presos aos varais, então o corpo não balança. */
 const STIFF = { ...WALK, stiff: true };
+/** Os ofícios de quem trabalha curvado (`Works.hands`, os lenhadores): ali a matriz inclinada é o gesto; nos outros lotes, é a ladeira. */
+const TOIL = { ...WALK, toils: true };
 /** Balanço para o lado e inclinação para a frente de quem anda; e quanto o peso passa de uma perna à outra em quem espera (rad). */
 const SWAY = { roll: 0.05, lean: 0.07, idle: 0.045 };
 /** O relógio da vida neste quadro, para o balanço de quem está parado. */
@@ -115,6 +117,7 @@ let gaitTime = 0;
 const gaitOf = (key: string, vehicle: string, iron?: TrainStyle): Gait | undefined => {
   if (iron && key.startsWith('train:')) return { radius: key === 'train:head' ? TRAINS[iron].roll : TRAINS[iron].coach };
   if (key !== 'parade:barca' && PARADE_KITS.includes(key)) return STIFF;
+  if (key === 'folk:axe' || key === 'folk:hoe' || key === 'folk:sack') return TOIL;
   if (key === 'animal' || key === 'tow:horse' || key.startsWith('drove:') || key.startsWith('fete:') || key.startsWith('fauna:') || key.startsWith('folk:') || key === 'scout' || key === 'egg:folk') return WALK;
   if (key === 'yard:hen' || key === 'yard:dog' || key === 'wade:heron') return { stride: 0.03, swing: 0.6 };
   if (key === 'egg:trem') return { radius: ROLL.steam };
@@ -220,8 +223,9 @@ export class AnimPool {
   }
 
   /** Pose da instância i: `graze` abaixa a cabeça (rad); o passo sai do que ela andou desde o quadro anterior. */
-  private pose(i: number, e: number[], graze: number) {
+  private pose(i: number, e: number[], graze: number, c?: THREE.Color) {
     const a = this.mesh.instanceMatrix.array as Float32Array, o = i * 16;
+    const toils = !!this.gait && 'toils' in this.gait;
     let step = 0;
     if (this.gait) {
       const dx = e[12] - a[o + 12], dz = e[14] - a[o + 14];
@@ -253,7 +257,7 @@ export class AnimPool {
         } else {
           // Gente: devagar, o passo é mais curto, e não só mais lento; curvada sobre o trabalho, também.
           const speed = went / gaitDt, full = !this.afoot ? speed / 0.012 : speed < 0.004 ? 0 : Math.max(SHORT, Math.sqrt(speed / BRISK));
-          const goal = gaitDt > 0 ? Math.min(this.afoot && Math.abs(e[1]) > 0.05 * e[5] ? SHORT : 1, full) : curStride;
+          const goal = gaitDt > 0 ? Math.min(toils && Math.abs(e[1]) > 0.05 * e[5] ? SHORT : 1, full) : curStride;
           const nextStride = curStride + (goal - curStride) * gaitExp7;
           this.stride[i] = nextStride;
           step = Math.sin((walked / this.gait.stride) * Math.PI * 2) * this.gait.swing * nextStride;
@@ -262,7 +266,9 @@ export class AnimPool {
       }
     }
     const pose = this.mesh.geometry.getAttribute('iPose').array as Float32Array, k = i * 4;
-    const now = this.afoot ? packWalk((this.walked[i] ?? 0) / this.cycle, this.stride[i] ?? 0, 1 + ((i * 7) % 15)) : packPose(graze, step), was = pose[k + 2] || now;
+    // Quem é: a vaga, que não muda; nos ofícios ela muda quando uma turma entra ou sai, e quem diz é a cor da camisa.
+    const who = 1 + (toils && c ? Math.floor((c.r * 5 + c.g * 11 + c.b * 23) * 37) : i * 7) % 15;
+    const now = this.afoot ? packWalk((this.walked[i] ?? 0) / this.cycle, this.stride[i] ?? 0, who) : packPose(graze, step), was = pose[k + 2] || now;
     if (pose[k] === Math.fround(e[0]) && pose[k + 1] === Math.fround(e[2]) && pose[k + 2] === Math.fround(now) && pose[k + 3] === Math.fround(was)) return;
     pose[k] = e[0];
     pose[k + 1] = e[2];
@@ -274,7 +280,7 @@ export class AnimPool {
 
   set(i: number, m: THREE.Matrix4, c?: THREE.Color, graze = 0) {
     this.ensure(i);
-    if (this.figure) this.pose(i, m.elements, graze);
+    if (this.figure) this.pose(i, m.elements, graze, c);
     // Bicho parado, moinho sem vento, gente na fila: a mesma matriz do quadro anterior não marca nada.
     const a = this.mesh.instanceMatrix.array as Float32Array;
     const e = m.elements;
@@ -2280,9 +2286,8 @@ export class Life {
     for (const v of this.watchmen()) {
       if (n >= VILLAGER_MAX) break;
       const x = v.x - Math.sin(v.heading) * v.side, z = v.z + Math.cos(v.heading) * v.side, y = v.y ?? 0.005 + this.roadLift(x, z);
-      const bob = v.wait > 0 ? 0 : Math.abs(Math.sin(t * 9 + v.beat)) * 0.003;
       q4.setFromAxisAngle(UP, -v.heading);
-      m4.compose(v3.set(x, y + bob, z), q4, s3.setScalar(k));
+      m4.compose(v3.set(x, y, z), q4, s3.setScalar(k));
       p.set(n, m4, v.shirt);
       // O halo fica um pouco à frente, onde a lanterna está, e respira de leve com a chama.
       const r = HALO_R * k * (1 + 0.04 * Math.sin(t * 5.3 + v.beat * 1.4));

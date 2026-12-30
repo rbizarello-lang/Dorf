@@ -141,6 +141,22 @@ for (const o of near) {
 assert(kept > 12, `só ${kept} continuaram perto`);
 assert.equal(new Set(after.map((o) => `${o.x} ${o.z}`)).size, after.length, 'ninguém em dobro');
 
+// Ampliada, a pessoa anda `k` vezes mais num ciclo do que no mapa: a hora do passo da rua corre `k` vezes mais devagar, senão o pé patina.
+{
+  const pool = pools.get('folk:walk')!, pose = pool.mesh.geometry.getAttribute('iPose').array as Float32Array, o = lent().find((q) => Math.hypot(q.x - 0.12, q.z) < 0.4 && q.k > 1.19 && Math.abs(q.z) < 1e-6)!;
+  assert(o, 'ninguém a pé, inteiro e por perto');
+  const i = Math.round((o.x - 0.1) / 0.05), base = 2048 + 95.1, street2 = o.mesh.geometry.getAttribute('iPose').array as Float32Array, was = pose[i * 4 + 2];
+  pose[i * 4 + 2] = base;
+  street.step(1, 0.12, 0);
+  const from = street2[o.s * 4 + 2];
+  for (let n = 1; n <= 12; n++) (pose[i * 4 + 2] = base + n * 0.05), street.step(1, 0.12, 0);
+  const went = (street2[o.s * 4 + 2] - from + 1) % 1;
+  assert(Math.abs(went * o.k - 0.6) < 0.01, `na rua o passo andou ${went.toFixed(3)} de ciclo, ampliado ${o.k.toFixed(2)}, contra 0,6 no mapa`);
+  assert.equal(Math.floor(street2[o.s * 4 + 2]), Math.floor(base), 'a força do passo ou quem é a pessoa mudou na rua');
+  pose[i * 4 + 2] = was;
+  settle(0.12, 0);
+}
+
 // Longe de todos, e de volta ao mapa.
 settle(50, 50);
 assert.equal(lent().length, 0);

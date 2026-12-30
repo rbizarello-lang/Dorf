@@ -1,7 +1,9 @@
 import * as THREE from 'three/webgpu';
 import { KitMesh } from './kitMesh';
+import { heave, NUMBERS } from './gait';
 import type { AnimPool } from './life';
 import { type Lib, instGeometry, packed } from './lib';
+import { strideOf } from './materials';
 import { retire } from './retire';
 import type { Slices } from './slices';
 import { STREET_CUT } from './streetDetail';
@@ -23,7 +25,8 @@ const LOOSE = /^(folk(?!:(estandarte|sacerdote|carregador|oferenda))|animal|faun
 /** Altura da descida em que a gente de perto entra. */
 const SHOWN = 0.6;
 
-interface Lot { mesh: KitMesh; of: { pool: AnimPool; i: number }[]; free: number[] }
+/** `at` e `own` = a hora do passo no lote do mapa e a da rua. */
+interface Lot { mesh: KitMesh; of: { pool: AnimPool; i: number; at?: number; own?: number }[]; free: number[] }
 
 export class StreetFigures {
   constructor(private readonly h: { readonly slices: Pick<Slices, 'run'>; figures(): Iterable<[string, AnimPool]>; readonly lib: Lib; readonly root: THREE.Object3D }) {}
@@ -152,7 +155,15 @@ export class StreetFigures {
       const d = Math.hypot(a[i * 16 + 12] - x, a[i * 16 + 14] - z), k = loose ? 1 + GROW * THREE.MathUtils.smoothstep(STREET_CUT.value.z - d, 0, 0.45) : 1;
       for (let j = 0; j < 16; j++) m[s * 16 + j] = a[i * 16 + j] * (j < 12 ? k : 1);
       const was = pose.array[s * 4 + 2];
-      const now = p[i * 4 + 2];
+      let now = p[i * 4 + 2];
+      const go = strideOf(now);
+      if (go >= 0) {
+        // Ampliada, a pessoa dá passos maiores e menos deles, senão o pé patina; a altura do quadril vai com a hora dela.
+        const at = now % 1, own = o.own === undefined ? at : (o.own + ((at - o.at! + 1) % 1) / k) % 1;
+        o.at = at, o.own = own;
+        now += Math.min(0.9997, own) - at;
+        m[s * 16 + 13] += a[i * 16 + 5] * (heave(NUMBERS, at, go) - k * heave(NUMBERS, own, go));
+      }
       pose.setXYZW(s, p[i * 4] * k, p[i * 4 + 1] * k, now, was || now);
       for (let j = 0; j < 3; j++) ink.array[s * 3 + j] = c[i * 3 + j];
     });

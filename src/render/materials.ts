@@ -1132,6 +1132,8 @@ const POSE_FOOT = 2048, POSE_GO = 31;
  * dele (`go`, 0 a 1) e quem é a pessoa (`who`, 0 a 15), que dá os gestos e a cor da roupa de baixo.
  */
 export const packWalk = (phase: number, go: number, who: number) => POSE_FOOT + who * (POSE_GO + 1) + Math.round(go * POSE_GO) + Math.min(0.9997, Math.max(0.0003, phase - Math.floor(phase)));
+/** A força do passo que a pose leva, ou −1 se ela não é de gente a pé. */
+export const strideOf = (pose: number) => (pose < POSE_FOOT ? -1 : (Math.floor(pose - POSE_FOOT) % (POSE_GO + 1)) / POSE_GO);
 
 /** A conta do andar (`gait.ts`) em nós de TSL. */
 const NODES: Ops<N> = {

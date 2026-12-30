@@ -515,6 +515,7 @@ export class Town {
 
   /** Quem é que leva aquilo: dos que andam de mãos livres, metade são moças; a cesta vai na cabeça, no braço ou fica em casa. */
   private look(w: Walker): TownKit {
+    if (w.cargo) return w.load;
     const who = (w.beat * 7.3) % 1, moca = this.h.has('folk:moca');
     if (w.load === 'folk:walk') return moca && who < 0.5 ? 'folk:moca' : w.load;
     if (w.load === 'folk:basket') return who < 0.45 ? w.load : who < 0.75 && moca ? 'folk:moca' : 'folk:walk';

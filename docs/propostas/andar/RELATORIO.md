@@ -24,9 +24,10 @@ Nada disso entra no save nem muda regra, destino ou número de moradores.
 
 ## Como foi conferido
 
-- `tests/andar.ts` mede a sola no mundo, quadro a quadro, em 213 figuras (nove temas, três níveis do mapa e o da rua). Quem anda ereto na rua não patina (menos de 2% do caminho); no pior caso, o carrinho de mão, 20%. Nenhum pé afunda mais que 0,4 milésimo (a pessoa tem 70). Com o passo encurtado de propósito, o teste falha.
+- `tests/andar.ts` mede a sola no mundo, quadro a quadro, em 213 figuras (nove temas, os dois níveis do mapa que têm pés e o da rua). Quem anda ereto na rua não patina (menos de 2% do caminho); no pior caso, o carrinho de mão, 20%. Nenhum pé afunda mais que 0,4 milésimo (a pessoa tem 70). O teste também confere que as pernas se alternam, que o joelho dobra para a frente e que a ladeira não encurta o passo. Com cada um desses defeitos posto de propósito, ele falha.
+- No passeio a pessoa é ampliada até 1,2 vez. A hora do passo desconta isso (`streetFigures.ts`), senão o pé voltaria a deslizar; `tests/street-figures.ts` confere.
 - Bancada lado a lado com o build de `859bb90` e capturas no jogo, em `pranchas/`: `andar-antes-depois.jpg`, `passeio-holanda.jpg`, `mapa-brasil.jpg` e `elenco.jpg`.
-- `town-fete` (Provença) e `town-gait` (Nova Inglaterra) sorteiam o elenco, e o lote novo muda o sorteio. A fila completa da Provença em nove sorteios antes e nove depois: 71% e 72% da marcha de perto, 52% e 53% de longe. A semente dos dois trocou; os tetos, não.
+- `town-fete` (Provença) e `town-gait` (Nova Inglaterra) sorteiam o elenco, e o lote novo muda o sorteio. A fila completa da Provença em nove sorteios antes e nove depois: 71% e 72% da marcha de perto, 52% e 53% de longe. O revisor mediu outros seis: 73% e 70% de perto, 64% e 57% de longe. A diferença muda de sinal entre as duas séries, como a do sorteio. A semente dos dois trocou; os tetos, não.
 
 ## Custo
 
