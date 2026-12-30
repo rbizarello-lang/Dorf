@@ -2244,8 +2244,7 @@ export class World {
    */
   private setHouseEra(era: number, dust: boolean) {
     this.airChim = null; // a altura das chaminés muda com a era (`Lib.chimTop`): as colunas de fumaça são refeitas
-    const slow = dust && sitesLong && this.building, was = new Map<string, THREE.BufferGeometry>(), close = slow ? this.streetHouses.closeNow() : null;
-    this.streetHouses.reset();
+    const slow = dust && sitesLong && this.building, was = new Map<string, THREE.BufferGeometry>(), close = this.streetHouses.turnEra();
     if (slow) {
       this.upkeep.finish('reforma');
       for (const p of this.pools.values()) if (/^(wall|roof):/.test(p.tag)) was.set(p.tag, this.lib.lodGeo(p.tag, 1) ?? p.shape);
@@ -2275,7 +2274,7 @@ export class World {
     this.upkeep.reshape();
     // Parede e telhado vão juntos, mesmo que só um dos dois tenha mudado.
     for (const k of [...was.keys()]) if (!changed.some((c) => c.slice(5) === k.slice(5))) was.delete(k);
-    if (was.size) this.renewHouses(was, close!);
+    if (was.size) this.renewHouses(was, close);
   }
 
   /** O Centro e os monumentos acompanham a cota da praça quando a peça inicial é refeita (uma vizinha mudou a encosta dela). */
@@ -2863,7 +2862,7 @@ export class World {
   }
 
   /** As casas de `was` (`wall:i` e `roof:i`, com a forma de antes) mudaram: a obra corre a vila a partir da praça, e cada uma espera a vez na forma antiga. */
-  private renewHouses(was: Map<string, THREE.BufferGeometry>, close: ReturnType<StreetHouses['closeNow']>) {
+  private renewHouses(was: Map<string, THREE.BufferGeometry>, close: ReturnType<StreetHouses['turnEra']>) {
     const list: { key: number; decos: Deco[]; slots: BakedRec['decos']; at: number }[] = [];
     let far = 1;
     for (const [key, rec] of this.baked) {

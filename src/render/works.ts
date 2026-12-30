@@ -116,6 +116,9 @@ const STRAW = new THREE.Color('#e3c878'), tint = new THREE.Color();
 const xz = (p: readonly number[]) => [p[0], p[1]] as const;
 const SHIRTS = ['#b8744a', '#5b7a8c', '#a89a5e', '#8c5560'].map((c) => new THREE.Color(c));
 
+/** Que coisa, e onde: reconhece a mesma instância numa peça refeita. */
+const spot = (k: string, e: ArrayLike<number>) => `${k}|${e[12].toFixed(2)}|${e[14].toFixed(2)}`;
+
 export class Works {
   constructor(private readonly h: WorksHost) {}
   readonly sites = new Map<number, Site>();
@@ -142,14 +145,16 @@ export class Works {
 
   /** As casas de antes, um lote por kit, enquanto dura a reforma (`renew`). */
   private before = new Map<string, Pool>();
-  private close: ReadonlyMap<Pool, ReadonlySet<number>> = new Map();
+  /** As que esperam a reforma detalhadas, pelo lugar (`spot`): a peça refeita no meio dá outras vagas às mesmas casas. */
+  private readonly close = new Set<string>();
   /**
    * A vila subiu de nível: `list` são as peças com casa que mudou, na ordem em que a obra chega, e `before` os lotes com a forma de antes.
-   * As casas de `close` estavam detalhadas (`StreetHouses.closeNow`) e esperam a vez assim, no lote da chave com `+`.
+   * As casas de `close` estavam detalhadas (`StreetHouses.turnEra`) e esperam a vez assim, no lote da chave com `+`.
    */
   renew(list: readonly { key: number; decos: readonly Deco[]; slots: (Slot | null)[]; at: number }[], before: Map<string, Pool>, close: ReadonlyMap<Pool, ReadonlySet<number>> = new Map()) {
     this.before = before;
-    this.close = close;
+    this.close.clear();
+    for (const { decos, slots } of list) slots.forEach((sl, k) => sl && close.get(sl.pool)?.has(sl.i) && this.close.add(spot(decos[k].key, this.h.matrix(sl.pool, sl.i))));
     for (const l of list) this.begin(l.key, l.decos, l.slots, l.at, null, 'reforma');
     this.sweep();
   }
@@ -159,6 +164,7 @@ export class Works {
     if (!this.before.size || [...this.sites.values()].some((s) => s.mode === 'reforma')) return;
     for (const p of this.before.values()) p.dispose();
     this.before.clear();
+    this.close.clear();
   }
 
   begin(key: number, decos: readonly Deco[], slots: (Slot | null)[], at: number, lay: Laying | null = null, mode?: Mode) {
@@ -214,7 +220,7 @@ export class Works {
   /** A casa de antes volta ao lugar dela, no lote à parte, até a vez da reforma. */
   private keepOld(s: Site, j: Job) {
     // Parede e telhado são da mesma forma: ou os dois de perto, ou nenhum.
-    const fine = [j.k, j.roof].every((k) => k < 0 || (this.before.has(`${s.keys[k]}+`) && !!this.close.get(s.slots[k]!.pool)?.has(s.slots[k]!.i)));
+    const fine = [j.k, j.roof].every((k) => k < 0 || (this.before.has(`${s.keys[k]}+`) && this.close.has(spot(s.keys[k], s.full[k]))));
     const put = (k: number) => {
       const pool = k < 0 ? undefined : this.before.get(fine ? `${s.keys[k]}+` : s.keys[k]);
       return pool ? { pool, i: pool.add(this.asOld(tmp, s, k), s.colors[k]) } : null;
@@ -570,7 +576,7 @@ export class Works {
     const at = s.t0;
     // Obra em peça pronta: só o que estava em obra continua, no mesmo lugar e com o mesmo kit.
     if (s.mode) {
-      const spot = (k: string, e: ArrayLike<number>) => `${k}|${e[12].toFixed(2)}|${e[14].toFixed(2)}`, had = new Set(s.slots.flatMap((sl, k) => (sl ? [spot(s.keys[k], s.full[k])] : [])));
+      const had = new Set(s.slots.flatMap((sl, k) => (sl ? [spot(s.keys[k], s.full[k])] : [])));
       slots = slots.map((sl, k) => (sl && had.has(spot(decos[k].key, this.h.matrix(sl.pool, sl.i))) ? sl : null));
     }
     // Estrada pronta que vira ferrovia: só a via está em obra; as casas e a lavoura da peça já estavam feitas.

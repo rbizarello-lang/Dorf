@@ -162,7 +162,7 @@ desfazer, o filme da partida e "menos movimento" mostram tudo na forma final.
 - **Reforma** (`setHouseEra` → `renewHouses`): a vila que sobe de nível troca a geometria das casas de uma vez, como sempre, e a forma de antes vai
   para lotes à parte até a vez de cada casa. O telhado e a parede velhos descem até `KEEP` da altura dentro do andaime e a casa nova sobe dali. A onda
   parte da praça e a última acaba em até 29 s. Em todo instante a casa está numa forma só. A que estava detalhada
-  (`StreetHouses.closeNow`) espera a vez detalhada, no lote da chave com `+`. Subir de nível outra vez termina a reforma aberta.
+  (`StreetHouses.turnEra`) espera a vez detalhada, no lote da chave com `+`. Subir de nível outra vez termina a reforma aberta.
 - **Colheita** (`reapFields`): no outono da partida (`seasonAt`; tema de inverno fixo não tem), cada jogada abre até duas lavouras, as mais perto de onde
   se olha, seis no máximo. O que se corta (`CUT`) vira restolho com feixes, alguém recolhe e outro planta de novo; vinha, chá, café, tulipa e abóbora
   se colhem no pé. Cada lavoura é colhida uma vez por outono (`reaped`).

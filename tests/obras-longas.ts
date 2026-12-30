@@ -56,8 +56,8 @@ function table(themeId: string, seed: number, plays: number) {
     for (const k of ['andaime', 'feixe']) assert.equal(lots.get(k)?.live ?? 0, 0, `${themeId}, ${label}: sobrou ${k} no mapa`);
   };
   const run = (s: number, each?: () => void) => { for (let f = 0; f < s * 10; f++) { clock.t += 0.1; works.tick(); each?.(); } };
-  const close = new Map<Pool, Set<number>>();
-  tiles.forEach((t, n) => n % 2 && t.slots.forEach((sl) => sl && /^(wall|roof):/.test(of(sl.pool).tag) && (close.get(sl.pool) ?? close.set(sl.pool, new Set()).get(sl.pool)!).add(sl.i)));
+  const close = new Map<Pool, Set<number>>(), fine = (e: ArrayLike<number>) => Math.round(e[12] * 100) % 2 === 0;
+  for (const t of tiles) for (const sl of t.slots) if (sl && /^(wall|roof):/.test(of(sl.pool).tag) && fine(of(sl.pool).a[sl.i]!)) (close.get(sl.pool) ?? close.set(sl.pool, new Set()).get(sl.pool)!).add(sl.i);
   const renew = () => {
     const before = new Map([...lots].filter(([k]) => /^(wall|roof):/.test(k)).map(([k, l]) => [k, new Lot(`antes ${k}`, l.shape)]));
     // Metade das casas estava de perto: esperam a vez com a forma detalhada, no lote da chave com `+`.
@@ -65,7 +65,7 @@ function table(themeId: string, seed: number, plays: number) {
     works.renew(tiles.map((t, n) => ({ ...t, at: clock.t + n * 0.3 })), new Map([...before].map(([k, l]) => [k, as(l)])), close);
     return before;
   };
-  return { theme, tiles, works, clock, lots, settled, run, renew, close };
+  return { theme, tiles, works, clock, lots, settled, run, renew, fine };
 }
 const seen = (m: Float32Array | null) => !!m && m[5] !== 0;
 
@@ -74,11 +74,11 @@ for (const { id } of THEMES) {
   {
     const g = table(id, 5, 30), before = g.renew();
     const jobs = [...g.works.sites.values()].flatMap((s) => s.jobs.map((j) => ({ s, j, old: j.old!.wall })));
-    for (const { s, j } of jobs) for (const [k, o] of [[j.k, j.old!.wall], [j.roof, j.old!.roof]] as const) if (o) {
-      const sl = s.slots[k]!;
-      assert.equal(of(o.pool).tag.startsWith('perto '), !!g.close.get(sl.pool)?.has(sl.i), `${id}: a casa que espera a reforma trocou de detalhe`);
-      assert.equal(of(o.pool).a[o.i]![7], Math.fround((sl.i + 1) / 65536), `${id}: a casa de antes acende outras janelas`);
-    }
+    const detail = (s: (typeof jobs)[number]['s']) => { for (const j of s.jobs) for (const [k, o] of [[j.k, j.old?.wall], [j.roof, j.old?.roof]] as const) if (o) {
+      assert.equal(of(o.pool).tag.startsWith('perto '), g.fine(s.full[k]), `${id}: a casa que espera a reforma trocou de detalhe`);
+      assert.equal(of(o.pool).a[o.i]![7], Math.fround((s.slots[k]!.i + 1) / 65536), `${id}: a casa de antes acende outras janelas`);
+    } };
+    for (const s of g.works.sites.values()) detail(s);
     assert.ok(jobs.some(({ old }) => of(old.pool).tag.startsWith('perto ')), `${id}: nenhuma casa esperou de perto`);
     let both = 0, none = 0, hands = 0;
     g.run(29, () => {
@@ -96,7 +96,14 @@ for (const { id } of THEMES) {
     g.settled('reforma');
     // Interrompida: o desfazer termina tudo, e a peça que sai leva a casa velha consigo.
     const again = g.renew();
-    g.run(6);
+    g.run(1);
+    // A peça refeita pela vizinha dá outras vagas às mesmas casas: cada uma continua com o detalhe que tinha.
+    const moved = g.tiles.filter((t) => g.works.sites.has(t.key)).at(-1)!, had = g.works.sites.get(moved.key)!.jobs.length;
+    moved.slots = moved.slots.map((sl, k) => { if (!sl) return sl; of(sl.pool).remove(sl.i); return { pool: sl.pool, i: of(sl.pool).add(decoMatrix(moved.decos[k])) }; });
+    g.works.rebind(moved.key, moved.decos, moved.slots);
+    assert.equal(g.works.sites.get(moved.key)?.jobs.length, had, `${id}: a peça refeita perdeu a reforma`);
+    detail(g.works.sites.get(moved.key)!);
+    g.run(5);
     g.works.drop(g.tiles.find((t) => g.works.sites.has(t.key))!.key);
     g.works.finish();
     assert.ok([...again.values()].every((l) => l.disposed && !l.live), `${id}: a reforma interrompida deixou casa velha`);
