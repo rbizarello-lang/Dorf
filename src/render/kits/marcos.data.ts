@@ -2,8 +2,8 @@
 // O que o porte não refaz sozinho, por marco e distância [de perto, de longe], cada um como [virados, explícitos] em listas compactas
 // (`unpackIds`, `unpackExplicit`): os polígonos que o `recalc_face_normals` do Blender virou para fora, e os triângulos do Blender, com
 // o sentido dele, dos polígonos fora do plano e dos poucos que ele deixou com um triângulo para cada lado.
-// Conferido contra o Blender 5.2.2 com scripts/blender/marcos.py (sha256 a17be24ab5be0a05a091b594dba9c4971c4caf5597d2193d55b6d797bfdc8a11)
-// e scripts/blender/paisagens.py (sha256 c3f5d77dd3f5ccabbd5e66ed58381b40c42618a1fe2b30bc048cc91d45c8281e).
+// Conferido contra o Blender 5.2.2 com scripts/blender/marcos.py (sha256 12c3a5cff8cb6f8659ac50f8923147d4fc7df096069ce58a32a7bff074eba0da)
+// e scripts/blender/paisagens.py (sha256 f8af7c751bab82924fe86e73be2ae6aa2e353f7d38ddacb538fb1635dd5fd918).
 export const DIAGONAIS = [[1,3,0,1,2,3],[0,2,3,0,1,2],[1,0,3,1,3,2],[1,3,0,1,3,2],[1,0,3,1,2,3]];
 export const AJUSTES: Record<string, [[string, string], [string, string]]> = {
   stave: [['sYAAAABAAAA', 'xYALF0COFHBKAJABIJAIBFCCFDDEFFGHHIBAODJFKBABKCCDJDEFFGHHFIIJFJKCAAACAAACACADACACADAEAEAOFHBKJAABIJIABCDDEBEFBFGHHIBAODFJKABBCKCDJDFEFGJGHJHJIJKCACAAAAADACACADAEADACAEADAAADAEAAAAAAACAAAAACAAmBOFBHKAJAIBJIABCFCFDDEFFHGHIBAODJFKBABKCCJDDEFFHGHIFIJFJKCAAACAAACADACACADAEAAACAOFHBKJAABIJIABCDDEBEFBFGHHIBAODFJKABBCKCDJDFEFJGGHJHJIJKCAAAAACAEACACADAEAAACADADAAAAAEADAAAAACACAAAAAAqCFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFmBFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAFAF'], ['iEAAAABAAAA', 'nEAFF']],

@@ -177,7 +177,7 @@ function capela(o: Oficina) {
     for (const z of [0.78, 1.12]) rect(0, 3.53, z, 0.74, 0.05, 0.14, lapis);
     for (const s of [-1, 1]) {
       rect(s * 2.87, 0, 0.34, 0.06, 6.4, 0.3, ochre);
-      for (let i = 0; i < 4; i++) rect(s * 2.9, -2.44 + 1.43 * i, 0.2, 0.18, 0.46, 1.72, sand);
+      for (let i = 0; i < 4; i++) rect(s * 2.9, -2.44 + 1.43 * i, 0, 0.18, 0.46, 1.92, sand);
     }
   }
   rect(0, -0.47, 0.23, 1.91, 0.18, 2.79, ochre);

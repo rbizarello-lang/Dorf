@@ -78,7 +78,7 @@ function stave(o: Oficina) {
   }
   if (near) {
     // Os fundos: a abside do coro, com telhado próprio sob o beiral, entre duas janelas.
-    lathe(0, 3.2, [[0, 1.3], [0.5, 1.3], [0.52, 1.18], [2.08, 1.18], [2.12, 1.46], [3.3, 0]], ['807b77', '807b77', bark, tar, snow]);
+    lathe(0, 3.2, [[0, 1.3], [0.5, 1.3], [0.52, 1.18], [2.08, 1.18], [2.12, 1.46], [2.78, 0]], ['807b77', '807b77', bark, tar, snow]);
     window(0, 4.27, 0.82, 0.36, 1.02, oak, Math.PI);
     for (const j of [-1, 1]) window(1.92 * j, 3.275, 0.86, 0.42, 1.18, oak, Math.PI);
   }

@@ -92,7 +92,7 @@ export function nave(o: Oficina, w: number, d: number, h: number, y: number, c: 
   if (near) {
     window(0, y + d / 2 - 0.02, h - 2.62, 0.72, 1.84, stone, pi);
     // A empena do fundo: cunhais e cimalha na cor da portada e um óculo.
-    for (const s of [-1, 1]) rect(s * (w / 2 - 0.08), y + d / 2 - 0.08, 0.3, 0.34, 0.34, h - 0.42, trim);
+    for (const s of [-1, 1]) rect(s * (w / 2 - 0.08), y + d / 2 - 0.08, 0.37, 0.34, 0.34, h - 0.49, trim);
     rect(0, y + d / 2, h - 0.2, w + 0.1, 0.2, 0.18, trim);
     disk(0, y + d / 2, h + 0.52, 0.36, trim, -0.1);
     disk(0, y + d / 2, h + 0.52, 0.23, glow, -0.16);
