@@ -51,6 +51,8 @@ export class FallLayer {
   readonly foam: THREE.Mesh;
   /** A contribuição de cada peça assentada (chave da peça). Refazer uma peça troca a dela; a ordem de inserção se mantém. */
   private parts = new Map<number, FallPart>();
+  /** Quedas de peças em obra: a lâmina espera a água encher o leito (`works.ts`). */
+  private dry = new Set<number>();
   private dirty = false;
   private all: FallSpot[] = [];
 
@@ -116,7 +118,15 @@ export class FallLayer {
     this.dirty = true;
   }
 
+  hold(key: number, on: boolean) {
+    if (on === this.dry.has(key) || (on && !this.parts.has(key))) return;
+    if (on) this.dry.add(key);
+    else this.dry.delete(key);
+    this.dirty = true;
+  }
+
   remove(key: number) {
+    this.dry.delete(key);
     if (this.parts.delete(key)) this.dirty = true;
   }
 
@@ -126,7 +136,8 @@ export class FallLayer {
     this.dirty = false;
     const sPos: number[] = [], sNrm: number[] = [], sDat: number[] = [], fPos: number[] = [], fDat: number[] = [];
     this.all = [];
-    for (const part of this.parts.values()) {
+    for (const [key, part] of this.parts) {
+      if (this.dry.has(key)) continue;
       for (const v of part.sPos) sPos.push(v);
       for (const v of part.sNrm) sNrm.push(v);
       for (const v of part.sDat) sDat.push(v);
@@ -156,6 +167,7 @@ export class FallLayer {
 
   clear() {
     this.parts.clear();
+    this.dry.clear();
     this.all = [];
     this.dirty = false;
     for (const m of [this.sheet, this.foam]) {

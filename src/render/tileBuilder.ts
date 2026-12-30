@@ -1,3 +1,4 @@
+import type { Via, ViaKind } from './laying';
 import { flagField } from './kits/bandeiras';
 import { CHIM } from './chimneys';
 import { dairyHerd, epochPieces, figures, gardenStudy, lakeStudy } from './boardClarity';
@@ -388,12 +389,18 @@ export interface TileBuild {
    * Por vértice da água: cor do leito logo abaixo (r, g, b) e profundidade da coluna
    * (superfície menos leito; negativa onde o barranco já saiu da água).
    */
+  /** Onde começa, em `pos`, cada pano do corte da água na lateral da peça (dois triângulos): ele sobe com a água (`laying.ts`). */
+  glass?: number[];
+  /** Faixa de `pos` das bolhas da nascente, que boiam. */
+  bubbles?: [number, number];
   wbed: Float32Array;
   decos: Deco[];
   /** Eixo das ruas de terra da vila, por borda (local, sem o encaixe fluido): por onde os moradores andam (`walkGrid.ts`). */
   streets: V2[][];
   /** Caminho de sirga (`BuildOpts.tow`), da borda `a` à borda `b`, como as ruas: na orientação de origem e sem o encaixe fluido. */
   towpath?: { a: number; pts: V2[] };
+  /** A estrada desta peça: que trecho de `pos` é o quê e por onde ela passa (`laying.ts`). */
+  via?: Via;
   /** A estrada saiu de trilho (`BuildOpts.railway`). */
   railway?: boolean;
   /** Pontos de onde sai fumaça de chaminé, de `CHIM` em `CHIM`: x, y, z, o tipo de casa e quanto da altura é da casa (a era só muda essa parte: `Lib.chimTop`). */
@@ -687,6 +694,7 @@ class Buf {
    * no gelo do lago, liso e escuro, as frestas entre triângulos vizinhos apareciam como fios pontilhados.
    * `solid` (faixas de `pos`): corpo com altura própria, o dique. O chão não chega ao topo dele, então nada se divide nem ganha folga: com uma folga por
    * triângulo a coroa de grama cobria o tijolo e abria degraus na borda.
+   * Devolve onde cada triângulo de antes começa em `pos` depois da divisão (e, no fim, onde o último acaba).
    */
   drape(start: number, hill: HillSurface, steepSkip?: (x: number, z: number) => boolean, even: readonly (readonly [number, number][])[] = [], solid: readonly [number, number][] = []) {
     const pos = this.pos.take(start), col = this.col.take(start), spl = this.spl.take((start / 3) * 4);
@@ -736,13 +744,17 @@ class Buf {
       }
       return false;
     });
+    const moved = new Uint32Array(pos.length / 9 + 1);
     for (let i = 0; i < pos.length; i += 9) {
+      moved[i / 9] = this.pos.length;
       const group = even.findIndex((spans) => within(spans, i));
       flat = group >= 0;
       split = flat && splits[group];
       firm = within(solid, i);
       emit(vert(i), vert(i + 3), vert(i + 6), 0);
     }
+    moved[pos.length / 9] = this.pos.length;
+    return moved;
   }
 
   private put(p: number[], rise: number) {
@@ -2745,6 +2757,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     }
   };
 
+  const glass: number[] = [];
+  let bubbles: [number, number] | undefined;
   for (let i = 0; i < 6; i++) {
     const A = corner(i);
     const B = corner((i + 1) % 6);
@@ -2934,6 +2948,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const w0 = WATER_Y + r0, w1 = WATER_Y + r1;
         if (hasWater && (!fallHi.includes(i) || opts.lone?.[i]) && ((y0 - r0 < WATER_Y - 0.001 && inWater(x0, z0)) || (y1 - r1 < WATER_Y - 0.001 && inWater(x1, z1)))) {
           const c0 = Math.min(y0, w0), c1 = Math.min(y1, w1);
+          glass.push(g.pos.length);
           g.quad([x0, w0, z0], [x1, w1, z1], [x1, c1, z1], [x0, c0, z0], waterSide, waterSide, waterDeep, waterDeep, [mx * 1.01, 0, mz * 1.01]);
         }
         continue;
@@ -2954,6 +2969,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       // Corte da água na lateral (só aparece na beira aberta do mapa, como num aquário).
       if ((y0 < WATER_Y - 0.001 && inWater(x0, z0)) || (y1 < WATER_Y - 0.001 && inWater(x1, z1))) {
         const c0 = Math.min(y0, WATER_Y), c1 = Math.min(y1, WATER_Y);
+        glass.push(g.pos.length);
         g.quad([x0, WATER_Y, z0], [x1, WATER_Y, z1], [x1, c1, z1], [x0, c0, z0], waterSide, waterSide, waterDeep, waterDeep, [mx * 1.01, 0, mz * 1.01]);
       }
     }
@@ -3018,11 +3034,12 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // --- Nascente: poça brilhante no meio da água (acima dela um fio) e junco em volta, dentro da margem.
   if (opts.spring && field) {
     // Borbulho: bolhas miúdas soltas, mais cerradas no olho d'água. Um disco cheio lia como prato branco boiando.
-    const pool = shade(tc(theme.water), 1.6).lerp(WHITE, 0.45), bub = mulberry32(seed ^ 0x5b0c);
+    const pool = shade(tc(theme.water), 1.6).lerp(WHITE, 0.45), bub = mulberry32(seed ^ 0x5b0c), from = g.pos.length;
     for (let k = 0; k < 26; k++) {
       const t = (k + 0.5) / 26, a = k * 2.39996 + bub() * 0.5, d = 0.13 * Math.pow(t, 0.8), r = (0.022 - 0.011 * t) * (0.75 + bub() * 0.5);
       disc(g, Math.cos(a) * d, Math.sin(a) * d, r, WATER_Y + 0.006 + 0.002 * (1 - t), k < 9 ? WHITE.clone().multiplyScalar(1.25) : pool, 7);
     }
+    bubbles = [from, g.pos.length];
     for (let k = 0; k < 7; k++) {
       const a = (k / 7) * Math.PI * 2 + 0.4, d = 0.16 + (k % 2) * 0.04;
       D('reed', Math.cos(a) * d, 0, Math.sin(a) * d, rng() * 6, randRange(rng, 0.8, 1.2), WHITE);
@@ -3057,6 +3074,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const dikeSpans: [number, number][] = [];
   /** O leito das outras vias, que sobe com uma folga só: com uma por triângulo ele cobria os sulcos e as pedras nos trechos de morro. */
   const bedSpans: [number, number][] = [];
+  let viaOut: Via | undefined;
   if (road.idx.length) {
     // A ferrovia que chegou (`Theme.railway`): o trilho no lugar da estrada, no mesmo traçado.
     const iron = opts.railway ? theme.railway : undefined, via = iron ? 'rail' : theme.road;
@@ -3068,6 +3086,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const ridge = earth ? tc(look!.alt) : bed;
     const sleeper = tc(iron?.sleeper ?? theme.sleeper);
     const sr = mulberry32((seed ^ 0x57e95) >>> 0);
+    viaOut = { spans: [], axis: road.paths.map((p) => Float32Array.from(p.pts.flat())), half: road.paths[0].hw, soft };
+    /** Anota na via o que a malha ganhou desde `from`. */
+    const lay = (kind: ViaKind, from: number) => void (g.pos.length > from && viaOut!.spans.push([kind, from, g.pos.length]));
     /** O caminho deslocado de `off` para o lado. */
     const side = (pts: V2[], off: number) =>
       pts.map((q, k) => {
@@ -3364,16 +3385,21 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         }
       } else if (via !== 'dike') strip(g, p.pts, p.hw, BED_Y, bed);
       bedSpans.push([bedStart, g.pos.length]);
+      lay('bed', bedStart);
+      let mark = g.pos.length;
       if (via === 'rail') {
         // A bitola é a do trem esculpido: as rodas pousam no topo do trilho.
         const gauge = figures ? RAIL_GAUGE : 0.048, tie = figures ? 0.064 : 0.085;
         alongPath(p.pts, 0.035, 0.07, (cx, cz, tx, tz) => beam(g, [cx - tz * tie, cz + tx * tie], [cx + tz * tie, cz - tx * tie], 0.014, BED_Y, BED_Y + 0.012, sleeper, shade(sleeper, 0.7)));
+        lay('tie', mark);
+        mark = g.pos.length;
         for (let k = 0; k < p.pts.length - 1; k++) {
           const a = p.pts[k], b = p.pts[k + 1];
           const seg = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
           const tx = (b[0] - a[0]) / seg, tz = (b[1] - a[1]) / seg;
           for (const off of [-gauge, gauge]) beam(g, [a[0] - tz * off, a[1] + tx * off], [b[0] - tz * off, b[1] + tx * off], 0.008, BED_Y, BED_Y + 0.026, det, shade(det, 0.6));
         }
+        lay('rail', mark);
         // A estrada de pedra gastava o sorteio da peça nos seus paralelepípedos: gasta igual, para o resto dela não mudar quando o trilho chega.
         if (iron && theme.road === 'stone') stones(p.pts, () => void (rng(), rng()));
       } else if (via === 'stepstone') {
@@ -3387,6 +3413,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           const c = bed.clone().lerp(det, 0.45 + sr() * 0.5);
           beam(g, [x - tx * hl - tz * sk, z - tz * hl + tx * sk], [x + tx * hl + tz * sk, z + tz * hl - tx * sk], 0.019 + sr() * 0.006, BED_Y, BED_Y + 0.0075 + sr() * 0.002, c, shade(c, 0.72));
         });
+        lay('stone', mark);
         alongPath(p.pts, 0.05, 0.11, (cx, cz, tx, tz, k) => {
           const side = k % 2 ? 1 : -1, o = side * (p.hw * 0.92 + sr() * 0.012);
           D('grass', cx - tz * o, 0, cz + tx * o, sr() * 6, randRange(sr, 0.8, 1.2), shade(tc(pick(sr, theme.grass)), 0.85));
@@ -3396,6 +3423,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           const c = bed.clone().lerp(det, rng() * 0.8);
           beam(g, [x - tx * 0.013, z - tz * 0.013], [x + tx * 0.013, z + tz * 0.013], 0.014, BED_Y, BED_Y + 0.0065 + rng() * 0.002, c, shade(c, 0.75));
         });
+        lay('stone', mark);
       } else if (via === 'dike') {
         // Dique: aterro gramado em dois degraus (talude), caminho de tijolo no topo e estacas na base. A seção é a mesma
         // em toda borda de via, então a emenda com a vizinha casa; o miolo da junção ganha um montículo.
@@ -3430,6 +3458,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           g.quad([cx - tz * hw - tx * d, DIKE_TOP + 0.002, cz + tx * hw - tz * d], [cx - tz * hw + tx * d, DIKE_TOP + 0.002, cz + tx * hw + tz * d], [cx + tz * hw + tx * d, DIKE_TOP + 0.002, cz - tx * hw + tz * d], [cx + tz * hw - tx * d, DIKE_TOP + 0.002, cz - tx * hw - tz * d], det, det, det, det, UP, PAVED);
         });
         dikeSpans.push([dikeStart, g.pos.length]);
+        lay('pave', dikeStart);
         // Estacas de madeira ao pé do talude, nos dois lados.
         alongPath(p.pts, 0.1, 0.26, (cx, cz, tx, tz, k) => {
           for (const sg of [1, -1]) {
@@ -3441,7 +3470,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         // Os seixos redondos de antes gastavam um sorteio da peça cada: gasta igual, para o resto dela não mudar.
         alongPath(p.pts, 0.02, 0.028, () => void rng());
         sandPrints(p);
-      } else if (earth) earthMarks(p);
+        lay('mark', mark);
+      } else if (earth) earthMarks(p), lay('mark', mark);
       else if (via === 'maglev') {
         // Maglev: viga elevada sobre pilares.
         const beamC = det;
@@ -3477,6 +3507,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         if (brick) brickSquare(square);
         else disc(g, 0, 0, square, DIKE_TOP + 0.001, bed, 18, PAVED);
         dikeSpans.push([dikeStart, g.pos.length]);
+        lay('pave', dikeStart);
       } else if (!soft || road.idx.length > 2) {
         const discStart = g.pos.length;
         if (soft) sandPlaza();
@@ -3490,6 +3521,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           }
         } else disc(g, 0, 0, ROAD_HW * 1.05, BED_Y + 0.001, bed, 12);
         bedSpans.push([discStart, g.pos.length]);
+        lay('bed', discStart);
       }
     }
     // A via inteira leva a marca do piso: sem ela a cor sumia na grama a cada divisa entre peças. O dique marca só o tijolo (a grama dele se mistura).
@@ -7368,7 +7400,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       return { x: o.x, z: o.z, cs: Math.cos(o.ry), sn: Math.sin(o.ry), hw: body.w * o.sx * FOOT_HALF + DRAPE_RING, hd: body.d * o.sz * FOOT_HALF + DRAPE_RING };
     });
     const nearHome = (x: number, z: number) => homes.some((h) => Math.abs((x - h.x) * h.cs - (z - h.z) * h.sn) <= h.hw && Math.abs((x - h.x) * h.sn + (z - h.z) * h.cs) <= h.hd);
-    g.drape(groundEnd, hill, nearHome, [iceSpans, bedSpans], dikeSpans);
+    const moved = g.drape(groundEnd, hill, nearHome, [iceSpans, bedSpans], dikeSpans);
+    if (viaOut) viaOut.moved = { start: groundEnd, to: moved };
+    if (bubbles) bubbles = [moved[(bubbles[0] - groundEnd) / 9], moved[(bubbles[1] - groundEnd) / 9]];
     // A lâmina dos patamares alagados sobe pelo mesmo `drape` do piso (mesmos triângulos, mesmo levantamento).
     pad?.settle(hill, nearHome);
     // Daqui em diante a cota da peça tem o morro ou o sopé da serra; os decalques de cima ficam debaixo dele.
@@ -7787,6 +7821,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     decos,
     streets,
     towpath,
+    via: viaOut,
+    glass,
+    bubbles,
     railway: !!opts.railway && !!theme.railway,
     chimneys,
     yardSmoke: yardSmoke.length ? yardSmoke : undefined,
