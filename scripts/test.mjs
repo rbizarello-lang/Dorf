@@ -37,6 +37,7 @@ const ALL = [
   ['niveis'],
   ['moinho-dagua'],
   ['house-lod'],
+  ['parada-portal'],
   ['synthetic'],
   ['terra-bancada', '16'],
   ['terra-view', '8'],

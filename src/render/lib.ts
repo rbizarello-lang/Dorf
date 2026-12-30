@@ -28,7 +28,7 @@ import type { Foot } from './walkGrid';
 import { FALL, FIRE_H, U, leafTint, makeDecoMaterials, makeFallMaterial, makeGroundMaterial, makeWaterMaterial, type MatKey } from './materials';
 import { plantNear, wallCode } from './streetDetail';
 import type { EggKit } from '../core/eggs';
-import { brickGateParts, bulbParts, drawbridgeParts, duckParts, dutchGableParts, goldenTulipParts, poplarParts, tjalkParts, tulipParts, windmillParts } from './kits/holanda';
+import { bulbParts, drawbridgeParts, duckParts, dutchGableParts, goldenTulipParts, poplarParts, tjalkParts, tulipParts, windmillParts } from './kits/holanda';
 import * as inv from './kits/inverno';
 import { tunCenterParts } from './kits/nordico';
 import { heddalParts } from './kits/heddal';
@@ -2280,7 +2280,7 @@ function wheelGeometry(wood: Col) {
 // ---------------------------------------------------------------- portais e pontes
 
 /** Portal sobre a estrada: a via passa ao longo de z, os pilares ficam fora dela em x. */
-function gateGeometry(style: GateStyle, [main, top]: [string, string]): THREE.BufferGeometry {
+function gateGeometry(style: GateStyle, [main, top]: [string, string], win: string): THREE.BufferGeometry {
   switch (style) {
     case 'torii':
       return kit([
@@ -2313,7 +2313,7 @@ function gateGeometry(style: GateStyle, [main, top]: [string, string]): THREE.Bu
       return kit(parts);
     }
     case 'brick':
-      return kit(brickGateParts(main, top));
+      return portais.stadspoortGeometry(PRIMS, [main, top], win);
     case 'pylon':
       return pylonGateGeometry([main, top]);
     case 'porteira':
@@ -4103,7 +4103,7 @@ export class Lib {
       set('wheel:mill', millWheelGeometry(TOOLS, 0.065, 0.04, theme.trunk, '#4a3a30'));
     }
     if (theme.mill === 'engenho') set('wheel:engenho', millWheelGeometry(TOOLS, 0.036, 0.016, '#7a5238', '#6a4a32', 6));
-    gatesOf(theme).forEach((g, i) => set(`gate:${i}`, gateGeometry(g.style, g.colors)));
+    gatesOf(theme).forEach((g, i) => set(`gate:${i}`, gateGeometry(g.style, g.colors, theme.window)));
     if (theme.terminus) {
       const h0 = theme.houses[0], h1 = theme.houses[1] ?? h0;
       set('terminus', terminusGeometry(PRIMS, theme.terminus, { wall: h0.walls[0], roof: h0.roofs[0], wall2: h1.walls[0], roof2: h1.roofs[0], trim: h0.trim ?? '#f1e6d2', wood: theme.trunk, rock: theme.rock, window: theme.window, door: DOOR }));

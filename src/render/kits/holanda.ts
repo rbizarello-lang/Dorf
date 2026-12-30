@@ -9,7 +9,6 @@ type V3 = [number, number, number];
 
 const box = (w: number, h: number, d: number, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z);
 const cyl = (rt: number, rb: number, h: number, seg: number, x = 0, y = 0, z = 0) => new THREE.CylinderGeometry(rt, rb, h, seg).translate(x, y + h / 2, z);
-const cone = (r: number, h: number, seg: number, x = 0, y = 0, z = 0) => new THREE.ConeGeometry(r, h, seg).translate(x, y + h / 2, z);
 const oct = (r: number) => new THREE.OctahedronGeometry(r, 0);
 
 function tri(a: V3, b: V3, c: V3) {
@@ -282,26 +281,6 @@ export function drawbridgeParts(main: string, det: string): Part[] {
     parts.push({ geo: box(0.022, 0.044, 0.1, tail[0], tail[1] - 0.046), color: '#6e675c' });
     parts.push({ geo: box(0.01, 0.012, 0.1, tail[0], tail[1] - 0.004), color: det });
   }
-  return parts;
-}
-
-/**
- * Portão de cidade de tijolo (stadspoort): dois pilares de tijolo, o arco do passadiço, um frontão de degraus e,
- * no alto, a torrezinha com o relógio. A via passa ao longo de z (os pilares ficam em x).
- */
-export function brickGateParts(brick: string, stone: string): Part[] {
-  const parts: Part[] = [];
-  for (const x of [-0.13, 0.13]) {
-    parts.push({ geo: box(0.07, 0.17, 0.09, x), color: brick, grad: [0.75, 1.05, 0, 0.17] });
-    parts.push({ geo: box(0.078, 0.01, 0.098, x, 0.0), color: stone });
-    parts.push({ geo: box(0.078, 0.008, 0.098, x, 0.17), color: stone });
-  }
-  parts.push({ geo: box(0.2, 0.05, 0.09, 0, 0.14), color: brick });
-  for (let i = 0; i < 3; i++) parts.push({ geo: box(0.28 - i * 0.07, 0.014, 0.092, 0, 0.19 + i * 0.014), color: i % 2 ? brick : stone });
-  parts.push({ geo: box(0.05, 0.05, 0.05, 0, 0.232), color: stone });
-  parts.push({ geo: cone(0.04, 0.05, 4, 0, 0.282).rotateY(Math.PI / 4), color: '#3e4a56' });
-  parts.push({ geo: new THREE.CircleGeometry(0.014, 10).translate(0, 0.258, 0.0255), color: '#f4ecd8', glow: 0.25 });
-  parts.push({ geo: new THREE.CircleGeometry(0.014, 10).rotateY(Math.PI).translate(0, 0.258, -0.0255), color: '#f4ecd8', glow: 0.25 });
   return parts;
 }
 
