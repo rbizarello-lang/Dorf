@@ -37,6 +37,7 @@ Colheita, vila reformada e o que a paisagem ganha depois. Como funciona: `docs/S
 - A colheita é um evento do outono, e não um estado: guardar que lavoura está ceifada pediria save novo e deixaria o mapa pelado por vinte jogadas.
   Corte, feixes, recolhimento e replantio cabem em uns 50 s.
 - A reforma guarda a casa velha até a vez dela, porque trocar tudo e depois erguer deixaria a vila sem casas por meio minuto.
-- Por software, 44 peças na Alta durante a reforma (Holanda, Nova Inglaterra, Oriente), contra `?obra=leva2`: de perto, o pior quadro ficou entre
-  19% a menos e 3,5% a mais de triângulos; de longe, entre 5% a menos e 6% a mais; de 2 a 20 draw calls a mais.
+- Por software, 41 peças na Alta (Holanda, Provença, Egito), com a câmera já perto quando a vila sobe de nível, contra `?obra=leva2`: durante a
+  reforma, até 29 s, de 6% a 8% mais triângulos de perto (8% a 11% no quadro que refaz a sombra) e de 7% a 8% de longe (9% a 13% com a sombra); de
+  10 a 22 draw calls a mais. Fora da reforma, nada. É o preço de as duas vilas, a velha e a nova, dividirem o mapa.
 - Do estudo ficam para depois a igreja em etapas, a derrubada com serraria e a escavação dos sítios.
