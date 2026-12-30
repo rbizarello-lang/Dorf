@@ -10,6 +10,8 @@ import {
   If,
   Loop,
   abs,
+  acos,
+  atan,
   attribute,
   cameraPosition,
   cameraViewMatrix,
@@ -57,6 +59,7 @@ import {
   sign,
   sin,
   smoothstep,
+  sqrt,
   specularColor,
   specularColorBlended,
   specularF90,
@@ -82,8 +85,8 @@ import { auroraSky } from './aurora';
 import { RIVER_DMAX, riverMap } from './riverMap';
 import { SEA_DMAX, seaMap, wellMap } from './seaMap';
 import { ARTE, arteBuild } from './arte';
-import { SHANK } from './kits/figura';
-import { melt, packMelt, KNEE, STREET_CUT, STREET_LENT, STREET_REAL, STRIDE_NEAR, barkNear, figureNear, groundNear, plantScale, wallNear } from './streetDetail';
+import { BARE, GOWN, HUMAN, heave, human, type Ops, PART, SWING } from './gait';
+import { melt, packMelt, STREET_CUT, STREET_LENT, STREET_REAL, barkNear, figureNear, groundNear, plantScale, wallNear } from './streetDetail';
 import { CAUSTIC_FRAMES, CAUSTIC_SIZE, makeBrushTexture, makeCausticTexture, makeNoiseTexture, makeWaterTexture } from './noise';
 import { TULIP_AXIS_X, TULIP_AXIS_Z, TULIP_CLUSTER_PITCH, TULIP_PALETTE_SIZE, TULIP_PITCH, TULIP_ROW_PITCH, TULIP_ROWS } from './tulipFields';
 
@@ -1123,6 +1126,45 @@ export const packPose = (graze: number, step: number) => {
   return Math.max(0, Math.round((graze + POSE_LOW) * POSE_GRAZE)) + Math.min(0.9998, Math.max(0.0001, turn - Math.floor(turn)));
 };
 
+/** Onde começa a pose de um lote que anda a pé, e as doses da força do passo. */
+const POSE_FOOT = 2048, POSE_GO = 31;
+/**
+ * A pose de um lote com gente que anda (`Figure`, `userData.afoot`): na fração a hora do passo (`phase`, em ciclos), na parte inteira a força
+ * dele (`go`, 0 a 1) e quem é a pessoa (`who`, 0 a 15), que dá os gestos e a cor da roupa de baixo.
+ */
+export const packWalk = (phase: number, go: number, who: number) => POSE_FOOT + who * (POSE_GO + 1) + Math.round(go * POSE_GO) + Math.min(0.9997, Math.max(0.0003, phase - Math.floor(phase)));
+/** A força do passo que a pose leva, ou −1 se ela não é de gente a pé. */
+export const strideOf = (pose: number) => (pose < POSE_FOOT ? -1 : (Math.floor(pose - POSE_FOOT) % (POSE_GO + 1)) / POSE_GO);
+
+/** A conta do andar (`gait.ts`) em nós de TSL. */
+const NODES: Ops<N> = {
+  n: (v) => float(v),
+  add: (a, ...b) => b.reduce((s, v) => s.add(v), a),
+  mul: (a, ...b) => b.reduce((s, v) => s.mul(v), a),
+  sub: (a, b) => a.sub(b),
+  div: (a, b) => a.div(b),
+  min: (a, b) => min(a, b),
+  max: (a, b) => max(a, b),
+  sin: (a) => sin(a),
+  cos: (a) => cos(a),
+  acos: (a) => acos(a),
+  angle: (y, x) => atan(y, x),
+  sqrt: (a) => sqrt(a),
+  fract: (a) => fract(a),
+  step: (e, x) => step(e, x),
+  keep: (a) => a.toVar(),
+};
+
+/** A roupa de baixo de cada um: calça e saia puxam para um tom diferente por pessoa. `who` 0 (lote parado) fica como o kit manda. */
+function folkDye(color: N3, joint: N, packed: N): N3 {
+  const who = floor(max(packed.sub(POSE_FOOT), 0).div(POSE_GO + 1)), code = abs(joint.w);
+  const cloth = step(PART.leg - 0.5, code).mul(step(code, PART.leg + BARE - 0.5)).add(step(PART.skirt + GOWN - 0.5, code).mul(step(code, PART.head - 0.5)));
+  const turn = who.mul(0.381).mul(Math.PI * 2), hue = vec3(cos(turn), cos(turn.sub(2.1)), cos(turn.sub(4.2))).mul(0.26).add(1).mul(fract(who.mul(0.618)).mul(0.7).add(0.8));
+  // Linho e meia clara quase não mudam: tingidos, liam como roupa de neon.
+  const dark = smoothstep(0.45, 0.12, luminance(vertexColor().rgb));
+  return color.mul(varying(mix(vec3(1), hue, cloth.mul(step(0.5, who)).mul(dark)), 'vCloth'));
+}
+
 /** Sorteio de uma planta pelo lugar dela: o índice muda quando a lista das que estão na tela é refeita (`viewLots.ts`). */
 const plantTurn = () => {
   const at = floor(attribute('im3', 'vec4').xz.mul(512).add(65536));
@@ -1202,7 +1244,8 @@ function decoMaterial(o: DecoOpts) {
     }, true);
   } else if (o.joints) {
     // Figuras (`kits/figura.ts`): cada vértice gira em torno do pivô dele (`joint.xy`) no plano do corpo, tanto quanto segue o pescoço
-    // (`z`) e o passo (`w`). `iPose` = [direção x, z (com a escala), pose de agora, a do quadro anterior]; a pose junta num número só o
+    // (`z`) e o passo (`w`); de 20 em diante é parte de uma pessoa, e a conta é a de `gait.ts`.
+    // `iPose` = [direção x, z (com a escala), pose de agora, a do quadro anterior]; a pose junta num número só o
     // ângulo do pasto (parte inteira) e o do passo (fração), porque não cabe outro atributo de instância (`packPose`, life.ts).
     const pose = attribute('iPose', 'vec4');
     const joint = attribute('joint', 'vec4');
@@ -1212,24 +1255,30 @@ function decoMaterial(o: DecoOpts) {
     const side: N = vec3(pose.y.negate(), 0, pose.x).div(max(length(pose.xy), 1e-4));
     m.positionNode = displaced((p, t, now) => {
       const packed: N = now ? pose.z : pose.w;
-      const graze = floor(packed).div(POSE_GRAZE).sub(POSE_LOW), pace = fract(packed).sub(0.5).mul(Math.PI * 2);
-      // Peso de 3 a 4 (as rodas têm 1 ou 2): perna de bicho num lote que segue a roda (`Figure.onWheels`): vaivém no lugar da volta inteira.
-      const swing: N = select(abs(joint.w).greaterThan(2.5), sin(pace.mul(2)).mul(sign(joint.w)).mul(abs(joint.w).sub(3)).mul(HITCH_SWING), pace.mul(joint.w));
-      // Canela (`Figure.shank`, só no passeio na rua): dobra no joelho enquanto a perna vem para a frente e gira com a coxa no quadril. Gente não
-      // pasta, então a parte inteira da pose traz a hora do joelho (`StreetFigures`): acima de 0,5 a perna de um lado, abaixo a do outro.
-      const shank = step(SHANK - 1, abs(joint.w)).toVar();
-      const thigh = pace.mul(sign(joint.w)).mul(STRIDE_NEAR);
-      const flex = max(graze.sub(0.5).mul(sign(joint.w)), 0).mul(KNEE);
-      const angle = mix(graze.mul(joint.z).add(swing), flex, shank);
-      const d = positionGeometry.xy.sub(joint.xy), c = cos(angle).sub(1), s = sin(angle);
-      const bent = vec2(d.x.mul(c).add(d.y.mul(s)), d.y.mul(c).sub(d.x.mul(s))).toVar();
-      const q = d.add(bent).sub(vec2(0, abs(joint.w).sub(SHANK).div(10))), c2 = cos(thigh).sub(1), s2 = sin(thigh);
-      const both = bent.add(vec2(q.x.mul(c2).add(q.y.mul(s2)), q.y.mul(c2).sub(q.x.mul(s2))).mul(shank));
-      const forward = both.x, up = both.y;
+      // Lote que anda a pé (`packWalk`): a hora e a força do passo no lugar do pasto e do ângulo.
+      const afoot = step(POSE_FOOT, packed).toVar(), whole = floor(packed).toVar(), turn = fract(packed).toVar(), info = whole.sub(POSE_FOOT).toVar();
+      const go = mod(info, POSE_GO + 1).div(POSE_GO).toVar(), code = abs(joint.w).toVar();
+      const forward = float(0).toVar(), up = float(0).toVar(), aside = float(0).toVar();
+      If(code.lessThan(HUMAN), () => {
+        const graze = mix(whole.div(POSE_GRAZE).sub(POSE_LOW), float(0), afoot), pace = mix(turn.sub(0.5).mul(Math.PI * 2), sin(turn.mul(Math.PI * 2)).mul(go).mul(SWING), afoot);
+        // Peso de 3 a 4 (as rodas têm 1 ou 2): perna de bicho num lote que segue a roda (`Figure.onWheels`): vaivém no lugar da volta inteira.
+        const swing: N = select(code.greaterThan(2.5), sin(pace.mul(2)).mul(sign(joint.w)).mul(code.sub(3)).mul(HITCH_SWING), pace.mul(joint.w));
+        const angle = graze.mul(joint.z).add(swing);
+        const d = positionGeometry.xy.sub(joint.xy), c = cos(angle).sub(1), s = sin(angle);
+        forward.assign(d.x.mul(c).add(d.y.mul(s)));
+        up.assign(d.y.mul(c).sub(d.x.mul(s)));
+      }).Else(() => {
+        // Gente (`gait.ts`). Ao lado das rodas, dois ciclos por volta delas, sempre a passo inteiro.
+        const phase = mix(turn.mul(2), turn, afoot).toVar(), force = mix(step(code, PART.head - 0.5), go, afoot).toVar();
+        const to = human(NODES, positionGeometry as unknown as { x: N; y: N; z: N }, joint as unknown as { x: N; y: N; z: N; w: N }, { phase, go: force, low: heave(NODES, phase, force).mul(afoot), who: floor(info.div(POSE_GO + 1)).max(0), time: t });
+        forward.assign(to.x);
+        up.assign(to.y);
+        aside.assign(to.z);
+      });
       // No passeio, a figura que o lote de perto já desenha se recolhe ao pé neste lote (`STREET_CUT`).
       const origin = attribute('im3', 'vec4').xyz;
       const gone = STREET_LENT.mul(step(length(origin.xz.sub(STREET_CUT.xy)), STREET_CUT.z));
-      return origin.sub(p).mul(gone).add( vec3(pose.x.mul(forward), length(pose.xy).mul(up), pose.y.mul(forward)).add(flagFlap(p, t, w, side, inst, now)).mul(float(1).sub(gone)));
+      return origin.sub(p).mul(gone).add( vec3(pose.x.mul(forward), length(pose.xy).mul(up), pose.y.mul(forward)).add(side.mul(length(pose.xy)).mul(aside)).add(flagFlap(p, t, w, side, inst, now)).mul(float(1).sub(gone)));
     }, true);
   } else if (o.flap) {
     const inst = hash(instanceIndex.add(43));
@@ -1368,7 +1417,7 @@ function decoMaterial(o: DecoOpts) {
     const rise = mix(float(0.9), float(1.05), smoothstep(0.02, 0.22, y));
     base = mix(base, base.mul(contactAo).mul(stain).mul(rise), sideK);
   }
-  if (o.joints) base = figureNear(base, held, noiseTex);
+  if (o.joints) base = figureNear(folkDye(base, attribute('joint', 'vec4'), attribute('iPose', 'vec4').z), held, noiseTex);
   if (o.paint === 'canopy') base = barkNear(base, held, noiseTex);
   if (near) base = wallNear(base, { tint, own: iColor, seed: who, scale: kitScale, noise: noiseTex });
   if (fading) base = melt(base, fading);
@@ -1549,6 +1598,8 @@ export function makeDecoMaterials(): Record<MatKey, THREE.Material> {
     // Lago congelado (rachaduras, buracos e pesqueiro): quase sem neve por cima, para o gelo e a água escura lerem.
     ice: decoMaterial({ roughness: 0.55, side: THREE.DoubleSide, snow: 0.03 }),
     crystal: decoMaterial({ sway: 'tree', roughness: 0.25, metalness: 0.1, emissive: '#3a2a66', emissiveIntensity: 0.6 }),
+    // `glass` está sem uso desde que o telhado de cúpula saiu. Fica por ora: tirá-lo desloca o `Math.random` semeado de `tests/town-parade.ts`
+    // (cada material gera um UUID) e, nessa outra sequência, um carregador do cortejo sai do mapa (defeito a consertar em `parade.ts`).
     glass: decoMaterial({ melts: true, roughness: 0.2, metalness: 0.2 }),
     fire: flameMaterial(FIRE_H, true),
     flame: flameMaterial(),
@@ -1844,7 +1895,7 @@ export function makeGroundMaterial(land = false) {
   // Fileiras da lavoura (`Theme.fieldRows`) no lugar das pinceladas, que giravam com o ruído e liam como veio de madeira. O alfa traz a
   // distância através das fileiras da peça: leira clara, sulco escuro e, a cada quatro, um eito de outro tom, que ainda se lê quando a
   // fileira não cabe mais em pixels.
-  // Alfa cheio = peça sem fileiras (sem lavoura, ou `?lavoura=base`).
+  // Alfa cheio = peça sem fileiras (sem lavoura).
   const rowsOn = step(0.001, U.fieldRows.x).mul(step(vertexColor().a, 0.97)).mul(rowsIn);
   const tilled = Fn(() => {
     const tone = field.toVar();

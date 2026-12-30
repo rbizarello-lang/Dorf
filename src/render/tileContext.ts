@@ -22,7 +22,7 @@ import { flowBase } from './pieceSig';
 import type { Quality } from './post';
 import type { PlazaSpec } from './plaza';
 import { bandMargins } from './tulipFields';
-import { LEVEL_STEP, RIO, joinsCrops, tileCrop, resolveFlow, waterReach, waterShape, riceField, type BuildOpts, type NbWater } from './tileBuilder';
+import { LEVEL_STEP, RIO, tileCrop, resolveFlow, waterReach, waterShape, riceField, type BuildOpts, type NbWater } from './tileBuilder';
 import { trackOf, type TowTrack } from './towTrack';
 import { canHostCore, coreBase, type CoreHost } from './villageMark';
 
@@ -449,7 +449,7 @@ export class TileContext {
   }
   /** De qual semente sai a cultura desta peça: assentada, a que ela tomou ao entrar; no ar, a do campo a que se uniria ali. */
   cropSeedAt(def: TileDef, at: At, board: Board | null = this.h.board): number {
-    if (!board || !joinsCrops() || !def.edges.includes(T.Field)) return def.seed;
+    if (!board || !def.edges.includes(T.Field)) return def.seed;
     const here = board.get(at.q, at.r), seeds = this.cropMap(board);
     if (here) return here.def === def ? seeds.get(here.key) ?? def.seed : def.seed;
     return joinedCrop(at.q, at.r, rotateEdges(def.edges, at.rot), def.seed, seeds, (k) => board.tiles.get(k));

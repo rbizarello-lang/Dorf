@@ -6,7 +6,8 @@ import { ROLL, TOW_HITCH, TRAIN, vehicleScale } from './kits/veiculos';
 import { flagField } from './kits/bandeiras';
 import { TOW_MAST } from './kits/barcos';
 import { balloonInWay } from './balloonClear';
-import { packPose } from './materials';
+import { GOWN_STEP, heave, NUMBERS, STRIDE, SWING } from './gait';
+import { packPose, packWalk } from './materials';
 import { clearLife, easyGait, figures, ironRoads, livelyBoard, townDay, townTrade } from './boardClarity';
 import { folkDyes } from './dyes';
 import { AR } from './front';
@@ -99,21 +100,25 @@ let lifeSent = 0;
  * Passo das figuras (`kits/figura.ts`), tirado do próprio caminho: o lote mede quanto cada instância andou desde o quadro anterior e
  * gira as pernas (vão e vêm, `stride` unidades por ciclo, `swing` rad) ou as rodas (`radius`). Quem para volta a ficar de pé.
  */
-type Gait = { stride: number; swing: number; leg?: number } | { radius: number };
+type Gait = { stride: number; swing: number; stiff?: boolean; toils?: boolean } | { radius: number };
+/** O menor passo de quem anda (parte do passo inteiro) e a marcha do passo inteiro, no tamanho do kit. */
+const SHORT = 0.35, BRISK = 0.045;
 /** O `dt` do mundo neste quadro: 0 (foto, pausa) mantém a pose. */
 let gaitDt = 0;
 let gaitExp7 = 0;
-const WALK = { stride: 0.052, swing: 0.55 };
-/** Quem anda a pé pela vila: `leg` = altura do quadril; com ela o corpo também se mexe (`AnimPool.sway`). */
-const AFOOT: Gait = { ...WALK, leg: 0.0238 };
-const ON_FOOT = new Set(['folk:walk', 'folk:sack', 'folk:basket', 'folk:watch', 'folk:hoe', 'folk:axe']);
+const WALK = { stride: STRIDE, swing: SWING };
+/** O cortejo da barca: os carregadores estão presos aos varais, então o corpo não balança. */
+const STIFF = { ...WALK, stiff: true };
+/** Os ofícios de quem trabalha curvado (`Works.hands`, os lenhadores): ali a matriz inclinada é o gesto; nos outros lotes, é a ladeira. */
+const TOIL = { ...WALK, toils: true };
 /** Balanço para o lado e inclinação para a frente de quem anda; e quanto o peso passa de uma perna à outra em quem espera (rad). */
 const SWAY = { roll: 0.05, lean: 0.07, idle: 0.045 };
 /** O relógio da vida neste quadro, para o balanço de quem está parado. */
 let gaitTime = 0;
 const gaitOf = (key: string, vehicle: string, iron?: TrainStyle): Gait | undefined => {
   if (iron && key.startsWith('train:')) return { radius: key === 'train:head' ? TRAINS[iron].roll : TRAINS[iron].coach };
-  if (easyGait && ON_FOOT.has(key)) return AFOOT;
+  if (key !== 'parade:barca' && PARADE_KITS.includes(key)) return STIFF;
+  if (key === 'folk:axe' || key === 'folk:hoe' || key === 'folk:sack') return TOIL;
   if (key === 'animal' || key === 'tow:horse' || key.startsWith('drove:') || key.startsWith('fete:') || key.startsWith('fauna:') || key.startsWith('folk:') || key === 'scout' || key === 'egg:folk') return WALK;
   if (key === 'yard:hen' || key === 'yard:dog' || key === 'wade:heron') return { stride: 0.03, swing: 0.6 };
   if (key === 'egg:trem') return { radius: ROLL.steam };
@@ -142,6 +147,10 @@ export class AnimPool {
   private pHi = -1;
   /** Lote de figuras com juntas; caminho andado e força do passo de cada instância. */
   readonly figure: boolean;
+  /** Tem gente que anda a pé (`gait.ts`): a pose leva a hora do passo. */
+  readonly afoot: boolean;
+  /** Quanto ela anda num ciclo. */
+  private readonly cycle: number;
   private walked: number[] = [];
   private stride: number[] = [];
   constructor(
@@ -153,6 +162,8 @@ export class AnimPool {
     private gait?: Gait,
   ) {
     this.figure = !!geo.userData.lods;
+    this.afoot = !!geo.userData.afoot && !!gait && 'stride' in gait;
+    this.cycle = STRIDE * (geo.userData.gown ? GOWN_STEP : 1);
     this.cap = cap;
     this.mesh = this.make(cap);
   }
@@ -186,12 +197,6 @@ export class AnimPool {
   /** A forma do lote (`Lib`), sem os atributos de instância. */
   get form() { return this.geo; }
 
-  /** A hora do passo da instância i, para o joelho do passeio na rua: o cosseno da fase × a força do passo (0 = parada). */
-  pace(i: number) {
-    if (!this.gait || !('stride' in this.gait)) return 0;
-    return Math.cos((((this.walked[i] ?? 0) / this.gait.stride) % 1) * Math.PI * 2) * (this.stride[i] ?? 0);
-  }
-
   /** Troca a forma do lote, com as mesmas instâncias (as pás de perto do passeio na rua). */
   reshape(geo: THREE.BufferGeometry) {
     if (geo === this.geo) return;
@@ -206,20 +211,22 @@ export class AnimPool {
   }
 
   /**
-   * O corpo de quem anda, direto na matriz `e`: o quadril desce quando as pernas se abrem (assim os pés ficam no chão), o peso vai
-   * para a perna de apoio e o tronco se inclina um pouco à frente. Parado, o peso passa devagar de uma perna à outra. É um cisalhamento:
+   * O corpo de quem anda a pé, direto na matriz `e`: o quadril desce quando as pernas se abrem (as pernas contam com isso, `gait.ts`), o peso
+   * vai para a perna de apoio e o tronco se inclina um pouco à frente. Parado, o peso passa devagar de uma perna à outra. É um cisalhamento:
    * os pés não saem do lugar nem do plano.
    */
-  private sway(i: number, e: number[], step: number, leg: number) {
-    const go = this.stride[i], phase = ((this.walked[i] / WALK.stride) % 1) * Math.PI * 2;
-    e[13] -= e[5] * leg * (1 - Math.cos(step));
-    const roll = -Math.cos(phase) * SWAY.roll * go + Math.max(-1, Math.min(1, Math.sin(gaitTime * 0.55 + i * 2.4) * 2.2)) * SWAY.idle * (1 - go), lean = SWAY.lean * go;
+  private sway(i: number, e: number[], phase: number, go: number) {
+    e[13] -= e[5] * heave(NUMBERS, phase, go);
+    if (!easyGait || (this.gait as { stiff?: boolean }).stiff) return;
+    // O tronco passa sobre o pé de apoio no meio do apoio dele, a um terço do ciclo.
+    const roll = -Math.cos((phase - 0.31) * Math.PI * 2) * SWAY.roll * go + Math.max(-1, Math.min(1, Math.sin(gaitTime * 0.55 + i * 2.4) * 2.2)) * SWAY.idle * (1 - go), lean = SWAY.lean * go;
     for (let k = 4; k < 7; k++) e[k] += e[k + 4] * roll + e[k - 4] * lean;
   }
 
   /** Pose da instância i: `graze` abaixa a cabeça (rad); o passo sai do que ela andou desde o quadro anterior. */
-  private pose(i: number, e: number[], graze: number) {
+  private pose(i: number, e: number[], graze: number, c?: THREE.Color, id?: number) {
     const a = this.mesh.instanceMatrix.array as Float32Array, o = i * 16;
+    const toils = !!this.gait && 'toils' in this.gait;
     let step = 0;
     if (this.gait) {
       const dx = e[12] - a[o + 12], dz = e[14] - a[o + 14];
@@ -241,25 +248,29 @@ export class AnimPool {
       }
       // Cada um começa num ponto do passo: com todos no mesmo, quem sai junto marcha em coro.
       const prevWalk = this.walked[i];
-      const walked = (prevWalk ?? ('leg' in this.gait ? Math.random() * this.gait.stride : 0)) + went;
+      const walked = (prevWalk ?? (this.afoot ? ((i * 0.618) % 1) * this.cycle : 0)) + (this.afoot ? went / Math.max(SHORT, this.stride[i] ?? 0) : went);
       this.walked[i] = walked;
       if ('radius' in this.gait) step = walked / this.gait.radius;
       else {
         const curStride = this.stride[i] ?? 0;
         if (went === 0 && curStride < 1e-4) {
           this.stride[i] = 0;
-          if (this.gait.leg) this.sway(i, e, 0, this.gait.leg);
         } else {
-          const goal = gaitDt > 0 ? Math.min(1, went / gaitDt / 0.012) : curStride;
+          // Gente: devagar, o passo é mais curto, e não só mais lento; curvada sobre o trabalho, também.
+          const speed = went / gaitDt, full = !this.afoot ? speed / 0.012 : speed < 0.004 ? 0 : Math.max(SHORT, Math.sqrt(speed / BRISK));
+          const goal = gaitDt > 0 ? Math.min(toils && Math.abs(e[1]) > 0.08 * e[5] ? SHORT : 1, full) : curStride;
           const nextStride = curStride + (goal - curStride) * gaitExp7;
           this.stride[i] = nextStride;
           step = Math.sin((walked / this.gait.stride) * Math.PI * 2) * this.gait.swing * nextStride;
-          if (this.gait.leg) this.sway(i, e, step, this.gait.leg);
         }
+        if (this.afoot) this.sway(i, e, walked / this.cycle, this.stride[i]);
       }
     }
     const pose = this.mesh.geometry.getAttribute('iPose').array as Float32Array, k = i * 4;
-    const now = packPose(graze, step), was = pose[k + 2] || now;
+    // Quem é: `id`, no elenco (a cor da camisa dele muda com o zoom); fora dele a vaga e, nos ofícios, onde ela muda quando uma turma entra ou
+    // sai, a cor da camisa.
+    const who = 1 + Math.floor(id ?? (toils && c ? (c.r * 5 + c.g * 11 + c.b * 23) * 37 : i * 7)) % 15;
+    const now = this.afoot ? packWalk((this.walked[i] ?? 0) / this.cycle, this.stride[i] ?? 0, who) : packPose(graze, step), was = pose[k + 2] || now;
     if (pose[k] === Math.fround(e[0]) && pose[k + 1] === Math.fround(e[2]) && pose[k + 2] === Math.fround(now) && pose[k + 3] === Math.fround(was)) return;
     pose[k] = e[0];
     pose[k + 1] = e[2];
@@ -269,9 +280,10 @@ export class AnimPool {
     if (i > this.pHi) this.pHi = i;
   }
 
-  set(i: number, m: THREE.Matrix4, c?: THREE.Color, graze = 0) {
+  /** `id` = um número fixo de quem está na vaga (a cor da calça e a hora dos gestos saem dele). */
+  set(i: number, m: THREE.Matrix4, c?: THREE.Color, graze = 0, id?: number) {
     this.ensure(i);
-    if (this.figure) this.pose(i, m.elements, graze);
+    if (this.figure) this.pose(i, m.elements, graze, c, id);
     // Bicho parado, moinho sem vento, gente na fila: a mesma matriz do quadro anterior não marca nada.
     const a = this.mesh.instanceMatrix.array as Float32Array;
     const e = m.elements;
@@ -2106,7 +2118,7 @@ export class Life {
     if (this.hands.length) for (const h of this.hands) this.pool(h.key);
     const pools = { 'folk:axe': this.pools.get('folk:axe'), 'folk:hoe': this.pools.get('folk:hoe'), 'folk:sack': this.pools.get('folk:sack') };
     for (const p of Object.values(pools)) if (p) p.mesh.visible = show;
-    for (const k of ['folk:walk', 'folk:basket', ...(this.town?.day ? ['folk:watch', 'folk:barrow', ...GOODS] : [])]) {
+    for (const k of ['folk:walk', 'folk:basket', 'folk:moca', ...(this.town?.day ? ['folk:watch', 'folk:barrow', ...GOODS] : [])]) {
       const p = this.pools.get(k);
       if (p) p.mesh.visible = show;
     }
@@ -2134,8 +2146,7 @@ export class Life {
         const k = c < half ? c : c - half;
         const d = Math.min(1, Math.max(0, (k - 0.5) / (half - 1))) * 0.12;
         const back = c >= half;
-        const walking = k > 0.5 && k < half - 0.5;
-        m4.copy(w.base).multiply(m4b.makeTranslation(back ? 0.12 - d : d, walking ? Math.abs(Math.sin((t + w.phase) * 9)) * 0.003 : 0, 0));
+        m4.copy(w.base).multiply(m4b.makeTranslation(back ? 0.12 - d : d, 0, 0));
         if (back) m4.multiply(m4b.makeRotationY(Math.PI));
       }
       const k = s * this.sheltered(w.base);
@@ -2165,9 +2176,8 @@ export class Life {
         // Anda pela beira direita da estrada.
         const side = 0.045;
         const ox = -Math.sin(m.heading) * side, oz = Math.cos(m.heading) * side;
-        const bob = m.wait > 0 ? 0 : Math.abs(Math.sin(t * 9 + m.speed * 50)) * 0.003;
         q4.setFromAxisAngle(UP, -m.heading);
-        m4.compose(v3.set(m.x + ox, roadY + bob + this.roadLift(m.x + ox, m.z + oz), m.z + oz), q4, s3.setScalar(s));
+        m4.compose(v3.set(m.x + ox, roadY + this.roadLift(m.x + ox, m.z + oz), m.z + oz), q4, s3.setScalar(s));
         sack.set(n['folk:sack']++, m4, m.shirt);
       }
     }
@@ -2180,10 +2190,9 @@ export class Life {
       if (!p) continue;
       const side = v.talk ? 0 : 0.02;
       const ox = -Math.sin(v.heading) * side, oz = Math.cos(v.heading) * side;
-      const bob = v.wait > 0 ? 0 : Math.abs(Math.sin(t * 9 + v.speed * 50)) * 0.003;
       q4.setFromAxisAngle(UP, -v.heading);
       const nod = v.talk ? 1 - 0.05 * Math.max(0, Math.sin(t * 3.1 + v.speed * 90)) : 1;
-      m4.compose(v3.set(v.x + ox, 0.005 + bob + this.roadLift(v.x + ox, v.z + oz), v.z + oz), q4, s3.set(s, s * nod, s));
+      m4.compose(v3.set(v.x + ox, 0.005 + this.roadLift(v.x + ox, v.z + oz), v.z + oz), q4, s3.set(s, s * nod, s));
       if (p === sack) sack.set(n['folk:sack']++, m4, v.shirt);
       else p.set(vn[v.kit]++, m4, v.shirt);
     }
@@ -2222,13 +2231,15 @@ export class Life {
         // Quem conversa gesticula; quem capina curva o corpo; quem corta lenha dá o golpe e descansa.
         const hop = this.town!.cheering(w) ? 0.012 * Math.abs(Math.sin(beat * 5)) : 0;
         const nod = w.talk ? 1 - 0.05 * Math.max(0, Math.sin(beat * 3.1)) : work && kit === 'folk:hoe' ? 1 - 0.15 * Math.max(0, Math.sin(beat * 1.6)) : 1;
-        m4.compose(v3.set(x, w.y + hop, z), q4, s3.set(k1, k1 * nod, k1));
+        // Cada um tem o seu corpo: mais alto ou mais baixo, mais magro ou mais cheio.
+        const tall = 1 + 0.05 * Math.sin(w.beat * 7), wide = 1 + 0.04 * Math.sin(w.beat * 13);
+        m4.compose(v3.set(x, w.y + hop, z), q4, s3.set(k1 * wide, k1 * nod * tall, k1 * wide));
         if (w.phase !== 'casa' && w.vis > 0.5) this.tread(w, 'foot', s, false);
         if (work && kit === 'folk:axe') {
           const cyc = beat % 3.9;
           if (cyc < 2.86) m4.multiply(m4b.makeRotationZ(-0.7 * Math.sin(Math.PI * ((cyc * 1.4) % 1)) ** 2));
         }
-        p.set(base + k, m4, bright ? shirtTint.copy(this.shirts[w.shirt]).lerp(this.vivid[w.shirt], bright) : this.shirts[w.shirt]);
+        p.set(base + k, m4, bright ? shirtTint.copy(this.shirts[w.shirt]).lerp(this.vivid[w.shirt], bright) : this.shirts[w.shirt], 0, w.beat * 7);
         if (w.cargo && kit === 'folk:barrow') for (let i = 0; i < w.cargo.n; i++) {
           const [px, py, pz, ry] = pile(w.cargo.good, i);
           put(w.cargo.good, m4, TRAY[0] + px * 0.5, TRAY[1] + py, TRAY[2] + pz * 0.62, ry, 0.62);
@@ -2273,9 +2284,8 @@ export class Life {
     for (const v of this.watchmen()) {
       if (n >= VILLAGER_MAX) break;
       const x = v.x - Math.sin(v.heading) * v.side, z = v.z + Math.cos(v.heading) * v.side, y = v.y ?? 0.005 + this.roadLift(x, z);
-      const bob = v.wait > 0 ? 0 : Math.abs(Math.sin(t * 9 + v.beat)) * 0.003;
       q4.setFromAxisAngle(UP, -v.heading);
-      m4.compose(v3.set(x, y + bob, z), q4, s3.setScalar(k));
+      m4.compose(v3.set(x, y, z), q4, s3.setScalar(k));
       p.set(n, m4, v.shirt);
       // O halo fica um pouco à frente, onde a lanterna está, e respira de leve com a chama.
       const r = HALO_R * k * (1 + 0.04 * Math.sin(t * 5.3 + v.beat * 1.4));
@@ -3204,21 +3214,21 @@ export class Life {
       if (!pool) continue;
       this.passageKeys.add(p.key);
       const heading = Math.atan2(p.dz, p.dx);
-      const grow = p.trail ? this.grow(FOLK_GROW) : 1;
+      const grow = p.trail ? this.grow(FOLK_GROW) : 1, hop = pool.afoot ? 0 : p.bob;
       for (let k = 0; k < p.n; k++) {
         const d = p.t * p.speed - k * p.spacing * grow;
         if (d < 0 || d > p.len) continue;
         const i = idx.get(p.key) ?? 0;
         idx.set(p.key, i + 1);
         if (p.trail) {
-          const at = roundAt(p.trail, d), bob = Math.abs(Math.sin(this.time * 6 + k)) * p.bob;
+          const at = roundAt(p.trail, d), bob = Math.abs(Math.sin(this.time * 6 + k)) * hop;
           q4.setFromAxisAngle(UP, -at.heading);
           // Surge e some aos poucos nas pontas da trilha; a altura é a do chão de agora, que a encosta pode ter refeito.
           pool.set(i, m4.compose(v3.set(at.x, (this.town?.footY(at.x, at.z) ?? at.y) + bob, at.z), q4, s3.setScalar(grow * (p.fade ?? 1) * smooth01(0, 0.12, Math.min(d, p.len - d)))), p.color);
           continue;
         }
         q4.setFromAxisAngle(UP, -heading);
-        m4.compose(v3.set(p.x0 + p.dx * d, p.y + p.rise * d + Math.abs(Math.sin(this.time * 6 + k)) * p.bob, p.z0 + p.dz * d), q4, s3.setScalar(1));
+        m4.compose(v3.set(p.x0 + p.dx * d, p.y + p.rise * d + Math.abs(Math.sin(this.time * 6 + k)) * hop, p.z0 + p.dz * d), q4, s3.setScalar(1));
         pool.set(i, m4, p.color);
         // A frente da fila (k = 0) solta fumaça pela chaminé, à frente do kit.
         if (k === 0 && p.smokeY !== undefined) {

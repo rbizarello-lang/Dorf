@@ -84,7 +84,7 @@ import { Surfaces, type HillSurface } from './hillSurface';
 import { Warp, isWarped, warpBuild } from './fluid';
 import { groundOf } from './walkGrid';
 import { CHIM } from './chimneys';
-import { LEVEL_STEP, forestDark, TILE_T, buildTile, riceField, tileCrop, decoMatrix, riverAxis, tc, waterReach, waterShape, type BuildOpts, type Deco, type TileBuild } from './tileBuilder';
+import { LEVEL_STEP, FOREST_DARK, TILE_T, buildTile, riceField, tileCrop, decoMatrix, riverAxis, tc, waterReach, waterShape, type BuildOpts, type Deco, type TileBuild } from './tileBuilder';
 import { LUZ, WEATHER_SECONDS, tintOf, type Luz, type LuzSpec, type PassingWeather, type Sky, type TimeOfDay } from './skyPalette';
 import { contactAt, fxAtContact, landingPlant, landingPose, type LandingMode } from './landing';
 import { coreBase } from './villageMark';
@@ -354,14 +354,15 @@ export class World {
     return street;
   }
 
-  /** Começa o passeio no ponto livre mais perto de (x, z); falso se ali não há chão que se pise. */
-  enterStreet(x: number, z: number, yaw = this.rig.yaw) {
-    const at = this.life.town?.foothold(x, z);
-    if (!at) return false;
+  /** Começa o passeio perto de (x, z), de frente para a rua (com `yaw`, no ponto livre mais perto e nesse rumo); falso se ali não há chão que se pise. */
+  enterStreet(x: number, z: number, yaw?: number) {
+    const { town } = this.life, spot = yaw === undefined ? town?.arrive(x, z, this.rig.yaw) : { at: town?.foothold(x, z), yaw };
+    if (!spot?.at) return false;
+    const { at } = spot;
     this.street ??= this.makeStreet();
     this.follow(null);
     if (!this.street.active) this.aloft = { dist: this.rig.goalDist, yaw: this.rig.goalYaw };
-    this.street.enter(at[0], at[1], yaw);
+    this.street.enter(at[0], at[1], spot.yaw);
     this.rig.goal.set(at[0], 0, at[1]);
     this.rig.goalDist = Math.min(this.rig.goalDist, 7);
     return true;
@@ -1170,7 +1171,7 @@ export class World {
     U.cliffSoil.value.set(theme.side);
     U.cliffDark.value.set(theme.sideDark);
     U.cliffFloor.value = -TILE_T;
-    for (let k = 0; k < 4; k++) U.landCol[k].value.set(theme.ground[k]).multiplyScalar(k === T.Forest ? forestDark() : 1);
+    for (let k = 0; k < 4; k++) U.landCol[k].value.set(theme.ground[k]).multiplyScalar(k === T.Forest ? FOREST_DARK : 1);
     U.yard.value.set(theme.ground[T.Grass]).lerp(YARD_TMP.set(theme.bush[0]), 0.55);
     setVillageGround(theme.villageGround);
     this.eggClear();
@@ -3255,7 +3256,7 @@ export class World {
       rec.chunk.replaceGround(rec, b, m);
       // O leito e a água seguem o chão da peça (a encosta muda onde a linha d'água corta o chão), com a Paisagem viva ligada ou não (D52):
       // a reconstrução integral sempre desenha a água sobre o chão final.
-      // Vale também para a água sem borda de rio: os patamares alagados (`Theme.terraces.flooded`) seguem a encosta do mesmo jeito.
+      // Vale também para a água sem borda de rio: a água do arrozal segue a encosta do mesmo jeito.
       {
         const slot = this.waterSlots.get(p.key);
         if (slot) slot.chunk.replaceWater(slot, b, m);

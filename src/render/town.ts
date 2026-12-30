@@ -18,6 +18,10 @@ type V2 = [number, number];
 
 /** Até onde se procura, em volta de quem passeia na rua, a peça ao lado que põe algo para cá da divisa. */
 const OVERHANG = 0.3;
+/** A chegada do passeio: até onde do ponto livre mais perto se procura (e quantos pontos ao menos), de quanto em quanto, em quantos rumos, até onde se olha, o mínimo à frente, e o que custam a meia-volta e a distância. */
+const ARRIVE = { reach: 0.45, few: 12, apart: 0.1, ways: 24, view: 1.4, nose: 0.6, turn: 0.3, away: 0.5 };
+/** O que é lugar para passear, e não um vão entre casas: a área que se alcança andando dali (a peça tem 2,6) e o passo da conta. */
+const ROOM = { area: 0.3, step: 0.05 };
 /** Teto do elenco e quanto dele cabe numa peça de vila. */
 export const CAST_MAX = 150;
 const TILE_CAST = 7;
@@ -28,7 +32,7 @@ const GATES = [0, 0.08, -0.08, 0.16, -0.16, 0.24, -0.24, 0.32, -0.32];
 /** Dois moradores que se cruzam a menos disto param para conversar, com esta chance por encontro. */
 const CHAT_NEAR = 0.075, CHAT_CHANCE = 0.4;
 
-export const TOWN_KITS = ['folk:walk', 'folk:sack', 'folk:basket', 'folk:hoe', 'folk:axe', 'folk:watch', 'folk:barrow'] as const;
+export const TOWN_KITS = ['folk:walk', 'folk:sack', 'folk:basket', 'folk:moca', 'folk:hoe', 'folk:axe', 'folk:watch', 'folk:barrow'] as const;
 type TownKit = (typeof TOWN_KITS)[number];
 /** Viajantes: um grupo a cada tanto, no máximo, e por quanto tempo ele espera o chão da peça nova ficar pronto (segundos do mundo). */
 const GUESTS_EVERY = 24, GUESTS_WAIT = 8;
@@ -208,7 +212,7 @@ export class Town {
   /** O rebanho em festa do tema (`Theme.fete`); null = não tem. Só um por vez vai enfeitado. */
   fete: Fete | null = null;
   /** Quem ocupa cada vaga do lote de cada kit; null = vaga livre. */
-  readonly slots: Record<TownKit, (Walker | null)[]> = { 'folk:walk': [], 'folk:sack': [], 'folk:basket': [], 'folk:hoe': [], 'folk:axe': [], 'folk:watch': [], 'folk:barrow': [] };
+  readonly slots: Record<TownKit, (Walker | null)[]> = { 'folk:walk': [], 'folk:sack': [], 'folk:basket': [], 'folk:moca': [], 'folk:hoe': [], 'folk:axe': [], 'folk:watch': [], 'folk:barrow': [] };
   /** Bichos por rebanho e cores deles; o `Life` escolhe pelo tema. */
   herdSize = 12;
   /** Distância entre eles na fila. */
@@ -507,10 +511,19 @@ export class Town {
     }
     if (!kit) return;
     w.load = this.h.has(kit) ? kit : 'folk:sack';
-    w.kit = this.lit(w) ? 'folk:watch' : w.load;
+    w.kit = this.lit(w) ? 'folk:watch' : this.look(w);
     const list = this.slots[w.kit], free = list.indexOf(null);
     w.slot = free < 0 ? list.length : free;
     list[w.slot] = w;
+  }
+
+  /** Quem é que leva aquilo: dos que andam de mãos livres, metade são moças; a cesta vai na cabeça, no braço ou fica em casa. */
+  private look(w: Walker): TownKit {
+    if (w.cargo) return w.load;
+    const who = (w.beat * 7.3) % 1, moca = this.h.has('folk:moca');
+    if (w.load === 'folk:walk') return moca && who < 0.5 ? 'folk:moca' : w.load;
+    if (w.load === 'folk:basket') return who < 0.45 ? w.load : who < 0.75 && moca ? 'folk:moca' : 'folk:walk';
+    return w.load;
   }
 
   // --- O dia da vila (leva 2) ------------------------------------------------------------------------------------------------------
@@ -907,12 +920,98 @@ export class Town {
     return s && s.p.def.edges[sectorOf(...s.at)];
   }
 
-  /** Onde o passeio desce: o ponto livre mais perto de (x, z), na peça dele, fora dos vãos fechados; null se ela não tem chão que se pise. */
+  /** Os pontos em que se pisa na peça de (x, z), na ordem de `WalkGrid.spacious`; `room` diz quanto se anda a partir dali (1 = `ROOM.area`, um lugar; menos, um vão). */
+  private *footholds(x: number, z: number): Generator<{ at: V2; room: () => number }> {
+    const s = this.spot(x, z), known = new Map<string, number>();
+    for (const f of (s && this.need(s.p)?.spacious(...s.at)) || []) {
+      const [wx, , wz] = this.world(s!.p, f);
+      if (this.stroll(wx, wz)) yield { at: [wx, wz], room: () => this.room(s!.p, f, known) };
+    }
+  }
+
+  /** O chão que se alcança andando do ponto `f` da peça, em partes de `ROOM.area` (até 1). Todos os pontos caem na mesma malha: `known` guarda a resposta dos já visitados. */
+  private room(p: Placed, f: V2, known: Map<string, number>): number {
+    const { area, step } = ROOM, todo: V2[] = [[Math.round(f[0] / step), Math.round(f[1] / step)]], seen = new Set([todo[0].join()]);
+    let size = known.get(todo[0].join()) ?? 0;
+    if (size) return size;
+    const free = (i: number, k: number) => {
+      const [x, , z] = this.world(p, [i * step, k * step]);
+      return this.stroll(x, z);
+    };
+    for (let n = 0; size < 1 && n < todo.length; n++) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const i = todo[n][0] + a, k = todo[n][1] + b, id = `${i},${k}`;
+      // Por dois trilhos lado a lado: há faixa fechada mais estreita que o passo, e fresta por onde só se passaria em linha exata.
+      if (seen.has(id) || ![0, 0.25, 0.5, 0.75, 1].every((f) => free(i - a * f - b / 4, k - b * f - a / 4) && free(i - a * f + b / 4, k - b * f + a / 4))) continue;
+      seen.add(id);
+      todo.push([i, k]);
+      size = Math.max(size, known.get(id) ?? 0, Math.min(1, (seen.size * step ** 2) / area));
+    }
+    size ||= step ** 2 / area;
+    for (const id of seen) known.set(id, size);
+    return size;
+  }
+
+  /** O ponto livre mais perto de (x, z) de onde se sai andando ou, se a peça só tem vãos, o do maior deles; null se ela não tem chão que se pise. */
   foothold(x: number, z: number): V2 | null {
-    const s = this.spot(x, z), f = s && this.need(s.p)?.spacious(...s.at);
-    if (!f) return null;
-    const [wx, , wz] = this.world(s.p, f);
-    return this.stroll(wx, wz) ? [wx, wz] : null;
+    let best: V2 | null = null, most = 0;
+    for (const { at, room } of this.footholds(x, z)) {
+      const size = room();
+      if (size > most) (best = at), (most = size);
+      if (most === 1) break;
+    }
+    return best;
+  }
+
+  /**
+   * Onde o passeio desce e para onde olha: perto de (x, z) e do giro que o mapa tinha, mas com a rua à frente e não uma parede. Compara os pontos
+   * livres a até `ARRIVE.reach` do mais perto, em 24 rumos; null se a peça não tem chão que se pise.
+   */
+  arrive(x: number, z: number, yaw: number): { at: V2; yaw: number } | null {
+    const spots: { at: V2; yaw: number; score: number; room: () => number }[] = [];
+    let near = -1;
+    for (const { at, room } of this.footholds(x, z)) {
+      const away = Math.hypot(at[0] - x, at[1] - z);
+      if (near < 0) near = away;
+      if (away > near + ARRIVE.reach && spots.length >= ARRIVE.few) break;
+      if (spots.some((p) => Math.hypot(p.at[0] - at[0], p.at[1] - at[1]) < ARRIVE.apart)) continue;
+      const face = this.face(at, yaw);
+      spots.push({ ...face, room, score: face.score - ARRIVE.away * (away - near) });
+    }
+    const best = spots.sort((p, q) => q.score - p.score).find((p) => p.room() === 1);
+    if (best || !spots.length) return best ?? null;
+    // Em volta só há vãos: vale o lugar aberto da peça, por longe que seja, ou o maior vão.
+    return this.face(this.foothold(x, z)!, yaw);
+  }
+
+  /** O rumo de onde, no ponto, mais se vê, com preferência pelo giro pedido. */
+  private face(at: V2, yaw: number) {
+    const n = ARRIVE.ways, sight = Array.from({ length: n }, (_, k) => this.sight(...at, yaw + (k * 2 * Math.PI) / n, ARRIVE.view)), best = { at, yaw, score: -Infinity };
+    for (let k = 0; k < n; k++) {
+      // O meio da tela pesa mais que os lados: numa rua as casas ficam mesmo dos dois lados.
+      const see = (d: number) => sight[(k + d + n) % n], view = 0.4 * see(0) + 0.2 * (see(1) + see(-1)) + 0.1 * (see(2) + see(-2));
+      const clear = (Math.min(1, see(-1) / ARRIVE.nose) + Math.min(1, see(0) / ARRIVE.nose) + Math.min(1, see(1) / ARRIVE.nose)) / 3;
+      const score = view / ARRIVE.view + clear - ARRIVE.turn * (Math.min(k, n - k) / (n / 2));
+      if (score > best.score) (best.score = score), (best.yaw = yaw + ((k > n / 2 ? k - n : k) * 2 * Math.PI) / n);
+    }
+    return best;
+  }
+
+  /** Até onde quem está em (x, z) enxerga no rumo `yaw`, até `far`: para numa parede, num tronco, no morro e na beira da ilha. */
+  sight(x: number, z: number, yaw: number, far: number) {
+    const ux = -Math.sin(yaw), uz = -Math.cos(yaw), near = new Set<Placed>(), y = this.footY(x, z) ?? 0;
+    for (let d = 0; d < far; d += 0.1) {
+      const s = this.spot(x + ux * d, z + uz * d);
+      if (!s || this.h.lift(x + ux * d, z + uz * d) > y + 0.09) {
+        far = d;
+        break;
+      }
+      near.add(s.p);
+    }
+    for (const p of near) {
+      const [ax, az] = this.inTile(p, x, z), [bx, bz] = this.inTile(p, x + ux, z + uz);
+      far = this.need(p)?.sight(ax, az, bx - ax, bz - az, far) ?? far;
+    }
+    return far;
   }
 
   /** Traça o trecho dentro da peça de agora, da posição em que está até a próxima passagem ou até o fim da viagem. */

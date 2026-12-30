@@ -17,17 +17,12 @@ export type * from './types';
 // catálogo, porque o teste do mangue (tests/eggs.ts) o lê.
 export const THEMES: Theme[] = [holanda, egito, oriental, brasil, inverno, chamonix, provenca, novainglaterra, capadocia];
 
-/** `?paleta=base`: devolve a cada tema as cores de antes (`Theme.paletteBefore`), no próprio objeto. */
-export const restorePalette = (themes: readonly Theme[]) => {
-  for (const th of themes) if (th.paletteBefore) Object.assign(th, th.paletteBefore);
-};
-
-/** `?tom=base`: devolve a cor e a luz de antes (`Theme.tomBefore`). Vem antes de `restoreSnow` e de `restorePalette`. */
+/** `?tom=base`: devolve a cor e a luz de antes (`Theme.tomBefore`). Vem antes de `restoreSnow`. */
 export function restoreTones(themes: Theme[]): void {
   for (const th of themes) if (th.tomBefore) Object.assign(th, th.tomBefore);
 }
 
-/** `?neve=base`: devolve a luz, os telhados e o chão de vila de antes (`Theme.neveBefore`). Vem antes de `restorePalette`, que também troca as casas. */
+/** `?neve=base`: devolve a luz, os telhados e o chão de vila de antes (`Theme.neveBefore`). */
 export const restoreSnow = (themes: readonly Theme[]) => {
   for (const th of themes) if (th.neveBefore) Object.assign(th, th.neveBefore);
 };

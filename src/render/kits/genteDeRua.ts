@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { FolkDress } from '../../themes/types';
 import { type V3, loft, ring, sweep } from './escultura';
 import { Figure, type Paint, rounded } from './figura';
+import { BARE, GOWN } from '../gait';
 import type { Folk, Pose } from './gente';
 
 // Gente a um palmo do olho, no passeio na rua (nível 3 de `kits/figura.ts`). No mapa o aldeão é uma miniatura de cabeça grande e perna curta,
@@ -284,10 +285,10 @@ function hand(f: Figure, wrist: V3, dir: V3, side: number, grip: boolean, skin: 
 function foot(f: Figure, dress: Dress, skin: string, x: number, y: number, z: number, s: number, side: number) {
   const P = (dx: number, dy: number, w: number, h: number): [number, number, number, number, number] => [x + dx * s, y + dy * s, z + Math.max(0, dx) * 0.05 * side * s, w * s, h * s];
   const bare = dress.feet === 'sandalia' || dress.feet === 'descalco', c = bare ? skin : dress.footColor, of = bare ? 'pele' : dress.feet === 'tamanco' ? 'pano' : 'couro';
-  f.limb([P(-2.3, -1.5, 1, 0.9), P(-1.5, -1.1, 1.35, 1.5), P(0.4, -0.7, 1.4, 1.9), P(2.6, -1.6, 1.6, 1.15), P(4.4, -2, 1.45, 0.8), P(5.4, -2.2, 0.8, 0.45)], 7, c, { of, soft: 80 });
+  f.limb([P(-2.4, -1.7, 1, 0.95), P(-1.5, -1.15, 1.4, 1.6), P(0.4, -0.7, 1.4, 1.9), P(2.6, -1.6, 1.6, 1.15), P(4.4, -2, 1.45, 0.8), P(5.4, -2.2, 0.8, 0.45)], 7, c, { of, soft: 80 });
   if (dress.feet === 'descalco') return;
   // Sola e salto.
-  f.limb([P(-2.6, -2.75, 1.05, 0.28), P(-1, -2.75, 1.35, 0.28), P(2.6, -2.75, 1.7, 0.28), P(4.6, -2.75, 1.5, 0.28), P(5.7, -2.7, 0.7, 0.22)], 7, bare ? dress.footColor : '#1f1813', { of: 'couro', soft: 45 });
+  f.limb([P(-2.35, -2.5, 1, 0.53), P(-1, -2.5, 1.35, 0.53), P(2.6, -2.55, 1.7, 0.48), P(4.6, -2.6, 1.5, 0.43), P(5.4, -2.6, 0.75, 0.32)], 7, bare ? dress.footColor : '#1f1813', { of: 'couro', soft: 45 });
   if (bare) {
     const strap = (x0: number, w: number, top: number) => f.limb(([[-1, -2.5], [-0.9, -1.4 + top * 0.4], [0, top], [0.9, -1.4 + top * 0.4], [1, -2.5]] as const).map(([k, dy]): [number, number, number, number, number] => [x + x0 * s, y + dy * s, z + k * w * s, 0.42 * s, 0.13 * s]), 4, dress.footColor, { of: 'couro' });
     strap(3, 1.62, -0.42);
@@ -316,7 +317,12 @@ export function personNear(f: Figure, folk: Folk, { hands, skirt, apron, legs, w
   const X = (x: number, y: number) => ox + (x + lean * Math.max(0, (y - 24.5) / 16)) * s, Z = (z: number) => oz + z * s;
   const cloth = shirt ?? '#ffffff', tint = shirt ? 0 : 1, main: Tone = 'main';
   const inTone = (c: Tone): [string, number] => (c === main ? [cloth, tint] : [c, 0]);
-  const hip = up(24.5), knee = up(13), ankle = up(3.1);
+  const hip = up(24.5), knee = up(13), ankle = sit || upright ? up(3.1) : oy + 3.05 * s;
+  const ramp = (at: number, half: number) => (y: number) => Math.min(1, Math.max(0, (at + half * s - y) / (2 * half * s)));
+  /** Quanto cada altura da perna segue a canela (0 a 1) e, no tornozelo, o pé (1 a 2). */
+  const bend = ramp(knee, 1.5), roll = ramp(ankle + 0.3 * s, 0.9), limb = (y: number) => bend(y) + roll(y);
+  const part = (name: Parameters<Figure['human']>[0], x: number, y: number, k: Parameters<Figure['human']>[3], side: number, more: number, fn: () => void) => (walk ? f.human(name, x, y, k, fn, side, more) : fn());
+  const worn = (fn: () => void, gown = false) => (walk ? f.worn(ox, hip, up(39), !hands && !oz, fn, gown) : fn());
 
   // ---- pernas
   const legCloth = legs ?? dress.legColor, bareLeg = dress.legs === 'nua' && !legs, sock = dress.sock ?? legCloth;
@@ -334,26 +340,26 @@ export function personNear(f: Figure, folk: Folk, { hands, skirt, apron, legs, w
         f.add(sweepOf(turn), shade(sock, 0.72), { of: 'pano', soft: 60 });
       }
       if (dress.feet === 'bota') f.limb([[fx, y(-0.05), z, 1.5 * s, 1.7 * s], [fx - 0.2 * s, y(0.35), z, 1.9 * s, 2.1 * s], [fx - 0.2 * s, y(0.6), z, 2.15 * s, 2.35 * s], [fx - 0.2 * s, y(0.63), z, 2.3 * s, 2.5 * s], [fx - 0.2 * s, y(0.56), z, 2.35 * s, 2.55 * s]], 7, dress.footColor, { of: 'couro' });
-      foot(f, dress, skin, fx, bottom, z, s, k);
+      if (sit) foot(f, dress, skin, fx, bottom, z, s, k);
+      else part('leg', ox, hip, 2, k, BARE + (woman ? GOWN : 0), () => foot(f, dress, skin, fx, bottom, z, s, k));
     };
     const thigh = (path: [number, number, number, number, number][]) => f.limb(path, 7, bareLeg ? skin : legCloth, { of: bareLeg ? 'pele' : 'pano' });
     if (sit) {
       const kx = X(10.2, 0), ky = oy + 3.6 * s;
       thigh([[X(-1, 0), oy + 3.4 * s, z, 3.1 * s, 3 * s], [X(5, 0), oy + 3.9 * s, z + k * 0.6 * s, 3 * s, 2.7 * s], [kx, ky, z + k * 0.8 * s, 2.4 * s, 2.3 * s]]);
-      if (!skirt) f.at(kx, ky, 0, 0, () => calf(kx, ky, oy - 8.6 * s));
+      if (!skirt) calf(kx, ky, oy - 8.6 * s);
     } else if (!woman) {
-      const step = walk && upright ? k * 0.72 : walk ? k : 0;
-      f.at(x, hip, 0, step, () => thigh([[x, hip + 0.6 * s, z, 2.1 * s, 2.3 * s], [x + 0.3 * s, hip - 3.5 * s, z, 2.75 * s, 3 * s], [x + 0.2 * s, knee + 2 * s, z, 2.2 * s, 2.4 * s], [x, knee - 0.6 * s, z, 2.05 * s, 2.2 * s]]));
-      const lower = () => {
+      const dye = legs === folk.skin || bareLeg ? BARE : 0;
+      part('leg', x, hip, limb, k, dye, () => thigh([[x, hip + 0.6 * s, z, 2.1 * s, 2.3 * s], [x + 0.3 * s, hip - 3.5 * s, z, 2.75 * s, 3 * s], [x + 0.2 * s, knee + 2 * s, z, 2.2 * s, 2.4 * s], [x, knee - 0.6 * s, z, 2.05 * s, 2.2 * s]]));
+      part('leg', x, hip, limb, k, dye, () => {
         if (dress.legs === 'calcao' && !legs) f.limb([[x + 0.1 * s, knee + 2.6 * s, z, 2.7 * s, 2.85 * s], [x, knee - 0.4 * s, z, 2.5 * s, 2.6 * s], [x, knee - 1.5 * s, z, 2.05 * s, 2.15 * s]], 7, legCloth, { of: 'pano' });
         calf(x, knee, ankle);
-      };
-      if (walk && upright) f.shank(x, knee, hip, k, lower);
-      else f.at(x, hip, 0, step, lower);
-    } else f.at(x, hip, 0, walk ? k * 0.3 : 0, () => foot(f, dress, skin, x + 1.2 * s, ankle, z, s, k));
+      });
+    } else part('leg', x, hip, limb, k, BARE + GOWN, () => calf(x, ankle + 5 * s, ankle));
   }
 
   // ---- saia e avental
+  worn(() => {
   if (skirt && !sit) {
     f.add(loft([pleats(up(1.6), 7.6 * s, 7.9 * s, ox, oz, 0.075), pleats(up(2.1), 7.7 * s, 8 * s, ox, oz, 0.075), pleats(up(9), 6.7 * s, 7.1 * s, ox, oz, 0.06), pleats(up(17), 5.6 * s, 6.2 * s, ox, oz, 0.045), pleats(up(23.5), 4.7 * s, 5.5 * s, X(0, 24), oz, 0.03), pleats(up(27.5), 3.3 * s, 4.1 * s, X(0, 28), oz, 0.012)], [false, false]), skirt, { soft: 65, of: 'pano', grad: [0.82, 1.05, up(1), up(27)] });
     f.add(loft([pleats(up(1.7), 7.4 * s, 7.7 * s, ox, oz, 0.075), pleats(up(6), 5 * s, 5 * s, ox, oz, 0.02)], [false, false]).scale(1, 1, 1), shade(skirt, 0.5));
@@ -367,6 +373,7 @@ export function personNear(f: Figure, folk: Folk, { hands, skirt, apron, legs, w
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3));
     f.add(g, apron, { soft: 60, of: 'pano' });
   }
+  }, woman);
 
   // ---- tronco
   const hem = sit ? 23 : skirt ? 25.4 : dress.hem, flare = sit || skirt ? 1 : dress.flare, bust = woman ? 0.7 : 0;
@@ -386,6 +393,7 @@ export function personNear(f: Figure, folk: Folk, { hands, skirt, apron, legs, w
   const strip = (pts: [number, number][], half: number, c: string, thick = 0.16, of: 'pano' | 'couro' = 'pano') => f.limb(rounded(pts, 2).map(([y, w]) => [...front(y, w), half * s, thick * s]), 4, c, { of });
   const yv = (y: number) => (upright ? y : small(y)) + base, back = (y: number) => { let a = 0, b = 60; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (yv(m) * s + oy < y) a = m; else b = m; } return a; };
   const kind = dress.neck;
+  worn(() => {
   f.add(loft(coat, [false, false]), (x, y, z) => {
     const h = back(y), w = (z - oz) / s, ahead = x > X(0, h) + 0.4 * s;
     if (ahead && kind === 'cruzada') {
@@ -412,6 +420,8 @@ export function personNear(f: Figure, folk: Folk, { hands, skirt, apron, legs, w
   if (dress.suspenders && !woman) for (const k of [1, -1]) f.limb(([[3.9, 27, 2.7], [4.6, 32, 2.5], [4.4, 36.5, 2.4], [2.2, 40.4, 2.6], [-1.6, 40.6, 2.6], [-4.3, 36, 1.8], [-4, 29, 0.8]] as V3[]).map(([x, y, z]) => [X(x, y), up(y), Z(z * k), 0.55 * s, 0.2 * s]), 3, dress.suspenders, { of: 'couro' });
   if (dress.suspenders && !woman) f.box(0.4 * s, 1.1 * s, 5 * s, X(4.55, 33.6), up(33), oz, dress.suspenders, { of: 'couro' });
 
+  });
+
   // ---- pescoço e gola
   const hx = X(0.9, 45.8), headY = up(45.9);
   f.limb([[X(-0.1, 40), up(39.5), oz, 1.9 * s, 1.9 * s], [X(0.2, 42), up(42), oz, 1.7 * s, 1.75 * s], [hx - 0.7 * s, headY - 2.2 * s, oz, 1.75 * s, 1.9 * s]], 7, skin, { of: 'pele' });
@@ -432,7 +442,9 @@ export function personNear(f: Figure, folk: Folk, { hands, skirt, apron, legs, w
     const reach: V3 = [at[0] - sh[0], at[1] - sh[1], at[2] - sh[2]], len = Math.hypot(...reach), bone = Math.max(9.7 * s * (upright ? 1 : 0.86), len * 0.52), off = Math.sqrt(Math.max(0, bone * bone - (len / 2) ** 2));
     const dir = unit(reach), pole = unit(add([-0.75, -0.6, k * 0.45], dir, -(-0.75 * dir[0] - 0.6 * dir[1] + k * 0.45 * dir[2])));
     const el = add(add(sh, reach, 0.5), pole, off), fore: V3 = [at[0] - el[0], at[1] - el[1], at[2] - el[2]], fd = unit(fore), wrist = add(at, fd, -2 * s);
-    f.at(ox, sh[1], 0, hands ? 0 : walk ? -k * 0.55 : 0, () => {
+    const loose = !hands || (h[1] <= 17.5 && Math.abs(h[2]) >= 9);
+    const swing = (fn: () => void) => (loose ? part('arm', ox, sh[1], ramp(el[1], 1.4), k, hands || oz ? 0.02 : 0, fn) : fn());
+    swing(() => {
       const mix = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
       const R = (p: V3, r: number): [number, number, number, number, number] => [...p, r * s, r * s];
       const [c, t] = dress.vest && !shirt ? inTone(main) : inTone(main);
@@ -451,7 +463,9 @@ export function personNear(f: Figure, folk: Folk, { hands, skirt, apron, legs, w
     });
   });
 
-  f.whole(() => head(f, folk, { skin, hair, beard: !woman && dress.beards[v], woman }, hx, headY, oz, s * (upright ? 1 : 0.95)));
+  const top = () => void f.whole(() => head(f, folk, { skin, hair, beard: !woman && dress.beards[v], woman }, hx, headY, oz, s * (upright ? 1 : 0.95)));
+  if (!oz && !(hands && hands[0][1] > 40)) f.human('head', X(0.2, 42), up(42), 0, top);
+  else top();
   f.lift = was;
   return f;
 }
@@ -479,6 +493,6 @@ export function capeNear(f: Figure, color: string, hem = 19) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3));
   f.lift = null;
-  f.add(g, color, { of: 'la', soft: 65, grad: [0.78, 1.05, tall(hem), 41] });
+  f.worn(0, 24.5, 39, false, () => f.add(g, color, { of: 'la', soft: 65, grad: [0.78, 1.05, tall(hem), 41] }));
   f.lift = was;
 }

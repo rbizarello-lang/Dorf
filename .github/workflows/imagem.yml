@@ -33,7 +33,7 @@ jobs:
   imagem:
     # Preso no 24.04 pelo mesmo motivo do ci.yml (as fontes do `playwright-core install --with-deps` no 26.04).
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -44,6 +44,8 @@ jobs:
     name: imagem (${{ matrix.fatia }})
     env:
       VISTAS: ${{ matrix.vistas }}
+      # Nas máquinas lentas do GitHub a vista de perto passa dos 300 s do padrão, na base também (30/12: 345 s, contra 150 a 270 nas outras).
+      SHOT_TIMEOUT: '600000'
     steps:
       # O commit de junção do PR; o primeiro pai dele é a base com que a comparação faz sentido.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

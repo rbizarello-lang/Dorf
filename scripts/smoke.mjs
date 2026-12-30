@@ -247,9 +247,11 @@ const BUDGET = {
   // E para 3440 e 1187: a construção de borda que sai da água (`seat`, `tendPen` e companhia, no `tileBuilder.ts`) soma 3,7 e 1,4, já enxugada.
   // E para 3444 e 1188: a poeira na cor do solo (`dustAt`, o grão de terra na partícula e o gancho `__poeira`) soma uns 4 e 1,4; a de antes fica em
   // `?po=base`.
+  // Desce para 3400 e 1177: treze chaves de volta de antes de 26/12 (arquitetura, vegetação, lavoura, chão e outras) e os kits que só elas
+  // alcançavam saem, 68 e 20 a menos. A folga que sobra é da fila já aberta (leva 35, andar das pessoas, passeio).
   pacote: {
-    'pacote (KB)': [3441, 3444],
-    'pacote comprimido (KB)': [1185, 1188],
+    'pacote (KB)': [3373, 3400],
+    'pacote comprimido (KB)': [1166, 1177],
   },
 };
 // Zoom da câmera de perto nos orçamentos de 300 peças (o de jogo fica entre 9 e 12; 7 já põe árvores e enfeites no anel de perto).
