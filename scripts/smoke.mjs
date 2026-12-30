@@ -241,11 +241,12 @@ const BUDGET = {
   // E para 3428 e 1181: a leva 34 e a leva 2 das obras juntas dão 3.424,5 e 1.179,4.
   // E para 3436 e 1185: a leva 3 das obras (a reforma da vila, a colheita e o que a paisagem ganha depois) soma 8,7 e 3,3, na mesma `Works`; de kit
   // novo, só o feixe.
+  // E para 3440 e 1187: a construção de borda que sai da água (`seat`, `tendPen` e companhia, no `tileBuilder.ts`) soma 3,7 e 1,4, já enxugada.
   // Desce para 3400 e 1177: treze chaves de volta de antes de 26/12 (arquitetura, vegetação, lavoura, chão e outras) e os kits que só elas
   // alcançavam saem, 68 e 20 a menos. A folga que sobra é da fila já aberta (leva 35, andar das pessoas, passeio, poeira).
   pacote: {
-    'pacote (KB)': [3365, 3400],
-    'pacote comprimido (KB)': [1163, 1177],
+    'pacote (KB)': [3369, 3400],
+    'pacote comprimido (KB)': [1164, 1177],
   },
 };
 // Zoom da câmera de perto nos orçamentos de 300 peças (o de jogo fica entre 9 e 12; 7 já põe árvores e enfeites no anel de perto).
@@ -567,13 +568,16 @@ for (const c of chosen) {
     await until(1);
     const a = await street();
     if (!a?.bar || !a.ui) errors.push('passeio: a barra não apareceu ou a interface do jogo não saiu');
-    // Um dos quatro rumos está livre: anda em cada um até sair do lugar.
+    // Um dos quatro rumos está livre: anda em cada um até sair do lugar. Os quatro seguidos fecham um quadrado, e com o mesmo número de
+    // quadros em cada um a câmera volta ao ponto exato de onde saiu.
+    let walked = a;
     for (const k of ['w', 'a', 's', 'd']) {
       await page.keyboard.down(k);
       await draw(4);
       await page.keyboard.up(k);
+      walked = await street();
+      if (walked.x !== a.x || walked.z !== a.z) break;
     }
-    const walked = await street();
     if (walked.x === a.x && walked.z === a.z) errors.push('passeio: nenhuma das teclas WASD saiu do lugar');
     const p0 = c.backend === 'webgl2' ? await page.evaluate(() => window.__programs()) : 0;
     await page.keyboard.press('Escape');
