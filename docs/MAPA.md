@@ -235,6 +235,7 @@ tests/terra-perf.ts, tests/terra-risco.ts   desempenho da regra com 300 peças; 
 tests/ground-mesh.ts  chão compacto: desfaz o índice e compara com os triângulos soltos do `buildTile` em todos os temas (posição exata, cor e pesos a meio passo de 16 bits), soldagem conferida por chaves de texto, nada fora da faixa dos 16 bits
 tests/obras.ts     obras no tempo: prazo, obras abertas e volta exata à forma final nos nove temas; era, peça refeita e desfazer no meio da obra
 tests/obras-via.ts  a leva 2: a malha do chão e da água volta bit a bit, no prazo, sem mexer fora da via nem mostrar pronto o que falta
+tests/obras-longas.ts a leva 3: a casa em reforma numa forma só, a safra colhida e replantada, prazos, sobra zero e volta exata nos nove temas
 tests/town.ts      tabuleiro vivo: em partidas nos nove temas, ninguém pisa em casa, tronco ou água nem salta de lugar, a rua não fica vazia e o destino de barco e carroça é alcançável pela rede
 tests/town-day.ts  o dia da vila: lida de manhã, feira cheia ao meio-dia, lanternas ao entardecer, rua vazia de noite e na chuva, viajantes pela estrada nova e portal com vão livre
 tests/figuras.ts    a oficina de figuras: cada bicho, ofício, barco e veículo monta nos níveis de detalhe, fica no teto de triângulos e conserva o que o identifica de longe; no carro de boi, o que gira é roda e o que anda balança
