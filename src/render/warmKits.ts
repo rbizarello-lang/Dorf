@@ -6,10 +6,13 @@ import { instGeometry, type Lib } from './lib';
 import { waterGeometry } from './liveTile';
 import { retire } from './retire';
 
-/** O que decide o shader de um lote: o material e o formato da geometria (nome, tamanho e tipo dos atributos, com ou sem índice). */
+/**
+ * O que decide a montagem de um lote: o material e o formato da geometria (nome, tamanho, tipo e ordem dos atributos). A ordem conta porque é
+ * ela que dá o lugar de cada um no buffer intercalado, e o three o põe na chave. O índice não: todo lote tem um (`instGeometry`).
+ */
 function kitShape(material: THREE.Material, geometry: THREE.BufferGeometry): string {
   const attrs = Object.entries(geometry.attributes).map(([name, a]) => `${name}${a.itemSize}${a.normalized ? 'n' : ''}`);
-  return `${material.uuid}|${attrs.sort().join()}${geometry.index || geometry.userData.shade ? '|i' : ''}`;
+  return `${material.uuid}|${attrs.join()}`;
 }
 
 /**

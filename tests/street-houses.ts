@@ -320,7 +320,7 @@ const casts = (g: THREE.BufferGeometry, at: string) => {
     lib.applyTheme(theme);
     for (const era of [0, 1, 2, 3]) {
       lib.setEra(era);
-      for (const key of lib.geos.keys()) if (/^(wall|roof|landmark|gate|barn|jardim|verde)(:|$)/.test(key)) for (const g of [lib.geo(key)!, lib.lodGeo(key, 2)!]) {
+      for (const key of lib.geos.keys()) if (/^(wall|roof|landmark|center|gate|barn|silo|jardim|verde)(:|$)/.test(key)) for (const g of [lib.geo(key)!, lib.lodGeo(key, 2)!]) {
         if (seen.has(g)) continue;
         seen.set(g, casts(g, `${theme.id}, era ${era}: sombra de ${key}`));
         if (g.index) indexed++;

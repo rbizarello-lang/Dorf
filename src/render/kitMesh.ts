@@ -86,6 +86,8 @@ export type Shade = Range & { index: THREE.BufferAttribute };
  * índice, que só o lote usa (`instGeometry`): os vértices ficam onde estão, porque a luz de cada janela sai do número do vértice.
  */
 const KEEP = 0.94;
+/** Triângulos por fatia. */
+const SLICE = 4000;
 export function* shadeFirst(g: THREE.BufferGeometry): Generator<void, void> {
   const p = g.attributes.position, idx = g.index, n = (idx ?? p).count / 3, area = new Float32Array(n), at = (i: number) => (idx ? idx.getX(i) : i);
   let all = 0;
@@ -93,17 +95,22 @@ export function* shadeFirst(g: THREE.BufferGeometry): Generator<void, void> {
     const i = at(t * 3), j = at(t * 3 + 1), k = at(t * 3 + 2), x = p.getX(i), y = p.getY(i), z = p.getZ(i);
     const ax = p.getX(j) - x, ay = p.getY(j) - y, az = p.getZ(j) - z, bx = p.getX(k) - x, by = p.getY(k) - y, bz = p.getZ(k) - z;
     all += area[t] = Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx);
+    if (t % SLICE === SLICE - 1) yield;
   }
   yield;
   const sizes = area.slice().sort();
+  yield;
   let sum = 0, k = n;
   while (k > 0 && sum < all * KEEP) sum += sizes[--k];
   const least = sizes[k], order = new (p.count > 65535 ? Uint32Array : Uint16Array)(n * 3);
-  let o = 0;
-  const put = (t: number) => { for (let c = 0; c < 3; c++) order[o++] = at(t * 3 + c); };
-  for (let t = 0; t < n; t++) if (area[t] >= least) put(t);
-  const count = o;
-  for (let t = 0; t < n; t++) if (area[t] < least) put(t);
+  let o = 0, count = 0;
+  for (const big of [true, false]) {
+    for (let t = 0; t < n; t++) {
+      if (area[t] >= least === big) for (let c = 0; c < 3; c++) order[o++] = at(t * 3 + c);
+      if (t % SLICE === SLICE - 1) yield;
+    }
+    if (big) count = o;
+  }
   g.userData.shade = { start: 0, count, index: new THREE.BufferAttribute(order, 1) } satisfies Shade;
   yield;
 }

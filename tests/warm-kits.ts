@@ -19,8 +19,12 @@ for (const theme of THEMES) {
   lib.applyTheme(theme);
   const shape = (key: string, geo: THREE.BufferGeometry = lib.geo(key)!) => {
     const g = instGeometry(geo, 1);
-    const names = Object.keys(g.attributes).sort().map((n) => `${n}:${(g.attributes[n] as THREE.BufferAttribute).itemSize}:${(g.attributes[n] as THREE.BufferAttribute).normalized}`);
-    return [lib.material(key).id, !!g.index, ...names].join(' ');
+    const names = Object.keys(g.attributes).sort().map((n) => {
+      const a = g.attributes[n] as THREE.BufferAttribute | THREE.InterleavedBufferAttribute, woven = 'data' in a;
+      return [n, a.itemSize, a.normalized, woven ? a.data.stride : 0, woven ? a.offset : 0].join(':');
+    });
+    ok(!!g.index, `${theme.id}: o lote de ${key} sem índice seria outra montagem do mesmo material`);
+    return [lib.material(key).id, ...names].join(' ');
   };
   const plan = warmPlan(lib), planned = new Set(plan.map((key) => shape(key)));
   ok(planned.size === plan.length, `${theme.id}: a lista repete formato`);
@@ -32,6 +36,8 @@ for (const theme of THEMES) {
         if (geo) ok(planned.has(shape(key, geo)), `${theme.id}, era ${era}: o kit ${key} (${name}) compilaria na estreia`);
       }
     }
+    // O Centro do tabuleiro usa o material `center` com a forma de cada era.
+    ok(planned.has(shape('center', lib.geo(`center:${era}`)!)), `${theme.id}, era ${era}: o Centro compilaria na estreia`);
   }
   lib.setEra(0);
   // Cada formato custa um programa e uns quadros na abertura: a lista crescer muito é sinal de atributo solto num kit.

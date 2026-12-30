@@ -3289,16 +3289,23 @@ function weldKit(g: THREE.BufferGeometry) {
   return finish(packKit(g));
 }
 
+/** O índice de quem não tem um: 0, 1, 2... O array cresce e é dividido por todos os lotes. */
+let plainOrder: Uint16Array | Uint32Array = new Uint16Array(0);
+function plainIndex(n: number) {
+  if (plainOrder.length < n) plainOrder = new (n > 65535 ? Uint32Array : Uint16Array)(Math.max(n, 4096)).map((_, i) => i);
+  return plainOrder.subarray(0, n);
+}
+
 /**
  * Geometria para um InstancedMesh: compartilha o array do kit (o buffer da GPU é de cada geometria) e acrescenta
- * `iColor`, a cor de cada instância (a mesma geometria base serve a vários meshes).
+ * `iColor`, a cor de cada instância (a mesma geometria base serve a vários meshes). Todo lote tem índice, o da sombra (`shadeFirst`), o do
+ * kit ou o da ordem dos vértices: com e sem ele o three monta o mesmo material duas vezes, e a segunda montagem caía no meio da partida.
  */
 export function instGeometry(base: THREE.BufferGeometry, cap: number, colors?: Float32Array) {
   const g = new THREE.BufferGeometry();
   for (const [k, a] of Object.entries(interleaved(base))) g.setAttribute(k, a);
-  const shade = base.userData.shade as Shade | undefined;
-  if (shade) g.setIndex(new THREE.BufferAttribute(shade.index.array, 1));
-  else if (base.index) g.setIndex(base.index);
+  const shade = base.userData.shade as Shade | undefined, order = shade?.index.array ?? base.index?.array ?? (base.attributes.position && plainIndex(base.attributes.position.count));
+  if (order) g.setIndex(new THREE.BufferAttribute(order, 1));
   if (base.userData.herd) {
     g.userData.herd = base.userData.herd;
     g.setDrawRange(base.drawRange.start, base.drawRange.count);
@@ -3823,9 +3830,11 @@ export class Lib {
     const top = (g: THREE.BufferGeometry) => (g.computeBoundingBox(), g.boundingBox!.max.y);
     // O tamanho das plantas na rua (`streetDetail.ts`); a matéria das paredes vai com a casa, acima.
     for (const geos of [this.geos, this.farGeos]) for (const [k, g] of geos) if (plantNear(k) !== undefined) g.userData.near = plantNear(k);
-    // Triângulos grandes na frente, para a sombra (`shadeFirst`): nas construções de `deco`, todas, porque com e sem índice o material teria duas
-    // montagens de shader, e nos kits que já têm índice (marcos, casa com jardim).
-    for (const [k, g] of [...this.geos, ...this.farGeos]) if ((g.index || this.material(k) === this.mats.deco) && !g.userData.lods && !g.userData.herd) finish(shadeFirst(g));
+    // Triângulos grandes na frente, para a sombra (`shadeFirst`), em toda construção. Planta, bicho e morro ficam como estão.
+    for (const [k, g] of [...this.geos, ...this.farGeos]) {
+      const m = this.material(k);
+      if ((m === this.mats.deco || m === this.mats.reliefSoft || k === VERDE_KEY) && k !== 'hill' && !g.userData.lods && !g.userData.herd) finish(shadeFirst(g));
+    }
     for (const { wall, roof, farWall, farRoof } of this.eraGeos.flat()) for (const g of [wall, roof, farWall, farRoof]) finish(shadeFirst(g));
     this.coreMark = measureCoreMark(theme, this.geos, this.eraGeos.map((era) => era.map((g) => Math.max(top(g.wall), top(g.roof)))));
   }
