@@ -1,5 +1,5 @@
 // Cortejo (tabuleiro vivo, leva 3: `parade.ts` e a parte dele no `Life`), em Node, sem GPU: a barca sai do templo, chega à margem e volta;
-// ninguém da fila pisa na água nem dentro de casa (com a água e a pegada dos kits medidas por este teste), ninguém salta de lugar, a barca
+// ninguém da fila pisa na água nem dentro de casa (com a água e a pegada dos kits medidas por este teste), ninguém salta de lugar nem, crescido pela câmera longe, sai do mapa, a barca
 // fica sobre quem a carrega; de noite e na chuva o cortejo se recolhe; e sem o campo no tema nada disso existe.
 import assert from 'node:assert/strict';
 import * as THREE from 'three/webgpu';
@@ -126,6 +126,27 @@ assert(watched >= 3, 'ninguém para para ver o cortejo');
 assert(hits / samples < 0.01, 'gente do cortejo dentro das coisas');
 const off = [...bad].filter(([k]) => k.endsWith('fora do mapa')).map((e) => e.join(' '));
 assert(!off.length, `gente do cortejo fora do mapa: ${off.join(', ')}`);
+
+// Com a câmera longe a fila cresce junto e o varal abre a curva: em nenhum caminho, em nenhum ponto dele, um carregador passa da beira do mapa.
+{
+  const { board, life } = setup(12), pr = life.parade!, raw = pr as unknown as { launch(f: Life['focus']): void };
+  let ways = 0, off = 0, small = 0;
+  for (let n = 0; n < 25; n++) {
+    pr.now = null;
+    for (let t = 0; t < 60 && !pr.now; t++) raw.launch(life.focus), life.town!.update(0.001, life.focus.x, life.focus.z, 12, true);
+    if (!pr.now) continue;
+    const o: Parade = pr.now, far = Math.min(o.size, 3.43), total = o.cum[o.cum.length - 1];
+    ways++;
+    small += +(far < 1.5);
+    for (const k of [1, (1 + far) / 2, far]) for (let d = 0; d <= total; d += 0.006) {
+      const m = pr.at(o, d - 0.45 * k, 0.12 * k), c = Math.cos(m.heading) * k, z = Math.sin(m.heading) * k;
+      if (m.vis > 0) for (const f of [-0.18, 0.18]) for (const r of [-0.036, 0.036]) off += +!board.tiles.has(hkey(...worldToHex(m.x + c * f - z * r, m.z + z * f + c * r)));
+    }
+  }
+  console.log(`de longe: ${ways} caminhos, ${off} pontos do varal fora do mapa, ${small} em que a fila quase não cresce`);
+  assert(ways > 15 && !off, 'o varal crescido de longe passa da beira do mapa');
+  assert(small < ways / 3, 'de longe a fila quase não cresce');
+}
 
 // Noite e chuva: quem está no caminho volta, e nenhum outro sai enquanto durar.
 for (const why of ['noite', 'chuva']) {

@@ -383,3 +383,5 @@ Custo com 300 peças na Alta (WebGL2 por software, semente 7, contra a main `c1b
 - As figuras não cresceram: na vista de jogo já têm quase meia altura de casa.
 - A câmera olha quase de cima, e o que mais se vê da pessoa é o chapéu. A cor dele fica com a frente que refaz as pessoas.
 - Medida em placa de vídeo (`vida=leva5` do `ROTEIRO-RTX.md`); a mudança é só de cor.
+
+**Carregador fora do mapa** (achado da frente de otimização, 30/12/2026): com a câmera longe a fila do cortejo cresce até 3,4 vezes, mas o caminho só era conferido no tamanho de perto. Em quatro mapas, de 7% a 77% dos caminhos deixavam o varal passar da beira em algum tamanho. Agora o caminho guarda o maior tamanho que cabe (`Procession.roomy`) e a fila para de crescer ali; em 240 caminhos, nenhum ponto fora. `tests/town-parade.ts` cobra.

@@ -64,6 +64,9 @@ export interface Parade {
   turn: number;
   vis: number;
   leaving: boolean;
+  /** Até que tamanho a fila cresce de longe sem o varal passar da beira do mapa: `cap` é a medida, `size` anda até ela aos poucos. */
+  cap: number;
+  size: number;
 }
 
 /** Um cortejo por sair: o templo, aonde se chega dele, as margens ainda por provar e o melhor caminho até agora. */
@@ -150,7 +153,7 @@ export class Procession {
       const path = this.trace(plan.p, plan.start, this.h.legsTo(plan.nodes, goal.i), goal.at);
       if (!path) return;
       const tight = narrow(path), long = path.length * STEP, snags = this.snags(path);
-      const score = long < FILE_LONG + 0.5 || tight > TIGHT || snags === 1 ? 0 : (Math.min(4, long) - Math.max(0, long - 4) * 0.6) * (1 - 6 * tight) * Math.max(0.05, 1 - 5 * snags) * (1 - 0.75 * shaded(path));
+      const score = long < FILE_LONG + 0.5 || tight > TIGHT || snags === 1 ? 0 : (Math.min(4, long) - Math.max(0, long - 4) * 0.6) * (1 - 6 * tight) * Math.max(0.05, 1 - 5 * snags) * (1 - 0.75 * shaded(path)) * (0.4 + 0.6 * (this.roomy(path) / SIZES[SIZES.length - 1]));
       if (score > plan.top) (plan.top = score), (plan.best = path);
       return;
     }
@@ -161,7 +164,8 @@ export class Procession {
     this.rest = 1.5;
     if (!path?.every(({ p }) => this.board!.tiles.get(p.key) === p) || narrow(path) > TIGHT || this.snags(path) === 1) return;
     for (const o of path) (o.room = o.fit), (o.brushed = this.h.openAt(o.x, o.z) === false);
-    this.now = { path, cum: lengths(path), s: 0, dir: 1, phase: 'ida', wait: 0, pace: 1, turn: 0, vis: 1, leaving: false };
+    const cap = this.roomy(path);
+    this.now = { path, cum: lengths(path), s: 0, dir: 1, phase: 'ida', wait: 0, pace: 1, turn: 0, vis: 1, leaving: false, cap, size: cap };
   }
 
   /** Um templo por vez, a partir do mais perto de quem olha, e as margens aonde se chega dele por passagens largas. */
@@ -263,11 +267,26 @@ export class Procession {
     return n ? shut / n : 0;
   }
 
+  /** Até que tamanho (de perto é 1) a fila cabe no mapa: crescida pela câmera longe, ela abre a curva e um canto do varal passaria da beira. */
+  private roomy(path: Step[]): number {
+    const way = { path, cum: lengths(path) }, total = way.cum[path.length - 1];
+    let ok = 1;
+    for (const k of SIZES) {
+      for (let d = 0; d < total - BARQUE_BACK; d += STEP / 2) {
+        const a = this.along(way, d - 0.12 * k), b = this.along(way, d + 0.12 * k), m = this.along(way, d), h = Math.atan2(b.z - a.z, b.x - a.x), c = Math.cos(h) * POLE[0] * k, s = Math.sin(h) * POLE[0] * k;
+        for (const f of [-1, 1]) for (const r of [-0.22, 0.22]) if (!this.h.onMap(m.x + c * f - s * r, m.z + s * f + c * r)) return ok;
+      }
+      ok = k;
+    }
+    return ok;
+  }
+
   /** Alguma peça mudou: mede o caminho de novo quando todas as grades estiverem prontas; se o meio fechou ou apertou demais, o cortejo some. */
   private recheck(o: Parade) {
     const free = o.path.map((m) => this.h.openAt(m.x, m.z));
     if (!this.measure(o.path) || free.includes(null)) return;
     if (o.path.some((m, i) => free[i] === false && !m.brushed) || narrow(o.path) > TIGHT * 1.5 || this.snags(o.path) === 1) o.leaving = true;
+    o.cap = this.roomy(o.path);
     for (const m of o.path) if (this.stale.has(m.p.key)) [, m.y] = this.h.world(m.p, m.at);
     this.stale.clear();
   }
@@ -278,6 +297,7 @@ export class Procession {
     o.vis = Math.max(0, Math.min(1, o.vis + (o.leaving ? -dt : dt) * 0.8));
     if (o.leaving && o.vis <= 0) return this.end();
     for (const m of o.path) m.room += Math.max(-dt * 0.3, Math.min(dt * 0.3, m.fit - m.room));
+    o.size += Math.max(-dt * 0.4, Math.min(dt * 0.4, o.cap - o.size));
     const total = o.cum[o.cum.length - 1], head = this.at(o, o.s);
     // Noite, chuva ou areia: volta para o templo de onde estiver.
     if (o.phase !== 'volta' && (this.asleep || this.h.wetAt(head.x, head.z))) this.back(o);
@@ -337,6 +357,8 @@ export class Procession {
 const STEP = 0.045;
 /** Meio comprimento e meia largura dos varais, com uma folga. */
 const POLE = [0.2, 0.085];
+/** Os tamanhos provados, até o da câmera mais longe (`Life.updateParade`). */
+const SIZES = [1, 1.3, 1.6, 1.9, 2.2, 2.5, 2.8, 3.1, 3.45];
 const lengths = (path: Step[]) => {
   const cum = [0];
   for (let i = 1; i < path.length; i++) cum.push(cum[i - 1] + Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z));
