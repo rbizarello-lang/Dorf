@@ -235,10 +235,12 @@ const BUDGET = {
   // E para 3401 e 1170: a tempestade (frente, relâmpago, trovão e ícone) e a areia em fiapos somam 3,2 e 1,2.
   // E para 3408 e 1173: a leva 33 do estudo visual (lavanda, cereais, chama, moitas e palmeiras de perto, pás em grade) soma 5,7 e 2,3;
   // só geometria em código, sem textura.
-  // E para 3411: a poeira na cor do solo (`dustAt`, o grão de terra na partícula e o gancho `__poeira`) soma 3,2 e 1,1; a de antes fica em `?po=base`.
+  // E para 3423 e 1179: a leva 2 das obras (`render/laying.ts`: a estrada, o trilho e a água que chegam aos poucos, a turma e quem espera a via)
+  // soma 15 e 5. Só código: nenhum kit, material ou programa novo.
+  // E para 3426 e 1180: a poeira na cor do solo (`dustAt`, o grão de terra na partícula e o gancho `__poeira`) soma 3,2 e 1,1 e dá 3.423,0 e 1.178,2; a de antes fica em `?po=base`.
   pacote: {
-    'pacote (KB)': [3408, 3411],
-    'pacote comprimido (KB)': [1172, 1173],
+    'pacote (KB)': [3423, 3426],
+    'pacote comprimido (KB)': [1178, 1180],
   },
 };
 // Zoom da câmera de perto nos orçamentos de 300 peças (o de jogo fica entre 9 e 12; 7 já põe árvores e enfeites no anel de perto).

@@ -52,6 +52,8 @@ export interface PlaceEffectsHost {
   readonly waterSlots: ReadonlyMap<number, WaterRange & { chunk: Chunk }>;
   /** A cor do pó em cada ponto (`null` = água ou barro). */
   readonly soil: Soil;
+  /** Lê a água da peça `key` na forma final, com a obra dela em curso ou não. */
+  wholeWater<R>(key: number, read: () => R): R;
   heightAt(x: number, z: number): number;
   riseAt(x: number, z: number): number;
   /** O ponto já com o deslocamento do desenho fluido. */
@@ -116,7 +118,8 @@ export class PlaceEffects {
         const key = hkey(q, r);
         if (this.h.hillQueue.includes(key)) return undefined;
         const slot = this.h.waterSlots.get(key);
-        return slot?.chunk.freightWater(slot.start, slot.count, true);
+        // A barca lê a água pronta, mesmo que o leito ainda esteja enchendo.
+        return slot && this.h.wholeWater(key, () => slot.chunk.freightWater(slot.start, slot.count, true));
       }, (x, z) => this.h.fl(x, z));
     }
     // Encaixe perfeito (R11): o brilho e o anel crescem com as vizinhas (2 = o de sempre); com as 6, o bando de pássaros.

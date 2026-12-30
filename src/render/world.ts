@@ -38,7 +38,7 @@ import { MAQUETE_MARGIN, Maquete, type MiniPart } from './maquete';
 import { CLOUD_TOP, PADDY_PITCH, U, setVillageGround, makeVoidMaterial, slotAlpha, slotBlob, slotFocus, slotFoot, slotHex, slotRest, softShadowFilter, RANGE } from './materials';
 import { dustAt, dustColor, looseRoad } from './looseRoad';
 import { soilAt, TrackLayer } from './trackLayer';
-import { boardHouses, easyGait, fieldLots, figures, greenLots, livingSoil, sites, soilDust, tracks, warmZoom } from './boardClarity';
+import { boardHouses, easyGait, fieldLots, figures, greenLots, livingSoil, sites, sitesVia, soilDust, tracks, warmZoom } from './boardClarity';
 import { meadowRegion, plantLot, tulipRegion } from './tulipRegion';
 import { A, fogNode } from './atmosphere';
 import { CL, CloudSky } from './clouds';
@@ -54,6 +54,7 @@ import { groundClip } from './groundMesh';
 import { TerraTrace, type TerraTraceHost } from './terraTrace';
 import { PlaceEffects, type PlaceEffectsHost } from './placeEffects';
 import { AscentLayer, type AscentHost } from './ascentLayer';
+import { Laying, type Way } from './laying';
 import { Works, type WorksHost } from './works';
 import { Growth, type GrowthHost } from './growth';
 import { flagField } from './kits/bandeiras';
@@ -258,6 +259,8 @@ interface Drop {
   sig: string;
   vsig: string;
   widths: number[];
+  /** Por onde a estrada e a água chegam, visto uma vez só, na queda. */
+  way?: Way;
   /** Efeitos da jogada guardados para o instante do contato (`placeFx`); saem uma vez só, no quadro em que a peça toca o chão. */
   fx?: PlaceResult;
   /** Até onde a poeira já envelheceu com o mundo parado (`__drop`): a captura mostra a poeira na idade da queda. */
@@ -448,7 +451,7 @@ export class World {
       this.chimDirty = false;
       this.chimFlat = [];
       // Casa em obra ainda não tem fogo aceso.
-      for (const [key, list] of this.chimMap) if (!this.works.sites.has(key)) for (const v of list) this.chimFlat.push(v);
+      for (const [key, list] of this.chimMap) if (!this.works.sites.get(key)?.jobs.length) for (const v of list) this.chimFlat.push(v);
     }
     return this.chimFlat;
   }
@@ -852,6 +855,8 @@ export class World {
     this.life.groundRise = (x, z) => this.riseAt(x, z);
     this.life.onSmoke = (x, y, z, k) => this.sprites.smoke(x, y, z, tc(this.theme.smoke), U.wind.value, k);
     this.life.held = (owner, x, z) => this.works.holds(owner, x, z);
+    // A peça que ainda cai já está no tabuleiro: nada nasce nela antes do pouso.
+    this.life.closed = (key, boat) => this.works.closed(key, boat) || (this.building && !this.baked.has(key));
     this.life.onDust = (x, y, z, k) => this.sprites.wheelDust(x, y, z, soilDust && livingSoil ? dustAt(this.theme, T.Rail, U.snow.value)! : livingSoil ? dustColor(this.theme, U.snow.value) : tc(this.theme.smoke), k);
     if (tracks) {
       this.tracks = new TrackLayer();
@@ -1827,6 +1832,7 @@ export class World {
       const m = tileMatrix(p.q, p.r, p.rot, this.heightOf(p.q, p.r));
       const widths = flowBase(this.widths.get(p.key) ?? [0, 0, 0, 0, 0, 0], p.rot);
       const b0 = this.build(p.def, synBase(p.synergies, p.rot), flowBase(now, p.rot), { center: p.index === 0, widths, levels: this.context.levelsFor(p.q, p.r, p.rot, p.def), at: p });
+      this.works.sites.get(p.key)?.lay?.finishWater();
       if (slot.chunk.setFlow(slot, b0, m)) this.flows.set(p.key, now.slice());
     }
   }
@@ -2836,6 +2842,7 @@ export class World {
       pool: (key, x, z) => { const [q, r] = worldToHex(x, z); return w.pool(key, q, r); },
       shape: (key) => w.lib.geo(key) ?? undefined,
       ground: (x, z) => 0.005 + w.heightAt(x, z) + w.riseAt(x, z),
+      wet: (x, z) => w.life.afloat(x, z),
       dust: (x, z, n) => w.burst(x, z, 'dust', n, 0, 0, 0.1),
       redrawShadow: () => { w.shadowClock = 0.25; },
       noise: (kind, x, z) => {
@@ -2843,8 +2850,41 @@ export class World {
         if (vol > 0.03) w.onWork?.(kind, vol);
       },
       finished: () => { w.chimDirty = true; },
+      opened: (key, what) => {
+        if (what === 'water') w.falls.hold(key, false);
+        if (w.board) w.life.sync(w.board);
+      },
     };
   }
+  /** As bordas de estrada e de água da peça que já têm vizinha do outro lado: é por elas que a obra entra. */
+  private wayOf(p: Placed, over = false): Way {
+    const way: Way = { roads: [], waters: [], over };
+    p.edges.forEach((t, i) => {
+      if (t !== T.Rail && t !== T.Water) return;
+      const n = this.board?.get(p.q + DIRS[i][0], p.r + DIRS[i][1]);
+      if (!n || n.edges[opposite(i)] !== t || (over && !this.baked.get(n.key)?.sig.endsWith(RAIL_MARK))) return;
+      (t === T.Rail ? way.roads : way.waters).push(edgeMid((i - p.rot + 6) % 6));
+    });
+    return way;
+  }
+
+  private wholeWater<R>(key: number, read: () => R) {
+    const s = this.works.sites.get(key);
+    s?.lay?.finish();
+    const out = read();
+    s?.lay?.resume(this.time - s.t0);
+    return out;
+  }
+
+  /** A via e a água da peça assentada, prontas para a obra; null se ela não tem nenhuma. */
+  private layingOf(p: Placed, b: TileBuild, way: Way) {
+    const rec = this.baked.get(p.key), water = this.waterSlots.get(p.key);
+    if (!sitesVia || !rec || (!b.via && !b.water.length)) return null;
+    const lay = new Laying(b, way, rec.chunk.groundSkin(rec), water && b.water.length ? water.chunk.waterSkin(water) : null, tileMatrix(p.q, p.r, p.rot, this.heightOf(p.q, p.r)), (x, z) => this.riseAt(x, z));
+    if (lay.waterEnd) this.falls.hold(p.key, true);
+    return lay;
+  }
+
   /** O tempo de obra de cada quadro para as formas do passeio: as casas primeiro, gente e bichos com o resto. */
   private readonly slices = new Slices();
   /** Casas, igrejas, moinhos e o Centro de perto, no passeio, no lugar dos do mapa (`Theme.streetHouses`). */
@@ -2910,7 +2950,7 @@ export class World {
     this.growth.growing = !all && this.growth.growOk() && !!this.growth.wave && this.time - this.growth.wave.t < 6;
     while (this.hillQueue.length && (all || n === 0 || performance.now() - t0 < budget)) {
       const p = this.board.tiles.get(this.hillQueue.shift()!);
-      if (p && this.rebakeHill(p)) n++;
+      if (p && (all ? this.rebakeHill(p) : this.rebakeLive(p))) n++;
     }
     this.growth.growing = false;
     if (n) {
@@ -2952,9 +2992,18 @@ export class World {
     const from = head === undefined ? undefined : this.board.tiles.get(head);
     if (from) this.onRailway?.(from.q, from.r);
   }
+  /** A última peça que `rebakeHill` montou: a turma do trilho trabalha na malha dela. */
+  private rebuilt: TileBuild | null = null;
   /** Quantas peças têm o trilho assentado (conferência de cena). */
   railCount() {
     return [...this.baked.values()].filter((rec) => rec.sig.endsWith(RAIL_MARK)).length;
+  }
+  /** `rebakeHill` com o jogo andando: a estrada pronta que vira trilho nesta hora, na vez dela ou com a encosta da vizinha, ganha a turma. */
+  private rebakeLive(p: Placed): boolean {
+    const iron = () => !!this.baked.get(p.key)?.sig.endsWith(RAIL_MARK), was = iron(), site = this.works.sites.has(p.key);
+    if (!this.rebakeHill(p)) return false;
+    if (this.building && !was && !site && this.rebuilt && iron()) this.works.begin(p.key, [], [], this.time, this.layingOf(p, this.rebuilt, this.wayOf(p, true)));
+    return true;
   }
   /** A turma assenta uma peça de cada vez, com poeira; com `all` (lote, reconstrução), a linha inteira já. */
   private layTrack(all = false) {
@@ -2962,7 +3011,8 @@ export class World {
     let n = 0;
     do {
       const p = this.board.tiles.get(this.trackQueue.shift()!);
-      if (!p || !this.rebakeHill(p)) continue;
+      if (!p) continue;
+      if (!(all ? this.rebakeHill(p) : this.rebakeLive(p))) continue;
       n++;
       const { x, z } = hexToWorld(p.q, p.r);
       if (!all && !this.reducedMotion) this.burst(x, z, 'dust', 6);
@@ -3025,7 +3075,7 @@ export class World {
       this.growth.growAt.delete(key);
       this.growth.growing = !all && at !== undefined && this.growth.growOk() && !!this.growth.wave;
       const p = this.board.tiles.get(key);
-      if (p && this.rebakeHill(p)) n++;
+      if (p && (all ? this.rebakeHill(p) : this.rebakeLive(p))) n++;
       this.growth.growing = false;
     }
     if (n) {
@@ -3108,6 +3158,9 @@ export class World {
       this.burst(x, z, 'sparkle', 8, 0.12);
       if (!this.reducedMotion) this.burst(x, z, 'dust', 3);
     }
+    // A malha volta à forma final antes de ser refeita ou relida; a obra recomeça do mesmo ponto em `rebind`.
+    const open = this.works.sites.get(p.key)?.lay;
+    open?.finish();
     const oldFlow = this.flows.get(p.key) ?? [0, 0, 0, 0, 0, 0];
     const nextFlow = restore?.flow ?? (channelOn && this.pieceRelief && this.board.rules.springs ?
       this.context.waterOf().flow.get(p.key) ?? [0, 0, 0, 0, 0, 0] : oldFlow);
@@ -3239,7 +3292,8 @@ export class World {
     }
     // As chaminés seguem as casas de agora: o número delas pode ter mudado (a encosta muda onde a casa assenta), então a lista é refeita.
     this.setChimneys(p.key, b, m);
-    if (site) this.works.rebind(p.key, b.decos, rec.decos);
+    if (site) this.works.rebind(p.key, b.decos, rec.decos, open ? this.layingOf(p, b, open.way) : null);
+    this.rebuilt = b;
     this.setBeam(p.key, b, m);
     this.ascents.setAscents(p, b, m);
     rec.sig = sig;
@@ -3739,6 +3793,7 @@ export class World {
       get hillQueue() { return w.hillQueue; },
       get waterSlots() { return w.waterSlots; },
       get soil() { return w.soil; },
+      wholeWater: (key, read) => w.wholeWater(key, read),
       heightAt: (x, z) => w.heightAt(x, z),
       riseAt: (x, z) => w.riseAt(x, z),
       fl: (x, z) => w.fl(x, z),
@@ -4519,6 +4574,7 @@ export class World {
       g.rotation.x *= Math.exp(-dt * 14);
       g.rotation.z *= Math.exp(-dt * 14);
       if (this.building && !d.landed) d.live.unbuild((k) => Works.waits(k), Math.max(0, 1 - d.t / contactT));
+      if (this.building && sitesVia) d.live.lay((d.way ??= this.wayOf(d.placed)), Math.max(0, d.t - contactT), Math.max(0, 1 - d.t / contactT));
       const pose = landingPose(d.t, d.y0 - d.ly, landing, this.reducedMotion);
       g.position.y = d.ly + pose.dy;
       g.scale.set(pose.sxz, pose.sy, pose.sxz);
@@ -4570,7 +4626,7 @@ export class World {
       if (d.t > contactT + d.hold) {
         g.scale.set(1, 1, 1);
         this.bake(d.placed, d.live.build, true, { sig: d.sig, vsig: d.vsig, widths: d.widths });
-        if (this.building && this.works.begin(d.placed.key, d.live.build.decos, this.baked.get(d.placed.key)!.decos, this.time - d.t + contactT)) {
+        if (this.building && this.works.begin(d.placed.key, d.live.build.decos, this.baked.get(d.placed.key)!.decos, this.time - d.t + contactT, this.layingOf(d.placed, d.live.build, (d.way ??= this.wayOf(d.placed))))) {
           this.chimDirty = true;
           this.flushPools();
         }
