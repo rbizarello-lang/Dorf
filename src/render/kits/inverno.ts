@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Kits do Inverno Nórdico: rena, alce e raposa-do-ártico, trenó, lago congelado (gelo, buracos de pesca e
-// o pesqueiro com tenda e varal), pórtico de dragões, stavkirke da maravilha e o troll do easter egg.
+// o pesqueiro com tenda e varal), pórtico de dragões e o troll do easter egg.
 // Ficam num arquivo à parte para não disputar o lib.ts com os outros temas. As primitivas (box, cyl,
 // cone...) vêm do lib.ts por injeção (`Prims`), sem import em ciclo: elas dependem de estado do módulo
 // dele (a versão leve das árvores).

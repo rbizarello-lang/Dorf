@@ -1050,8 +1050,8 @@ function regionalWallParts(k: HouseKind, d: number): Part[] {
 /** Telhado da casa de cantaria: a laje com o parapeito baixo. */
 function regionalRoof(w: number, h: number, d: number): { parts: Part[]; top: number } {
   const top = h + 0.025;
-  const surfaces = (geo: THREE.BufferGeometry): Part => ({ geo, color: '#fff', tint: 1, grad: [0.83, 1.09, h, top] });
-  return { parts: [surfaces(box(w + 0.008, 0.01, d + 0.008, 0, h)), ...parapet(w, d, h + 0.01, 0.015).map(surfaces)], top };
+  const surface = (geo: THREE.BufferGeometry, t = top): Part => ({ geo, color: '#fff', tint: 1, grad: [0.83, 1.09, h, t] });
+  return { parts: [surface(box(w + 0.008, 0.01, d + 0.008, 0, h), h + 0.01), ...parapet(w, d, h + 0.01, 0.015).map((g) => surface(g))], top };
 }
 
 /** Telhado de um tipo de casa, com a flâmula da última era e a escala da era. */
@@ -1125,7 +1125,7 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean | 'ped
     }
     case 'terraco': {
       if (body === 'terrace') {
-        const aw = awningRoofParts(true);
+        const aw = awningRoofParts();
         parts.push(...aw.parts);
         top = aw.top;
         break;
@@ -1773,8 +1773,6 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
 }
 
 // ---------------------------------------------------------------- marcos
-
-/** Marcos com pás (`sails`): o moinho baixo do pôlder e o de galeria da cidade. */
 
 function landmarkGeometry(kind: Landmark, [wall, roof, det]: [string, string, string], win: Col, far = false, tints?: Record<string, string>): THREE.BufferGeometry | null {
   // Os 17 marcos do ateliê (A7): a geometria do Blender, gerada pelo porte (`kits/marcos.ts`), com as cores dele.

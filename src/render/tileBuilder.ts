@@ -6721,7 +6721,6 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const moved = g.drape(groundEnd, hill, nearHome, [iceSpans, bedSpans], dikeSpans);
     if (viaOut) viaOut.moved = { start: groundEnd, to: moved };
     if (bubbles) bubbles = [moved[(bubbles[0] - groundEnd) / 9], moved[(bubbles[1] - groundEnd) / 9]];
-    // A lâmina dos patamares alagados sobe pelo mesmo `drape` do piso (mesmos triângulos, mesmo levantamento).
     // Daqui em diante a cota da peça tem o morro ou o sopé da serra; os decalques de cima ficam debaixo dele.
     hill.mound = mound;
     if (mound && relief!.kind === 'hill') hill.knoll = [relief!.x, relief!.z];
@@ -7097,7 +7096,6 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
 
   raiseSheds(decos);
 
-  // Sem Encostas a lâmina guardada do arrozal entra na água sem levantar.
   // O jardim fica inteiro na cota do meio da peça (o miolo plano), e o lago dele é a última água da lista (`TileBuild.pond`).
   let pond: number | undefined;
   if (garden && pad) {

@@ -70,9 +70,6 @@ export function dutchGableParts(style: 'bell' | 'neck' | 'spout', w: number, d: 
   return parts;
 }
 
-// ---------------------------------------------------------------- árvore
-
-
 // ---------------------------------------------------------------- plantação
 
 /** As corolas do pé de tulipa: lugar, altura da haste, inclinação, rumo e tamanho. O pé se alonga em x, no sentido da fileira. */
