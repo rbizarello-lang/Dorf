@@ -314,7 +314,7 @@ export interface CropKind {
   colors: string[];
   /** Cor da terra da parcela (em arroz, a lâmina d'água). */
   soil: string;
-  /** Plantação drenada: nos terraços alagados (`Theme.terraces.flooded`) fica sem lâmina d'água (o arroz maduro, dourado sobre lama). */
+  /** Plantação drenada: no arrozal (`Theme.paddyFields`) fica sem lâmina d'água (o arroz maduro, dourado sobre lama). */
   dry?: boolean;
   /** Margem dura da parcela: o bisel acaba nesta cor (e com o peso cheio da plantação, sem a neve do `fieldSnow`) em vez de se fundir ao chão. */
   rim?: string;
@@ -991,7 +991,7 @@ export interface Theme {
    * nem lâminas soltas): a peça cuja lavoura é de arroz de lâmina (`rice` sem `dry`) leva a água no PRÓPRIO chão, desenhada pelo
    * material (`U.paddyField`): o chão do campo vira `water` (fosco de longe, com o brilho do céu pela rugosidade baixa) e as
    * taipas são fios de `bund` numa grade do mundo, a `pitch` (padrão 0,34) por talhão, que atravessam as emendas. Sem geometria.
-   * `life` é a vida do arrozal, como em `terraces.paddy`: quem planta e a garça no alagado, o varal de secagem no maduro.
+   * `life` é a vida do arrozal: quem planta e a garça no alagado, o varal de secagem no maduro.
    * `steps` (pedido do Roger em 25/12/2026): na encosta o arrozal vira patamares em curva de nível; no plano, segue o campo alagado.
    */
   paddyFields?: {
@@ -1074,35 +1074,6 @@ export interface Theme {
    * (padrão 7 a 11). Só aparência: anda pelo `dt` do mundo, com sorteio passageiro, fora do save e do replay.
    */
   migration?: { kit: MigrantKit; colors: [string, string, string]; n?: [number, number]; every?: number };
-  /**
-   * Degraus nas parcelas de plantação: cada parcela vira 2 ou 3 patamares concêntricos baixos, com mureta, e as plantas
-   * sobem com eles. A borda da peça fica na altura 0 (a emenda com a vizinha não muda). `styles` limita às culturas
-   * listadas (omitir = todas). A parcela cresce em altura até `levels` × 0,012.
-   */
-  terraces?: {
-    levels: number;
-    styles?: CropStyle[];
-    /** Multiplica a altura de cada patamar e do beiral (padrão 1 = 12 mm por degrau; o arrozal oriental sobe mais para o degrau ler de longe). */
-    rise?: number;
-    /**
-     * Curvas de nível: em vez de anéis concêntricos, a parcela vira 2 ou 3 faixas largas e contínuas, paralelas a uma
-     * direção sorteada pela peça (e levemente curvas), cada uma com uma mureta fina de terra na frente e as fileiras
-     * seguindo a curva. A faixa sobe de frente para o fundo; o miolo fica longe da borda da peça. Padrão: desligado.
-     */
-    contour?: boolean;
-    /**
-     * Só com `contour`: lâmina d'água rasa sobre cada patamar das culturas `rice` (menos as `dry`), no material da água
-     * (reflexo do céu, brilho do sol, cáusticas), com o arroz saindo dela. Padrão: desligado.
-     */
-    flooded?: boolean;
-    /**
-     * Vida no arrozal em curvas de nível (só aparência, gerador à parte): `planter` é a chance de uma parcela alagada ganhar alguém
-     * plantando, curvado na lâmina (`folk:plant`); `heron` põe uma garça parada na água (`wade:heron`, que vira a cabeça devagar);
-     * `racks` ([madeira, palha]) faz das culturas `dry` uma colheita: um patamar já cortado, em restolho, com o varal de secagem
-     * (`hazakake`) e quem colhe ao lado. `?arrozal=base` desliga tudo isto (e o resto do polimento do arrozal); `?arrozal=patamar` o mantém. No campo grande alagado, a vida vem de `paddyFields.life`.
-     */
-    paddy?: PaddyLife;
-  };
   /**
    * Comporta entre arrozais (Terraços do Oriente): onde uma borda de plantação encaixa noutra de plantação e as duas casas estão
    * em platôs de níveis diferentes (`relief.levels`), a peça de cima abre uma comporta na taipa da aba da emenda e um fio de água
@@ -1366,8 +1337,6 @@ export interface Theme {
    * inteiro, como os Alpes, também o nome, a paleta e as eras).
    */
   archBefore?: Partial<Omit<Theme, 'id' | 'archBefore'>>;
-  /** O arrozal em patamares de antes do campo grande alagado (`paddyFields`): `?arrozal=base` e `?arrozal=patamar` o põem de volta. */
-  arrozalBefore?: Partial<Pick<Theme, 'terraces' | 'paddyFields' | 'crops'>>;
   /** O lago congelado de antes do gelo no chão (`iceFields`) e a moita de antes: `?gelo=base` os põe de volta. */
   iceBefore?: Partial<Pick<Theme, 'iceFields' | 'bush' | 'undergrowth'>>;
   /**

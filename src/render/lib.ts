@@ -1627,7 +1627,7 @@ interface CropLayout {
   sparse?: number;
   /**
    * A fileira é uma sebe contínua (o chá do chabatake): cada planta vira um trecho `row:<estilo>` (kits/arrozal.ts) esticado até
-   * o passo da fileira, com passo fixo (`TEA_ROW_STEP`, não cai com a qualidade: a sebe não pode abrir buracos).
+   * o passo da fileira (não rareia: a sebe não pode abrir buracos).
    */
   row?: boolean;
 }
@@ -4184,8 +4184,8 @@ export class Lib {
     if (det?.fisher || theme.iceFields) set('folk:rod', folkGeometry('rod', folk, theme.trunk));
     if (det?.hens) set('yard:hen', figures ? beastFig('hen') : henGeometry());
     if (det?.dog) set('yard:dog', figures ? beastFig('dog') : dogGeometry());
-    // Vida no arrozal (Theme.terraces.paddy ou Theme.paddyFields.life): quem planta na lâmina, a garça parada nela e o varal de secagem do talhão colhido.
-    const paddy = theme.terraces?.paddy ?? theme.paddyFields?.life;
+    // Vida no arrozal (Theme.paddyFields.life): quem planta na lâmina, a garça parada nela e o varal de secagem do talhão colhido.
+    const paddy = theme.paddyFields?.life;
     if (paddy?.planter) set('folk:plant', folkGeometry('plant', folk, theme.trunk));
     if (paddy?.heron) set('wade:heron', figures ? beastFig('heron') : heronGeometry());
     if (paddy?.racks) {

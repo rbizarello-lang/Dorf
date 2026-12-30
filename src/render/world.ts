@@ -3173,7 +3173,7 @@ export class World {
       rec.chunk.replaceGround(rec, b, m);
       // O leito e a água seguem o chão da peça (a encosta muda onde a linha d'água corta o chão), com a Paisagem viva ligada ou não (D52):
       // a reconstrução integral sempre desenha a água sobre o chão final.
-      // Vale também para a água sem borda de rio: os patamares alagados (`Theme.terraces.flooded`) seguem a encosta do mesmo jeito.
+      // Vale também para a água sem borda de rio: a água do arrozal segue a encosta do mesmo jeito.
       {
         const slot = this.waterSlots.get(p.key);
         if (slot) slot.chunk.replaceWater(slot, b, m);

@@ -98,7 +98,7 @@ Terceiro dos três temas novos. A Anatólia central nos séculos X e XI, quando 
 
 O que o tema tem hoje, depois do aprofundamento (as seções de `song`, `edo` e `sakura` mais abaixo são a pesquisa histórica de origem):
 
-- **Peça-assinatura: o arrozal em terraço.** `terraces: { levels: 3, rise: 2.4 }`: cada parcela de arroz ou chá sobe em três patamares com mureta de pedra e beiral, e as mudas sobem junto (geometria do chão, sem draw call novo). Há arroz alagado, arroz dourado e chá.
+- **Peça-assinatura: o arrozal.** `paddyFields`: campo grande alagado, com taipas que atravessam as peças, alagado ou maduro, e patamares em curva de nível na encosta (`steps`). Há arroz alagado, arroz dourado e chá em sebe.
 - **Portais em lista.** `gates`: torii (cinabre e nanquim) e paifang (vermelho e telha jade); cada portal sorteia o estilo pela semente da peça. Desde o estudo da arquitetura (04/12/2026) a lista tem só o torii; o paifang volta com `?arquitetura=base`.
 - **Caminho de posta.** `road: 'stepstone'`: terra batida com lajes de passo e tufos nas beiras, mais lanternas de papel. O antigo `dirt` desenhava dois sulcos paralelos e parecia trilho de trem.
 - **Cortejo do daimiô.** Na estrada anda o cortejo de um senhor a caminho de Edo, a viagem obrigatória do sankin-kotai que as estampas da Tokaido mostram (`drove`, `kind: 'daimio'`, `kits/daimio.ts`, 24/12/2026): lanceiros com penacho de plumas, carregadores de caixas de laca, um palanquim entre quatro homens e o senhor num cavalo branco, com o guarda-sol vermelho atrás.
@@ -230,7 +230,7 @@ Países Baixos, 1600 a 1670: terra ganha da água, plana e medida a régua. A pe
 
 O tema fundido ganhou identidade própria em tudo o que se vê de longe. Os nomes dos terrenos são **Cerrado, Grota, Lavoura, Arraial, Ribeirão e Caminho de Pedra**: "Estrada Real" é o nome de um modo de jogo, então nenhum elemento do tema usa esse nome.
 
-- **Lavoura (peça-assinatura).** O café sobe a encosta em **terraços** (`terraces`, 3 patamares com mureta de pedra, só no café); uma parte dos cafezais está em **florada** (`CropStyle: 'coffeebloom'`, a copa salpicada de flores brancas). O canavial fica no plano e, quando a vila encosta nele, ergue o **engenho** (`MillStyle: 'engenho'`: casa caiada, chaminé de tijolo da caldeira, roda d'água no flanco e feixes de cana empilhados).
+- **Lavoura (peça-assinatura).** Uma parte dos cafezais está em **florada** (`CropStyle: 'coffeebloom'`, a copa salpicada de flores brancas). O canavial fica no plano e, quando a vila encosta nele, ergue o **engenho** (`MillStyle: 'engenho'`: casa caiada, chaminé de tijolo da caldeira, roda d'água no flanco e feixes de cana empilhados).
 - **Cerrado.** Árvores tortas (oliveira = pequi e lixeira), **cupinzeiros** (`Theme.groundKits`, kit torneado de terra vermelha, 1 a 3 por tufo), flores-do-campo e touceiras de capim. Contra a Grota de copa redonda, ipê e jerivá.
 - **Fauna** (`Theme.fauna`, `AnimalKind` novos `rhea`, `maned`, `anteater`): **ema** de dia, **lobo-guará** do fim da tarde à noite, **tamanduá-bandeira** de dia; o gado do pasto é o **zebu** (`zebu`: giba, orelhas caídas). No céu, **araras** em pares no lugar dos pássaros escuros (`Theme.skyBirds`).
 - **Estrada.** O caminho de pedra leva o **carro de boi** (`VehicleKind: 'oxcart'`: junta de zebus sob a canga, cabeçalho, rodas maciças, carga de cana) seguido da **mula de tropa** com bruacas. A ferrovia e o trem saíram do tema; a locomotiva só aparece no ovo da maria-fumaça.
