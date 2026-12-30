@@ -7,7 +7,7 @@ import { hillGeometry, peakGeometry, reliefBase } from './relief';
 import { paintCover } from './serra';
 import { atlanticGeometry, graniteGeometry } from './kits/rio';
 import { miniTree, streetTree, type Lod } from './kits/arvore';
-import { bushParts, floraParts, flowerParts, fruitBush, grassParts, lilyParts, reedParts } from './kits/flora';
+import { bushParts, flowerParts, fruitBush, grassParts, lilyParts, reedParts } from './kits/flora';
 import { awningRoofParts, crocodileGeometry, ibisGeometry, mesaGeometry, oxGeometry, pylonGateGeometry, shadufGeometry, terraceWallParts, TERRACE } from './kits/egito';
 import { barrowFigure, goodFigure } from './kits/carga';
 import { barqueFigure, marcherFigure } from './kits/cortejo';
@@ -17,7 +17,7 @@ import { perusFigure } from './kits/perus';
 import { transumanciaFigure } from './kits/transumancia';
 import { FETES } from './fete';
 import { cairnGeometry, climberGeometry, ropeGeometry } from './kits/chamonix';
-import { heronGeometry, niwakiGeometry } from './kits/oriental';
+import { heronGeometry } from './kits/oriental';
 import * as rice from './kits/arrozal';
 import { millWheelGeometry, waterMillGeometry } from './kits/moinho';
 import { anteaterGeometry, coffeeBloomGeometry, colonialRoof, engenhoGeometry, macawGeometry, manedWolfGeometry, muleGeometry, oxcartGeometry, porteiraGeometry, rheaGeometry, termiteMoundGeometry, zebuGeometry, type KitTools } from './kits/brasil';
@@ -1508,77 +1508,17 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean | 'ped
 
 // ---------------------------------------------------------------- árvores
 
-/** Copas de poucas faces (icosaedro, cones de 5 lados): a mata em massa tem 2 a 3× mais árvores por peça, e `softCanopy` alisa as normais. */
+/** Formas sem árvore de miniatura (`miniTree` cobre as outras): a da Guanabara e três que nenhum tema planta hoje. */
 function treeGeometry(geo: TreeGeo, trunk: Col): THREE.BufferGeometry {
   const T = (h: number, r = 0.02) => ({ geo: cyl(r * 0.7, r, h, 5), color: trunk, grad: [0.8, 1.05, 0, h] as [number, number, number, number] });
   switch (geo) {
-    case 'conifer':
-      return kit([
-        ...(farTree ? [] : [T(0.1)]), // de longe o tronco some sob a primeira saia
-        { geo: cone(0.11, 0.2, 5, 0, 0.09), color: '#fff', tint: 1, grad: [0.78, 1.0, 0.09, 0.47] },
-        { geo: cone(0.085, 0.17, 5, 0, 0.2), color: '#fff', tint: 1, grad: [0.85, 1.05, 0.09, 0.47] },
-        { geo: cone(0.055, 0.14, 5, 0, 0.31), color: '#fff', tint: 1, grad: [0.9, 1.1, 0.09, 0.47] },
-      ]);
-    case 'round':
-      return kit([...(farTree ? [] : [T(0.13)]), { geo: jitter(ico(0.1, 0), 0.018, 1).scale(1, 1.1, 1).translate(0, 0.21, 0), color: '#fff', tint: 1, grad: [0.8, 1.08, 0.1, 0.32] }]);
     case 'atlantic':
       return atlanticGeometry(TOOLS, trunk, farTree);
-    case 'puff':
-      // Copa gorda: mais larga que alta, tronco curto. É a silhueta pesada da mata.
-      return kit([...(farTree ? [] : [T(0.09, 0.022)]), { geo: jitter(ico(0.098, 0), 0.018, 12).scale(1.28, 0.95, 1.28).translate(0, 0.18, 0), color: '#fff', tint: 1, grad: [0.78, 1.08, 0.08, 0.3] }]);
-    case 'spire':
-      // Abeto estreito: dois cones esguios, bem mais altos que largos (o conifer tem 3 saias largas).
-      return kit([
-        ...(farTree ? [] : [T(0.1, 0.016)]),
-        { geo: cone(0.06, 0.22, 5, 0, 0.08), color: '#fff', tint: 1, grad: [0.78, 1.0, 0.08, 0.5] },
-        { geo: cone(0.04, 0.2, 5, 0, 0.24), color: '#fff', tint: 1, grad: [0.88, 1.1, 0.08, 0.5] },
-      ]);
-    case 'blossom':
-      return kit([
-        T(0.14),
-        { geo: jitter(ico(0.085, 0), 0.02, 2).translate(0.035, 0.2, 0.01), color: '#fff', tint: 1, grad: [0.85, 1.08, 0.12, 0.34] },
-        { geo: jitter(ico(0.075, 0), 0.02, 3).translate(-0.045, 0.22, -0.02), color: '#fff', tint: 1, grad: [0.85, 1.08, 0.12, 0.34] },
-        { geo: jitter(ico(0.065, 0), 0.02, 4).translate(0, 0.28, 0.02), color: '#fff', tint: 1, grad: [0.85, 1.08, 0.12, 0.34] },
-      ]);
-    case 'palm': {
-      // D53: a copa tinha 7 folhas finas e sumia de longe (silhueta). Agora são 9 folhas mais largas e uma coroa cheia no topo
-      // (o miolo de onde elas saem), que dá volume a distância; de perto continua uma palmeira de folhas arqueadas.
-      const parts: Part[] = [];
-      let x = 0;
-      for (let i = 0; i < 4; i++) {
-        parts.push({ geo: cyl(0.015, 0.019, 0.085, 5, x, i * 0.082, 0), color: trunk, grad: [0.85, 1.05, 0, 0.34] });
-        x += 0.008;
-      }
-      parts.push({ geo: oct(0.045).scale(1.15, 0.6, 1.15).translate(x + 0.005, 0.325, 0.005), color: '#fff', tint: 1, grad: [0.85, 1.1, 0.2, 0.35] });
-      for (let i = 0; i < 9; i++) {
-        const leaf = new THREE.ConeGeometry(0.042, 0.22, 3, 1).rotateZ(-Math.PI / 2 - 0.5).translate(0.095, 0.32, 0).rotateY((i / 9) * Math.PI * 2 + 0.3);
-        parts.push({ geo: leaf.translate(x, 0, 0), color: '#fff', tint: 1 });
-      }
-      parts.push({ geo: oct(0.014).translate(x + 0.01, 0.315, 0.01), color: '#6a4a2a' });
-      return kit(parts);
-    }
     case 'crystal':
       return kit([
         { geo: oct(0.06).scale(1, 2.6, 1).translate(0, 0.15, 0), color: '#fff', tint: 1 },
         { geo: oct(0.04).scale(1, 2.4, 1).rotateZ(0.35).translate(0.06, 0.09, 0.02), color: '#fff', tint: 1 },
         { geo: oct(0.035).scale(1, 2.2, 1).rotateZ(-0.4).translate(-0.05, 0.08, -0.03), color: '#fff', tint: 1 },
-      ]);
-    case 'cypress':
-      return kit([T(0.06, 0.016), { geo: jitter(ico(0.1, 0), 0.012, 5).scale(0.42, 2.0, 0.42).translate(0, 0.25, 0), color: '#fff', tint: 1, grad: [0.75, 1.05, 0.05, 0.45] }]);
-    case 'oak':
-      return kit([
-        T(0.13, 0.028),
-        { geo: jitter(ico(0.09, 0), 0.02, 7).translate(0, 0.25, 0), color: '#fff', tint: 1, grad: [0.78, 1.08, 0.12, 0.34] },
-        { geo: jitter(ico(0.072, 0), 0.016, 8).translate(0.07, 0.19, 0.02), color: '#fff', tint: 1, grad: [0.78, 1.08, 0.12, 0.34] },
-        { geo: jitter(ico(0.072, 0), 0.016, 9).translate(-0.06, 0.2, -0.03), color: '#fff', tint: 1, grad: [0.78, 1.08, 0.12, 0.34] },
-      ]);
-    case 'birch':
-      return kit([
-        { geo: cyl(0.011, 0.015, 0.22, 5), color: '#ece8e0' },
-        { geo: cyl(0.0155, 0.0155, 0.008, 5, 0, 0.05), color: '#3a3430' },
-        { geo: cyl(0.0145, 0.0145, 0.008, 5, 0, 0.11), color: '#3a3430' },
-        { geo: jitter(ico(0.06, 0), 0.015, 10).scale(0.9, 1.4, 0.9).translate(0.01, 0.24, 0), color: '#fff', tint: 1, grad: [0.85, 1.1, 0.15, 0.32] },
-        { geo: jitter(ico(0.045, 0), 0.012, 11).translate(-0.03, 0.18, 0.02), color: '#fff', tint: 1 },
       ]);
     case 'cactus':
       return kit([
@@ -1589,18 +1529,6 @@ function treeGeometry(geo: TreeGeo, trunk: Col): THREE.BufferGeometry {
         { geo: cyl(0.012, 0.012, 0.04, 6).rotateZ(Math.PI / 2).translate(-0.035, 0.08, 0), color: '#fff', tint: 1 },
         { geo: cyl(0.012, 0.013, 0.06, 6, -0.055, 0.08, 0), color: '#fff', tint: 1 },
       ]);
-    case 'bamboo': {
-      const parts: Part[] = [];
-      for (let i = 0; i < 7; i++) {
-        const a = i * 2.4;
-        const r = 0.012 + (i % 3) * 0.018;
-        const h = 0.28 + (i % 4) * 0.05;
-        const x = Math.cos(a) * r, z = Math.sin(a) * r;
-        parts.push({ geo: cyl(0.0055, 0.0065, h, 4, x, 0, z).rotateZ((x > 0 ? -1 : 1) * 0.06), color: '#fff', tint: 1, grad: [0.75, 1.0, 0, 0.4] });
-        parts.push({ geo: cone(0.028, 0.07, 4, x, h - 0.05, z).rotateY(a), color: '#fff', tint: 1, grad: [0.9, 1.1, 0.2, 0.45] });
-      }
-      return kit(parts);
-    }
     case 'araucaria': {
       const parts: Part[] = [T(0.36, 0.018)];
       for (const [x, y, z, r] of [
@@ -1613,68 +1541,11 @@ function treeGeometry(geo: TreeGeo, trunk: Col): THREE.BufferGeometry {
       }
       return kit(parts);
     }
-    case 'willow': {
-      // Copa baixa e larga com cortina de ramos: cones de ponta para baixo em volta.
-      const parts: Part[] = [
-        { geo: cyl(0.016, 0.026, 0.15, 5).rotateZ(0.12), color: trunk, grad: [0.8, 1.05, 0, 0.15] },
-        { geo: jitter(ico(0.09, 0), 0.016, 31).scale(1.25, 0.6, 1.25).translate(0.015, 0.2, 0), color: '#fff', tint: 1, grad: [0.85, 1.1, 0.15, 0.25] },
-      ];
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2 + 0.2;
-        const h = 0.13 + (i % 3) * 0.025;
-        const strand = new THREE.ConeGeometry(0.03, h, 4).rotateX(Math.PI).translate(0.015 + Math.cos(a) * 0.088, 0.205 - h / 2, Math.sin(a) * 0.088);
-        parts.push({ geo: strand, color: '#fff', tint: 1, grad: [0.72, 1.0, 0.07, 0.2] });
-      }
-      return kit(parts);
-    }
-    case 'umbrella':
-      return kit([
-        { geo: cyl(0.012, 0.02, 0.17, 5).rotateZ(0.1), color: trunk, grad: [0.8, 1.05, 0, 0.17] },
-        { geo: cyl(0.01, 0.012, 0.1, 5).rotateZ(-0.18).translate(-0.006, 0.16, 0), color: trunk },
-        { geo: jitter(ico(0.1, 0), 0.016, 32).scale(1.55, 0.36, 1.45).translate(0.006, 0.27, 0), color: '#fff', tint: 1, grad: [0.72, 1.1, 0.24, 0.3] },
-      ]);
-    case 'niwaki':
-      return niwakiGeometry(trunk, farTree);
-    // Árvores-assinatura do estudo da vegetação (kits/flora.ts).
-    case 'pollard':
-    case 'alder':
-    case 'doum':
-    case 'sugi':
-    case 'momiji':
-    case 'buriti':
-    case 'tortuosa':
-    case 'scots':
-    case 'birchbare':
-    case 'larch':
-    case 'arolla':
-    case 'ipe':
-    case 'mango':
-    case 'rowan':
-    case 'akamatsu':
-    case 'tamarisk':
-    case 'plane':
-    case 'aleppo':
-    case 'oldolive':
-    case 'elm':
-    case 'oldelm':
-    case 'whitepine':
-    case 'sugarmaple':
-    case 'openpoplar':
-    case 'apricot':
-    case 'apple':
-    case 'orange':
-      return kit(floraParts(geo, trunk, farTree));
+    default:
+      throw new Error(`árvore sem desenho: ${geo}`);
   }
 }
 
-/**
- * `?arvores=base`: as árvores de antes das de miniatura (para capturas antes e depois com o mesmo build). Com o padrão, a espécie
- * que tem desenho de miniatura (`miniTree`, kits/arvore.ts) sai em três níveis de detalhe; as outras ficam como eram.
- */
-let treeBase = false;
-export function setTreeBase(on: boolean) {
-  treeBase = on;
-}
 /** Na árvore de miniatura cada tufo tem a sua luz: a copa só puxa um tanto para o elipsoide, para o conjunto ter um lado claro. */
 const MINI_SOFT = 0.4;
 
@@ -3991,7 +3862,7 @@ export class Lib {
       if (this.geos.has(`tree:${f.geo}`)) continue;
       // Nível 0 = de perto (só a miniatura tem), 1 = vista de jogo, 2 = de longe.
       const build = (lod: Lod) => {
-        const mini = treeBase ? null : miniTree(f.geo, theme.trunk, lod);
+        const mini = miniTree(f.geo, theme.trunk, lod);
         if (mini) {
           const g = kit(mini);
           return crownVol(FACETED.has(f.geo) ? g : softCanopy(g, Math.min(SOFT[f.geo] ?? 0.75, MINI_SOFT)));

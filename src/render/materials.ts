@@ -1843,7 +1843,7 @@ export function makeGroundMaterial(land = false) {
   // Fileiras da lavoura (`Theme.fieldRows`) no lugar das pinceladas, que giravam com o ruído e liam como veio de madeira. O alfa traz a
   // distância através das fileiras da peça: leira clara, sulco escuro e, a cada quatro, um eito de outro tom, que ainda se lê quando a
   // fileira não cabe mais em pixels.
-  // Alfa cheio = peça sem fileiras (sem lavoura, ou `?lavoura=base`).
+  // Alfa cheio = peça sem fileiras (sem lavoura).
   const rowsOn = step(0.001, U.fieldRows.x).mul(step(vertexColor().a, 0.97)).mul(rowsIn);
   const tilled = Fn(() => {
     const tone = field.toVar();

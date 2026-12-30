@@ -82,7 +82,7 @@ import { Surfaces } from './hillSurface';
 import { Warp, isWarped, warpBuild } from './fluid';
 import { groundOf } from './walkGrid';
 import { CHIM } from './chimneys';
-import { LEVEL_STEP, forestDark, TILE_T, buildTile, riceField, tileCrop, decoMatrix, riverAxis, tc, waterReach, waterShape, type BuildOpts, type Deco, type TileBuild } from './tileBuilder';
+import { LEVEL_STEP, FOREST_DARK, TILE_T, buildTile, riceField, tileCrop, decoMatrix, riverAxis, tc, waterReach, waterShape, type BuildOpts, type Deco, type TileBuild } from './tileBuilder';
 import { LUZ, WEATHER_SECONDS, tintOf, type Luz, type LuzSpec, type PassingWeather, type Sky, type TimeOfDay } from './skyPalette';
 import { contactAt, fxAtContact, landingPlant, landingPose, type LandingMode } from './landing';
 import { coreBase } from './villageMark';
@@ -1168,7 +1168,7 @@ export class World {
     U.cliffSoil.value.set(theme.side);
     U.cliffDark.value.set(theme.sideDark);
     U.cliffFloor.value = -TILE_T;
-    for (let k = 0; k < 4; k++) U.landCol[k].value.set(theme.ground[k]).multiplyScalar(k === T.Forest ? forestDark() : 1);
+    for (let k = 0; k < 4; k++) U.landCol[k].value.set(theme.ground[k]).multiplyScalar(k === T.Forest ? FOREST_DARK : 1);
     U.yard.value.set(theme.ground[T.Grass]).lerp(YARD_TMP.set(theme.bush[0]), 0.55);
     setVillageGround(theme.villageGround);
     this.eggClear();

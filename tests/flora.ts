@@ -7,7 +7,7 @@ import { baseCrowns, setCrowns } from '../src/render/crowns';
 // anciã de cada paisagem (kits/ancias.ts, segredo da mata) monta, fica de pé, tem copa tingida e sai maior que a mata em volta.
 import * as THREE from 'three/webgpu';
 import { miniTree, type Lod } from '../src/render/kits/arvore';
-import { bushParts, FLORA_GEOS, floraParts } from '../src/render/kits/flora';
+import { bushParts, FLORA_GEOS } from '../src/render/kits/flora';
 import { ANCIA_KITS, ANCIA_LEAF } from '../src/render/kits/ancias';
 import type { TreeGeo } from '../src/themes/types';
 import { Lib } from '../src/render/lib';
@@ -42,7 +42,7 @@ const tris = (g: THREE.BufferGeometry) => (g.index ? g.index.count : g.attribute
 // Duas caixas podem se sobrepor apesar do vão entre um galho e a copa.
 // Para estas folhosas, cada massa principal precisa tocar madeira ou outra
 // massa apoiada. Testa as arestas contra as faces dos dois lados.
-function checkSupport(name: string, parts: ReturnType<typeof floraParts>) {
+function checkSupport(name: string, parts: NonNullable<ReturnType<typeof miniTree>>) {
   const meshes = parts.map(({ geo, tint }) => {
     const vertex = (i: number) => new THREE.Vector3().fromBufferAttribute(geo.attributes.position, geo.index?.getX(i) ?? i);
     const faces = Array.from({ length: tris(geo) }, (_, i) => new THREE.Triangle(vertex(i*3), vertex(i*3+1), vertex(i*3+2)));
@@ -66,10 +66,6 @@ function checkSupport(name: string, parts: ReturnType<typeof floraParts>) {
   for (const [i,m] of meshes.entries()) {
     ok(supported.has(m), `${name}: massa ${i} da copa sem contato com o restante da árvore`);
   }
-}
-
-for (const geo of ['elm', 'plane'] as const) for (const far of [false, true]) {
-  checkSupport(`${geo} clássico, longe=${far}`, floraParts(geo, '#5a4232', far));
 }
 
 const lib = new Lib();
@@ -119,24 +115,6 @@ for (const theme of THEMES) {
   // silêncio, e a encosta ficaria com a mata inteira ou com uma espécie só.
   const forestNow = new Set(theme.forest.map((f) => f.geo));
   for (const g of theme.relief?.slopeTrees ?? []) ok(forestNow.has(g), `${theme.id}: a árvore de encosta "${g}" não está na mata do tema`);
-}
-
-// (1b) As formas de `kits/flora.ts` que ainda não estão na mata de nenhum tema (as dos temas que vão entrar) montam e cabem no
-// mesmo orçamento: quem as ligar a um tema não descobre o peso depois.
-let loose = 0;
-for (const geo of FLORA_GEOS) {
-  if ([...mix.values()].some((m) => m.has(geo))) continue;
-  loose++;
-  for (const far of [false, true]) {
-    const parts = floraParts(geo, '#5a4232', far);
-    const n = parts.reduce((s, p) => s + tris(p.geo), 0), cap = far ? MAX_FAR : MAX_NEAR;
-    ok(n <= cap, `tree:${geo} (${far ? 'longe' : 'perto'}, fora de tema) tem ${n} triângulos (teto ${cap})`);
-    ok(parts.some((p) => (p.tint ?? 0) > 0.5), `tree:${geo} (fora de tema) não tem folhagem tingida pela cor da instância`);
-    const box = new THREE.Box3();
-    for (const p of parts) box.union(p.geo.computeBoundingBox() ?? p.geo.boundingBox!);
-    ok(box.min.y > -0.012 && box.min.y < 0.2 && box.max.y <= MAX_HEIGHT, `tree:${geo} (${far ? 'longe' : 'perto'}, fora de tema) vai de ${box.min.y.toFixed(3)} a ${box.max.y.toFixed(2)} de altura`);
-    ok(Math.max(Math.abs(box.min.x), box.max.x, Math.abs(box.min.z), box.max.z) < 0.26, `tree:${geo} (${far ? 'longe' : 'perto'}, fora de tema) sai do lugar da árvore no plano`);
-  }
 }
 
 // (2) Formas em comum entre cada par de temas: a soma, forma a forma, do menor dos dois pesos.
@@ -298,7 +276,7 @@ for (const k of ANCIA_KITS) ok([...anciaUse.values()].some((l) => l.includes(k))
 console.log(`flora: ${anciaUse.size} árvores anciãs, uma por paisagem`);
 
 console.log(`flora: ${minis} árvores de miniatura; a mais pesada de perto tem ${miniWorst} triângulos (${miniWorstKey})`);
-console.log(`flora: ${ids.length} temas, ${kits} árvores e ${loose} formas à espera de tema; a mais pesada tem ${worst} triângulos (${worstKey}); o par mais parecido é ${topPair}, com ${Math.round(top * 100)}% das formas em comum`);
+console.log(`flora: ${ids.length} temas, ${kits} árvores; a mais pesada tem ${worst} triângulos (${worstKey}); o par mais parecido é ${topPair}, com ${Math.round(top * 100)}% das formas em comum`);
 if (fails) {
   console.error(`${fails} falha(s)`);
   process.exit(1);
