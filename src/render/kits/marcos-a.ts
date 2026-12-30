@@ -95,7 +95,12 @@ function kerk(o: Oficina) {
         rect(a * 2.35, -1.96 + j * 1.55, 0, 0.27, 0.26, 3, sandstone);
       }
     }
+    // A empena do fundo também é vista da rua: uma janela alta entre dois contrafortes, no lugar da parede cega.
+    if (near) {
+      rect(a * 2.2, 4.47, 0, 0.27, 0.26, 3, sandstone);
+    }
   }
+  if (near) window(0, 4.46, 0.81, 0.92, 2.9, sandstone, pi);
   const y = -2.31;
   rect(0, y, 0, 3.03, 3.04, 7, brick, 0.1);
   for (const z of [0, 3.1, 5.65, 6.74]) rect(0, y, z, 3.32, 3.32, 0.23, sandstone, 0.09);

@@ -3624,7 +3624,8 @@ export class Lib {
           this.farGeos.set('mosteiro', cap.rockMonasteryGeometry(PRIMS, { far: true }));
         }
       } else if (theme.relief.style === 'falesia') {
-        // Falésia: mesas de arenito de topo chato, no mesmo `peak` (mesma pegada da serra).
+        // Falésia: maciços de arenito gastos, no mesmo `peak` (mesma pegada da serra).
+        this.softKeys.add('peak');
         set('peak', mesaGeometry({ foot }));
         this.farGeos.set('peak', mesaGeometry({ foot, far: true }));
       }
@@ -3935,7 +3936,7 @@ export class Lib {
     if (key.startsWith('crop:') || key === 'grass' || key === 'reed' || key === 'flower') return this.mats.crop;
     // O mosteiro escavado da Capadócia (`relief.monastery`) toma o lugar das chaminés: a mesma rocha.
     if (key === 'peak' && this.crag) return this.mats.crag;
-    if (key === 'peak' || key === 'mosteiro') return this.mats.relief;
+    if ((key === 'peak' && !this.softKeys.has(key)) || key === 'mosteiro') return this.mats.relief;
     if (key === 'hill' || seg.SCULPTED.has(key) || prov.PROV_SCULPTED.has(key) || ni.NI_SCULPTED.has(key) || cap.CAP_SCULPTED.has(key) || this.softKeys.has(key)) return this.mats.reliefSoft;
     return this.mats.deco;
   }

@@ -194,7 +194,7 @@ for (const theme of THEMES.filter((t) => t.roadLook?.wander)) for (const edges o
 }
 // Caminho de areia: ramos e largo do cruzamento se cobrem. Com a beira solta de um na altura da do outro e cores diferentes, a mistura saía
 // em lascas de contorno duro; vista de cima, a cor do piso tem de andar aos poucos. E a borda aberta (`lone`) esmaece sem sumir.
-const sandy = THEMES.find((t) => t.road === 'sand')!, bedC = new THREE.Color(sandy.roadBed), GRID = 90, JUMP = 0.1;
+const sandy = THEMES.find((t) => t.road === 'sand')!, bedC = new THREE.Color(sandy.roadLook?.bed ?? sandy.roadBed), GRID = 90, JUMP = 0.1;
 let pairs = 0, slivers = 0, pale = 0;
 for (const edges of [[T.Rail, T.Grass, T.Rail, T.Forest, T.Rail, T.Grass], [T.Rail, T.Grass, T.Grass, T.Rail, T.Grass, T.Rail]]) for (let seed = 1; seed <= 12; seed++) {
   const { pos: P, col: C, groundEnd } = buildTile(edges, seed, sandy, { detail: 0.2, houses: [] });
