@@ -556,6 +556,8 @@ interface Villager {
   watch: boolean;
 }
 
+/** A poça das lanternas da fila dos segredos, em vezes a do vigia: elas andam juntas e as poças se somam. */
+const LAMP_WIDE = 0.95;
 /** Um vigia a cada tantos moradores (o primeiro morador do mapa já é um). */
 const WATCH_EVERY = 4;
 
@@ -2303,7 +2305,7 @@ export class Life {
   private drawHalos() {
     const list = this.folkNear && this.watch ? this.town!.slots['folk:watch'] : [];
     this.watching = 0;
-    if (list.length && !this.halo) this.root.add((this.halo = makeHalo(CAST_MAX * 2)));
+    if ((list.length || this.lamps.length) && !this.halo) this.root.add((this.halo = makeHalo(CAST_MAX * 2)));
     if (!this.halo) return;
     const grow = this.grow(FOLK_GROW);
     for (const w of list) if (w && w.vis > 0.05) {
@@ -2311,6 +2313,15 @@ export class Life {
       const r = HALO_R * 1.35 * grow * w.vis * (1 + 0.04 * Math.sin(this.time * 5.3 + w.beat * 1.4)), c = Math.cos(w.heading), s = Math.sin(w.heading);
       m4.compose(v3.set(w.x - s * w.side + c * 0.014, w.y + 0.007, w.z + c * w.side + s * 0.014), q4.identity(), s3.set(r, 1, r));
       this.halo.setMatrixAt(this.watching++, m4);
+    }
+    // A fila de lanternas dos segredos também clareia o chão por onde passa.
+    for (const [x, y, z, k] of this.lamps) {
+      const r = HALO_R * LAMP_WIDE * k * (1 + 0.04 * Math.sin(this.time * 5.3 + x * 40));
+      // Deitada na encosta: plana, metade dela entrava no chão e a luz acabava numa reta.
+      const at = (dx: number, dz: number) => this.town!.footY(x + dx, z + dz) ?? y;
+      v3.set(at(-r / 2, 0) - at(r / 2, 0), r, at(0, -r / 2) - at(0, r / 2)).normalize();
+      q4.setFromUnitVectors(UP, v3);
+      this.halo.setMatrixAt(this.watching++, m4.compose(v3.set(x, y + 0.01, z), q4, s3.set(r, 1, r)));
     }
     this.halo.visible = this.watching > 0;
     this.halo.count = this.watching;
@@ -2320,6 +2331,8 @@ export class Life {
   watch = true;
   private halo: THREE.InstancedMesh | null = null;
   private watching = 0;
+  /** Onde estão as lanternas da fila dos segredos neste quadro: x, y, z e tamanho. */
+  private lamps: [number, number, number, number][] = [];
 
   /** Pastores, lavadeiras, vendedores, pescadores e cães: como os aldeões, só de perto e de dia (`home`, que o `updateFolk` acabou de atualizar). */
   private updateIdlers() {
@@ -3080,7 +3093,8 @@ export class Life {
   /** Cinco aldeões de lanterna em fila perto de (x, z), só por terra (`ronda.ts`). Sem chão seco por perto, ninguém sai. */
   lanterns(x: number, z: number, color: THREE.Color) {
     if (!this.town || !this.board || !this.pool('egg:folk')) return;
-    this.ronda = { search: new RondaSearch(this.town, this.board, x, z), color: color.clone() };
+    const v = this.view, dx = v ? v.camera.position.x - v.target.x : 0, dz = v ? v.camera.position.z - v.target.z : 0, far = Math.hypot(dx, dz) || 1;
+    this.ronda = { search: new RondaSearch(this.town, this.board, x, z, [dx / far, dz / far]), color: color.clone() };
   }
 
   /** O meio da fila de lanternas (captura de conferência), ou null. */
@@ -3196,6 +3210,7 @@ export class Life {
   }
 
   private updatePassages(dt: number) {
+    this.lamps.length = 0;
     if (this.ronda) this.stepRonda();
     // Tirada uma peça do caminho, a fila sai de cena na hora (andaria no ar); refeita uma e fechado o caminho, ela se apaga.
     this.passages = this.passages.filter((p) => !p.trail || (p.fade !== 0 && p.trail.tiles.every((o) => this.board?.tiles.has(o.key))));
@@ -3224,7 +3239,9 @@ export class Life {
           const at = roundAt(p.trail, d), bob = Math.abs(Math.sin(this.time * 6 + k)) * hop;
           q4.setFromAxisAngle(UP, -at.heading);
           // Surge e some aos poucos nas pontas da trilha; a altura é a do chão de agora, que a encosta pode ter refeito.
-          pool.set(i, m4.compose(v3.set(at.x, (this.town?.footY(at.x, at.z) ?? at.y) + bob, at.z), q4, s3.setScalar(grow * (p.fade ?? 1) * smooth01(0, 0.12, Math.min(d, p.len - d)))), p.color);
+          const y = this.town?.footY(at.x, at.z) ?? at.y, size = grow * (p.fade ?? 1) * smooth01(0, 0.12, Math.min(d, p.len - d));
+          pool.set(i, m4.compose(v3.set(at.x, y + bob, at.z), q4, s3.setScalar(size)), p.color);
+          this.lamps.push([at.x + Math.cos(at.heading) * 0.014 * size, y, at.z + Math.sin(at.heading) * 0.014 * size, size]);
           continue;
         }
         q4.setFromAxisAngle(UP, -heading);

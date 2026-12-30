@@ -2722,7 +2722,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     return (x * mx + z * mz) / INR < INR - m;
   });
   // O Centro da vila reserva a praça dele, que cresce com `Theme.centerScale`.
-  if (opts.center) reserved.push([0, 0, 0.3 * centerK]);
+  const centerSpot: [number, number, number] = [0, 0, 0.3 * centerK];
+  if (opts.center) reserved.push(centerSpot);
 
   // --- Nascente: poça brilhante no meio da água (acima dela um fio) e junco em volta, dentro da margem.
   if (opts.spring && field) {
@@ -5229,10 +5230,17 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     if (n >= 3 && top === T.Forest && free(0, 0, 0.09)) addTree((rng() - 0.5) * 0.05, (rng() - 0.5) * 0.05);
   }
 
-  // Praça de terra batida sob o Centro da vila.
+  // Praça de terra batida sob o Centro da vila, com o peso das ruas (0,99): sem ele o quintal verde do chão da vila passava por cima dela,
+  // e a rua que chega à praça acabava num corte reto.
   if (opts.center) {
     const vg = tc(theme.ground[T.Village]);
-    disc(g, 0, 0, plazaR, 0.004, vg.clone().lerp(tc(theme.roadBed), 0.35).multiplyScalar(0.92), 18, [0, 0, 0, 1]);
+    const c = vg.clone().lerp(tc(theme.roadBed), 0.35).multiplyScalar(0.92);
+    // Beira pisada, sem compasso: o raio oscila só para dentro, então nada do que se apoia em `plazaR` fica de fora.
+    const rim = (k: number): V3 => {
+      const a = (k / 30) * Math.PI * 2, r = plazaR * (0.975 + 0.017 * Math.sin(3 * a + seed) + 0.008 * Math.sin(7 * a - seed));
+      return [Math.cos(a) * r, 0.004, Math.sin(a) * r];
+    };
+    for (let k = 0; k < 30; k++) g.tri([0, 0.004, 0], rim(k), rim((k + 1) % 30), c, c, c, UP, [0, 0, 0, 0.99]);
   }
 
   // --- Vida na vila: lotes de terra batida sob as casas, uma rua clara do meio de cada borda de
@@ -5252,8 +5260,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const VILLAGE: Splat = [0, 0, 0, 1];
     const plaza = !opts.center && vSectors.length >= 3 && clear(0, 0) > 0.14 && free(0, 0, 0.12);
     // Trechos da rua que não pisam em rio, estrada nem construção reservada.
-    // A reserva do adro barra construções, mas deixa passar o piso da rua.
-    const open = (x: number, z: number) => clear(x, z) > 0.035 && reserved.every(r => r === court || (r[0] - x) ** 2 + (r[1] - z) ** 2 > r[2] * r[2] * 0.8);
+    // A reserva do adro e a da praça do Centro barram construções, mas deixam passar o piso da rua.
+    const open = (x: number, z: number) => clear(x, z) > 0.035 && reserved.every(r => r === court || r === centerSpot || (r[0] - x) ** 2 + (r[1] - z) ** 2 > r[2] * r[2] * 0.8);
     // Centro pisado, margens que se perdem na terra. Nas soleiras a passagem
     // afunila e os alargamentos acompanham os encontros, sem um círculo por rua.
     // Vila pura com peso 0,99 distingue o chão pisado na costura de cor (materials.ts).
@@ -5312,7 +5320,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           const d2 = (x - h.x) ** 2 + (z - h.z) ** 2;
           score += Math.max(0, (0.1 + houseR(h.s)) ** 2 - d2);
         }
-        for (const r of reserved) if (r !== court) score += Math.max(0, (r[2] + 0.046) ** 2 - (x - r[0]) ** 2 - (z - r[1]) ** 2);
+        for (const r of reserved) if (r !== court && r !== centerSpot) score += Math.max(0, (r[2] + 0.046) ** 2 - (x - r[0]) ** 2 - (z - r[1]) ** 2);
         return score;
       });
     };
@@ -5332,7 +5340,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       if (streets[i]) continue;
       const [mx, mz] = edgeMid(i);
       const l = Math.hypot(mx, mz) || 1;
-      const end = plaza ? 0.14 : junction ? 0.075 : opts.center ? plazaR * (0.3 / 0.29) : vSectors.length >= 2 || houses.some((h) => h.sector === i) ? 0 : 0.25;
+      const end = plaza ? 0.14 : junction ? 0.075 : opts.center ? plazaR * 0.93 : vSectors.length >= 2 || houses.some((h) => h.sector === i) ? 0 : 0.25;
       const lateral = court && i !== entrySide && markR + 0.14 < l;
       const stop = lateral ? markR + 0.065 : i === entrySide ? markR + 0.01 : end;
       let axis = line([mx, mz], [(mx / l) * stop, (mz / l) * stop], 10);
