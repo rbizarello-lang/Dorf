@@ -38,7 +38,7 @@ import { setJardins } from './render/kits/jardins';
 import { setCoreBase } from './render/villageMark';
 import { setMarkLightsBase } from './render/kits/luzes';
 import { setPeakBase } from './render/relief';
-import { setLanternBase, setTurfStudy } from './render/lib';
+import { setLanternBase } from './render/lib';
 import { migrateBests } from './themes/legacy';
 import { THEMES, restoreColors, restoreSnow, restoreTones, themeById, type Theme } from './themes/themes';
 import { vivaPreference, withSafeColors } from './ui/a11y';
@@ -130,7 +130,7 @@ function visitBloom(enter: boolean) {
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#bench=grande`, `#benchlevel=ultra`, `#benchtiles=300`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo', 'grande'], benchlevel: ['low', 'medium', 'high', 'ultra'], benchtiles: ['45', '60', '300', '1000'], gpu: [''], debug: [''], passeio: ['0'], casas: ['base'], solo: ['base'], rastros: ['base'], tempestade: ['base'], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], vilachao: ['base'], campo: ['base'], ciclo: ['0', '20', '60'], rio: ['base'], grade: ['base'], vazio: ['base'], barranco: ['base'], luar: ['base'], cintilo: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], camadas: ['0', '1', '2', '3'], momento: ['0'], quadra: ['base'], miolo: ['base'], jardim: ['base'], realce: ['0'], pouso: ['base', 'curto'], fachada: ['base'], vidro: ['base'], serra: ['base'], falesia: ['base'], nuvens: ['base'], noite: ['base'], poente: ['base'], bichos: ['base'], neve: ['base'], tom: ['base'], vida: ['base', 'leva1', 'leva2', 'leva3', 'leva4'], pilha: ['base'], quina: ['base'], tinta: ['base'], taau: ['0'], longe: ['base'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], celular: ['0', '1'], lente: ['base'], arquitetura: ['base'], arrozal: ['plano'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], fusao: ['0', '1'], vento: ['0', '1'], arte: ['', 'base', '1', 'tudo', 'pintor', 'traco', '1,pintor', '1,traco', 'pintor,traco', '1,pintor,traco'], foco: ['base'], brisa: ['0', '1'], cresce: ['0', '1'], ui: [...UI_MODES], quadro: ['', 'pintura'], amplia: ['fsr'] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo', 'grande'], benchlevel: ['low', 'medium', 'high', 'ultra'], benchtiles: ['45', '60', '300', '1000'], gpu: [''], debug: [''], passeio: ['0'], casas: ['base'], solo: ['base'], rastros: ['base'], tempestade: ['base'], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], vilachao: ['base'], campo: ['base'], ciclo: ['0', '20', '60'], rio: ['base'], grade: ['base'], vazio: ['base'], barranco: ['base'], luar: ['base'], cintilo: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], camadas: ['0', '1', '2', '3'], momento: ['0'], quadra: ['base'], miolo: ['base'], jardim: ['base'], realce: ['0'], pouso: ['base', 'curto'], fachada: ['base'], vidro: ['base'], serra: ['base'], falesia: ['base'], nuvens: ['base'], noite: ['base'], poente: ['base'], bichos: ['base'], neve: ['base'], tom: ['base'], vida: ['base', 'leva1', 'leva2', 'leva3', 'leva4'], pilha: ['base'], quina: ['base'], tinta: ['base'], taau: ['0'], longe: ['base'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], celular: ['0', '1'], lente: ['base'], arrozal: ['plano'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], fusao: ['0', '1'], vento: ['0', '1'], arte: ['', 'base', '1', 'tudo', 'pintor', 'traco', '1,pintor', '1,traco', 'pintor,traco', '1,pintor,traco'], foco: ['base'], brisa: ['0', '1'], cresce: ['0', '1'], ui: [...UI_MODES], quadro: ['', 'pintura'], amplia: ['fsr'] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
@@ -359,13 +359,6 @@ if (params.get('cintilo') === 'base') {
 }
 if (params.get('grade') === 'base') U.grade.value.set(90, 100);
 if (params.get('vazio') === 'base') U.vazio.value = 0;
-// `?arquitetura=base` (ou `#arquitetura=base`): as casas e as construções de antes do estudo da arquitetura (`Theme.archBefore`,
-// docs/propostas/arquitetura/), para capturas antes e depois com o mesmo build.
-if (params.get('arquitetura') === 'base') {
-  for (const th of THEMES) if (th.archBefore) Object.assign(th, th.archBefore);
-  // O telhado de turfa de antes (faixa verde na cumeeira, chaminé): o de agora é do estudo do Inverno.
-  setTurfStudy(false);
-}
 {
   const luz = params.get('luz');
   if (luz && Object.hasOwn(LUZ, luz)) world.luzPreset = luz as Luz;

@@ -186,7 +186,6 @@ for (const t of THEMES) {
   // Estações da Holanda: a luz fria da neve e as copas da primavera e do outono saem na volta; o repouso do campo de bulbos fica.
   const ho = THEMES.find((t) => t.id === 'holanda')!, hoB = copies.find((t) => t.id === 'holanda')!;
   ok(!hoB.seasonLook?.[0] && !hoB.seasonLook?.[2] && !hoB.seasonLook?.[3]?.light && !hoB.seasonLook?.[3]?.fieldDrift && hoB.seasonLook?.[3]?.fieldRest === ho.seasonLook?.[3]?.fieldRest, 'tom=base: as estações da Holanda voltam');
-  ok('villageGround' in alp.archBefore! && !alp.archBefore!.villageGround, 'arquitetura=base: o chão novo da vila sai junto nos Alpes');
   ok(alp.houses.every((h, i) => h.weight === alpB.houses[i].weight && h.roofs.length === alpB.houses[i].roofs.length), 'tom=base: só a cor dos telhados muda nos Alpes');
   ok(back.voidFill === '#e2c8aa' && back.side === '#c8a088' && back.ground[3] === '#d6cfc0', 'tom=base: entorno, falésia e chão da vila de antes na Capadócia');
   // A cor sai por índice: lista de outro tamanho mudaria a casa sorteada.

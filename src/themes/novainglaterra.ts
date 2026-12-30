@@ -3,14 +3,6 @@ import type { HouseKind, Theme } from './types';
 
 const WHITE = '#f4f1e8';
 
-// As casas e a primeira era de antes da rodada de arquitetura (`?arquitetura=base`).
-const HOUSES_BEFORE: HouseKind[] = [
-  { weight: 0.45, body: 'cottage', roof: 'gable', architecture: 'saltbox', walls: ['#f2eee4', '#f6f2ea', '#ebe5d6'], roofs: ['#6e655c', '#7a6e62', '#5e5852'], trim: '#2f4a3a', trimStyle: 'caiado', chimney: true },
-  { weight: 0.35, body: 'long', roof: 'gable', architecture: 'frontgable', walls: ['#8e2f22', '#9a3626', '#7e2a1e'], roofs: ['#5e5852', '#6e655c'], trim: '#ede8dc', trimStyle: 'tabuado' },
-  { weight: 0.2, body: 'tall', roof: 'hip', architecture: 'federal', walls: ['#ede8dc', '#e8e0cc'], roofs: ['#4e4c50', '#5a5654'], trim: '#2f4a3a', trimStyle: 'caiado', chimney: true },
-];
-const EARLY_BEFORE: Theme['early'] = { tone: '#8f7c66', roof: 'reed', trim: '#5a4a3a', trimStyle: 'tabuado', scale: 0.85 };
-
 // Nova Inglaterra no outono (estudo "Novos temas para o Retalhos", 03/12/2026): Vermont e New Hampshire entre 1820 e
 // 1860, a era de ouro dos muros de pedra e das pontes cobertas, antes da guerra e das fábricas. O ano fica travado no
 // outono (`season: 2`): a mata é de bordos em vermelho, laranja e ouro com o pinheiro-branco escuro de contraste, a lavoura
@@ -132,7 +124,6 @@ export const novainglaterra: Theme = {
   houses: HOUSES,
   // Sem a flâmula da última era nos sobrados: bandeira no telhado de casa não é da vila ianque.
   pennants: false,
-  archBefore: { houses: HOUSES_BEFORE, early: EARLY_BEFORE, eraHouses: false, pennants: undefined },
 
   // Marco: a casa de reunião congregacional de tábuas brancas, com a torre de campanário, lanterna e agulha, em escala e esculpida.
   jardim: 'novainglaterra',

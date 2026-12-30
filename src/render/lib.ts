@@ -469,11 +469,6 @@ function shift(parts: Part[], dx: number) {
 const DOOR = '#4a3326';
 /** Relva seca do telhado de turfa nórdico. */
 const TURF = '#6f6a46';
-/** O telhado de turfa do estudo da arquitetura (relva inteira, casca e tronco no beiral, abertura de fumaça); `?arquitetura=base` volta à faixa verde e à chaminé. */
-let turfStudy = true;
-export function setTurfStudy(on: boolean) {
-  turfStudy = on;
-}
 /** Sombra da verga no alto da porta recuada (A8). */
 const LINTEL_SHADE = '#221a15';
 /** Degradê do vidro de altura `gh` a partir de `y`: a verga sombreia o alto do vão (A8). */
@@ -1429,7 +1424,7 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean | 'ped
       const oe = style === 'steep' ? 0.008 : o;
       const g = new THREE.CylinderGeometry(1, 1, 1, 3, 1).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2);
       g.scale(w + oe * 2, rh / 1.5, (d + oe * 2) / 1.732).translate(0, h + rh / 3, 0);
-      if (style === 'turf' && turfStudy) {
+      if (style === 'turf') {
         // Turfa: relva no telhado inteiro, na cor dela (a cor sorteada não a tinge: a casa que só ganha turfa numa era tem telha
         // vermelha sorteada), a cumeeira um tom abaixo, e no beiral a borda clara da casca de bétula sobre o tronco que segura a terra.
         parts.push({ geo: g, color: TURF, bands: roofBands(h, h + rh) });
@@ -1441,9 +1436,8 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean | 'ped
         }
       } else {
         parts.push({ geo: g, color: '#fff', tint: 1, bands: roofBands(h, h + rh) });
-        if (style === 'turf') parts.push({ geo: box(w + o * 2 + 0.004, 0.01, 0.01, 0, h + rh - 0.004), color: '#6a8a3a' });
         // Fio de cumeeira: a cor do próprio telhado bem mais escura.
-        else parts.push({ geo: ridge(w + oe * 2 + 0.004, h + rh), color: '#8c8c8c', tint: 1 });
+        parts.push({ geo: ridge(w + oe * 2 + 0.004, h + rh), color: '#8c8c8c', tint: 1 });
         // Beiral escuro: o telhado se destaca do chão mesmo quando tem a cor dele (neve).
         for (const z of [d / 2 + oe, -d / 2 - oe]) parts.push({ geo: box(w + oe * 2 + 0.003, 0.007, 0.008, 0, h - 0.005, z), color: '#3e3530' });
       }
@@ -1476,7 +1470,7 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean | 'ped
     const c = ianqueChimney(TOOLS, chimSpot, h);
     parts.push(...c.parts);
     chim = c.mouth;
-  } else if (chimney && style === 'turf' && turfStudy && !round) {
+  } else if (chimney && style === 'turf' && !round) {
     // Casa de turfa: sem chaminé, a fumaça sai da abertura de fumaça na água do telhado (o *ljore*), uma caixinha de tábua com a
     // tampa de turfa. Fica no mesmo x e z da chaminé das outras casas: a fumaça do mundo sai desse ponto em todas as eras (só a
     // altura acompanha a era, `Lib.setEra`), e a casa que só tem turfa no começo trocaria de lugar de fumaça.

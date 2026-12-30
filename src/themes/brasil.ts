@@ -1,5 +1,5 @@
 import { T } from '../core/tiles';
-import type { HouseKind, Theme } from './types';
+import type { Theme } from './types';
 
 // Brasil Dourado: fusão dos antigos Cerrado Dourado e Minas Colonial num Brasil interior, entre os
 // séculos XVIII e XIX e sem ano exato (o café em larga escala e a maria-fumaça mineira são do XIX).
@@ -16,19 +16,6 @@ import type { HouseKind, Theme } from './types';
 const CAL = ['#fbf7ee', '#f7f2e6', '#fffaf0', '#f4eedd', '#f9f4e8', '#f6f0e0', '#fbf7ee'];
 /** Telha de barro, sempre vermelha. */
 const TELHA = ['#b5542f', '#c4623a', '#a44a2c', '#8a4a32', '#d07a48', '#b86a44'];
-
-/** As casas de antes do estudo da arquitetura (`?arquitetura=base`, docs/propostas/arquitetura/). */
-const HOUSES_BEFORE: HouseKind[] = [
-    // Sobrado caiado de esquadria azul-colonial (Ouro Preto, Tiradentes): dois andares mais largos que altos, com sacada de ferro.
-    { weight: 0.35, body: 'sobrado', trimStyle: 'caiado', roof: 'colonial', walls: ['#fbf7ee', '#f4eedd', '#fffaf0', '#f1e3c0', '#f2a888', '#bfd8e0'], roofs: ['#b5542f', '#c4623a', '#a44a2c', '#8a4a32', '#d07a48', '#6f8f7a'], trim: '#2f6fa8' },
-    // Casa térrea de cores do Cerrado, numa gama menor que a de antes.
-    { weight: 0.35, body: 'cottage', trimStyle: 'caiado', roof: 'colonial', walls: ['#fbf7ee', '#f6e27a', '#8ec3e6', '#f19b8a', '#b9e1a4', '#f1e3c0'], roofs: ['#b5502f', '#c4623a', '#a8452a', '#8a4a32', '#6f9e8e'], trim: '#d19a2e' },
-    // Fazenda: casa comprida com varanda.
-    { weight: 0.2, body: 'long', trimStyle: 'caiado', roof: 'colonial', walls: ['#fbf7ee', '#eee6d6', '#f2a888', '#9fc0d0'], roofs: ['#b5542f', '#c4623a', '#8a4a32', '#d07a48'], trim: '#a8402f' },
-    // Paiol e cumeeira cruzada, raros.
-    { weight: 0.08, body: 'annex', trimStyle: 'caiado', roof: 'colonial', walls: ['#fbf7ee', '#eee6d6', '#f2a888', '#9fc0d0'], roofs: ['#b5542f', '#c4623a', '#8a4a32', '#d07a48'], trim: '#a8402f', minor: true },
-    { weight: 0.06, body: 'cottage', trimStyle: 'caiado', roof: 'cross', walls: ['#fbf7ee', '#f1e3c0', '#f2a888', '#f2c88a', '#bfd8e0'], roofs: ['#b5542f', '#c4623a', '#a44a2c', '#8a4a32'], trim: '#2f7a52', minor: true },
-];
 
 /** Base das serras e chapadões do entorno; o tema e o `tomBefore` partem dela. */
 const RELIEF_BASE: NonNullable<Theme['relief']> = { amp: 0.75, style: 'serra', levels: 2, rock: '#b0583a', crown: '#3f7a44', range: { height: 3.2, density: 0.7, spread: 1.45, form: 'domo', giant: { form: 'serra', scale: 1.45, share: 0.14 }, treeline: 0.9, pasture: 99, snowline: 99, forest: '#3f7a44', meadow: '#b9ad5c', stone: '#b0603f' } };
@@ -124,12 +111,6 @@ export const brasil: Theme = {
   ],
   // A primeira era é o arraial das lavras: pau a pique sem cal, coberto de sapé.
   early: { tone: '#d2b48c', roof: 'sape', scale: 0.88 },
-  archBefore: {
-    houses: HOUSES_BEFORE, early: undefined,
-    landmark: 'baroque', landmarks: undefined, landmarkScale: undefined, landmarkColors: ['#fbf7ee', '#b5542f', '#c9962e'],
-    center: undefined, centerScale: undefined,
-    wonder: { name: 'Santuário do Bom Jesus', core: 'church', colors: ['#fbf7ee', '#8a4a32', '#c9962e'] },
-  },
   // A igreja de irmandade, de torres cilíndricas e frontão sinuoso, domina o arraial; em parte das vilas, a capela das primeiras lavras.
   jardim: 'brasil',
   landmark: 'matriz',

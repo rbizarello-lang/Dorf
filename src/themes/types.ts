@@ -1324,12 +1324,6 @@ export interface Theme {
   /** `false` = sem a flâmula no telhado dos sobrados da última era (bandeira em casa não é de todo lugar). */
   pennants?: false;
   /**
-   * A arquitetura do tema de antes do estudo de dezembro de 2026 (docs/propostas/arquitetura/): o que `?arquitetura=base`
-   * põe de volta, para capturas antes e depois com o mesmo build. Só os campos que o estudo mudou (no tema redesenhado por
-   * inteiro, como os Alpes, também o nome, a paleta e as eras).
-   */
-  archBefore?: Partial<Omit<Theme, 'id' | 'archBefore'>>;
-  /**
    * A primeira era do tema, no lugar da taipa e palha de todos: o tom que multiplica a parede, o telhado que toma o lugar dos
    * telhados trabalhados, o acabamento (e a cor dele) e a escala. Omitir = taipa clara e palha em meio cilindro, sem acabamento.
    */

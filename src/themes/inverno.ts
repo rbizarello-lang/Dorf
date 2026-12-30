@@ -12,21 +12,6 @@ import type { HouseKind, Theme } from './types';
 // heddal.ts (a maravilha); a arquitetura, em docs/propostas/arquitetura/. O que ainda falta (casa de sauna, segundo
 // marco) está em docs/TEMAS.md.
 
-/** As casas de antes do estudo da arquitetura (`?arquitetura=base`, docs/propostas/arquitetura/). */
-const HOUSES_BEFORE: HouseKind[] = [
-    // Stuga vermelha (falu) de moldura branca. Pelo menos três cores de telhado escuras: telhado branco
-    // sobre chão branco é o risco de legibilidade do tema (a neve de telhado virá do shader). Telhado de
-    // uma família só, quente contra a neve fria: telha de madeira alcatroada (marrom quase preto), um
-    // vermelho de chapa e a turfa seca; o azul-ardósia e o verde se anulavam com o marrom (item 2.1).
-    { weight: 0.32, body: 'cottage', roof: 'gable', walls: ['#9a3b2e', '#8c4a2c', '#6b3a2e', '#b8863a', '#2f4a5c', '#d8c8a8', '#c9a77c'], roofs: ['#4a3c32', '#3c3029', '#56463a', '#8a3a2a', '#4e3e34', '#f4f7fb'], trim: '#f4f7fb', trimStyle: 'tabuado', chimney: true },
-    // Casa longa de turfa (Vikings): telhado de grama seca, com um toque de neve.
-    { weight: 0.3, body: 'long', roof: 'turf', walls: ['#8a6a48', '#7a5a3e', '#96744e', '#a8845a', '#5e4630', '#b89870'], roofs: ['#6e6a48', '#7a7450', '#625e40', '#74704c', '#cfdbe3'], trim: '#4a3626', trimStyle: 'tabuado', chimney: true },
-    { weight: 0.16, body: 'long', roof: 'gable', walls: ['#9a3b2e', '#7a2e24', '#d8c8a8', '#b8863a', '#2f4a5c'], roofs: ['#4a3c32', '#8a3a2a', '#3c3029', '#5a4a3c', '#56463a'], trim: '#f4f7fb', trimStyle: 'tabuado', chimney: true },
-    // Estabur e celeiro de turfa; casa de mercador de Bergen, estreita e alta.
-    { weight: 0.1, body: 'annex', roof: 'turf', walls: ['#8a6a48', '#7a5a3e', '#96744e', '#a8845a', '#5e4630'], roofs: ['#6e6a48', '#7a7450', '#625e40', '#74704c'], trim: '#4a3626', trimStyle: 'tabuado', chimney: true, minor: true },
-    { weight: 0.08, body: 'tall', roof: 'steep', walls: ['#9a3b2e', '#b8863a', '#2f4a5c', '#d8c8a8', '#6b3a2e'], roofs: ['#4a3c32', '#8a3a2a', '#3c3029', '#56463a'], trim: '#f4f7fb', trimStyle: 'tabuado', chimney: true, minor: true },
-];
-
 /**
  * Telhas de madeira avermelhada, telha de barro e turfa cor de palha: o que separa a casa da neve de longe é o matiz quente. Os quase
  * pretos faziam da vila uma mancha, e os grisalhos (`ROOFS_GRAY`) sumiam no azul da sombra.
@@ -112,7 +97,6 @@ export const inverno: Theme = {
   houses: HOUSES,
   // O Sítio: casas longas de troncos sob a turfa, um pouco menores, a madeira ainda crua.
   early: { roof: 'turf', trimStyle: 'laft', trim: '#4a3626', tone: '#e6dccb', scale: 0.88 },
-  archBefore: { houses: HOUSES_BEFORE, early: undefined, center: 'hall', centerScale: undefined, wonder: { name: 'Grande Stavkirke', core: 'stave', colors: ['#4a3226', '#3d4652', '#c9a24a'] } },
   jardim: 'inverno',
   landmark: 'stave',
   landmarkChance: 0.1,

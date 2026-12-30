@@ -1,22 +1,5 @@
 import { T } from '../core/tiles';
-import type { HouseKind, Theme } from './types';
-
-// O fundo do vale fica verde no verão. A neve pertence aos cumes, acima da faixa de abetos.
-/** As casas de antes do estudo da arquitetura (`?arquitetura=base`, docs/propostas/arquitetura/). */
-const HOUSES_BEFORE: HouseKind[] = [
-    { weight: 0.51, body: 'cottage', roof: 'gable', walls: ['#65452f', '#78533b', '#87634a', '#5d4032'], roofs: ['#3c4855', '#4d5964', '#485560'], trim: '#53392b', door: '#455e41', chimney: true, scale: 1.08 },
-    { weight: 0.32, body: 'sobrado', roof: 'hip', walls: ['#ded6bf', '#e5dcc8', '#d6c8b1', '#ddd0bf'], roofs: ['#424b55', '#56616a', '#505660'], trim: '#6c685a', door: '#694638', chimney: true, scale: 1.13 },
-    { weight: 0.17, body: 'annex', roof: 'gable', walls: ['#785d48', '#927b60', '#a09078'], roofs: ['#455360', '#50565d', '#614a40'], trim: '#543d2e', minor: true },
-];
-
-// O tema nasceu como Chamonix e virou "Alpes" em dezembro de 2026 (docs/propostas/arquitetura/ALPES.md): o id fica, para
-// ninguém perder partida, recorde nem caderno. `?arquitetura=base` põe de volta o nome, a paleta e as casas de antes.
-const FAUNA_BEFORE: Theme['fauna'] = [
-  { kind: 'deer', weight: 1, colors: ['#8a6247', '#aa7c58'], where: 'floresta', chance: 0.14 },
-  { kind: 'fox', weight: 1, colors: ['#a45b33', '#bb7341'], time: ['tarde', 'noite'], where: 'prado', chance: 0.12 },
-  { kind: 'duck', weight: 1, colors: ['#f1ece0', '#8a7a62', '#6a7458'], time: 'dia', where: 'agua', chance: 0.35 },
-];
-const GROUND_BEFORE: Theme['ground'] = ['#84a35d', '#516c45', '#a2a155', '#bab59c', '#9ca9a4', '#90917f'];
+import type { Theme } from './types';
 
 const HOUSES: Theme['houses'] = [
   // Chalé: base caiada, madeira em cima, telhado baixo de tabuinhas com pedras e balcão de gerânios.
@@ -89,17 +72,6 @@ export const chamonix: Theme = {
   tomBefore: TOM_BEFORE,
   // A primeira era é o alpe de verão: cabanas de tronco escurecido pelo sol, sem a base de cal.
   early: { tone: '#8f7a68', trim: '#3e2c22', trimStyle: 'tabuado', scale: 0.9 },
-  archBefore: {
-    name: 'Chamonix', era: 'Alpes franceses · início do século XX',
-    tagline: 'Chalés e hospedarias de telhado cinza, prados de feno e o Arve aos pés do Mont Blanc.',
-    terrainNames: ['Prado alpino', 'Mata de abetos', 'Campo de feno', 'Vila', 'Arve', 'Ferrovia do vale'],
-    terrainColors: ['#8bad62', '#295840', '#d0b25f', '#87665a', '#568397', '#594d46'],
-    ground: GROUND_BEFORE, water: '#709eaa', bank: '#c2c5b6', grass: ['#769453', '#97af63', '#afbb71'],
-    houses: HOUSES_BEFORE, villageGround: undefined, early: undefined, eraHouses: false, mill: 'granary',
-    center: 'spire', centerScale: undefined, landmark: 'church', landmarks: undefined, landmarkScale: undefined, landmarkColors: ['#e0dac8', '#535d68', '#ad946e'],
-    wonder: { name: 'Ponte do Montenvers', core: 'trestle', colors: ['#827163', '#424c54', '#9e3d32'] },
-    barn: { style: 'schuur', colors: ['#79573e', '#474f58', '#9a876d'] }, fauna: FAUNA_BEFORE,
-  },
   // A igreja de torre de bulbo, em escala: passa de duas vezes a cumeeira de um chalé.
   jardim: 'alpes',
   landmark: 'bulbo',

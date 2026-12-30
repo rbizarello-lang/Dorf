@@ -103,15 +103,6 @@ export const capadocia: Theme = {
     { weight: 0.14, body: 'round', roof: 'chamine', walls: ['#f2debc', '#f4e4c6', '#ebd2aa'], roofs: ['#4e3c34', '#5a463c', '#44342e'], trim: '#a83a24', door: '#84382a', minor: true },
     { weight: 0.22, body: 'cube', roof: 'flat', architecture: 'ashlar', walls: ['#f4e4c4', '#efd8b8', '#f2e0c2'], roofs: ['#b4664a', '#a65a42'], trim: '#9a4a32', trimStyle: 'faixa' },
   ],
-  // As casas e o Centro de antes do estudo da arquitetura: `?arquitetura=base` os devolve.
-  archBefore: {
-    center: 'tufo',
-    houses: [
-      { weight: 0.5, body: 'cube', roof: 'flat', architecture: 'ashlar', walls: ['#e8c4a4', '#e2b896', '#e6bc98', '#dcb08e'], roofs: ['#d2ae8c', '#c8a080'], trim: '#8a5a44', trimStyle: 'faixa' },
-      { weight: 0.32, body: 'terrace', roof: 'flat', architecture: 'stepped', walls: ['#e2b896', '#e8c4a4', '#d8aa88'], roofs: ['#c8a080'], trim: '#8a5a44', trimStyle: 'faixa' },
-      { weight: 0.18, body: 'cube', roof: 'dome', architecture: 'drum', walls: ['#e6bc98', '#e2b896'], roofs: ['#d2ae8c', '#c8a080'], trim: '#5e4c42', trimStyle: 'faixa', minor: true },
-    ],
-  },
   // Marco: a igreja bizantina de cruz inscrita, de cantaria de tufo com tambor e cúpula (Karagedik, Çanlı Kilise), em escala e esculpida.
   jardim: 'capadocia',
   landmark: 'bizantina',

@@ -8,23 +8,7 @@ import type { HouseKind, Theme } from './types';
 // as jazidas, o trigo e a amoreira como lavoura. Os motivos estão em docs/TEMAS.md.
 // Estudo da arquitetura (04/12/2026, decisão D3 do Roger): a vila, os marcos e o Centro passam a ser só do Japão de Edo (a
 // machiya de cedro e cal sob telha de forno, o pagode de cinco andares, o santuário, a cidade de castelo); da China fica a
-// maravilha. A paisagem de antes volta com `?arquitetura=base` (`archBefore`).
-
-// As casas de antes do estudo da arquitetura (`?arquitetura=base`): a mistura de machiya de Edo com a casa de pátio Song.
-  // Telhado de uma cor só: a telha cinza-azulada (ibushi) domina, e o cinabre fica na casa de pátio e na casa de chá.
-const HOUSES_BEFORE: HouseKind[] = [
-    // Machiya (Edo): sobrado de madeira escura com reboco claro nas frestas.
-    { weight: 0.35, body: 'tall', roof: 'hip', walls: ['#5b4535', '#4e3c2e', '#6a5240', '#53402f', '#8a6a50', '#a88a68'], roofs: ['#4a5468', '#3e4a5c', '#55607a', '#5e6678', '#46536a', '#2f3848'], trim: '#e2d8c2', trimStyle: 'koshi' },
-    // Casa de pátio (Song): gesso claro, beiral curvo e viga cinabre.
-    { weight: 0.3, body: 'cottage', roof: 'pagoda', walls: ['#f1ead8', '#e6ddc6', '#efe6d2', '#6e5640', '#8a6a50', '#f6f0e2'], roofs: ['#3e4a5c', '#2f3d4f', '#3e4c64', '#46536a', '#4a5468', '#a85a4a'], trim: '#6b4530', trimStyle: 'koshi' },
-    // Nagaya: fileira comprida de madeira.
-    { weight: 0.15, body: 'long', roof: 'hip', walls: ['#6a5240', '#5b4535', '#7a6048', '#a88a68', '#e0d4ba'], roofs: ['#4a5468', '#55607a', '#3e4a5c', '#46536a', '#2f3848'], trim: '#d8ceb6', trimStyle: 'koshi' },
-    // Casa de chá: sobrado claro de beiral curvo e moldura vermelha.
-    { weight: 0.1, body: 'tall', roof: 'pagoda', walls: ['#efe4cc', '#fbf6ea', '#b89a74', '#f6f0e2'], roofs: ['#46536a', '#3e4a5c', '#8a4a3a', '#2f3848'], trim: '#a8482f', trimStyle: 'koshi' },
-    // Kura (depósito caiado) e a cumeeira cruzada.
-    { weight: 0.08, body: 'annex', roof: 'pagoda', walls: ['#f3ede2', '#e6dccb', '#efe4d3', '#7a5a40', '#8a6a4a'], roofs: ['#3e4a5c', '#2f3d4f', '#46536a', '#3e4c64', '#2f3848'], trim: '#5a3a2e', trimStyle: 'koshi', minor: true },
-    { weight: 0.06, body: 'cottage', roof: 'cross', walls: ['#5b4535', '#4e3c2e', '#6a5240', '#8a6a50', '#a88a68'], roofs: ['#4a5468', '#3e4a5c', '#55607a', '#46536a', '#2f3848'], trim: '#e2d8c2', trimStyle: 'koshi', minor: true },
-];
+// maravilha.
 
 // Cedro (envelhecido pelo sol) das fachadas e a telha cinza de forno (`ibushi-gawara`), de brilho prateado: vista de longe,
 // a telha quase preta fazia da vila uma mancha.
@@ -120,17 +104,6 @@ export const oriental: Theme = {
   tomBefore: { houses: housesWith(SUGI, KAWARA_GRAY), relief: { ...RELIEF, range: { ...RELIEF.range!, shore: false } } },
   // A aldeia da primeira era: parede de terra e colmo, sem treliça nem telha.
   early: { tone: '#e6d8bc', roof: 'kayabuki', scale: 0.9 },
-  archBefore: {
-    era: 'Leste Asiático · paisagem de rolo, da China Song ao Japão Edo',
-    houses: HOUSES_BEFORE, early: undefined,
-    landmark: 'pagoda', landmarks: undefined, landmarkScale: undefined, landmarkColors: ['#9a4a34', '#3f4650', '#d9b45a'],
-    gates: [
-      { style: 'torii', colors: ['#c8402e', '#2a2624'] },
-      { style: 'paifang', colors: ['#a8362a', '#3f6b5a'] },
-    ],
-    center: 'pagoda', centerScale: undefined,
-    wonder: { name: 'Grande Pagode', core: 'pagoda', colors: ['#9a4a34', '#3f4650', '#d9b45a'], stories: 9 },
-  },
   // O pagode de cinco andares do templo domina a vila; em parte delas, o santuário xintoísta com o grande torii.
   jardim: 'oriente',
   landmark: 'gojunoto',

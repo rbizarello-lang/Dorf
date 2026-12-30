@@ -1,5 +1,5 @@
 import { T } from '../core/tiles';
-import type { HouseKind, Theme } from './types';
+import type { Theme } from './types';
 
 // Egito do Nilo: Novo Império, c. 1300 a.C. A Dádiva do Nilo (borda de rio encaixada vale +5) é a regra do tema.
 // Peça-assinatura (T2): a várzea. O chão perto do rio é a terra fértil (Kemet), coberta de verde, e o resto é duna dourada (Deshret):
@@ -10,16 +10,6 @@ import type { HouseKind, Theme } from './types';
 const WALLS = ['#f6f1e4', '#f2ead8', '#f8f4ea', '#efe6d0', '#f4eede'];
 /** Barro batido do terraço. */
 const MUD = ['#c7ad7c', '#bfa372', '#cbb284', '#b89c6c'];
-
-// As casas de antes do estudo da arquitetura (`?arquitetura=base`): a faixa azul sob a laje, a laje escura e a casa de cúpula.
-const HOUSES_BEFORE: HouseKind[] = [
-  // Terraço de adobe com toldo listrado: o corpo de duas camadas, escada externa e sala em cima.
-  { weight: 0.3, body: 'terrace', roof: 'awning', walls: ['#eadbb8', '#e0c898', '#f0e4c4', '#e8d8b4', '#fbf4e0', '#f6eed8'], roofs: ['#8e6e46', '#7e6040', '#7a5a38', '#6f8f7a', '#a8704a', '#6b5a44'], trim: '#2a4b8d', trimStyle: 'faixa', door: '#3a2a1e' },
-  { weight: 0.29, body: 'cube', roof: 'flat', walls: ['#eadbb8', '#e0c898', '#f0e4c4', '#e8d8b4', '#fbf4e0', '#f6eed8'], roofs: ['#8e6e46', '#7e6040', '#7a5a38', '#6f8f7a', '#a8704a', '#6b5a44'], trim: '#2a4b8d', trimStyle: 'faixa' },
-  { weight: 0.2, body: 'cottage', roof: 'flat', walls: ['#e6d3a8', '#dcc59a', '#efe0bc', '#fff6e0', '#f2e8cc'], roofs: ['#8a6a44', '#7e6040', '#7a5a38', '#a8704a', '#6f8f7a'] },
-  { weight: 0.12, body: 'cube', roof: 'dome', walls: ['#e8d6b0', '#dcc596', '#f2e6c8', '#fff4dc'], roofs: ['#f4e8c0', '#6f9ab0', '#e8cc90', '#8a5a3a', '#a8c0b8'] },
-  { weight: 0.07, body: 'annex', roof: 'flat', walls: ['#e6d3a8', '#dcc59a', '#efe0bc', '#fff6e0', '#f2e8cc'], roofs: ['#8a6a44', '#7e6040', '#7a5a38', '#a8704a', '#6f8f7a'], minor: true },
-];
 
 // O lodo entre os sulcos (a lavoura, o terceiro) separa o trigo dourado da várzea, inclusive sob a luz quente.
 const EGITO_GROUND: Theme['ground'] = ['#c4aa74', '#7d8f52', '#856333', '#ccc4b2', '#d2c48c', '#deb066'];
@@ -97,11 +87,6 @@ export const egito: Theme = {
   ],
   // A primeira era é a aldeia de antes da cal: o mesmo terraço, em tijolo de barro cru.
   early: { tone: '#d9c296', scale: 0.85 },
-  archBefore: {
-    houses: HOUSES_BEFORE, early: undefined,
-    landmark: 'pylon', landmarks: undefined, landmarkScale: undefined,
-    center: 'pyramid', centerScale: undefined,
-  },
   // O templo de pilone em escala domina a vila; em parte das vilas, a capela de túmulo com a pirâmide de tijolo (Deir el-Medina).
   jardim: 'egito',
   landmark: 'pilone',

@@ -1,5 +1,5 @@
 import { T } from '../core/tiles';
-import type { HouseKind, Theme } from './types';
+import type { Theme } from './types';
 
 // Provença (estudo "Novos temas para o Retalhos", 03/12/2026): o sul da França da Belle Époque, de Daudet a Pagnol, entre
 // 1880 e 1935, quando a lavanda deixa de ser colhida no mato e passa a ser plantada em fileiras para as destilarias de
@@ -9,7 +9,7 @@ import type { HouseKind, Theme } from './types';
 // (Roussillon), as serras são de calcário claro (os Alpilles), e o ar tem cigarras. Segredos causados: a abadia de Sénanque e o lavadouro da aldeia.
 
 /** Os detalhes vivos de antes do estudo da arquitetura; o tema os usa com os enfeites de rua novos (`?arquitetura=base` volta a estes). */
-const DETAILS_BEFORE: NonNullable<Theme['details']> = {
+const DETAILS_BASE: NonNullable<Theme['details']> = {
   scatter: [
     { kit: 'vasos', where: 'quintal', weight: 1, colors: ['#c47448', '#b5643c', '#d08a5a'] },
     { kit: 'varal', where: 'quintal', weight: 0.7, colors: ['#f2ead8', '#6f7faf', '#c8362a'] },
@@ -55,16 +55,6 @@ const DETAILS_BEFORE: NonNullable<Theme['details']> = {
   fence: ['#d6ccb4', '#cbbfa2', '#ddd2ba'],
   fenceKit: 'muro',
 };
-
-/** As casas de antes do estudo da arquitetura (`?arquitetura=base`): casario caiado de cunhais pintados, soltas. */
-const HOUSES_BEFORE: HouseKind[] = [
-  // Casa de aldeia: dois ou três andares de reboco ocre, persianas verdes ou azul-lavanda, telha-canal.
-  { weight: 0.42, body: 'tall', roof: 'canal', walls: ['#e8cfa6', '#dcb27e', '#e9c9a0', '#c98a5a', '#e0b07a'], roofs: ['#b5643c', '#c47448', '#a85a36', '#bd7a52'], trim: '#5f7f6a', trimStyle: 'caiado', chimney: true },
-  // Mas: a casa de fazenda comprida de pedra, de costas para o mistral.
-  { weight: 0.36, body: 'long', roof: 'canal', walls: ['#d8c7a6', '#cdb894', '#c9b08a', '#d6c4a0'], roofs: ['#b5643c', '#a85a36', '#c47448'], trim: '#6f7faf', trimStyle: 'caiado', chimney: true },
-  // Cabanon: a casinha de pedra da vinha e do olival.
-  { weight: 0.22, body: 'cottage', roof: 'canal', walls: ['#d6c4a0', '#cbb68e', '#bfa27a'], roofs: ['#b06a44', '#a85a36'], trim: '#8a7fae', trimStyle: 'caiado', minor: true },
-];
 
 export const provenca: Theme = {
   id: 'provenca',
@@ -148,8 +138,6 @@ export const provenca: Theme = {
   // O Mas: pedra crua sem o reboco ocre e persianas de madeira sem tinta; a telha-canal já é a do lugar (não vira palha), e a
   // bastide ainda não existe: a casa dela é de duas águas.
   early: { tone: '#ece2cc', trim: '#7a6450', roof: 'canal', scale: 0.85 },
-  // As casas de antes do estudo da arquitetura: `?arquitetura=base` as devolve, com os enfeites de rua de antes.
-  archBefore: { houses: HOUSES_BEFORE, rows: undefined, details: DETAILS_BEFORE },
   // Marco: a igreja românica de pedra com o campanário de parede de dois sinos (Saint-Gabriel, Gordes), em escala e esculpida.
   jardim: 'provenca',
   landmark: 'romanica',
@@ -196,9 +184,9 @@ export const provenca: Theme = {
   // Os enfeites de rua do estudo da arquitetura: o marco de légua caiado no lugar do marco genérico, o oratório na beira do
   // caminho e do campo, o calvário de missão na entrada da vila e, do Burgo do mercado em diante, a fonte de praça de fuste.
   details: {
-    ...DETAILS_BEFORE,
+    ...DETAILS_BASE,
     scatter: [
-      ...(DETAILS_BEFORE.scatter ?? []).filter((s) => s.kit !== 'marco'),
+      ...(DETAILS_BASE.scatter ?? []).filter((s) => s.kit !== 'marco'),
       { kit: 'borne', where: 'rua', tier: 1, weight: 1, colors: ['#d6ccb4', '#c8bc9e'] },
       { kit: 'oratorio', where: 'rua', tier: 1, weight: 0.5, colors: ['#ddd2ba', '#d0c4a8'] },
       { kit: 'calvario', where: 'rua', tier: 2, weight: 0.35, colors: ['#e0d6c0', '#d2c6ac'] },
