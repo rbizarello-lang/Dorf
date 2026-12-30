@@ -274,8 +274,7 @@ export class PlaceEffects {
   /** `r` = raio de onde o pó sai: a peça inteira ou o pé de uma casa. */
   burst(x: number, z: number, kind: 'dust' | 'sparkle', n: number, y = 0, lift = 0, r = 0.86) {
     const h = this.h.heightAt(x, z) + lift;
-    // Em volta de uma casa as partículas são poucas e pequenas perto dela: o dobro, para a poeira da obra se ver.
-    if (kind === 'dust' && soilDust) this.h.sprites.soilPuff(x, z, this.h.soil, (px, pz) => this.h.heightAt(px, pz) + this.h.riseAt(px, pz), r < 0.4 ? n * 2 : n, r);
+    if (kind === 'dust' && soilDust) this.h.sprites.soilPuff(x, z, this.h.soil, (px, pz) => this.h.heightAt(px, pz) + this.h.riseAt(px, pz), n, r);
     else if (kind === 'dust') this.h.sprites.dust(x, z, tc(this.h.theme.smoke), n, h);
     else this.h.sprites.sparkle(x, z, tc(this.h.theme.sparkle), n, y + h);
   }

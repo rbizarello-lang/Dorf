@@ -2843,7 +2843,8 @@ export class World {
       shape: (key) => w.lib.geo(key) ?? undefined,
       ground: (x, z) => 0.005 + w.heightAt(x, z) + w.riseAt(x, z),
       wet: (x, z) => w.life.afloat(x, z),
-      dust: (x, z, n, r) => w.burst(x, z, 'dust', n, 0, 0, r),
+      // O dobro do que a obra pede, para se ver. Na virada de era não: até 48 casas e o Centro dividem o lote de 420 partículas.
+      dust: (x, z, n, r) => w.burst(x, z, 'dust', n * 2, 0, 0, r),
       redrawShadow: () => { w.shadowClock = 0.25; },
       noise: (kind, x, z) => {
         const vol = 1 - THREE.MathUtils.smoothstep(Math.hypot(w.camera.position.x - x, w.camera.position.y, w.camera.position.z - z), 2, 13);
@@ -3827,7 +3828,7 @@ export class World {
         this.sprites.update(0.15);
       }
     } else if (kind === 'obra') {
-      // A casa mais perto do foco, com o pó que ela solta no jogo; as de perto voltam ao lote delas, como na virada de era.
+      // A casa mais perto do foco, com o pó do fim da obra dela; as de perto voltam ao lote delas, como na virada de era.
       this.streetHouses.reset();
       let best = Infinity, dust = () => {};
       for (const [id, pool] of this.pools) {
@@ -3835,7 +3836,7 @@ export class World {
         const a = pool.mesh.instanceMatrix.array;
         for (let i = 0; i < pool.count; i++) {
           const d = Math.hypot(a[i * 16 + 12] - x, a[i * 16 + 14] - z);
-          if (d < best) (best = d), (dust = () => this.houseDust(pool.mesh.geometry, a, i));
+          if (d < best) (best = d), (dust = () => this.houseDust(pool.mesh.geometry, a, i, 10));
         }
       }
       dust();
@@ -3849,10 +3850,10 @@ export class World {
   }
 
   /** Pó em volta da casa `i` de um lote: sai do pé da parede (metade da diagonal dela), não de dentro. */
-  private houseDust(geo: THREE.BufferGeometry, a: ArrayLike<number>, i: number) {
+  private houseDust(geo: THREE.BufferGeometry, a: ArrayLike<number>, i: number, n = 5) {
     if (!geo.boundingBox) geo.computeBoundingBox();
     const { min, max } = geo.boundingBox!, o = i * 16;
-    this.burst(a[o + 12], a[o + 14], 'dust', 5, 0, 0, (Math.hypot(max.x - min.x, max.z - min.z) / 2) * Math.hypot(a[o], a[o + 2]));
+    this.burst(a[o + 12], a[o + 14], 'dust', n, 0, 0, (Math.hypot(max.x - min.x, max.z - min.z) / 2) * Math.hypot(a[o], a[o + 2]));
   }
 
   /** O anel de pó do pouso; `falling` é a peça que toca o chão, ainda fora das assentadas. */
@@ -4629,7 +4630,7 @@ export class World {
         if (!d.cleared && tt >= SCAFFOLD_DOWN) {
           // A obra acabou: o andaime some numa nuvem de poeira.
           d.cleared = true;
-          for (const p of d.live.worldOf('scaffold')) this.burst(p.x, p.z, 'dust', 8, 0, 0, 0.18);
+          for (const p of d.live.worldOf('scaffold')) this.burst(p.x, p.z, 'dust', 16, 0, 0, 0.18);
         }
         if (!this.building) d.live.setDecoScale((i, n, key) => {
           if (key === 'scaffold') {

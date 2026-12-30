@@ -5,6 +5,8 @@ import { T } from '../src/core/tiles';
 import { dustAt, dustColor, looseRoad } from '../src/render/looseRoad';
 import { THEMES } from '../src/themes/themes';
 import { PlaceEffects, type PlaceEffectsHost } from '../src/render/placeEffects';
+import { TileContext } from '../src/render/tileContext';
+import { hexToWorld } from '../src/core/hex';
 import { Sprites } from '../src/render/fx';
 import { withSafeColors } from '../src/ui/a11y';
 import * as THREE from 'three/webgpu';
@@ -104,6 +106,21 @@ interface Grain { x: number; y: number; z: number; color: THREE.Color }
     }
     ok(seen > 0 && under === 0, `poeira na ladeira: ${under} de ${seen} vezes debaixo da terra`);
   }
+  // A virada de nível mais cheia (seis tipos de casa, oito de cada) e o Centro por último cabem no lote de partículas: o que passa dele some calado.
+  sprites.clear();
+  for (let i = 0; i < 48; i++) fx.burst(i, 0, 'dust', 5, 0, 0, 0.2);
+  fx.burst(0, 0, 'dust', 34);
+  ok(list().length === 48 * 5 + 34, `virada de nível: ${list().length} partículas de ${48 * 5 + 34}`);
+}
+
+// A peça que toca o chão ainda não está entre as assentadas: a altura dela vem da encosta que ela traz, e a das outras, das assentadas.
+{
+  const hill = (h: number) => ({ flat: false, at: () => h }), at = (q: number, r: number) => ({ q, r, rot: 2, key: q * 100 + r });
+  const tiles = [at(0, 0), at(1, 0)];
+  const ctx = new TileContext({ hillsOn: true, board: { get: (q: number, r: number) => tiles.find((p) => p.q === q && p.r === r) }, surfaces: new Map([[100, hill(0.1)]]) } as never);
+  const east = hexToWorld(1, 0), falling = { key: 0, hill: hill(0.3) as never };
+  ok(ctx.riseAt(0, 0) === 0 && ctx.riseAt(0, 0, falling) === 0.3, 'a peça que cai: altura da encosta dela');
+  ok(ctx.riseAt(east.x, east.z, falling) === 0.1, 'a vizinha assentada: a altura dela, com outra caindo');
 }
 
 if (fails) process.exit(1);
