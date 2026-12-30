@@ -76,6 +76,9 @@
 | `?serras=0` / `#serras=0` | tira a cordilheira do entorno (`Theme.relief.range`, D61): para capturas antes e depois com o mesmo build. `window.__stats.range` devolve `{ on, shown, tris, top, draws }` (maciços à vista, triângulos deles, o cume mais alto desenhado e os lotes) |
 | `?vila=base` | volta à vila sem os quintais do item 3.1 da rodada 2 do visual (`YARD_SEED` e `setYardBase` em `tileBuilder.ts`): atrás de cada casa, do lado de fora da rua, um quintal de grama com tufos, flores ou horta e mureta baixa de pedra (kit `mureta`, `lib.ts`). Para capturas antes e depois com o mesmo build |
 | `window.__obra(t?)` | as obras em curso (casa, segundos desde o pouso, prazo, construções, plantas, gente, fim da via e da água, e por quantas bordas cada uma entra); com `t`, leva todas ao segundo `t` |
+| `window.__lida(t?)` | as obras em peça já pronta: reforma, safra e chegada (casa, modo, segundos, prazo, casas, plantas); com `t`, leva todas ao segundo `t` |
+| `window.__maos()` | quantas pessoas de obra estão no mapa; depois de desfazer ou recarregar tem de ser zero |
+| `window.__sobe(n)` | sobe a vila ao nível `n` como na jogada, com a reforma; se a era muda, ela começa depois de o Centro subir |
 | `window.__morador(i?, zoom?)` | centraliza a câmera no i-ésimo morador do elenco (`Town` em `town.ts`; com `?vida=base`, no i-ésimo `Villager` do passeio antigo); `i = -1` centraliza no primeiro que conversa. `__stats.life.villagers` e `chats` contam |
 | `window.__rebanho(i?, zoom?)` | centraliza a câmera no pastor do i-ésimo rebanho em marcha e diz onde ele está, para onde vai, se descansa, se é o rebanho em festa (`fete`) e se a fila está completa (`formed`); null sem rebanho |
 | `window.__barca(i?, zoom?)` | centraliza a câmera entre a i-ésima barca de sirga e o cavalo dela (`Theme.towboat`) e diz onde estão, a fase (`viagem`, `parada`, `troca`) e quantas peças tem o canal; null sem barca |
@@ -161,6 +164,7 @@
 | `window.__wonder(etapa?, zoom?)` | centraliza no canteiro da maravilha (na de paisagem, no meio do vão); com `etapa` (0 a 6), mostra a obra nessa etapa |
 | `?nuvens=base` / `#nuvens=base` | volta às nuvens volumétricas (raio marchado numa laje) de antes das esculpidas em geometria, para capturas antes e depois com o mesmo build |
 | `?obra=base` / `#obra=base` | a peça que chega pronta, como antes das obras no tempo (`src/render/works.ts`, `docs/SISTEMAS.md`). O padrão: a peça pousa como lote, as casas sobem por fiadas dentro do andaime, a lavoura nasce atrás de quem semeia e as árvores partem de mudas, em até 27 s. Só aparência |
+| `?obra=leva2` / `#obra=leva2` | as obras sem a leva 3: a vila troca de casas de uma vez, ninguém colhe no outono e o que a paisagem ganha depois brota pronto (`World.upkeep`) |
 | `?obra=leva1` / `#obra=leva1` | as obras sem a leva 2: estrada, trilho e água chegam prontos com a peça (`src/render/laying.ts`) |
 | `?vida=base` / `#vida=base` | o movimento de antes do tabuleiro vivo (leva 1): moradores que passeiam sem destino, barcos e veículos que sorteiam a borda, sem rebanho em marcha, sem a fila de lanternas dos segredos e com as figuras menores de longe |
 | `?vida=leva1` / `#vida=leva1` | só a leva 1 do tabuleiro vivo: sem a rotina por hora, estação e chuva, sem feira nem lanternas, sem reação à peça que pousa e sem seguir figura com a câmera |
