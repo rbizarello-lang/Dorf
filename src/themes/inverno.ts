@@ -226,6 +226,7 @@ export const inverno: Theme = {
   boatColors: ['#5f4530', '#a9392c'],
   lily: '#f4f9fc',
   smoke: '#ffffff',
+  dust: '#ab9572',
   weather: { kind: 'snow', colors: ['#ffffff', '#e8f0fb'], density: 1.0 },
   ownWeather: { kind: 'blizzard' },
   sparkle: '#ffffff',

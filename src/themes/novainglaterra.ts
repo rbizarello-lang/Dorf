@@ -261,6 +261,7 @@ export const novainglaterra: Theme = {
   boatColors: ['#76563e', '#b19571'],
   lily: '#dce6d6',
   smoke: '#d6dad7',
+  dust: '#a98560',
   weather: { kind: 'leaves', colors: ['#c8421f', '#e0a02b'], density: 0.35 },
   ownWeather: { kind: 'fog' },
   sparkle: '#f4f5de',
