@@ -154,6 +154,24 @@ reescreve os vértices que a peça já gravou no bloco, e o fim é a malha de `b
 - **Estrada que vira ferrovia:** a peça já pronta abre uma obra curta (`Way.over`), que não conta na pressa das outras.
 - `tests/obras-via.ts` cobra nos nove temas, com relevo e com trilho: a volta exata, o prazo, nada mexido fora da via e nada pronto antes da hora.
 
+### Leva 3: a peça que já estava pronta
+
+Uma segunda `Works` (`World.upkeep`, com `Site.mode`) mexe no que já está gravado (`?obra=leva2` volta à leva anterior). Nada vai no save: carregar,
+desfazer, o filme da partida e "menos movimento" mostram tudo na forma final.
+
+- **Reforma** (`setHouseEra` → `renewHouses`): a vila que sobe de nível troca a geometria das casas de uma vez, como sempre, e a forma de antes vai
+  para lotes à parte até a vez de cada casa. O telhado e a parede velhos descem até `KEEP` da altura dentro do andaime e a casa nova sobe dali. A onda
+  parte da praça e a última acaba em até 29 s. Em todo instante a casa está numa forma só. Subir de nível outra vez termina a reforma aberta.
+- **Colheita** (`reapFields`): no outono da partida (`seasonAt`; tema de inverno fixo não tem), cada jogada abre até duas lavouras, as mais perto de onde
+  se olha, seis no máximo. O que se corta (`CUT`) vira restolho com feixes, alguém recolhe e outro planta de novo; vinha, chá, café, tulipa e abóbora
+  se colhem no pé. Cada lavoura é colhida uma vez por outono (`reaped`).
+- **Chegada:** o celeiro e a árvore que a vizinha faz a peça ganhar (`rebakeHill`, `fresh` sem `from`) são construído e muda, como na peça nova.
+  O que só mudou de lugar (planta até 0,12; casa até 0,35, porque o marco do miolo a empurra) já estava pronto e troca na onda, sem canteiro.
+- **Peça refeita no meio:** `rebind` casa as instâncias por kit e lugar, porque a obra de modo só conhece parte da peça.
+- **Gente:** até 40 na reforma toda, primeiro nas casas mais perto de onde se olha (`WorksHost.eye`).
+- `tests/obras-longas.ts` cobra nos nove temas a casa numa forma só, os prazos, a volta exata e a sobra zero. `__sobe(n)` sobe a vila; `__lida(t)`
+  leva estas obras ao segundo `t`.
+
 ## Modo Terra contínua (`terra`, Fase 2)
 
 Regra, números e decisões em `docs/TERRA.md`. Resumo para quem mexe no código:

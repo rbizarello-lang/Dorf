@@ -237,9 +237,10 @@ const BUDGET = {
   // só geometria em código, sem textura.
   // E para 3423 e 1179: a leva 2 das obras (`render/laying.ts`: a estrada, o trilho e a água que chegam aos poucos, a turma e quem espera a via)
   // soma 15 e 5. Só código: nenhum kit, material ou programa novo.
+  // E para 3430 e 1182: a leva 3 (a reforma da vila, a colheita e o que a paisagem ganha depois) soma 7 e 2, na mesma `Works`; de kit novo, só o feixe.
   pacote: {
-    'pacote (KB)': [3420, 3423],
-    'pacote comprimido (KB)': [1177, 1179],
+    'pacote (KB)': [3427, 3430],
+    'pacote comprimido (KB)': [1180, 1182],
   },
 };
 // Zoom da câmera de perto nos orçamentos de 300 peças (o de jogo fica entre 9 e 12; 7 já põe árvores e enfeites no anel de perto).
