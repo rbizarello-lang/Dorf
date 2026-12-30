@@ -56,12 +56,16 @@ function table(themeId: string, seed: number, plays: number) {
     for (const k of ['andaime', 'feixe']) assert.equal(lots.get(k)?.live ?? 0, 0, `${themeId}, ${label}: sobrou ${k} no mapa`);
   };
   const run = (s: number, each?: () => void) => { for (let f = 0; f < s * 10; f++) { clock.t += 0.1; works.tick(); each?.(); } };
+  const close = new Map<Pool, Set<number>>();
+  tiles.forEach((t, n) => n % 2 && t.slots.forEach((sl) => sl && /^(wall|roof):/.test(of(sl.pool).tag) && (close.get(sl.pool) ?? close.set(sl.pool, new Set()).get(sl.pool)!).add(sl.i)));
   const renew = () => {
     const before = new Map([...lots].filter(([k]) => /^(wall|roof):/.test(k)).map(([k, l]) => [k, new Lot(`antes ${k}`, l.shape)]));
-    works.renew(tiles.map((t, n) => ({ ...t, at: clock.t + n * 0.3 })), new Map([...before].map(([k, l]) => [k, as(l)])));
+    // Metade das casas estava de perto: esperam a vez com a forma detalhada, no lote da chave com `+`.
+    for (const [k, l] of [...before]) before.set(`${k}+`, new Lot(`perto ${k}`, l.shape));
+    works.renew(tiles.map((t, n) => ({ ...t, at: clock.t + n * 0.3 })), new Map([...before].map(([k, l]) => [k, as(l)])), close);
     return before;
   };
-  return { theme, tiles, works, clock, lots, settled, run, renew };
+  return { theme, tiles, works, clock, lots, settled, run, renew, close };
 }
 const seen = (m: Float32Array | null) => !!m && m[5] !== 0;
 
@@ -70,6 +74,12 @@ for (const { id } of THEMES) {
   {
     const g = table(id, 5, 30), before = g.renew();
     const jobs = [...g.works.sites.values()].flatMap((s) => s.jobs.map((j) => ({ s, j, old: j.old!.wall })));
+    for (const { s, j } of jobs) for (const [k, o] of [[j.k, j.old!.wall], [j.roof, j.old!.roof]] as const) if (o) {
+      const sl = s.slots[k]!;
+      assert.equal(of(o.pool).tag.startsWith('perto '), !!g.close.get(sl.pool)?.has(sl.i), `${id}: a casa que espera a reforma trocou de detalhe`);
+      assert.equal(of(o.pool).a[o.i]![7], Math.fround((sl.i + 1) / 65536), `${id}: a casa de antes acende outras janelas`);
+    }
+    assert.ok(jobs.some(({ old }) => of(old.pool).tag.startsWith('perto ')), `${id}: nenhuma casa esperou de perto`);
     let both = 0, none = 0, hands = 0;
     g.run(29, () => {
       hands = Math.max(hands, g.works.hands.length);

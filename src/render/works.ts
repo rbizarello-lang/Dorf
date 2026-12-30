@@ -142,9 +142,14 @@ export class Works {
 
   /** As casas de antes, um lote por kit, enquanto dura a reforma (`renew`). */
   private before = new Map<string, Pool>();
-  /** A vila subiu de nível: `list` são as peças com casa que mudou, na ordem em que a obra chega, e `before` os lotes com a forma de antes. */
-  renew(list: readonly { key: number; decos: readonly Deco[]; slots: (Slot | null)[]; at: number }[], before: Map<string, Pool>) {
+  private close: ReadonlyMap<Pool, ReadonlySet<number>> = new Map();
+  /**
+   * A vila subiu de nível: `list` são as peças com casa que mudou, na ordem em que a obra chega, e `before` os lotes com a forma de antes.
+   * As casas de `close` estavam detalhadas (`StreetHouses.closeNow`) e esperam a vez assim, no lote da chave com `+`.
+   */
+  renew(list: readonly { key: number; decos: readonly Deco[]; slots: (Slot | null)[]; at: number }[], before: Map<string, Pool>, close: ReadonlyMap<Pool, ReadonlySet<number>> = new Map()) {
     this.before = before;
+    this.close = close;
     for (const l of list) this.begin(l.key, l.decos, l.slots, l.at, null, 'reforma');
     this.sweep();
   }
@@ -201,11 +206,18 @@ export class Works {
     return true;
   }
 
+  /** A matriz da casa no lote de antes: leva o índice que ela tem no do mapa, de onde saem as janelas acesas (`StreetHouses.lend`). */
+  private asOld(m: THREE.Matrix4, s: Site, k: number) {
+    m.fromArray(s.full[k]).elements[7] = (s.slots[k]!.i + 1) / 65536;
+    return m;
+  }
   /** A casa de antes volta ao lugar dela, no lote à parte, até a vez da reforma. */
   private keepOld(s: Site, j: Job) {
+    // Parede e telhado são da mesma forma: ou os dois de perto, ou nenhum.
+    const fine = [j.k, j.roof].every((k) => k < 0 || (this.before.has(`${s.keys[k]}+`) && !!this.close.get(s.slots[k]!.pool)?.has(s.slots[k]!.i)));
     const put = (k: number) => {
-      const pool = k < 0 ? undefined : this.before.get(s.keys[k]);
-      return pool ? { pool, i: pool.add(tmp.fromArray(s.full[k]), s.colors[k]) } : null;
+      const pool = k < 0 ? undefined : this.before.get(fine ? `${s.keys[k]}+` : s.keys[k]);
+      return pool ? { pool, i: pool.add(this.asOld(tmp, s, k), s.colors[k]) } : null;
     };
     const wall = put(j.k), roof = put(j.roof), top = (p?: Pool) => {
       const g = p?.shape;
@@ -341,14 +353,14 @@ export class Works {
       this.moved = true;
       let q = Math.min(1, step / (COURSES * 2));
       if (j.old) {
-        const { wall: ow, roof: or, h, roofH } = j.old, left = 1 - q / TAKE, e = tmp3.fromArray(s.full[j.k]);
+        const { wall: ow, roof: or, h, roofH } = j.old, left = 1 - q / TAKE, e = this.asOld(tmp3, s, j.k);
         if (left > 0) {
           // Primeiro sai o telhado, depois a parede, até a altura que fica.
           const w = Math.min(1, left / 0.55), r = Math.max(0, (left - 0.55) / 0.45);
           e.elements[11] = r >= 1 ? 0 : (KEEP + (0.995 - KEEP) * w) * h;
           this.h.put(ow.pool, ow.i, e, s.colors[j.k]);
           if (or) {
-            tmp3.fromArray(s.full[j.roof]);
+            this.asOld(tmp3, s, j.roof);
             if (r <= 0) tmp3.scale(v.setScalar(0));
             else if (r < 1) tmp3.elements[11] = Math.max(0.004, r * roofH);
             this.h.put(or.pool, or.i, tmp3, s.colors[j.roof]);
