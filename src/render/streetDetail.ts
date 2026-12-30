@@ -19,10 +19,10 @@ const sg = (n: N): N => abs(n).mul(2).add(step(0, n));
 // ---------------------------------------------------------------- tamanho das plantas
 
 /**
- * No mapa a flor e o trigo são graúdos para se lerem de longe; ao lado de gente de 0,1 a flor teria a altura do peito. Quanto da altura
+ * No mapa a flor e o milho são graúdos para se lerem de longe; ao lado de gente de 0,1 a flor teria a altura do peito. Quanto da altura
  * de mapa cada planta guarda na rua (o que não está aqui já tem tamanho de verdade).
  */
-const NEAR_PLANT: Record<string, number> = { flower: 0.55, 'crop:wheat': 0.75, 'crop:barley': 0.72, 'crop:corn': 0.85, 'crop:sugarcane': 0.9, 'crop:pumpkin': 0.7, lily: 0.7, grass: 0.62 };
+const NEAR_PLANT: Record<string, number> = { flower: 0.55, 'crop:corn': 0.85, 'crop:sugarcane': 0.9, 'crop:pumpkin': 0.7, lily: 0.7, grass: 0.62 };
 
 type WallLook = 'reboco' | 'tijolo' | 'tabua' | 'cantaria' | 'ripa';
 const LOOKS: WallLook[] = ['reboco', 'tijolo', 'tabua', 'cantaria', 'ripa'];

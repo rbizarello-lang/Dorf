@@ -233,9 +233,11 @@ const BUDGET = {
   // E para 3398: os rastros de quem anda (`trackLayer.ts`, o passo em `life.ts`) e a areia rente ao chão somam 4,9 (1,6 no comprimido, que
   // coube); sem kit nem textura novos.
   // E para 3401 e 1170: a tempestade (frente, relâmpago, trovão e ícone) e a areia em fiapos somam 3,2 e 1,2.
+  // E para 3408 e 1173: a leva 33 do estudo visual (lavanda, cereais, chama, moitas e palmeiras de perto, pás em grade) soma 5,7 e 2,3;
+  // só geometria em código, sem textura.
   pacote: {
-    'pacote (KB)': [3399, 3401],
-    'pacote comprimido (KB)': [1169, 1170],
+    'pacote (KB)': [3405, 3408],
+    'pacote comprimido (KB)': [1172, 1173],
   },
 };
 // Zoom da câmera de perto nos orçamentos de 300 peças (o de jogo fica entre 9 e 12; 7 já põe árvores e enfeites no anel de perto).

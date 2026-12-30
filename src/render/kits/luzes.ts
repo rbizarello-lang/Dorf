@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { box, jitter, kit, strut, type Part } from '../lib';
-import { curve, lathe, tube, type V3 } from './escultura';
+import { curve, lathe, sculpt, tube, type SPart, type V3 } from './escultura';
+import type { Prims } from './inverno';
 import type { StreetLight } from '../../themes/types';
 
 // Luz de rua de cada tema (estudo da luz, onda 2, `Theme.streetLight`): o lampião, o braseiro ou a tocha do lugar. Seguem o
@@ -37,10 +38,30 @@ const mullions = (parts: Part[], w0: number, w1: number, h: number, y: number, x
   parts.push({ geo: g, color });
 };
 
-/** Chama em gota, com o miolo mais claro, sobre a brasa: a base em `y`. */
+/**
+ * Chama parada da luz de rua, sobre a brasa (base em `y`): uma língua torta e duas menores, cada uma clara no pé, laranja no meio e vermelha na
+ * ponta. A gota única de uma cor só lia como um losango de plástico.
+ */
 const flame = (parts: Part[], r: number, h: number, y: number, x = 0, z = 0) => {
-  parts.push({ geo: lathe([[0, y], [r, y + h * 0.28], [r * 0.6, y + h * 0.62], [0, y + h]], 5, x, z), color: FLAME, glow: 1 });
-  parts.push({ geo: lathe([[0, y + h * 0.1], [r * 0.5, y + h * 0.4], [0, y + h * 1.18]], 4, x + r * 0.22, z - r * 0.15), color: CORE, glow: 1 });
+  const tongue = (cx: number, cz: number, w: number, tall: number, lean: number, turn: number, seg: number, rings: [number, number, string][]) => {
+    const c = Math.cos(turn), s = Math.sin(turn);
+    const at = ([rad, t]: readonly [number, number, string], k: number): V3 => {
+      const a = (k / seg) * Math.PI * 2 + turn, off = lean * t * t - Math.sin(t * 3.6) * w * 0.3;
+      return [x + cx + Math.cos(a) * rad * w + c * off, y + t * tall, z + cz + Math.sin(a) * rad * w + s * off];
+    };
+    for (let i = 1; i < rings.length; i++) {
+      const lo = rings[i - 1], up = rings[i], v: number[] = [];
+      for (let k = 0; k < seg; k++) {
+        v.push(...at(lo, k), ...at(up, k), ...at(lo, k + 1));
+        if (up[0]) v.push(...at(lo, k + 1), ...at(up, k), ...at(up, k + 1));
+      }
+      parts.push({ geo: new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(v, 3)), color: lo[2], glow: 1 });
+    }
+  };
+  tongue(0, 0, r * 0.82, h * 1.18, r * 0.75, 0.7, 5, [[0.72, 0, CORE], [1, 0.24, FLAME], [0.62, 0.55, '#d8431a'], [0, 1, '']]);
+  const low: [number, number, string][] = [[0.85, 0, FLAME], [0.95, 0.36, '#d8431a'], [0, 1, '']];
+  tongue(r * 0.5, -r * 0.3, r * 0.5, h * 0.72, r * 0.7, -0.4, 3, low);
+  tongue(-r * 0.48, r * 0.28, r * 0.46, h * 0.6, r * 0.7, 2.7, 3, low);
 };
 
 /** Anel aberto de ferro (aro do cesto, coroa da lanterna). */
@@ -108,7 +129,7 @@ export function streetLightGeometry(style: StreetLight): THREE.BufferGeometry {
         const a = (k / 5) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
         parts.push({ geo: strut([c * 0.006, 0.086, s * 0.006], [c * 0.021, 0.122, s * 0.021], 0.003), color: IRON });
       }
-      parts.push({ geo: hoop(0.022, 0.0045, 8, 0.119), color: IRON }, { geo: hoop(0.0135, 0.0035, 6, 0.1), color: IRON });
+      parts.push({ geo: hoop(0.022, 0.0045, 7, 0.119), color: IRON }, { geo: hoop(0.0135, 0.0035, 6, 0.1), color: IRON });
       parts.push({ geo: jitter(new THREE.IcosahedronGeometry(0.0125, 0), 0.002, 0x70c4a).translate(0, 0.108, 0), color: '#ff8a3a', glow: 1 });
       flame(parts, 0.015, 0.038, 0.112);
       break;
@@ -165,4 +186,30 @@ export function streetLightGeometry(style: StreetLight): THREE.BufferGeometry {
     }
   }
   return kit(parts);
+}
+
+/**
+ * Chama do fogo de torre: um corpo torcido que afina até a ponta, quatro línguas menores abertas para os lados e duas fagulhas soltas.
+ * Altura ~0,1, base em y = 0. O `flameMaterial` dá a cor (miolo claro, beirada e pontas avermelhadas) e o balanço. A cor do vértice só
+ * diz quão quente é a parte. Até 29/12/2026 eram gotas maciças acesas por igual, e o Roger viu "apenas uma bola laranja". ~450 triângulos.
+ */
+export function flameGeometry(P: Prims): THREE.BufferGeometry {
+  const parts: SPart[] = [];
+  const tongue = (x: number, z: number, r: number, h: number, lean: number, turn: number, heat: number, y = 0) => {
+    const g = lathe([[r * 0.62, 0], [r, h * 0.16], [r * 0.94, h * 0.3], [r * 0.6, h * 0.52], [r * 0.27, h * 0.76], [0, h]], heat > 0.9 ? 9 : 6);
+    const pos = g.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      // Uma onda só, da base à ponta: a língua serpenteia em vez de subir reta.
+      const t = pos.getY(i) / h, off = lean * t * t + Math.sin(t * 4.4) * r * 0.32 * t;
+      pos.setXYZ(i, x + pos.getX(i) + Math.cos(turn) * off, y + pos.getY(i), z + pos.getZ(i) + Math.sin(turn) * off);
+    }
+    parts.push({ geo: g, color: new THREE.Color(heat, heat, heat), soft: 80 });
+  };
+  tongue(0, 0, 0.0185, 0.1, 0.008, 0.6, 1);
+  tongue(0.013, 0.006, 0.0115, 0.062, 0.014, 0.35, 0.86);
+  tongue(-0.012, 0.009, 0.0105, 0.052, 0.013, 2.6, 0.8);
+  tongue(-0.007, -0.013, 0.0115, 0.068, 0.012, 4.2, 0.88);
+  tongue(0.01, -0.011, 0.0085, 0.042, 0.012, 5.3, 0.74);
+  for (const [x, y, z, k] of [[0.02, 0.092, -0.004, 1], [-0.013, 0.112, 0.008, 0.75]] as const) tongue(x, z, 0.0026 * k, 0.011 * k, 0.001, 1, 0.7, y);
+  return sculpt(P, parts);
 }

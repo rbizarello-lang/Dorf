@@ -483,7 +483,7 @@ const BUD_R = 0.062;
 /** A moita é um cacho de massas de folhas, como as copas (`tuft`): de perto, o miolo com a casca de folhas; de longe, a mesma massa lisa. */
 function bushMass(lobes: BushLobe[], seed: number, far: boolean, fine = false): Part[] {
   return lobes.map(([r, at, s, yaw], i) => {
-    const p = tuft(BUD_R, [0, 0, 0], seed + i * 17, far ? 2 : 0, { s, flat: 0.14, lobes: 0.25, light: [0.6, 1.1], leaves: fine ? (i > 0 ? 14 : 24) : undefined, low: fine ? 0.92 : undefined, small: !far && !fine && i > 0, leaf: i > 0 ? 1.1 : 1.2 });
+    const p = tuft(BUD_R, [0, 0, 0], seed + i * 17, far ? 2 : 0, { s, flat: 0.14, lobes: 0.25, light: [0.6, 1.1], leaves: fine ? (i > 0 ? 14 : 24) : 1.9, low: fine ? 0.92 : undefined, small: !far && !fine && i > 0, leaf: i > 0 ? 1.1 : 1.2 });
     // Um palmo de folha miúda no mesmo tom vira borrão: cada uma fica um pouco mais clara ou mais escura.
     if (fine) for (let sh = p.geo.getAttribute('shade'), k = p.geo.getAttribute('position').count % 3, n = 0; k + 2 < sh.count; k += 3, n++) for (let j = 0; j < 3; j++) sh.setX(k + j, sh.getX(k + j) * (0.8 + ((n * 7) % 10) * 0.048));
     p.geo.scale(r / BUD_R, r / BUD_R, r / BUD_R).rotateY(yaw).translate(...at);
@@ -690,10 +690,11 @@ function bushShape(geo: BushGeo | undefined, far: boolean, accent: Col, fine: bo
     case 'sumac':
       return studySumac(far, accent, fine);
     case 'rosette': {
-      const at: V3 = [0.004, 0.043, 0];
-      const parts: Part[] = [bushShoot([0, -0.009, 0], [0.004, 0.063, 0], 0.012)];
-      parts.push(...bushRosette(at, far ? 4 : fine ? 21 : 9, 0.048, fine ? 0.0036 : 0.0052, 0.023, 0.7));
-      if (!far) parts.push(...bushRosette(at, fine ? 15 : 6, 0.038, fine ? 0.0032 : 0.0044, 0.048, 1.9));
+      // Roseta rente ao chão (bromélia, gravatá): as folhas nascem no pé e abrem em taça. Com o caule de antes ela lia como uma
+      // palmeirinha de brinquedo.
+      const at: V3 = [0.002, 0.001, 0];
+      const parts = bushRosette(at, far ? 5 : fine ? 21 : 10, 0.054, fine ? 0.0038 : 0.0056, 0.034, 0.7);
+      if (!far) parts.push(...bushRosette(at, fine ? 15 : 7, 0.034, fine ? 0.0034 : 0.0048, 0.062, 1.9));
       return parts;
     }
   }
@@ -723,19 +724,24 @@ export function grassParts(geo: GrassGeo | undefined, far = false): Part[] {
       return parts;
     }
     case 'fern': {
-      // Samambaia: frondes em arco, com os folíolos em pares dos dois lados da nervura.
+      // Samambaia: frondes que sobem e pendem na ponta, com folíolos finos presos à nervura, menores para o alto. Largos e abertos, como
+      // eram, eles liam como setas de papel picado sobre o campo.
       const n = far ? 4 : 6, parts: Part[] = [];
       for (let i = 0; i < n; i++) {
-        const ang = (i / n) * Math.PI * 2 + 0.4 + (i % 2) * 0.2, len = 0.05 + (i % 3) * 0.008, h = 0.026 + (i % 2) * 0.008, c = Math.cos(ang), s = Math.sin(ang);
+        const ang = (i / n) * Math.PI * 2 + 0.4 + (i % 2) * 0.2, len = 0.044 + (i % 3) * 0.007, h = 0.038 + (i % 2) * 0.01, c = Math.cos(ang), s = Math.sin(ang);
         const P = (t: number, e = 0, dy = 0): V3 => [c * len * t - s * e, h * Math.sin(Math.min(1, t * 1.06) * 2.3) + 0.002 + dy, s * len * t + c * e];
         if (far) { parts.push({ geo: flat(P(0), P(0.5, 0.013), P(1), P(0), P(1), P(0.5, -0.013)), color: '#fff', tint: 1, grad: [0.74, 1.08, 0, 0.03] }); continue; }
-        const v: V3[] = [];
+        // A lâmina do meio é inteira, do pé à ponta, e os folíolos nascem dela com a base larga: soltos, eles boiavam no ar.
+        const v: V3[] = [], wide = (t: number) => 0.0042 * Math.sin(Math.min(1, 0.22 + t * 0.78) * Math.PI) + 0.0006;
         for (let k = 0; k < 4; k++) {
-          const t = 0.2 + k * 0.19, w = 0.0165 * [0.82, 1, 0.78, 0.5][k];
-          for (const g of [1, -1]) v.push(P(t - 0.1), P(t + 0.12, g * w, -0.003), P(t + 0.1));
+          const a = k / 4, b = (k + 1) / 4, l0 = P(a, -wide(a)), r0 = P(a, wide(a)), l1 = P(b, -wide(b)), r1 = P(b, wide(b));
+          v.push(l0, r1, r0, l0, l1, r1);
         }
-        v.push(P(0.86, 0.0025), P(0.86, -0.0025), P(1.04));
-        parts.push({ geo: flat(...v), color: '#fff', tint: 1, grad: [0.7, 1.12, 0, 0.032] });
+        for (let k = 0; k < 6; k++) {
+          const t = 0.18 + k * 0.125, w = 0.0125 * [0.74, 1, 0.94, 0.78, 0.58, 0.4][k];
+          for (const g of [1, -1]) v.push(P(t - 0.05, g * wide(t) * 0.5), P(t + 0.07, g * w, -0.0025), P(t + 0.075, g * wide(t) * 0.5));
+        }
+        parts.push({ geo: flat(...v), color: '#fff', tint: 1, grad: [0.62, 1.14, 0, 0.046] });
       }
       return parts;
     }

@@ -292,7 +292,8 @@ for (const theme of THEMES) {
     for (let t = 0; t < 120 && !early; t += 0.05) life.update(0.05, 20), (early = starts());
     if (!early) continue;
     Object.assign(life, { night: 1 });
-    for (let t = 0; t < 45; t += 0.05) life.update(0.05, 20);
+    // Um minuto: o último dos vinte da transumância da Provença chega ao lugar dele depois dos 45 s de antes, e a chegada contava como desassossego.
+    for (let t = 0; t < 60; t += 0.05) life.update(0.05, 20);
     const far = Math.max(...early.beasts.map((b) => Math.hypot(b.x - early.x, b.z - early.z)));
     assert(far < 0.6, `${theme.id}: bicho dormiu a ${far.toFixed(2)} do pastor`);
     // E dorme quieto: ninguém fica indo e voltando no limite da distância.
