@@ -31,7 +31,8 @@ jobs:
   cena:
     # Preso no 24.04 pelo mesmo motivo do ci.yml (as fontes do `playwright-core install --with-deps` no 26.04).
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    # O caso `maravilha-muralha` sozinho leva de 31 a 43 min, conforme o executor: com 45, a fatia 0 acabou de passar em tudo e foi cortada no fim (30/12/2026).
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
