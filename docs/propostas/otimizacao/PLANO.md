@@ -215,3 +215,28 @@ O Roger adiou a sessão na placa e pediu para seguir; daqui em diante o que espe
 - **Montagem das peças, tentado e deixado de lado:** trocar o `Math.hypot` por raiz simples em `tileBuilder`. Medido em rodadas alternadas (seis de cada, 1.200 peças) não há ganho, e a troca cega muda o desempate do último bit em algumas margens (correnteza) e enfeites.
 - **Defeito achado:** o lote que trocava de forma no zoom (`Pool.retarget`) marcava o reenvio inteiro sem faixa; se uma peça mexesse nele antes do quadro seguinte, só a faixa dela ia à GPU e as outras plantas ficavam com a posição antiga. O caso está em `tests/life-upload.ts`.
 - **Continua:** O7 e O10 dependem da série `?bench=chaves` e do `?bench=grande` na placa; O8 pede aparelho fraco.
+
+## Propostas de 30/12/2026, depois da quarta auditoria
+
+O corte na sombra vai num PR próprio, com imagens antes e depois, e o merge espera o Roger. O passeio fica no pacote. Os tetos do smoke e do pacote ficam congelados como regra de trabalho: novidade que o Roger pediu e não couber vai a ele, não é cortada.
+
+**Tetos do smoke.** A auditoria pede para congelar os tetos e sugere, como folga, emprestar as casas da rua só às peças da tela. Isso já é assim: `StreetHouses.view` só escolhe casas dentro do quadro, com 8% de margem, até 40, e as devolve quando saem. O que sobra é a sombra. Na vista de perto do orçamento (Holanda, 300 peças, Alta, zoom 7), por grupo, no quadro que refaz a sombra:
+
+| Mil triângulos | Cena | Sombra |
+|---|---:|---:|
+| Casas da rua (paredes, telhados, galpões) | 369 | 369 |
+| Gente, bichos, barcos e veículos | 222 | 212 |
+| Árvores e arbustos de perto | 220 | 220 |
+| Tudo | 2.349 | 1.652 |
+
+Uma parede da rua tem de 5.900 a 9.000 triângulos e a mesma parede no mapa, menos de 200. Se a sombra delas saísse da forma do mapa, o quadro cairia uns 356 mil triângulos (−9%), sem tirar nada da tela. O que muda na imagem é o contorno da sombra (beiral, chaminé, cordões), por isso as imagens. Na placa o ganho deve ser pequeno, porque com a câmera parada a sombra só se refaz a cada 0,25 s: o corte serve ao orçamento, não aos 16,7 ms. Ele vem primeiro para abrir folga nos tetos congelados.
+
+**Passeio carregado à parte.** Medido montando o jogo com os módulos vazios (`gzip` do JavaScript):
+
+| O que sai do pacote | Sem comprimir | Comprimido |
+|---|---:|---:|
+| Só o passeio (rua, feira, pontes e poços, gente e bichos de perto) | 105 KB | 42 KB |
+| Mais as casas da rua | 221 KB | 87 KB |
+| Só as formas das casas de jardim | 74 KB | 28 KB |
+
+São 42 KB dos 1.172 que se baixam (3,6%), uns 0,03 s a 10 Mbps. As casas da rua não dão para deixar só com o passeio: o tabuleiro usa as mesmas formas de perto. O preço é o jogo deixar de ser um arquivo único: um segundo arquivo com versão própria, guardado pelo `sw.js` para o modo sem internet, uma espera e um erro possíveis ao entrar na rua, e o risco de página e pedaço de versões diferentes logo depois de publicar. Por isso não se separa agora; o assunto volta se o pacote comprimido passar de 1,5 MB.
