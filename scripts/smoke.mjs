@@ -235,9 +235,10 @@ const BUDGET = {
   // E para 3401 e 1170: a tempestade (frente, relâmpago, trovão e ícone) e a areia em fiapos somam 3,2 e 1,2.
   // E para 3408 e 1173: a leva 33 do estudo visual (lavanda, cereais, chama, moitas e palmeiras de perto, pás em grade) soma 5,7 e 2,3;
   // só geometria em código, sem textura.
+  // E para 3412 e 1175: a leva 34 (o portão da Holanda com torres e arco, as costas das casas escavadas, a parada longe do portal) soma 4,7 e 1,6.
   pacote: {
-    'pacote (KB)': [3405, 3408],
-    'pacote comprimido (KB)': [1172, 1173],
+    'pacote (KB)': [3410, 3412],
+    'pacote comprimido (KB)': [1174, 1175],
   },
 };
 // Zoom da câmera de perto nos orçamentos de 300 peças (o de jogo fica entre 9 e 12; 7 já põe árvores e enfeites no anel de perto).
