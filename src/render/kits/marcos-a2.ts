@@ -27,6 +27,9 @@ function meetinghouse(o: Oficina) {
       }
       window(s * 1.82, -3.99, 1.24, 0.68, 2.57, white);
       for (const end of [-1, 1]) rect(s * 2.54, end * 3.97, 0.39, 0.23, 0.22, 4.18, white);
+      // Os fundos, vistos da rua.
+      for (const k of [-1, 1]) rect(s * 1.3 + 0.58 * k, 4.05, 1.27, 0.29, 0.15, 2.41, green);
+      window(s * 1.3, 4.02, 1.24, 0.66, 2.57, white, pi);
       rect(s * 0.98, -4.19, 0.31, 0.29, 0.37, 2.82, white);
       for (let j = 0; j < 3; j++) rect(0, -4.34, 0.14 * j, 2.8 - 0.12 * j, 1.74 - 0.33 * j, 0.16, 'bab2a6');
     }

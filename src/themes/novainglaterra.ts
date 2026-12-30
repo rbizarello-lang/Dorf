@@ -105,7 +105,7 @@ export const novainglaterra: Theme = {
   roadBed: '#9a8a6a',
   roadDetail: '#6a5a46',
   // Estrada de condado: terra e cascalho, com o meio abaulado, os sulcos das carroças e as folhas do bordo varridas para a beira.
-  roadLook: { kind: 'terra', bed: '#bba486', alt: '#8f8644', detail: '#6b5038', litter: ['#c8641f', '#a8321c', '#d8972c'], wander: 1 },
+  roadLook: { kind: 'terra', bed: '#c6ac88', alt: '#857b3c', detail: '#5e4430', litter: ['#c8641f', '#a8321c', '#d8972c'], wander: 1 },
   sleeper: '#5f4939',
   vehicle: 'oxcart',
   // Na era da Vila da praça chega a ferrovia, como em Vermont em 1848: locomotiva de chaminé em balão e carros amarelos.
@@ -180,7 +180,7 @@ export const novainglaterra: Theme = {
   forestOpen: { dry: 0.86, wet: 1 },
   // Arrumação (onda 4 do estudo da vegetação): os bordos na beira da estrada e o olmo do largo da vila.
   hedgerows: [{ geo: 'sugarmaple', colors: ['#e08a2a', '#d9741e', '#c8521f'], along: 'via', chance: 0.45, gap: 0.22 }],
-  squareTree: { geo: 'oldelm', colors: ['#c9992f', '#bd8630'], scale: 2.1 },
+  squareTree: { geo: 'oldelm', colors: ['#c9992f', '#bd8630'], scale: 1.6 },
   // Pomar de macieiras da fazenda, já amarelando no outono, com as maçãs à vista.
   orchard: { geo: 'apple', colors: ['#9aae52', '#a8a84a', '#8aa24a'], chance: 0.35, pitch: 0.19, scale: 0.6 },
   rock: '#8c8a82',

@@ -309,6 +309,10 @@ def kerk():
             if near:
                 window(a * 2.34, -1.32 + j * 1.55, 0.81, 0.64, 1.98, sandstone, a * pi / 2)
                 rect(a * 2.35, -1.96 + j * 1.55, 0, 0.27, 0.26, 3, sandstone)
+        if near:
+            rect(a * 2.2, 4.47, 0, 0.27, 0.26, 3, sandstone)
+    if near:
+        window(0, 4.46, 0.81, 0.92, 2.9, sandstone, pi)
     y = -2.31
     rect(0, y, 0, 3.03, 3.04, 7, brick, 0.1)
     for z in [0, 3.1, 5.65, 6.74]:
@@ -508,6 +512,9 @@ def meetinghouse():
             window(s * 1.82, -3.99, 1.24, 0.68, 2.57, white)
             for end in [-1, 1]:
                 rect(s * 2.54, end * 3.97, 0.39, 0.23, 0.22, 4.18, white)
+            for k in [-1, 1]:
+                rect(s * 1.3 + 0.58 * k, 4.05, 1.27, 0.29, 0.15, 2.41, green)
+            window(s * 1.3, 4.02, 1.24, 0.66, 2.57, white, pi)
             rect(s * 0.98, -4.19, 0.31, 0.29, 0.37, 2.82, white)
             for j in range(3):
                 rect(0, -4.34, 0.14 * j, 2.8 - 0.12 * j, 1.74 - 0.33 * j, 0.16, "bab2a6")

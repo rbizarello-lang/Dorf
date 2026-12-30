@@ -66,6 +66,7 @@ export const egito: Theme = {
   road: 'sand',
   roadBed: '#ecd49a',
   roadDetail: '#b8925a',
+  roadLook: { kind: 'terra', bed: '#efd8a2', alt: '#dcb878', detail: '#a67a45', litter: ['#f8ecc8', '#cfa66a', '#b98c52'], stones: ['#f0dcae', '#d2ae76'], wander: 1 },
   sleeper: '#8a6a3e',
   vehicle: 'caravan',
   terminus: 'khan',

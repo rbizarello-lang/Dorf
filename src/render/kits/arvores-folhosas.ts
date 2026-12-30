@@ -228,7 +228,7 @@ export function folhosa(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
           tuft(0.098, [0.05, 0.45, -0.03], 500, lod, { s: [1.25, 0.72, 1.3], flat: 0.2, color: top, tint: 0.5, light: [0.76, 1.22] }),
         );
       }
-      const n = 4, fine = { blunt: true, leaf: 0.85, leaves: 1.5, mid: 1.1 };
+      const n = 4, fine = { blunt: true, leaf: 0.6, leaves: 1.5, mid: 1.1 };
       const tips = Array.from({ length: n }, (_, i): V3 => { const a = (i / n) * Math.PI * 2 + 0.3, r = 0.106 + (i % 2) * 0.012; return [Math.cos(a) * r, 0.392 + (i % 3) * 0.012, Math.sin(a) * r]; });
       return parts(
         bole(lod === 1 ? [[0, 0, 0], fork] : [[0, 0, 0], [-0.004, 0.09, 0.002], fork], 0.024, 0.019, trunk, lod, { fork: true, flare: lod === 1 ? 0.3 : 0.6 }),

@@ -2101,7 +2101,14 @@ export function makeGroundMaterial(land = false) {
   // O alfa leva a floração (0 a `TULIP_TOP`) ou marca a peça de lavoura mista fora das faixas (`TULIP_OFF`, `groundMesh.ts`).
   const tulipA = vertexColor().a;
   const offBand = step((TULIP_TOP + TULIP_OFF) / 2, tulipA).mul(step(tulipA, (TULIP_OFF + 1) / 2));
-  const cultivated = smoothstep(0.36, 0.78, sp.z.sub(sp.w.mul(0.21))).mul(smoothstep(0.68, 0.86, flatY)).mul(float(1).sub(offBand)).mul(step(0.5, U.tulipField));
+  // Perto de um terreno que não é lavoura, a pintura das fileiras acaba numa beira gasta: cheia até a divisa, ela desenhava a reta do
+  // hexágono (a lavanda contra o prado). A parte de lavoura do chão em volta sai do mapa, borrada e igual nos dois lados da emenda, então
+  // entre dois campos, e na costa do mar, nada muda; na margem do rio ela também se gasta. No campo contínuo quem faz isso é o `rowsIn`.
+  const worn = land ? float(0) : whenOn(step(0.5, U.tulipField).mul(U.seam), () => {
+    const c = texture(groundMap.coverTexture, p.div(GROUND_EXTENT * 2).add(0.5)).level(float(SEAM_LOD)).rg;
+    return smoothstep(0.14, 0.5, float(1).sub(c.y.div(max(c.x, 0.02))).add(texture(noiseTex, p.mul(1.7)).level(float(0)).g.sub(0.5).mul(0.35))).mul(step(0.02, c.x));
+  }, float(0));
+  const cultivated = smoothstep(0.36, 0.78, sp.z.sub(sp.w.mul(0.21))).mul(smoothstep(0.68, 0.86, flatY)).mul(float(1).sub(offBand)).mul(step(0.5, U.tulipField)).mul(float(1).sub(worn));
   // Em repouso (a palha do inverno), a neve cobre os corredores e só polvilha o alto dos canteiros.
   const bedRest = U.bandRest.w.mul(cultivated).mul(bed);
   // --- Arrozal alagado no campo grande (U.paddyField, Theme.paddyFields): na peça marcada pelo alfa da cor (`PADDY_A`), o chão da
@@ -2323,7 +2330,7 @@ export function makeGroundMaterial(land = false) {
   const ny = nG.y;
   const dirtK = smoothstep(0.97, 0.82, ny).mul(top).mul(sp.x.add(sp.y).min(1));
   const slopeRock = smoothstep(0.78, 0.6, ny).mul(top).mul(sp.x.add(sp.y).min(1));
-  const slopeTone = mix(mix(vec3(1), vec3(1.18, 0.92, 0.68), dirtK.mul(0.8)), vec3(0.86, 0.88, 0.95), slopeRock.mul(0.7));
+  const slopeTone = mix(mix(vec3(1), vec3(1.1, 0.95, 0.8), dirtK.mul(0.8)), vec3(0.86, 0.88, 0.95), slopeRock.mul(0.7));
   // Sombra de contato das casas (mapa do chão): escurece o chão colado à parede; 0 na pilha, que não tem mapa.
   const contact = texture(groundMap.shadeTexture, positionWorld.xz.div(GROUND_EXTENT * 2).add(0.5)).r.mul(U.seam).mul(top);
   // Estação própria do tema (`Theme.seasonLook`): o prado e a mata puxam para a cor dela (a palha da seca), só no topo da peça.
@@ -3058,8 +3065,9 @@ export function makeVoidMaterial() {
     const col = mix(u.bg, u.fill, inner.mul(fade).mul(0.9)).mul(sepia).mul(paper).toVar();
     // Terra incógnita pintada: junto da ilha o papel e a grade; longe da costa a aquarela do lugar, sob o traço.
     If(u.look.mul(U.campo).greaterThan(0.5), () => {
-      // De perto a cor do lugar chega até o pé da ilha: papel liso cercado de paredes lia como laje.
-      const away = max(smoothstep(0.15, 2.2, coast), nearK().mul(0.55));
+      // A cor do lugar chega até o pé da ilha, com metade da força que tem ao longe: com o papel puro ali, as casas livres dos Alpes liam
+      // como ladrilho branco em volta do tabuleiro, e papel liso cercado de paredes, como laje.
+      const away = max(smoothstep(0.15, 2.2, coast), nearK().mul(0.05).add(0.5));
       col.mulAssign(mix(vec3(1), u.wash, away).mul(mix(vec3(1), (lookMul(p, fade1) as N), away.mul(0.4).add(0.6))));
       // O desconhecido bem longe volta ao papel liso, para fundir no fundo sem linha.
       col.assign(mix(col, (u.bg as N).mul(sepia).mul(paper), smoothstep(u.radius.add(7), u.radius.add(17), dist)));

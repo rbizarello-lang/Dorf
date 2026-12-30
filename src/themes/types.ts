@@ -861,7 +861,7 @@ export interface Theme {
   /**
    * De que a via é feita, para ela se ler no mapa e de perto (sem isto, sai o leito liso com `roadBed` e `roadDetail`, que ainda tinge a vila):
    *  - `klinker` (sobre `road: 'dike'`): tijolo em espinha de peixe com fiada de borda. `bed` e `alt` são os dois tons do tijolo; `detail`, a junta;
-   *  - `terra` (sobre `road: 'dirt'`): terra batida que se desfaz no chão, com dois sulcos de roda (`detail`), a crista de capim no meio (`alt`) e
+   *  - `terra` (sobre `road: 'dirt'` ou `'sand'`): terra batida que se desfaz no chão, com dois sulcos de roda (`detail`), a crista de capim no meio (`alt`) e
    *    folhas ou lascas de pedra na beira (`litter`), e montinhos de pedra solta na margem (`stones`).
    *    `wander` (0 a 1) tira a régua dos sulcos e da beira: serpenteiam, somem aos trechos, mudam de largura e ganham desvios.
    */

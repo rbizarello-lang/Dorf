@@ -615,3 +615,27 @@ O que os dois críticos da leva 33 apontaram nas construções e tinha ficado pa
 - **Altura de quem anda no dique** (`Town.local`, `town.ts`): a conta que desfaz o encaixe fluido errava até 0,023 com quatro passos, e quem subia o barranco mudava de altura quando a peça era refeita. O defeito é antigo (a leva 33 já falhava em `tests/town.ts` com a semente 6); a mudança das casas só o trouxe à semente do teste. Agora são oito passos ali.
 
 **Sobras:** a divisa entre um prado em encosta e a peça vizinha muda de cor numa linha reta (Provença, semente 31, Clássico, ao lado da peça -1,2): a cor de base casa, mas o tom da encosta (`slopeTone`) e a luz da face não. Fica para a próxima leva.
+
+# Leva 35: chá, varal, prado da seca e beira da lavoura (30/12/2026)
+
+Pontos fracos achados ao olhar os nove temas de perto depois da leva 34, na linha do pedido do Roger de 29/12 ("identificar outros pontos visuais como esse"). Prancha: `leva-35.jpg`.
+
+- **Chá do Oriente** (`teaRowGeometry`, `kits/arrozal.ts`): de perto a fileira era uma cápsula lisa. Agora é uma sebe de contorno irregular coberta de folhas largas deitadas, com uma camada de brotos claros por cima. No campo grande, cor e medida saem da parcela, não de cada trecho, e a fileira segue inteira. De longe a forma é a de antes. Custo: de 56 para 134 triângulos por trecho, só de perto. No Oriente com 60 peças (Alta), o quadro inteiro vai de 1,81 para 1,88 milhão com `__goto(0,0,6)` (+4%) e de 0,94 para 1,01 milhão com `__goto(0,0,14)` (+8%).
+- **Varal de arroz** (`hazakakeGeometry`): era uma cortina marrom, lida como tábua. Agora são sete feixes de palha separados na vara.
+- **Prado do Brasil** (`seasonLook.ground`, `brasil.ts`): amarelo de gema na seca e verde ácido nas chuvas. As quatro estações foram para tons de capim e de palha.
+- **Beira da lavoura** (`worn`, `materials.ts`; `cover` em RG8, `groundMap.ts`): a pintura das fileiras ia cheia até a divisa e desenhava a reta do hexágono, da lavanda contra o prado. O mapa do chão passa a guardar o peso da plantação no segundo canal da cobertura, e a pintura acaba gasta onde o chão em volta não é lavoura. Entre dois campos e na costa do mar nada muda; na margem do rio ela também se gasta, e no canteiro solto, de uma ou duas bordas, a pintura some quase toda e ficam as flores sobre a terra. Sem textura nova; cerca de 1 MB a mais na memória e 1,3 na placa.
+- **Encosta** (`slopeTone`): aquece menos, e a divisa entre um prado em encosta e o vizinho aparece menos (sobra da leva 34).
+
+Achados da quarta auditoria (30/12), na mesma leva. De perto a pedra do Egito vai de 520 a 746 triângulos e as igrejas ganham uns 130 (Holanda) e 256 (Nova Inglaterra); as outras trocas quase não somam:
+
+- **Pedras do Egito** (`mesaGeometry`, `kits/egito.ts`): anéis que saíam e recuavam liam como lajes empilhadas. Cada bloco é agora uma pele contínua, com contrafortes, ravina, ombros e topo gasto, no material de normais suaves (`reliefSoft`); o estrato é só cor.
+- **Olmo da Nova Inglaterra**: escala de 2,1 para 1,6 e folha mais miúda. Cobria três casas e mostrava triângulos na copa.
+- **Casas vazias dos Alpes** (`makeVoidMaterial`): a cor do lugar chega até o pé da ilha, sem o halo branco nas casas que encostam nela. A grade de hexágonos foi conferida e já cumpre a decisão do Roger (só na casa ao lado).
+- **Fundos das igrejas** da Holanda (`kerk`) e da Nova Inglaterra (`meetinghouse`): a parede de trás era cega. Ganhou uma janela alta entre contrafortes (Holanda) e duas com venezianas (Nova Inglaterra), só na versão de perto, pelo caminho do ateliê (`scripts/blender/marcos.py`, conferido contra o Blender com `node scripts/marcos.mjs confere`).
+- **Base das casas em encosta** (`tileBuilder.ts`): levava um terço da cor da parede, e a casa de tijolo parecia pousada num caixote marrom. Leva um décimo, e o pé escurece na terra.
+- **Varal de roupa** (`kits/vila.ts`): panos curvos de duas faces, um deles em forma de camisa, no lugar das placas.
+- **Estradas**: a do Egito ganha `roadLook` (sulcos e beira, junto com as pegadas); a da Nova Inglaterra, leito mais claro e sulco mais escuro.
+
+**Lições:** folha estreita em pé lê como espinho de cacto; folha larga deitada lê como sebe. A cor da peça vizinha não serve para saber se há lavoura do outro lado: duas peças de lavanda diferem o bastante para abrir uma faixa entre elas.
+
+**Sobras:** as empenas de fundo dos marcos dos outros sete temas não foram revistas; um trecho curto da reta ainda aparece onde a vizinha tem lavoura só no canto; na falésia do Brasil o claro muda numa reta entre duas faces.
