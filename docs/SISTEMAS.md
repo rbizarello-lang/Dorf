@@ -135,6 +135,25 @@ sempre a peça de `buildTile`. `?obra=base` volta à peça pronta.
 - `tests/obras.ts` cobra o prazo, o número de obras abertas e a volta exata à forma final nos nove temas, e a troca de era, a peça refeita e o
   desfazer no meio da obra. `window.__obra(t)` leva as obras ao segundo `t`.
 
+### Leva 2: a via e a água
+
+`src/render/laying.ts` (`?obra=leva1` volta à leva anterior). O que está desenhado na malha do chão e da água não tem instância para animar: a obra
+reescreve os vértices que a peça já gravou no bloco, e o fim é a malha de `buildTile` bit a bit. Nenhum triângulo, atributo ou programa a mais.
+
+- **De onde vem:** `World.wayOf` acha as bordas de estrada e de água que já têm vizinha; a obra entra por elas. Peça solta: a estrada parte de uma
+  ponta e a água enche por igual.
+- **Estrada:** o `buildTile` marca em `TileBuild.via` as faixas de leito, piso, pedra, dormente, trilho e marca. A de terra e a de areia ficam trilha
+  (a beira enterrada) até a vez delas; pedra e laje assentam uma a uma; na Holanda a fiada seguinte espera encostada na que se assenta, porque o
+  triângulo entre tijolo e terra misturaria a marca `laid`. Na ferrovia vêm a brita, os dormentes e os trilhos (`PACE`).
+- **O `drape` das Encostas divide triângulos e muda o endereço de tudo que vem depois do chão.** Quem guarda faixas de `pos` antes dele tem de
+  traduzi-las por `Via.moved`; sem isso metade da estrada aparecia pronta.
+- **Água:** o nível sobe a partir da vizinha (`WATER_RUN`, `WATER_RISE`), o leito fica em barro até a água cobri-lo, e o corte da água na lateral da
+  peça (`TileBuild.glass`) sobe junto. Cachoeira e espuma esperam (`FallLayer.hold`).
+- **Quem usa a via espera:** `Life.closed` barra barco, carroça e trem na peça em obra e na que ainda cai; peixe e barco parado só aparecem com água.
+- **Quem lê a malha no meio da obra** (água vizinha, encosta refeita) recebe a forma final: `World.wholeWater` termina, lê e retoma.
+- **Estrada que vira ferrovia:** a peça já pronta abre uma obra curta (`Way.over`), que não conta na pressa das outras.
+- `tests/obras-via.ts` cobra nos nove temas, com relevo e com trilho: a volta exata, o prazo, nada mexido fora da via e nada pronto antes da hora.
+
 ## Modo Terra contínua (`terra`, Fase 2)
 
 Regra, números e decisões em `docs/TERRA.md`. Resumo para quem mexe no código:

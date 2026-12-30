@@ -4,6 +4,7 @@ import { foamGeometry, sheetGeometry } from './falls';
 import { groundGeometry } from './groundMesh';
 import { KitMesh } from './kitMesh';
 import { instGeometry, setInstColor, type Lib } from './lib';
+import { Laying, type Skin, type Way } from './laying';
 import { retire } from './retire';
 import { decoMatrix, type Deco, type TileBuild } from './tileBuilder';
 
@@ -16,10 +17,10 @@ const tmpM2 = new THREE.Matrix4();
  */
 export function waterGeometry(b: Pick<TileBuild, 'water' | 'wflow' | 'wbed'>): THREE.BufferGeometry {
   const n = b.water.length / 3, g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(b.water, 3));
+  g.setAttribute('position', new THREE.BufferAttribute(b.water.slice(), 3));
   g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
   g.setAttribute('wflow', new THREE.BufferAttribute(b.wflow, 2));
-  g.setAttribute('wbed', new THREE.BufferAttribute(b.wbed, 4));
+  g.setAttribute('wbed', new THREE.BufferAttribute(b.wbed.slice(), 4));
   g.setIndex(new THREE.BufferAttribute(new Uint32Array(n).map((_, i) => i), 1));
   return g;
 }
@@ -34,6 +35,7 @@ export class LiveTile {
   private readonly groundGeo: THREE.BufferGeometry;
   private readonly waterGeo: THREE.BufferGeometry;
   private readonly fallGeos: THREE.BufferGeometry[] = [];
+  private readonly falls: THREE.Mesh[] = [];
   private readonly meshes: { mesh: THREE.InstancedMesh; items: Deco[] }[] = [];
 
   constructor(
@@ -61,6 +63,7 @@ export class LiveTile {
       const sheet = new THREE.Mesh(g, lib.fall);
       sheet.receiveShadow = true;
       this.fallGeos.push(g);
+      this.falls.push(sheet);
       this.inner.add(sheet);
     }
     if (build.foam.pos.length) {
@@ -68,6 +71,7 @@ export class LiveTile {
       const foam = new THREE.Mesh(g, lib.foam);
       foam.renderOrder = 1;
       this.fallGeos.push(g);
+      this.falls.push(foam);
       this.inner.add(foam);
     }
     const byKey = new Map<string, Deco[]>();
@@ -129,6 +133,25 @@ export class LiveTile {
       });
       mesh.instanceMatrix.needsUpdate = true;
     }
+  }
+
+  private laying: Laying | null = null;
+  /** A estrada e a água da peça que cai voltam a trilha e a leito seco, e a obra delas começa no contato (`laying.ts`). */
+  lay(way: Way, t: number, left: number) {
+    if (!this.laying) {
+      const skin = (geo: THREE.BufferGeometry): Skin => {
+        const at = (k: string) => geo.getAttribute(k) as THREE.BufferAttribute | undefined;
+        return {
+          arrays: () => ({ pos: at('position')!.array as Float32Array, col: at('color')?.array as Uint16Array, spl: at('splat')?.array as Uint16Array, bed: at('wbed')?.array as Float32Array }),
+          at: (corner) => geo.index!.array[corner],
+          touch: () => { for (const k of ['position', 'color', 'splat', 'wbed']) if (at(k)) at(k)!.needsUpdate = true; },
+        };
+      };
+      const hill = this.build.hill;
+      this.laying = new Laying(this.build, way, skin(this.groundGeo), skin(this.waterGeo), null, (x, z) => (hill && !hill.flat ? hill.at(x, z) : 0));
+      if (this.laying.waterEnd) for (const mesh of this.falls) mesh.visible = false;
+    }
+    this.laying.apply(t, left);
   }
 
   /** Posição no mundo (x, z) das decorações de uma chave. */

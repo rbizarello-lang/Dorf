@@ -3,6 +3,8 @@
 import * as THREE from 'three/webgpu';
 import { efficientWater, tightBounds, tileBounds } from './boardClarity';
 import { retire } from './retire';
+import type { Skin } from './laying';
+import { widen } from './updateRange';
 import type { Lib } from './lib';
 import { GROUND_COLOR_RANGE, groundAttr16, packGround, tulipAlpha, weldGround, weldTriangles, type Weld } from './groundMesh';
 import type { TileBuild } from './tileBuilder';
@@ -497,6 +499,31 @@ export class Chunk {
       a.needsUpdate = true;
     }
     return true;
+  }
+
+  /** O chão de uma peça assentada, para a via em obra (`laying.ts`). Os vetores são relidos a cada vez: o bloco cresce no meio da obra. */
+  groundSkin(slot: GroundSlot): Skin {
+    return {
+      arrays: () => ({ pos: this.gPos, col: this.gCol, spl: this.gSpl }),
+      at: (corner) => this.gIdx[slot.gStart + corner],
+      touch: (from, n) => this.touchMesh(this.ground, [['position', 3], ['color', 4], ['splat', 4]], from, n),
+    };
+  }
+
+  waterSkin(slot: WaterRange): Skin {
+    return {
+      arrays: () => ({ pos: this.wPos, bed: this.wBed }),
+      at: (corner) => (this.indexedWater ? this.wIdx[slot.start + corner] : slot.start + corner),
+      touch: (from, n) => this.touchMesh(this.water, [['position', 3], ['wbed', 4]], from, n),
+    };
+  }
+
+  private touchMesh(mesh: ChunkMesh, attrs: readonly (readonly [string, number])[], from: number, n: number) {
+    for (const [name, size] of attrs) {
+      const a = mesh.geometry.getAttribute(name) as THREE.BufferAttribute;
+      widen(a, from * size, n * size);
+      a.needsUpdate = true;
+    }
   }
 
   triangles() {

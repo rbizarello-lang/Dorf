@@ -4,8 +4,9 @@ Pedido do Roger: a peça que chega dispara a construção do que traz, em alguns
 trabalhadores; e o estudo cobre tudo no tabuleiro que supõe tempo. O estudo, com o inventário e as levas, está no documento do projeto:
 https://claude.ai/artifact/XL4bdb4Q2bCyX7SpfkEYM4
 
-Decisão dele, no mesmo dia: fazer a **leva 1, a obra de cada peça** (casas, pontes, lavoura plantada e mudas, com som). As levas 2 (estradas,
-trilhos, água) e 3 (colheita, vila reformada) esperam o sim dele.
+Decisão dele, no mesmo dia: fazer a **leva 1, a obra de cada peça** (casas, pontes, lavoura plantada e mudas, com som). Em 29/12, à noite,
+ele mandou o projeto andar ("Vamos fazer o projeto andar"): segue a leva 2 (estradas, trilhos, água) e depois a 3 (colheita, vila reformada). Cada
+uma passa pelo sim dele antes de ir à página.
 
 ## A leva 1 (ligada por padrão; `?obra=base` volta à peça pronta)
 
@@ -20,3 +21,11 @@ Como funciona e as armadilhas: `docs/SISTEMAS.md`, "Obras no tempo". O que se de
 
 Achado durante a conferência: a casa emprestada ao lote de perto (`streetHouses`) terminava a obra sem parte da parede na Alta. O `Growth`
 escreve nela pelo `closeTouched` das árvores, que só ia à placa na rodada seguinte delas; agora o `flushPools` o envia também.
+
+## A leva 2 (`?obra=leva1` volta à anterior)
+
+Estradas, trilhos e água. Como funciona e as armadilhas: `docs/SISTEMAS.md`, "Leva 2: a via e a água". O que se decidiu no caminho:
+
+- A estrada começa como trilha, e não do nada: a peça precisa ser lida no instante do pouso, e quem joga tem de ver por onde a via sai.
+- A turma entra pela vizinha e anda com a frente da obra. A maior via medida leva 18,6 s; a água, uns 6 s.
+- Barco, carroça e trem esperam a via. Uma linha com peça em obra para o trem na peça anterior.
