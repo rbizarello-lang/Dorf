@@ -4,7 +4,7 @@
 // A altura construída viaja no `w` da terceira coluna da matriz da instância (`kitMesh.ts`): o vértice acima dela desce até ela, então a
 // parede cresce sem esticar a janela e a sombra acompanha. Nenhum triângulo, programa ou draw call a mais pela casa em si.
 import * as THREE from 'three/webgpu';
-import { sitesVia } from './boardClarity';
+import { sitesVia, soilDust } from './boardClarity';
 import type { Pool } from './pool';
 import type { Laying, ViaKind } from './laying';
 import type { Deco } from './tileBuilder';
@@ -37,6 +37,8 @@ const LAST = 26;
 /** Gente em obra ao mesmo tempo em cada `Works` (a reforma de uma vila grande abre dezenas de canteiros). */
 const CREW = 40;
 const COURSES = 14;
+/** O pó da parede já sai em volta da casa; antes (`?po=base`) saía de um ponto ao lado do meio dela. */
+const ASIDE = soilDust ? 0 : 0.5;
 /** Plantas mais próximas que isto são da mesma mancha de lavoura. */
 const PATCH = 0.24;
 const tmp = new THREE.Matrix4(), tmp2 = new THREE.Matrix4(), tmp3 = new THREE.Matrix4(), v = new THREE.Vector3(), white = new THREE.Color('#ffffff');
@@ -384,7 +386,7 @@ export class Works {
         if (top <= 0) this.write(s, j.roof, 0, 0);
         else this.write(s, j.roof, top >= 1 ? 0 : Math.max(0.004, top * j.roofH));
       }
-      if (before >= 0 && step > 1 && step % 4 === 0 && u < 1) this.h.dust(j.x, j.z, 1, Math.hypot(j.w, j.d) / 2);
+      if (before >= 0 && step > 1 && step % 4 === 0 && u < 1) this.h.dust(j.x + Math.sin(step) * j.w * ASIDE, j.z + Math.cos(step * 1.7) * j.d * ASIDE, 1, Math.hypot(j.w, j.d) / 2);
       if (j.tall) {
         const up = t >= j.t0 - 0.4 && u < 1, H = (j.h + j.roofH * 0.55) * Math.hypot(s.full[j.k][4], s.full[j.k][5], s.full[j.k][6]);
         if (up && !j.scaffold) {
