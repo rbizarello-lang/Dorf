@@ -218,7 +218,7 @@ export function terraceWallParts(win: THREE.ColorRepresentation, door: THREE.Col
 }
 
 /**
- * Telhado do terraço : laje do cubo, laje da sala do andar de cima e a esteira de junco em dois tons de palha sobre a frente do
+ * Telhado do terraço: laje do cubo, laje da sala do andar de cima e a esteira de junco em dois tons de palha sobre a frente do
  * terraço, com dois esteios. Laje com `tint = 1`; toldo e esteios têm cor fixa.
  */
 export function awningRoofParts(): { parts: Part[]; top: number } {

@@ -436,7 +436,7 @@ type RAt = (y: number) => number;
 type AddFn = (geo: THREE.BufferGeometry, color: Col, extra?: Partial<SPart>) => void;
 
 /**
- * Ferramentas da rocha escavada, para o Centro `tufo`: a chaminé de fada, o vão rente à face e o painel
+ * Ferramentas da rocha escavada, para o Centro `patio`: a chaminé de fada, o vão rente à face e o painel
  * da fachada. `seg` = lados das chaminés (menos na versão de longe).
  */
 function rockTools(P: Prims, add: AddFn, tuff: Col, seg = 12) {
