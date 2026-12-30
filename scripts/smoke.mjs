@@ -241,9 +241,11 @@ const BUDGET = {
   // E para 3428 e 1181: a leva 34 e a leva 2 das obras juntas dão 3.424,5 e 1.179,4.
   // E para 3436 e 1185: a leva 3 das obras (a reforma da vila, a colheita e o que a paisagem ganha depois) soma 8,7 e 3,3, na mesma `Works`; de kit
   // novo, só o feixe.
+  // Desce para 3400 e 1177: treze chaves de volta de antes de 26/12 (arquitetura, vegetação, lavoura, chão e outras) e os kits que só elas
+  // alcançavam saem, 68 e 20 a menos. A folga que sobra é da fila já aberta (leva 35, andar das pessoas, passeio, poeira).
   pacote: {
-    'pacote (KB)': [3433, 3436],
-    'pacote comprimido (KB)': [1183, 1185],
+    'pacote (KB)': [3365, 3400],
+    'pacote comprimido (KB)': [1163, 1177],
   },
 };
 // Zoom da câmera de perto nos orçamentos de 300 peças (o de jogo fica entre 9 e 12; 7 já põe árvores e enfeites no anel de perto).
