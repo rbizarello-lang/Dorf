@@ -17,7 +17,7 @@ Fontes: [Oeste de Minas](https://en.wikipedia.org/wiki/Estrada_de_Ferro_Oeste_de
 
 ## Como funciona
 
-- **A estrada continua estrada no começo**, com a carroça e a tropa de mulas. Na terceira era, a rede de quatro peças ou mais vira trilho; na quarta bastam três. O trilho anda peça a peça a partir da vila, com o apito e um aviso, e o trem entra quando a linha chega a ele. A peça nova encostada nessa rede já nasce de trilho, e o fantasma mostra isso.
+- **A estrada continua estrada no começo**, com a carroça e a tropa de mulas. Na terceira era, a rede de três peças ou mais vira trilho (eram quatro até 30/12/2026). O trilho anda peça a peça a partir da vila, com o apito e um aviso, e o trem entra quando a linha chega a ele. A peça nova encostada nessa rede já nasce de trilho, e o fantasma mostra isso.
 - **É só aparência.** Pontuação, sorteio de peças, replay e partidas salvas não mudam. A regra (`src/core/railway.ts`) lê o tabuleiro final, nunca a ordem das jogadas, e nunca volta atrás (só no desfazer).
 - **Três trens e três estações** (`src/render/kits/trens.ts`): locomotiva, carro de gente e vagão de carga de cada linha, e a estação no fim da linha e na peça Estação.
 - `?trilho=base` volta à estrada; `?trilho=cedo` traz a ferrovia já na primeira era (capturas e teste de cena).

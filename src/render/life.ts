@@ -9,6 +9,7 @@ import { balloonInWay } from './balloonClear';
 import { GOWN_STEP, heave, NUMBERS, STRIDE, SWING } from './gait';
 import { packPose, packWalk } from './materials';
 import { clearLife, easyGait, figures, ironRoads, livelyBoard, townDay, townTrade } from './boardClarity';
+import { folkDyes } from './dyes';
 import { AR } from './front';
 import { retire } from './retire';
 import { widen } from './updateRange';
@@ -1029,12 +1030,7 @@ export class Life {
     if (this.parade) this.parade.on = !!th.parade;
     this.linen = (th.parade?.linen ?? []).map((c) => new THREE.Color(c));
     this.town.trades = (townTrade && th.trades) || [];
-    // Roupa clara e viva: de longe a camisa é o que se vê da pessoa, e o pardo dos telhados some na terra batida.
-    const roofs = th.houses.flatMap((h) => h.roofs), linen = new THREE.Color('#f3ead6');
-    this.shirts = [new THREE.Color(th.ui.accent), linen, new THREE.Color(th.ui.accent).lerp(linen, 0.35), ...roofs.slice(0, 3).map((c) => new THREE.Color(c).lerp(linen, 0.3)), linen];
-    // As três tinturas de todo lugar e época: garança, gauda e índigo.
-    if (clearLife) this.shirts.push(...['#cf4a34', '#e6b03c', '#3d74ad'].map((c) => new THREE.Color(c)));
-    this.vivid = this.shirts.map((c) => (c === linen ? c : c.clone().offsetHSL(0, 0.18, 0.09)));
+    [this.shirts, this.vivid] = folkDyes(th);
     this.town.shirts = this.shirts.length;
     // O bicho do pasto já é de rebanho (as ovelhas da Provença, as cabras da Capadócia)? É ele.
     const own = th.animals.kind === 'sheep' || th.animals.kind === 'goat';
@@ -2997,7 +2993,7 @@ export class Life {
       return;
     }
     // De longe o cortejo inteiro cresce junto, com os espaços da fila: senão a barca engole quem a leva.
-    const k = this.grow(PARADE_GROW) * (clearLife ? 1 + 0.22 * smooth01(1.8, 4, this.near) : 1), u = (k * FIGURE.folk) / 1000, mid = parade.at(o, o.s - BARQUE_BACK * k, 0.12 * k);
+    const k = Math.min(o.size, this.grow(PARADE_GROW) * (clearLife ? 1 + 0.22 * smooth01(1.8, 4, this.near) : 1)), u = (k * FIGURE.folk) / 1000, mid = parade.at(o, o.s - BARQUE_BACK * k, 0.12 * k);
     const bow = parade.at(o, o.s - (BARQUE_BACK - 0.15) * k), stern = parade.at(o, o.s - (BARQUE_BACK + 0.15) * k), sway = Math.sin(this.time * 2.1) * 0.012 * o.pace;
     q4.setFromAxisAngle(UP, -mid.heading);
     m4.compose(v3.set(mid.x, (bow.y + stern.y) / 2 + Math.abs(sway) * 0.1, mid.z), q4, s3.setScalar(k * mid.vis));
