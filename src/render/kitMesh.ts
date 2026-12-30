@@ -7,7 +7,7 @@
 // os lotes com o mesmo material e os mesmos atributos dividem uma montagem só.
 import * as THREE from 'three/webgpu';
 import { Fn, OnAfterObjectUpdate, attribute, float, mat4, min, normalLocal, positionLocal, positionPrevious, select, transformNormal } from 'three/tsl';
-import { sites } from './boardClarity';
+import { sites, thinShade } from './boardClarity';
 
 const CURRENT = ['im0', 'im1', 'im2', 'im3'];
 const PREVIOUS = ['ip0', 'ip1', 'ip2', 'ip3'];
@@ -74,6 +74,41 @@ class KitMatrix extends THREE.InstancedBufferAttribute {
   }
 }
 
+/** No passeio na rua a sombra está a um palmo de quem anda, e sai inteira (`World.tick`). */
+export const SHADE = { thin: thinShade };
+
+/** O trecho que o lote desenha na sombra e o índice que o põe na frente (`shadeFirst`). */
+export type Shade = Range & { index: THREE.BufferAttribute };
+/**
+ * Põe na frente os triângulos grandes da forma, até `KEEP` da área dela, e guarda o trecho em `userData.shade`: é ele que o lote desenha na
+ * sombra. Numa casa da rua o resto são caixilhos, cordões e quinas de telha, metade dos triângulos e menores que um ponto do mapa de
+ * sombra. São os triângulos da própria forma: a do mapa, mais simples, passa à frente da parede e a sombrearia por engano. A ordem vai num
+ * índice, que só o lote usa (`instGeometry`): os vértices ficam onde estão, porque a luz de cada janela sai do número do vértice.
+ */
+const KEEP = 0.94;
+export function* shadeFirst(g: THREE.BufferGeometry): Generator<void, void> {
+  const p = g.attributes.position, idx = g.index, n = (idx ?? p).count / 3, area = new Float32Array(n), at = (i: number) => (idx ? idx.getX(i) : i);
+  let all = 0;
+  for (let t = 0; t < n; t++) {
+    const i = at(t * 3), j = at(t * 3 + 1), k = at(t * 3 + 2), x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const ax = p.getX(j) - x, ay = p.getY(j) - y, az = p.getZ(j) - z, bx = p.getX(k) - x, by = p.getY(k) - y, bz = p.getZ(k) - z;
+    all += area[t] = Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx);
+  }
+  yield;
+  const sizes = area.slice().sort();
+  let sum = 0, k = n;
+  while (k > 0 && sum < all * KEEP) sum += sizes[--k];
+  const least = sizes[k], order = new (p.count > 65535 ? Uint32Array : Uint16Array)(n * 3);
+  let o = 0;
+  const put = (t: number) => { for (let c = 0; c < 3; c++) order[o++] = at(t * 3 + c); };
+  for (let t = 0; t < n; t++) if (area[t] >= least) put(t);
+  const count = o;
+  for (let t = 0; t < n; t++) if (area[t] < least) put(t);
+  g.userData.shade = { start: 0, count, index: new THREE.BufferAttribute(order, 1) } satisfies Shade;
+  yield;
+}
+const whole = { start: 0, count: Infinity };
+
 /** `InstancedMesh` de um kit: geometria de `instGeometry` (uma por malha, nunca dividida) e a montagem do material dividida. */
 export class KitMesh extends THREE.InstancedMesh {
   constructor(geometry: THREE.BufferGeometry, material: THREE.Material, count: number) {
@@ -98,6 +133,22 @@ export class KitMesh extends THREE.InstancedMesh {
       });
     });
   }
+
+  /** O trecho da sombra: o das casas e construções (`shadeFirst`) e, nas figuras da vista de jogo, o nível de longe (`withLods`). */
+  override onBeforeShadow() {
+    const { userData, drawRange } = this.geometry, lods = userData.lods as Range[] | undefined;
+    const part = (userData.shade as Range | undefined) ?? (lods?.[1]?.start === drawRange.start ? lods[0] : undefined);
+    if (!SHADE.thin || !part) return;
+    Object.assign(whole, drawRange);
+    this.thinned = true;
+    this.geometry.setDrawRange(part.start, part.count);
+  }
+  override onAfterShadow() {
+    if (!this.thinned) return;
+    this.thinned = false;
+    this.geometry.setDrawRange(whole.start, whole.count);
+  }
+  private thinned = false;
 
   /** Chamado pelo material depois de cada desenho com vetor de movimento. */
   settle() {

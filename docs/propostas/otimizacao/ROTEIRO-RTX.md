@@ -86,6 +86,7 @@ Na série das chaves, a primeira e a última linha são o padrão. Se a GPU das 
 | `vazio=base` | ruído do chão das casas vazias e desenho do entorno de perto (folhas, névoa, espuma); medir na Nova Inglaterra, nos Alpes, no Brasil e na Capadócia | #347 e #353, levas 19 e 21 do visual |
 | `passeio=0` | o passeio na rua e as casas de perto do tabuleiro (para separar, compare com `casas=base`): com o mapa aberto, o código de `streetDetail.ts` nos shaders do chão, das paredes, das plantas e das figuras (o ramo não roda, mas é compilado) | auditoria de 26/12: +0,7 a +1,1 ms de perto, a confirmar na Holanda (1.000 peças) e na Nova Inglaterra (300) |
 | `casas=base` | as até 40 casas mais próximas da câmera com a forma da rua no tabuleiro (Alta e Ultra, câmera a menos de 12) | medir de perto (zoom 6 a 9) com 300 e 1.000 peças, e de longe, onde só sobra o `Discard` nos materiais de casa e telhado; por software +0,5 milhão de triângulos por quadro, o dobro no que refaz a sombra |
+| `sombra=base` | sombra das casas, das construções e das figuras com todos os triângulos | medir de perto (zoom 6 a 9) e com o mapa inteiro: por software, 350 mil e 116 mil triângulos a menos no quadro que refaz a sombra; na placa se espera pouco |
 | `lotes=talhoes`, `lotes=verdes`, `blocos=faixas`, `preparo=zoom` | ensaios **desligados** por padrão: a linha diz se vale ligar | #273 |
 
 Se pesar, a ordem sugerida pela frente visual para desligar é `longe`, `vilachao`, `falesia`.

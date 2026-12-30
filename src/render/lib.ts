@@ -76,6 +76,7 @@ import { flameGeometry, streetLightGeometry } from './kits/luzes';
 import { measureCoreMark, type CoreMark } from './villageMark';
 import { isMarco, marcoGeometry } from './kits/marcos';
 import { finish } from './slices';
+import { shadeFirst, type Shade } from './kitMesh';
 import { gatesOf, type FlagStyle, type AnimalKind, type BoatKind, type BodyStyle, type BridgeStyle, type CropStyle, type EpochChoice, type EpochPiece, type GateStyle, type HatStyle, type HouseKind, type Landmark, type PropKit, type RoofStyle, type Theme, type TreeGeo, type VehicleKind } from '../themes/types';
 
 // Biblioteca de "kits": geometrias low-poly com cor por vértice, montadas por tema.
@@ -3295,13 +3296,16 @@ function weldKit(g: THREE.BufferGeometry) {
 export function instGeometry(base: THREE.BufferGeometry, cap: number, colors?: Float32Array) {
   const g = new THREE.BufferGeometry();
   for (const [k, a] of Object.entries(interleaved(base))) g.setAttribute(k, a);
-  if (base.index) g.setIndex(base.index);
+  const shade = base.userData.shade as Shade | undefined;
+  if (shade) g.setIndex(new THREE.BufferAttribute(shade.index.array, 1));
+  else if (base.index) g.setIndex(base.index);
   if (base.userData.herd) {
     g.userData.herd = base.userData.herd;
     g.setDrawRange(base.drawRange.start, base.drawRange.count);
     g.setAttribute('iGraze', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4));
   }
   if (base.userData.near !== undefined) g.userData.near = base.userData.near;
+  if (shade) g.userData.shade = shade;
   // Figuras: o trecho do nível de detalhe é de cada lote, e a pose (pernas, pescoço, rodas) é de cada instância.
   if (base.userData.lods) {
     g.userData.lods = base.userData.lods;
@@ -3819,6 +3823,10 @@ export class Lib {
     const top = (g: THREE.BufferGeometry) => (g.computeBoundingBox(), g.boundingBox!.max.y);
     // O tamanho das plantas na rua (`streetDetail.ts`); a matéria das paredes vai com a casa, acima.
     for (const geos of [this.geos, this.farGeos]) for (const [k, g] of geos) if (plantNear(k) !== undefined) g.userData.near = plantNear(k);
+    // Triângulos grandes na frente, para a sombra (`shadeFirst`): nas construções de `deco`, todas, porque com e sem índice o material teria duas
+    // montagens de shader, e nos kits que já têm índice (marcos, casa com jardim).
+    for (const [k, g] of [...this.geos, ...this.farGeos]) if ((g.index || this.material(k) === this.mats.deco) && !g.userData.lods && !g.userData.herd) finish(shadeFirst(g));
+    for (const { wall, roof, farWall, farRoof } of this.eraGeos.flat()) for (const g of [wall, roof, farWall, farRoof]) finish(shadeFirst(g));
     this.coreMark = measureCoreMark(theme, this.geos, this.eraGeos.map((era) => era.map((g) => Math.max(top(g.wall), top(g.roof)))));
   }
 

@@ -9,7 +9,7 @@ import { retire } from './retire';
 /** O que decide o shader de um lote: o material e o formato da geometria (nome, tamanho e tipo dos atributos, com ou sem índice). */
 function kitShape(material: THREE.Material, geometry: THREE.BufferGeometry): string {
   const attrs = Object.entries(geometry.attributes).map(([name, a]) => `${name}${a.itemSize}${a.normalized ? 'n' : ''}`);
-  return `${material.uuid}|${attrs.sort().join()}${geometry.index ? '|i' : ''}`;
+  return `${material.uuid}|${attrs.sort().join()}${geometry.index || geometry.userData.shade ? '|i' : ''}`;
 }
 
 /**

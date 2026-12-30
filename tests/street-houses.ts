@@ -9,7 +9,7 @@ import { ACABAMENTOS } from '../src/render/kits/acabamentosDaRua';
 import { STREET_HOUSES } from '../src/render/kits/casasDaRua';
 import { fechaPorBaixo } from '../src/render/kits/fachada';
 import { BODY, Lib, setInstColor, instGeometry } from '../src/render/lib';
-import { KitMesh } from '../src/render/kitMesh';
+import { KitMesh, SHADE, shadeFirst, type Shade } from '../src/render/kitMesh';
 import { AnimPool } from '../src/render/life';
 import { Pool } from '../src/render/pool';
 import { finish } from '../src/render/slices';
@@ -270,6 +270,65 @@ const FARM = ['barn', 'shed', 'farm:house', 'farm:silo', 'farm:tank', 'farm:cart
   // Tema sem casas da rua (o arquivo da Guanabara): nada acontece.
   h.step({ ...theme, streetHouses: undefined }, true, 0, 0);
   assert.equal(h.stats().houses, 0);
+}
+// --- a sombra: só os triângulos grandes, da própria forma, e só com o mapa aberto
+/** O trecho da sombra tem os maiores triângulos da forma e 94% da área, e o índice do lote desenha cada triângulo dela uma vez. */
+const casts = (g: THREE.BufferGeometry, at: string) => {
+  const v = [0, 1, 2].map(() => new THREE.Vector3()), p = g.attributes.position, part = g.userData.shade as Shade | undefined, idx = instGeometry(g, 1).index!, n = (g.index ?? p).count;
+  assert(part && part.start === 0 && part.count > 0 && part.count % 3 === 0 && idx.count === n, at);
+  const tris = (ix: THREE.BufferAttribute | null) => Array.from({ length: n / 3 }, (_, t) => [0, 1, 2].map((c) => (ix ? ix.getX(t * 3 + c) : t * 3 + c)).join()).sort();
+  assert.deepEqual(tris(idx), tris(g.index), `${at}: um triângulo se perdeu ou virou`);
+  let front = 0, back = 0, least = Infinity, most = 0;
+  for (let i = 0; i < n; i += 3) {
+    v.forEach((q, k) => q.fromBufferAttribute(p, idx.getX(i + k)));
+    const one = v[1].sub(v[0]).cross(v[2].sub(v[0])).length() / 2;
+    if (i < part.count) (front += one), (least = Math.min(least, one));
+    else (back += one), (most = Math.max(most, one));
+  }
+  assert(front >= 0.9399 * (front + back) && most <= least * 1.0001, `${at}: ${part.count} de ${n} vértices`);
+  return part.count / n;
+};
+{
+  // Cada vértice no lugar: a luz da janela sai do número dele, e reordenar a forma partia o vidro em dois.
+  const all = (g: THREE.BufferGeometry) => [g.attributes.position.array.slice(), g.attributes.color.array.slice()];
+  for (const theme of THEMES) {
+    lib.applyTheme(theme);
+    const k = housesAtEra(theme, 3)[0], at = `${theme.id}: sombra da casa`, { wall, roof } = finish(STREET_HOUSES[theme.streetHouses!](k, theme.window)!);
+    for (const g of [wall, roof]) {
+      const before = all(g);
+      finish(shadeFirst(g));
+      assert.deepEqual(all(g), before, `${at}: a forma mudou`);
+      casts(g, at);
+    }
+    const mesh = new KitMesh(instGeometry(wall, 1), new THREE.MeshBasicMaterial(), 1), drawn = () => mesh.geometry.drawRange.count, part = wall.userData.shade.count;
+    mesh.onBeforeShadow();
+    assert.equal(drawn(), part, `${at}: desenhou a forma inteira`);
+    mesh.onAfterShadow();
+    assert.equal(drawn(), Infinity, `${at}: a casa ficou cortada depois da sombra`);
+    SHADE.thin = false;
+    mesh.onBeforeShadow();
+    assert.equal(drawn(), Infinity, `${at}: no passeio a sombra sai inteira`);
+    mesh.onAfterShadow();
+    SHADE.thin = true;
+  }
+}
+// --- a mesma sombra nas casas e nas construções do lote do mapa, em toda era e nos dois níveis
+{
+  const seen = new Map<THREE.BufferGeometry, number>();
+  let indexed = 0;
+  for (const theme of THEMES) {
+    lib.applyTheme(theme);
+    for (const era of [0, 1, 2, 3]) {
+      lib.setEra(era);
+      for (const key of lib.geos.keys()) if (/^(wall|roof|landmark|gate|barn|jardim|verde)(:|$)/.test(key)) for (const g of [lib.geo(key)!, lib.lodGeo(key, 2)!]) {
+        if (seen.has(g)) continue;
+        seen.set(g, casts(g, `${theme.id}, era ${era}: sombra de ${key}`));
+        if (g.index) indexed++;
+      }
+    }
+  }
+  const mean = [...seen.values()].reduce((a, b) => a + b, 0) / seen.size;
+  assert(indexed > 0 && mean < 0.75, `a sombra desenha ${mean} da forma`);
 }
 // --- igreja e Centro emprestados
 {
