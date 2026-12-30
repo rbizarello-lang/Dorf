@@ -688,7 +688,7 @@ export class SkyDriver {
     this.envColors.ground.copy(s.hemiGround);
     this.envColors.sun.copy(s.sun).multiplyScalar(s.sunI * 0.12);
     this.envColors.sunDir.copy(s.sunDir);
-    // O que um chão plano devolve: a soma das duas luzes sobre π, como no material dele. Meio sol: o pó não recebe sombra, e com o sol inteiro
+    // O que um chão plano devolve: a soma das duas luzes sobre π, como no material dele. Só parte do sol: o pó não recebe sombra, e com ele inteiro
     // ele acendia laranja na rua sombreada.
     FX.ground.value.copy(s.sun).multiplyScalar(this.h.sun.intensity * Math.max(0, U.sunDir.value.y) * 0.6).add(tmpColor2.copy(s.hemiSky).multiplyScalar(s.hemiI)).multiplyScalar(1 / Math.PI);
     this.envColors.intensity = s.hemiI;

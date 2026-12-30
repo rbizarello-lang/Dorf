@@ -502,7 +502,7 @@ export function installDebugHooks(ctx: DebugCtx) {
     if (kind !== null && !Object.hasOwn(WX, kind)) return;
     setWeather(kind, age);
   };
-  // A poeira no foco da câmera: o anel do pouso, o pé de uma obra ou o rastro de uma roda. Com `age` (segundos), congela o mundo nessa idade
+  // A poeira no foco da câmera: o anel do pouso, o pé da casa mais perto ou o rastro de uma roda. Com `age` (segundos), congela o mundo nessa idade
   // dela, para a captura por software. Devolve a cor do pó ali.
   dbg.__poeira = (kind = 'obra', age) => world.raiseDust(kind, age);
   dbg.__ripple = (age) => world.ripple(world.rig.target.x, world.rig.target.z, 1, age);

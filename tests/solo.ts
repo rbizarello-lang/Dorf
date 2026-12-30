@@ -4,6 +4,8 @@ import { rainAtCpu, soakedAtCpu, type FrontKind } from '../src/render/front';
 import { T } from '../src/core/tiles';
 import { dustAt, dustColor, looseRoad } from '../src/render/looseRoad';
 import { THEMES } from '../src/themes/themes';
+import { PlaceEffects, type PlaceEffectsHost } from '../src/render/placeEffects';
+import { Sprites } from '../src/render/fx';
 import { withSafeColors } from '../src/ui/a11y';
 import * as THREE from 'three/webgpu';
 
@@ -63,7 +65,7 @@ for (const t of THEMES) {
 // O pó tem a cor do solo, nunca o cinza da fumaça (pedido do Roger, 30/12/2026): terra é quente (vermelho > verde > azul) e tem cor de sobra; o
 // limite é daqui, lido do hexadecimal, sem passar pela conta do jogo. Na água não sobe pó, e na neve sobe neve.
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-const dry = [T.Grass, T.Forest, T.Wheat, T.Village, T.Rail, null];
+const dry = [T.Grass, T.Forest, T.Field, T.Village, T.Rail, null];
 for (const t of THEMES) {
   const [r, g, b] = rgb(t.dust);
   ok(/^#[0-9a-f]{6}$/i.test(t.dust) && r > g && g > b && (r - b) / r > 0.18, `${t.id}: a terra do pó (${t.dust}) é cinza ou fria`);
@@ -75,6 +77,32 @@ for (const t of THEMES) {
     ok(dustAt(t, at, 0) !== c, `${t.id}: a partícula guarda a cor, então ela não pode ser reaproveitada`);
     const s = rgb(`#${dustAt(t, at, 1)!.getHexString()}`);
     ok(Math.min(...s) > 225 && s[2] >= s[0], `${t.id}, terreno ${at}: com neve no chão devia subir neve (${s})`);
+  }
+}
+
+// Quem levanta o pó (pouso, obra, maravilha) usa a cor e a altura do chão de cada ponto, nunca a cor da fumaça. Numa ladeira forte, o pó nasce
+// fora da terra e corre rente a ela; perto de uma casa ele sai de fora da parede.
+interface Grain { x: number; y: number; z: number; color: THREE.Color }
+{
+  const slope = (x: number, z: number) => 0.4 * x + 0.1 * z, sprites = new Sprites(), theme = THEMES[0];
+  const list = () => (sprites as unknown as { soft: { list: Grain[] } }).soft.list;
+  const host = { theme, sprites, heightAt: () => 0.05, riseAt: slope, soil: (x: number) => (x < 0 ? new THREE.Color('#804020') : new THREE.Color('#c0a040')) };
+  const fx = new PlaceEffects(host as unknown as PlaceEffectsHost);
+  for (const [n, r] of [[22, undefined], [5, 0.2], [1, 0.2]] as [number, number | undefined][]) {
+    sprites.clear();
+    fx.burst(0, 0, 'dust', n, 0, 0, r);
+    ok(list().length >= n, `poeira (${n}, raio ${r}): saíram ${list().length}`);
+    for (const p of list()) {
+      ok(Math.hypot(p.x, p.z) >= (r ?? 0.86) * 0.9 - 1e-6, `poeira de raio ${r}: nasceu dentro da construção`);
+      const [cr, , cb] = rgb(`#${p.color.getHexString()}`), ratio = cr / cb;
+      ok(Math.abs(ratio - (p.x < 0 ? 0x80 / 0x20 : 0xc0 / 0x40)) < 0.5, `poeira em x ${p.x.toFixed(2)}: cor que não é a do chão dali (#${p.color.getHexString()})`);
+    }
+    let under = 0, seen = 0;
+    for (let t = 0; t < 1; t += 0.05) {
+      sprites.update(0.05);
+      for (const p of list()) (seen++, p.y < 0.05 + slope(p.x, p.z) && under++);
+    }
+    ok(seen > 0 && under === 0, `poeira na ladeira: ${under} de ${seen} vezes debaixo da terra`);
   }
 }
 

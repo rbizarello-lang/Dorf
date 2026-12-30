@@ -76,7 +76,8 @@ export interface WorksHost {
   ground(x: number, z: number): number;
   /** Há água ali? Ninguém trabalha dentro do canal. */
   wet(x: number, z: number): boolean;
-  dust(x: number, z: number, n: number): void;
+  /** `r` = raio de onde o pó sai: fora da parede, senão ele nasce dentro da casa. */
+  dust(x: number, z: number, n: number, r: number): void;
   redrawShadow(): void;
   /** Batida de martelo ou de enxada naquele ponto. */
   noise(kind: 'hammer' | 'hoe', x: number, z: number): void;
@@ -231,7 +232,7 @@ export class Works {
         if (top <= 0) this.write(s, j.roof, 0, 0);
         else this.write(s, j.roof, top >= 1 ? 0 : Math.max(0.004, top * j.roofH));
       }
-      if (before >= 0 && step > 1 && step % 4 === 0 && u < 1) this.h.dust(j.x + Math.sin(step) * j.w * 0.5, j.z + Math.cos(step * 1.7) * j.d * 0.5, 1);
+      if (before >= 0 && step > 1 && step % 4 === 0 && u < 1) this.h.dust(j.x, j.z, 1, Math.hypot(j.w, j.d) / 2);
       if (j.tall) {
         const up = t >= j.t0 - 0.4 && u < 1, H = (j.h + j.roofH * 0.55) * Math.hypot(s.full[j.k][4], s.full[j.k][5], s.full[j.k][6]);
         if (up && !j.scaffold) {
@@ -245,7 +246,7 @@ export class Works {
         } else if (j.scaffold) {
           j.scaffold.pool.remove(j.scaffold.i);
           j.scaffold = null;
-          this.h.dust(j.x, j.z, 5);
+          this.h.dust(j.x, j.z, 5, Math.hypot(j.w, j.d) / 2);
         }
       }
     }

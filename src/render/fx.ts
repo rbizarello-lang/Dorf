@@ -266,20 +266,22 @@ export class Sprites {
 
   /**
    * Pó de terra (`soilDust`) que sai de um círculo de raio `r`: a cor é a do chão debaixo de cada partícula (`soil`; `null` = ali não sobe pó, como
-   * na água e no barro). Fica baixo, corre para fora, freia e assenta, devagar.
+   * na água e no barro) e a altura também (`ground`), senão na encosta ele nasceria enterrado. Fica baixo, corre para fora, freia e assenta.
    */
-  soilPuff(x: number, z: number, soil: Soil, n: number, r: number, y0: number, hex = false) {
+  soilPuff(x: number, z: number, soil: Soil, ground: (x: number, z: number) => number, n: number, r: number, hex = false) {
     for (let i = 0; i < n; i++) {
-      const a = ((i + Math.random() * 0.7) / n) * Math.PI * 2 + (n < 3 ? Math.random() * 6.3 : 0);
+      const a = ((i + Math.random() * 0.7) / n) * Math.PI * 2 + (n < 3 ? Math.random() * 6.3 : 0), c = Math.cos(a), s = Math.sin(a);
       // No pouso ele sai do contorno do hexágono (vértices em 0°, 60°...), não de um círculo.
       const sector = (((a % (Math.PI / 3)) + Math.PI / 3) % (Math.PI / 3)) - Math.PI / 6;
-      const d = hex ? (r * Math.cos(Math.PI / 6)) / Math.cos(sector) : r * (0.8 + Math.random() * 0.3);
-      const px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
+      const d = hex ? (r * Math.cos(Math.PI / 6)) / Math.cos(sector) : r * (0.9 + Math.random() * 0.25);
+      const px = x + c * d, pz = z + s * d;
       // A cor é a de dentro da peça: na divisa o ponto cairia na vizinha.
-      const color = soil(x + Math.cos(a) * d * 0.9, z + Math.sin(a) * d * 0.9);
+      const color = soil(x + c * d * 0.9, z + s * d * 0.9);
       if (!color) continue;
-      const sp = (0.12 + Math.random() * 0.16) * (r < 0.4 ? 0.6 : 1), big = r < 0.4 ? 0.7 : 1;
-      this.soft.add({ x: px, y: y0 + 0.025, z: pz, vx: Math.cos(a) * sp, vy: 0.035 + Math.random() * 0.05, vz: Math.sin(a) * sp, age: 0, life: 1.4 + Math.random() * 0.8, size: (0.11 + Math.random() * 0.08) * big, grow: 1.5, color: color.multiplyScalar(0.92 + Math.random() * 0.16), alpha: 0.95, drag: 1.9, gravity: 0.03, seed: Math.random(), grit: true });
+      // Corre rente à ladeira: `run` é até onde o arrasto o deixa ir, e a subida acompanha a do chão nesse trecho.
+      const sp = (0.12 + Math.random() * 0.16) * (r < 0.4 ? 0.7 : 1), y = ground(px, pz), run = sp / 1.9;
+      const climb = (ground(px + c * run, pz + s * run) - y) / run;
+      this.soft.add({ x: px, y: y + 0.03, z: pz, vx: c * sp, vy: 0.035 + Math.random() * 0.05 + climb * sp, vz: s * sp, age: 0, life: 1.4 + Math.random() * 0.8, size: 0.11 + Math.random() * 0.08, grow: 1.5, color: color.multiplyScalar(1 + Math.random() * 0.2), alpha: 0.95, drag: 1.9, gravity: 0.03, seed: Math.random(), grit: true });
     }
   }
 

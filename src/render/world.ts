@@ -79,7 +79,7 @@ import { FallLayer } from './falls';
 import { RangeLayer } from './rangeLayer';
 import { MAGRA, setMagra } from './magra';
 import { skirtWidth } from './terrain';
-import { Surfaces } from './hillSurface';
+import { Surfaces, type HillSurface } from './hillSurface';
 import { Warp, isWarped, warpBuild } from './fluid';
 import { groundOf } from './walkGrid';
 import { CHIM } from './chimneys';
@@ -2256,7 +2256,7 @@ export class World {
         for (let i = 0; i < pool.count && dustLeft > 0; i++) {
           const x = a[i * 16 + 12], z = a[i * 16 + 14];
           if (Math.abs(x - tx) > view || Math.abs(z - tz) > view) continue;
-          this.burst(x, z, 'dust', 5, 0, 0, 0.12);
+          this.houseDust(geo, a, i);
           dustLeft--;
         }
       }
@@ -2843,7 +2843,7 @@ export class World {
       shape: (key) => w.lib.geo(key) ?? undefined,
       ground: (x, z) => 0.005 + w.heightAt(x, z) + w.riseAt(x, z),
       wet: (x, z) => w.life.afloat(x, z),
-      dust: (x, z, n) => w.burst(x, z, 'dust', n, 0, 0, 0.1),
+      dust: (x, z, n, r) => w.burst(x, z, 'dust', n, 0, 0, r),
       redrawShadow: () => { w.shadowClock = 0.25; },
       noise: (kind, x, z) => {
         const vol = 1 - THREE.MathUtils.smoothstep(Math.hypot(w.camera.position.x - x, w.camera.position.y, w.camera.position.z - z), 2, 13);
@@ -3826,14 +3826,38 @@ export class World {
         this.life.onDust(x + (i - 5) * 0.06, y, z, 1);
         this.sprites.update(0.15);
       }
-    } else if (kind === 'obra') this.burst(x, z, 'dust', 8, 0, 0, 0.12);
-    else if (soilDust) this.sprites.soilPuff(x, z, this.soil, 30, 0.92, y, true);
+    } else if (kind === 'obra') {
+      // A casa mais perto do foco, com o pó que ela solta no jogo; as de perto voltam ao lote delas, como na virada de era.
+      this.streetHouses.reset();
+      let best = Infinity, dust = () => {};
+      for (const [id, pool] of this.pools) {
+        if (!poolKey(id).startsWith('wall:')) continue;
+        const a = pool.mesh.instanceMatrix.array;
+        for (let i = 0; i < pool.count; i++) {
+          const d = Math.hypot(a[i * 16 + 12] - x, a[i * 16 + 14] - z);
+          if (d < best) (best = d), (dust = () => this.houseDust(pool.mesh.geometry, a, i));
+        }
+      }
+      dust();
+    } else if (soilDust) this.landingDust(x, z);
     else this.sprites.dustRing(x, z, tc(this.theme.smoke), 30, y);
     if (age !== undefined) {
       this.timeScale = 0;
       for (let t = 0; t < age; t += 0.05) this.sprites.update(0.05);
     }
     return this.soil(x, z)?.getHexString() ?? null;
+  }
+
+  /** Pó em volta da casa `i` de um lote: sai do pé da parede (metade da diagonal dela), não de dentro. */
+  private houseDust(geo: THREE.BufferGeometry, a: ArrayLike<number>, i: number) {
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    const { min, max } = geo.boundingBox!, o = i * 16;
+    this.burst(a[o + 12], a[o + 14], 'dust', 5, 0, 0, (Math.hypot(max.x - min.x, max.z - min.z) / 2) * Math.hypot(a[o], a[o + 2]));
+  }
+
+  /** O anel de pó do pouso; `falling` é a peça que toca o chão, ainda fora das assentadas. */
+  private landingDust(x: number, z: number, falling?: { key: number; hill?: HillSurface }) {
+    this.sprites.soilPuff(x, z, this.soil, (px, pz) => this.heightAt(px, pz) + this.context.riseAt(px, pz, falling), 30, 0.92, true);
   }
 
   /** A cor do pó que sai deste ponto: a do chão dele, neve solta onde há neve, e nada na água nem no barro. */
@@ -4586,7 +4610,7 @@ export class World {
           this.growth.startWave(d.placed, this.time - tt);
           this.ripple(g.position.x, g.position.z, 1, tt);
           if (landing === 'base') this.burst(g.position.x, g.position.z, 'dust', 22);
-          else if (soilDust) this.sprites.soilPuff(g.position.x, g.position.z, this.soil, 30, 0.92, this.heightAt(g.position.x, g.position.z), true);
+          else if (soilDust) this.landingDust(g.position.x, g.position.z, { key: d.placed.key, hill: d.live.build.hill });
           else this.sprites.dustRing(g.position.x, g.position.z, tc(this.theme.smoke), 30, this.heightAt(g.position.x, g.position.z));
           this.eggLayer.fire(d.placed);
           if (this.theme.sluice) this.playSluice(d.placed);
@@ -4605,7 +4629,7 @@ export class World {
         if (!d.cleared && tt >= SCAFFOLD_DOWN) {
           // A obra acabou: o andaime some numa nuvem de poeira.
           d.cleared = true;
-          for (const p of d.live.worldOf('scaffold')) this.burst(p.x, p.z, 'dust', 8, 0, 0, 0.12);
+          for (const p of d.live.worldOf('scaffold')) this.burst(p.x, p.z, 'dust', 8, 0, 0, 0.18);
         }
         if (!this.building) d.live.setDecoScale((i, n, key) => {
           if (key === 'scaffold') {

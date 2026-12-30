@@ -91,13 +91,17 @@ azulada. A forma também era de vapor: bola macia que sobe e incha, cortada em l
 | O que era | O que passou a ser |
 |---|---|
 | Cor da fumaça, igual em todo o mapa | Cor do chão debaixo de cada partícula: a terra do tema (`Theme.dust`), puxada para a da rua ou da via; neve onde há neve; nada na água nem no chão molhado |
-| Luz do céu | Luz que o chão recebe, com meio sol: com o sol inteiro o pó acendia laranja na rua à sombra |
+| Luz do céu | Luz que o chão recebe, só com parte do sol: com o sol inteiro o pó acendia laranja na rua à sombra |
 | Bola que sobe e incha | Nuvem baixa e achatada, com grão, que corre para fora, freia e se rasga em fiapos |
 
 Medida (a mesma cena parada, com e sem pó; cor na tela em Lab, no contorno da peça): antes o pó clareava o chão de 4 a 7 pontos e lhe tirava cor (de 3 a 10
-pontos no amarelo) em oito temas; agora fica a até 4 pontos da claridade do chão e a até 5 do amarelo dele, sempre um pouco mais para o vermelho da terra. No
+pontos no amarelo) em oito temas; agora fica a até 5 pontos da claridade e do amarelo do chão, um pouco mais para o vermelho da terra. No
 Inverno a neve levantada some contra a neve, como antes. À noite ele não acende. `tests/solo.ts` recusa pó cinza em qualquer terreno de qualquer tema.
 
-- `poeira.jpg`: o anel do pouso nos nove temas, antes e depois.
+O pó nasce na altura do chão de cada ponto (a peça que cai conta com a encosta dela, ainda fora das assentadas) e acompanha a ladeira: a primeira versão
+o soltava na cota da casa, e na encosta ele ficava enterrado. O das obras sai do pé da parede, pelo tamanho de cada construção; antes saía num anel
+de 0,82 em volta, longe dela. `tests/solo.ts` confere as três coisas: cor do chão, fora da parede e nunca debaixo da terra.
+
+- `poeira.jpg`: o anel do pouso nos nove temas e o pó em volta da casa em três, antes e depois.
 
 Falta julgar com o jogo andando: o ritmo com que o pó corre e assenta.
