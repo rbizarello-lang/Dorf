@@ -18,8 +18,19 @@ const htmlEnxuto: Plugin = {
   transformIndexHtml: { order: 'pre', handler: (html) => html.replace(/\s*<!--[^]*?-->/g, '').replace(/\n\s+/g, '\n') },
 };
 
+// Um só caractere fora do Latin-1 (⋯, ☀, 🌾) faz o navegador guardar o código inteiro com 2 bytes por letra, 3,3 MB a mais de memória. Escritos
+// como escape, os poucos que há custam 0,5 KB no pacote. Roda antes de o código ir para dentro do HTML e depois de minificado.
+const latin1: Plugin = {
+  name: 'retalhos-latin1',
+  apply: 'build',
+  enforce: 'post',
+  generateBundle(_, bundle) {
+    for (const f of Object.values(bundle)) if (f.type === 'chunk') f.code = f.code.replace(/[^\0-\xff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+  },
+};
+
 export default defineConfig({
   base: './',
-  plugins: [threeEnxuto(), htmlEnxuto, viteSingleFile(), pwa(), fontes(), licencas()],
+  plugins: [threeEnxuto(), htmlEnxuto, latin1, viteSingleFile(), pwa(), fontes(), licencas()],
   build: { target: 'es2022', chunkSizeWarningLimit: 2000 },
 });

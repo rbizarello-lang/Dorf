@@ -3,6 +3,7 @@
 // de cada lugar (a grimpa, o pano dos Alpes ou nada).
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three/webgpu';
+import { valores } from './atributo';
 import { clothParts, flagField, stillCloth, type ClothPart } from '../src/render/kits/bandeiras';
 import { Lib } from '../src/render/lib';
 import { THEMES } from '../src/themes/themes';
@@ -112,7 +113,7 @@ for (const theme of THEMES) {
   const lib = new Lib();
   lib.applyTheme(theme);
   for (const key of ['pennant', 'center:2', 'wonder:crown']) {
-    const g = lib.geos.get(key), t = g?.attributes.tint.array as Float32Array | undefined;
+    const g = lib.geos.get(key), t = g && valores(g.attributes.tint);
     if (!t) continue;
     if (t.some((v) => v > 1) || key === 'pennant') assert.ok(t.some((v) => v > 1.1) && t.some((v) => v < -0.1), `${theme.id}: ${key} sem campo ou sem desenho`);
     assert.ok(t.every((v) => v > -1 && v < 2), `${theme.id}: ${key} com tint fora de -1 a 2`);

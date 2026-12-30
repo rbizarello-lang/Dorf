@@ -169,6 +169,7 @@ const OUTSIDE = {
   'terra-risco': 'riscos da Terra na bancada (npm run terra:risco)',
   'river-seams': 'roda no navegador (node scripts/river-seams.mjs)',
   'tulip-seams': 'roda no navegador (node scripts/river-seams.mjs --tulipas)',
+  atributo: 'módulo de vários testes: lê um atributo de forma intercalada',
   'freight-geometry': 'módulo do `entrepostos`, que o importa e o roda',
 };
 const files = readdirSync(new URL('../tests/', import.meta.url)).filter((f) => f.endsWith('.ts')).map((f) => f.slice(0, -3));

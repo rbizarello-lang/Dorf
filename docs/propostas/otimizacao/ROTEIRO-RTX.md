@@ -12,7 +12,7 @@ Mudança que espera a placa entra aqui **no mesmo PR dela**, com a chave de volt
 
 ## Próxima sessão: um pedido só
 
-São uns 75 casos, cerca de uma hora e três quartos sem ninguém por perto. Os itens estão na ordem de importância: parar no meio já serve.
+São uns 110 casos, cerca de duas horas e meia sem ninguém por perto. Os itens estão na ordem de importância: parar no meio já serve.
 
 **Como medir cada caso:**
 
@@ -31,6 +31,10 @@ São uns 75 casos, cerca de uma hora e três quartos sem ninguém por perto. Os 
 7. **Segunda leva das obras** (#409). Commit do dia, Holanda, Alta e Ultra, `d` = 6,5 e 14 (a vista de jogo), com nada, `&obra=leva1` e `&obra=base`: a estrada e a água em obra reenviam vértices à placa a cada quadro. Aqui a ordem é outra: `__goto(0, 0, d)`, três `__placeBest()` com 5 s entre um e outro (cada um leva a câmera à peça posta) e a leitura logo depois, **sem outro `__goto`**. A obra acaba em até 27 s, então cada distância pede jogadas novas; `__obra()` diz quantas estão abertas. Os empates de `__placeBest` são sorteados: anote onde as peças caíram e repita o par que divergir.
 8. **Terceira leva das obras** (#414). Commit do dia, Holanda com 300 peças, Alta e Ultra, `d` = 6,5 e 14, com nada e `&obra=leva2`: `__goto(0, 0, d)`, `__sobe(5)` e a leitura durante os 29 s da reforma da vila, o momento mais pesado das obras. O pior quadro importa mais que a mediana. Cada leitura pede a página recarregada, porque a vila só sobe uma vez.
 9. **WebGL2 com e sem os cortes de 26/12**, a dúvida de memória que ficou (`BENCH.md`, 26/12): `&webgl`, Holanda com `stress=1000` em 4K e o perfil de celular do item 4, `5cd107d` contra `3e9ba349`, três rodadas alternadas, com a memória dedicada antes e depois. A medida de 30/12 comparou WebGL2 com WebGPU e não responde isso. A memória varia demais entre rodadas iguais; se continuar assim, feche a dúvida como "não se mede".
+10. **As pessoas e o andar novos** (#416). `996a90d0` contra `5c23c2cd` (a versão de antes), Holanda na Alta com a vila cheia, `d` = 6,5, e o passeio na rua do item 2. Olhe também se o pé desliza no chão.
+11. **Leva 35 do visual** (#418). `c1f048af` contra `996a90d0`, Oriente (a sebe de chá: de 4% a 8% mais triângulos de perto, num tema que o smoke não mede) e Egito (pedras), Alta e Ultra com `&miniatura`, `d` = 18 e 6,5. Em 6,5, mire uma peça com chá, a mesma nas duas versões.
+12. **Leva 36 do visual** (#422), quando estiver na `main`. A versão dela contra `584c7204`, Egito e Brasil (os marcos com fundos novos), Alta e Ultra com `&miniatura`, `d` = 6,5 com um marco no centro da tela.
+13. **Sombra mais leve** (#421). Commit do dia, Holanda, Alta e Ultra, `d` = 18 e 6,5, com nada e `&sombra=base`. Com a câmera parada a sombra só se refaz a cada 0,25 s: anote o p95 e o pior quadro, não só a mediana.
 
 Se sobrar tempo: noite, Egito e Relevo na Alta com 300 peças, mapa inteiro e de perto; a Nova Inglaterra em `90ddee30` contra a versão do dia; três rodadas alternadas de um caso só, para o 1% low. Quando houver um celular à mão, o zoom de 22 a 4,5 com e sem `?plantas=base`: a lista de plantas refeita custa envio de memória.
 

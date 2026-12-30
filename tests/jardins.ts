@@ -2,6 +2,7 @@
 // no disco reservado, com o pé no chão e dentro do teto de triângulos, o lago é água de verdade e termina a lista (`pond`), as plantas são
 // de lotes que o tema tem, e a peça com jardim continua uma vila com casas.
 import * as THREE from 'three/webgpu';
+import { valores } from './atributo';
 import { gardenTile } from '../src/core/gardens';
 import { softHill } from '../src/core/hills';
 import { SYN_KINDS } from '../src/core/synergy';
@@ -69,7 +70,7 @@ for (const theme of THEMES) {
     ok(longe <= RAIO + 0.02, `${id}: as plantas cabem no disco (nível ${lod}, ${longe.toFixed(3)})`);
     ok(box.min.y > -0.03 && box.min.y < 0.012, `${id}: as plantas nascem no chão (as do lago, no leito) (nível ${lod}, ${box.min.y.toFixed(3)})`);
     if (lod) ok(Math.abs(box.max.y - altura) < 0.02, `${id}: a mesma altura nos três níveis (${altura.toFixed(3)}, ${box.max.y.toFixed(3)})`); else altura = box.max.y;
-    for (const k of Object.keys(g.attributes)) ok((g.attributes[k].array as Float32Array).every(Number.isFinite), `${id}: ${k} sem buraco no nível ${lod}`);
+    for (const k of Object.keys(g.attributes)) ok(valores(g.attributes[k]).every(Number.isFinite), `${id}: ${k} sem buraco no nível ${lod}`);
     ok(Object.keys(g.attributes).sort().join() === Object.keys(verdes[0].attributes).sort().join(), `${id}: os três níveis com os mesmos atributos`);
   }
   ok(!lib.lit(VERDE_KEY), `${id}: nada de luz no chão pelas plantas`);
