@@ -31,7 +31,7 @@ Nada disso entra no save nem muda regra, destino ou número de moradores.
 
 ## Custo
 
-- Pacote: 7,3 KB crus e 3,6 comprimidos. O teto subiu no mesmo tanto.
+- Pacote: 7,6 KB crus e 3,6 comprimidos. O teto subiu no mesmo tanto.
 - 61 peças na Alta, por software: 191 draw calls e 413 mil triângulos e 69 programas de shader, dentro dos tetos de antes. Nenhuma textura e nenhum atributo de instância novo.
 
 ## O que ficou de fora

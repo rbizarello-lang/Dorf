@@ -239,11 +239,13 @@ const BUDGET = {
   // E para 3423 e 1179: a leva 2 das obras (`render/laying.ts`: a estrada, o trilho e a água que chegam aos poucos, a turma e quem espera a via)
   // soma 15 e 5. Só código: nenhum kit, material ou programa novo.
   // E para 3428 e 1181: a leva 34 e a leva 2 das obras juntas dão 3.424,5 e 1.179,4.
-  // E para 3435 e 1185: o andar da gente (`render/gait.ts`: joelho, pé que planta, braço, tronco e saia, uma conta só para o shader e o teste) e a
+  // E para 3436 e 1185: a leva 3 das obras (a reforma da vila, a colheita e o que a paisagem ganha depois) soma 8,7 e 3,3, na mesma `Works`; de kit
+  // novo, só o feixe.
+  // E para 3444 e 1188: o andar da gente (`render/gait.ts`: joelho, pé que planta, braço, tronco e saia, uma conta só para o shader e o teste) e a
   // moça de cesta no braço somam 7,6 e 3,6. O joelho antigo da rua saiu; nenhum kit de fora, textura ou atributo novo.
   pacote: {
-    'pacote (KB)': [3432, 3435],
-    'pacote comprimido (KB)': [1183, 1185],
+    'pacote (KB)': [3441, 3444],
+    'pacote comprimido (KB)': [1186, 1188],
   },
 };
 // Zoom da câmera de perto nos orçamentos de 300 peças (o de jogo fica entre 9 e 12; 7 já põe árvores e enfeites no anel de perto).

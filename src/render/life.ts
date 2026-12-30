@@ -147,7 +147,7 @@ export class AnimPool {
   /** Lote de figuras com juntas; caminho andado e força do passo de cada instância. */
   readonly figure: boolean;
   /** Tem gente que anda a pé (`gait.ts`): a pose leva a hora do passo. */
-  private readonly afoot: boolean;
+  readonly afoot: boolean;
   /** Quanto ela anda num ciclo. */
   private readonly cycle: number;
   private walked: number[] = [];
@@ -257,7 +257,7 @@ export class AnimPool {
         } else {
           // Gente: devagar, o passo é mais curto, e não só mais lento; curvada sobre o trabalho, também.
           const speed = went / gaitDt, full = !this.afoot ? speed / 0.012 : speed < 0.004 ? 0 : Math.max(SHORT, Math.sqrt(speed / BRISK));
-          const goal = gaitDt > 0 ? Math.min(toils && Math.abs(e[1]) > 0.05 * e[5] ? SHORT : 1, full) : curStride;
+          const goal = gaitDt > 0 ? Math.min(toils && Math.abs(e[1]) > 0.08 * e[5] ? SHORT : 1, full) : curStride;
           const nextStride = curStride + (goal - curStride) * gaitExp7;
           this.stride[i] = nextStride;
           step = Math.sin((walked / this.gait.stride) * Math.PI * 2) * this.gait.swing * nextStride;
@@ -3218,7 +3218,7 @@ export class Life {
       if (!pool) continue;
       this.passageKeys.add(p.key);
       const heading = Math.atan2(p.dz, p.dx);
-      const grow = p.trail ? this.grow(FOLK_GROW) : 1, hop = pool.figure ? 0 : p.bob;
+      const grow = p.trail ? this.grow(FOLK_GROW) : 1, hop = pool.afoot ? 0 : p.bob;
       for (let k = 0; k < p.n; k++) {
         const d = p.t * p.speed - k * p.spacing * grow;
         if (d < 0 || d > p.len) continue;
