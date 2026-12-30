@@ -2,8 +2,12 @@
 // instância (2 buffers com mais de 1000 instâncias: a matriz e a anterior, do TRAA). Os atributos do kit vão intercalados num buffer só
 // (`instGeometry`), então nenhum kit de nenhum tema pode passar de 5 buffers de geometria e fica com 1 de folga. Nada de GPU: conta na geometria.
 import * as THREE from 'three/webgpu';
-import { instGeometry, Lib } from '../src/render/lib';
+import { STREET_HOUSES } from '../src/render/kits/casasDaRua';
+import { instGeometry, Lib, packKit } from '../src/render/lib';
+import { finish } from '../src/render/slices';
+import { housesAtEra } from '../src/themes/progress';
 import { THEMES } from '../src/themes/themes';
+import { valores } from './atributo';
 
 const LIMIT = 8;
 const INSTANCE = 3; // iColor + matriz + matriz anterior
@@ -21,7 +25,6 @@ const ok = (c: boolean, msg: string) => {
 
 type Attr = THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
 const buffers = (g: THREE.BufferGeometry) => new Set(Object.values(g.attributes).map((a) => (a as THREE.InterleavedBufferAttribute).data ?? a)).size;
-const comp = (a: Attr, i: number, c: number) => (c === 0 ? a.getX(i) : c === 1 ? a.getY(i) : c === 2 ? a.getZ(i) : a.getW(i));
 
 let kits = 0, worst = 0, worstKey = '', worstAttrs = 0, worstAttrsKey = '';
 const lib = new Lib();
@@ -49,18 +52,44 @@ for (const theme of THEMES) {
       worstAttrsKey = `${theme.id}/${k}`;
     }
     ok(attrs <= ATTR_LIMIT, `${theme.id}/${k}: ${Object.keys(base.attributes).join(',')} + ${INSTANCE_ATTRS} da instância = ${attrs} atributos de vértice (limite ${ATTR_LIMIT})`);
-    // O intercalado não pode mudar o conteúdo lido pelos materiais.
     for (const [name, a] of Object.entries(base.attributes)) {
       const b = g.getAttribute(name) as Attr | undefined;
       ok(!!b && b.count === a.count && b.itemSize === a.itemSize, `${theme.id}/${k}: atributo ${name} mudou de formato`);
-      if (!b || b.count !== a.count) continue;
-      const n = Math.min(a.count, 40);
-      let same = true;
-      for (let i = 0; i < n && same; i++) for (let c = 0; c < a.itemSize; c++) if (comp(a as Attr, i, c) !== comp(b, i, c)) same = false;
-      ok(same, `${theme.id}/${k}: atributo ${name} difere do original`);
     }
   }
 }
+// Intercalar não pode mudar um número sequer do que os materiais leem. As formas do `Lib` já saem intercaladas do `applyTheme`, então a
+// conferência parte de formas ainda soltas, com os valores copiados antes: uma feita à mão (1 a 4 números por vértice e um atributo
+// normalizado, que fica de fora) e uma casa da rua por tema, com mais vértices do que uma fatia da cópia.
+let woven = 0, biggest = 0;
+const sameNumbers = (at: string, g: THREE.BufferGeometry) => {
+  const before = Object.entries(g.attributes).map(([name, a]) => ({ name, size: a.itemSize, count: a.count, own: valores(a as Attr) }));
+  biggest = Math.max(biggest, before[0].count);
+  ok(buffers(g) === before.length, `${at}: a forma de partida já veio intercalada`);
+  finish(packKit(g));
+  ok(buffers(g) < before.length, `${at}: a forma não foi intercalada`);
+  for (const [who, out] of [['forma', g], ['lote', instGeometry(g, 4)]] as const) for (const { name, size, count, own } of before) {
+    const b = out.getAttribute(name) as Attr | undefined;
+    ok(!!b && b.count === count && b.itemSize === size, `${at}: atributo ${name} (${who}) mudou de formato`);
+    if (!b || b.count !== count || b.itemSize !== size) continue;
+    const got = valores(b), i = got.findIndex((v, n) => v !== own[n]);
+    ok(i < 0, `${at}: atributo ${name} (${who}) difere do original no vértice ${Math.floor(i / size)}`);
+    woven++;
+  }
+};
+const hand = new THREE.BufferGeometry(), N = 24;
+for (const [name, size] of [['position', 3], ['glow', 1], ['tint', 2], ['vol', 4]] as const)
+  hand.setAttribute(name, new THREE.BufferAttribute(Float32Array.from({ length: N * size }, (_, i) => size * 1000 + i), size));
+hand.setAttribute('bytes', new THREE.BufferAttribute(Uint8Array.from({ length: N * 4 }, (_, i) => i), 4, true));
+sameNumbers('forma à mão', hand);
+for (const theme of THEMES) {
+  const { wall, roof } = finish(STREET_HOUSES[theme.streetHouses!](housesAtEra(theme, 3)[0], theme.window)!);
+  sameNumbers(`${theme.id}/parede da rua`, wall);
+  sameNumbers(`${theme.id}/telhado da rua`, roof);
+}
+ok(biggest > 9000, `a amostra precisa de uma forma maior que uma fatia da cópia (a maior tem ${biggest} vértices)`);
+console.log(`Intercalados: ${woven} atributos iguais aos soltos, número por número; a maior forma tem ${biggest} vértices.`);
+
 // A luz de cada vidro usa um par de triângulos do kit. Uma edição da casa não pode separar esse par e criar
 // duas intensidades na mesma janela. Confere as quatro eras, inclusive as geometrias que trocam durante a partida.
 let windows = 0;
