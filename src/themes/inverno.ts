@@ -24,7 +24,7 @@ const HOUSES: HouseKind[] = [
   { weight: 0.3, body: 'long', roof: 'turf', walls: ['#8a6a48', '#7a5a3e', '#96744e', '#a8845a', '#5e4630', '#b89870'], roofs: ['#a8935a', '#b5a066', '#9a8650', '#ae9a5e'], trim: '#4a3626', trimStyle: 'laft', chimney: true },
   { weight: 0.16, body: 'long', roof: 'gable', roofAt: { 1: 'turf' }, trimAt: { 1: 'laft' }, walls: ['#9a3b2e', '#7a2e24', '#d8c8a8', '#b8863a', '#d6ad55'], roofs: ['#9c6448', '#b04a34', '#855442', '#a46c4e', '#ab7450'], trim: '#f4f7fb', trimStyle: 'tabuado', chimney: 'pedra' },
   // Casa de troncos e turfa com o estabur encostado; a casa de mercador de Bergen, estreita e alta, que no Vilarejo é o loft de
-  // troncos. (A chaminé fica: tirá-la mudaria os sorteios da peça e o antes e depois de `?arquitetura=base` sairia em outra vila.)
+  // troncos. (A chaminé fica: tirá-la mudaria os sorteios da peça.)
   { weight: 0.1, body: 'annex', roof: 'turf', walls: ['#8a6a48', '#7a5a3e', '#96744e', '#a8845a', '#5e4630'], roofs: ['#a8935a', '#b5a066', '#9a8650', '#ae9a5e'], trim: '#4a3626', trimStyle: 'laft', chimney: true, minor: true },
   { weight: 0.08, body: 'tall', roof: 'steep', roofAt: { 1: 'turf' }, trimAt: { 1: 'laft' }, walls: ['#9a3b2e', '#b8863a', '#d6ad55', '#d8c8a8', '#6b3a2e'], roofs: ['#9c6448', '#b04a34', '#855442', '#ab7450'], trim: '#f4f7fb', trimStyle: 'tabuado', chimney: 'pedra', minor: true },
 ];

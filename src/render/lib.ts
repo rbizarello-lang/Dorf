@@ -76,7 +76,7 @@ import { flameGeometry, streetLightGeometry } from './kits/luzes';
 import { measureCoreMark, type CoreMark } from './villageMark';
 import { isMarco, marcoGeometry } from './kits/marcos';
 import { finish } from './slices';
-import { gatesOf, type FlagStyle, type AnimalKind, type BoatKind, type BodyStyle, type BridgeStyle, type CenterCrown, type CropStyle, type EpochChoice, type EpochPiece, type GateStyle, type HatStyle, type HouseKind, type Landmark, type PropKit, type RoofStyle, type Theme, type TreeGeo, type VehicleKind } from '../themes/types';
+import { gatesOf, type FlagStyle, type AnimalKind, type BoatKind, type BodyStyle, type BridgeStyle, type CropStyle, type EpochChoice, type EpochPiece, type GateStyle, type HatStyle, type HouseKind, type Landmark, type PropKit, type RoofStyle, type Theme, type TreeGeo, type VehicleKind } from '../themes/types';
 
 // Biblioteca de "kits": geometrias low-poly com cor por vértice, montadas por tema.
 // Cada chave vira um InstancedMesh (1 draw call para milhares de cópias).
@@ -583,33 +583,9 @@ function windowsFor(style: BodyStyle, win: Col, w: number, h: number, d: number,
 }
 
 /**
- * Casario caiado (`trimStyle: 'caiado'`): parede lisa de cal com cunhais nos cantos e cimalha de cor, e no sobrado a cinta
- * entre os andares e a sacada de ferro sobre a porta. As molduras de janela e porta vêm de `windowsFor` (mesma cor).
- */
-function caiadoTrim(style: BodyStyle, trim: Col, w: number, h: number, d: number): Part[] {
-  const t = 0.01;
-  const parts: Part[] = [];
-  for (const x of [-w / 2, w / 2]) for (const z of [-d / 2, d / 2]) parts.push({ geo: box(t, h, t, x, 0, z), color: trim });
-  // Cimalha sob o beiral.
-  parts.push({ geo: box(w + 0.006, 0.005, d + 0.006, 0, h - 0.016), color: trim });
-  if (style !== 'sobrado') return parts;
-  parts.push({ geo: box(w + 0.006, 0.006, d + 0.006, 0, 0.07), color: trim });
-  // Sacada de ferro: laje, corrimão e balaústres, na frente (+z), debaixo da janela do meio do andar de cima.
-  const iron = '#2a2622', z0 = d / 2, hw = 0.036;
-  parts.push({ geo: box(hw * 2, 0.004, 0.022, 0, 0.074, z0 + 0.008), color: iron });
-  parts.push({ geo: box(hw * 2, 0.002, 0.002, 0, 0.09, z0 + 0.018), color: iron });
-  for (const x of [-hw, hw]) {
-    parts.push({ geo: box(0.002, 0.002, 0.02, x, 0.09, z0 + 0.008), color: iron });
-    parts.push({ geo: box(0.002, 0.014, 0.002, x, 0.077, z0 + 0.018), color: iron });
-  }
-  for (let i = 0; i < 3; i++) parts.push({ geo: box(0.0015, 0.012, 0.0015, -hw / 2 + i * (hw / 2), 0.078, z0 + 0.018), color: iron });
-  return parts;
-}
-
-/**
  * Casario mineiro (`trimStyle: 'rotula'`): a parede caiada com os cunhais e a cimalha de madeira pintada e, no sobrado, a cinta
  * entre os andares e o balcão de madeira de peitoril fechado em treliça (rótula e muxarabi), que só ao longo do século XIX deu
- * lugar ao ferro do `caiado`.
+ * lugar ao ferro.
  */
 function rotulaTrim(style: BodyStyle, trim: Col, w: number, h: number, d: number): Part[] {
   const t = 0.007;
@@ -632,13 +608,11 @@ function rotulaTrim(style: BodyStyle, trim: Col, w: number, h: number, d: number
 function trimParts(k: HouseKind, win: Col, w: number, h: number, d: number): Part[] {
   const trim = k.trim!;
   switch (k.trimStyle) {
-    case 'caiado': return caiadoTrim(k.body, trim, w, h, d);
     case 'rotula': return rotulaTrim(k.body, trim, w, h, d);
     case 'faixa': return faixaTrim(k.body, trim, w, h, d);
     case 'batente': return batenteTrim(k.body, trim, w, h, d);
     case 'tabuado': return tabuadoTrim(k.body, trim, w, h, d);
     case 'laft': return laftTrim(k.body, w, h, d);
-    case 'koshi': return trimFor(k.body, trim, w, h, d, false).concat(koshiSlats(k.body, trim, w, d));
     case 'machiya': return machiyaTrim(k.body, trim, w, h, d);
     case 'tijolo': return tijoloTrim(k.body, trim, w, h, d);
     case 'chale': return chaleTrim(k.body, trim, w, h, d);
@@ -954,7 +928,7 @@ function machiyaTrim(style: BodyStyle, trim: Col, w: number, h: number, d: numbe
   return parts;
 }
 
-function trimFor(style: BodyStyle, trim: Col, w: number, h: number, d: number, braces = true): Part[] {
+function trimFor(style: BodyStyle, trim: Col, w: number, h: number, d: number): Part[] {
   if (style === 'round') return [{ geo: cyl(w / 2 + 0.004, w / 2 + 0.004, 0.012, 12, 0, h - 0.012), color: trim }];
   const t = 0.012;
   const parts: Part[] = [];
@@ -969,7 +943,6 @@ function trimFor(style: BodyStyle, trim: Col, w: number, h: number, d: number, b
   ];
   for (const [len, rot, ox, oz] of faces) {
     for (const y of beams) parts.push({ geo: new THREE.PlaneGeometry(len + t, t).rotateY(rot).translate(ox, y + t / 2, oz), color: trim });
-    if (!braces) continue;
     // Diagonais (escoras) nos cantos de cada painel acima de uma viga, inclinadas para dentro.
     const tops = [...beams.slice(1), h];
     beams.forEach((y0, i) => {
@@ -1029,8 +1002,8 @@ function wallGeometry(k: HouseKind, win: Col, far = false) {
   const parts: Part[] = [...walls, ...windowsFor(k.body, win, w, h, d, k.bright, laft ? LAFT_END : k.trim, laft ? LAFT_GAP : doorColor(k), k.trimStyle === 'tijolo', k.trimStyle === 'batente', far, k.trimStyle === 'persiana')];
   if (k.trim) parts.push(...trimParts(k, win, w, h, d));
   const regional = gardenStudy && k.architecture;
-  if (regional) parts.push(...regionalWallParts(k, win, w, h, d));
-  if (k.body === 'terrace' && regional !== 'stepped') parts.push(...terraceWallParts(win, doorColor(k), k.bright, k.roof === 'terraco'));
+  if (regional) parts.push(...regionalWallParts(k, d));
+  if (k.body === 'terrace') parts.push(...terraceWallParts(win, doorColor(k), k.bright, k.roof === 'terraco'));
   if (k.body === 'annex') {
     shift(parts, ANNEX.ox);
     const a = ANNEX;
@@ -1061,82 +1034,24 @@ function parapet(w: number, d: number, y: number, hh: number): THREE.BufferGeome
   ];
 }
 
-// A sala recuada deixa o terraço aberto para a frente e a escada junto à lateral.
-const STONE_ROOM = { w: 0.075, h: 0.062, d: 0.052, x: -0.017, z: -0.024, slab: 0.01 };
-
-function regionalWallParts(k: HouseKind, win: Col, w: number, h: number, d: number): Part[] {
-  const style = k.architecture;
+function regionalWallParts(k: HouseKind, d: number): Part[] {
   const parts: Part[] = [];
-  if (style === 'ashlar' || style === 'stepped' || style === 'drum') {
-    // Aduelas em torno da verga: a pedra destaca o portal da fachada de tufo.
-    const z = d / 2 + Z_GLASS + 0.001, y = 0.052;
-    const point = (r: number, i: number): V3 => [r * Math.cos(i * Math.PI / 5), y + r * Math.sin(i * Math.PI / 5), z];
-    for (let i = 0; i < 5; i++) {
-      const a = point(0.025, i), b = point(0.033, i), c = point(0.033, i + 1), e = point(0.025, i + 1);
-      parts.push({ geo: tri(a, b, c), color: '#e8c4a1' }, { geo: tri(a, c, e), color: '#e8c4a1' });
-      parts.push({ geo: tri([0, y, z], a, e), color: doorColor(k) });
-    }
-    if (style === 'stepped') {
-      const r = STONE_ROOM, yy = h + r.slab;
-      parts.push({ geo: box(r.w, r.h, r.d, r.x, yy, r.z), color: k.tone ?? '#fff', tint: 1, grad: [0.86, 1.06, yy, yy + r.h] });
-      const front = r.z + r.d / 2 + Z_GLASS;
-      parts.push({ geo: new THREE.PlaneGeometry(0.016, 0.023).translate(r.x - 0.019, yy + 0.033, front), color: win, glow: k.bright ?? 1 });
-      if (k.body === 'terrace') {
-        parts.push({ geo: new THREE.PlaneGeometry(0.025, 0.044).translate(r.x + 0.012, yy + 0.022, front), color: doorColor(k) });
-        for (let i = 0; i < 5; i++) {
-          const rise = ((i + 1) / 5) * yy;
-          parts.push({ geo: box(0.023, rise, d / 5, w / 2 + 0.009, 0, d * (0.4 - i / 5)), color: k.tone ?? '#fff', tint: 1, grad: [0.8, 1, 0, yy] });
-        }
-      }
-    }
-  } else {
-    // Juntas horizontais do tabuado, por trás das esquadrias.
-    for (const z of [-1, 1]) for (const y of [0.32, 0.48, 0.64, 0.8]) {
-      parts.push({
-        geo: new THREE.PlaneGeometry(w, 0.0018).rotateY(z > 0 ? 0 : Math.PI).translate(0, h * y, z * (d / 2 + 0.001)),
-        color: '#ded5cb', tint: 1,
-      });
-    }
+  // Aduelas em torno da verga: a pedra destaca o portal da fachada de tufo.
+  const z = d / 2 + Z_GLASS + 0.001, y = 0.052;
+  const point = (r: number, i: number): V3 => [r * Math.cos(i * Math.PI / 5), y + r * Math.sin(i * Math.PI / 5), z];
+  for (let i = 0; i < 5; i++) {
+    const a = point(0.025, i), b = point(0.033, i), c = point(0.033, i + 1), e = point(0.025, i + 1);
+    parts.push({ geo: tri(a, b, c), color: '#e8c4a1' }, { geo: tri(a, c, e), color: '#e8c4a1' });
+    parts.push({ geo: tri([0, y, z], a, e), color: doorColor(k) });
   }
   return parts;
 }
 
-function regionalRoof(style: NonNullable<HouseKind['architecture']>, w: number, h: number, d: number): { parts: Part[]; top: number } {
-  const overhang = 0.012, x = w / 2 + overhang, z = d / 2 + overhang;
-  const surfaces = (geo: THREE.BufferGeometry, top: number): Part => ({ geo, color: '#fff', tint: 1, grad: [0.83, 1.09, h, top] });
-  const ring = (hw: number, y: number, hd: number): V3[] => [[-hw, y, -hd], [hw, y, -hd], [hw, y, hd], [-hw, y, hd]];
-  const deck = () => surfaces(box(w + 0.008, 0.01, d + 0.008, 0, h), h + 0.01);
-  switch (style) {
-    case 'saltbox': {
-      // A cumeeira adiantada deixa a água de trás mais longa e baixa.
-      const top = h + 0.072;
-      const rearEave = h - (top - h) * overhang / (d * 0.71);
-      const end = (xx: number): V3[] => [[xx, rearEave, -z], [xx, h, z], [xx, top, d * 0.21]];
-      return { parts: [surfaces(loft([end(-x), end(x)]), top)], top };
-    }
-    case 'frontgable': {
-      const top = h + 0.07;
-      const end = (zz: number): V3[] => [[-x, h, zz], [x, h, zz], [0, top, zz]];
-      return { parts: [surfaces(loft([end(-z), end(z)]), top)], top };
-    }
-    case 'federal': {
-      const top = h + 0.043;
-      return { parts: [surfaces(loft([ring(x, h, z), ring(0.001, top, d * 0.2)]), top)], top };
-    }
-    case 'ashlar': {
-      const top = h + 0.025;
-      return { parts: [deck(), ...parapet(w, d, h + 0.01, 0.015).map((geo) => surfaces(geo, top))], top };
-    }
-    case 'stepped': {
-      const r = STONE_ROOM, top = h + r.slab + r.h + 0.009;
-      return { parts: [deck(), surfaces(box(r.w + 0.009, 0.009, r.d + 0.009, r.x, top - 0.009, r.z), top)], top };
-    }
-    case 'drum': {
-      const r = Math.min(w, d) * 0.43, drum = h + 0.026, top = drum + r * 0.74;
-      const dome = new THREE.SphereGeometry(r, 8, 3, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.74, 1).translate(0, drum, 0);
-      return { parts: [deck(), surfaces(cyl(r, r, drum - h - 0.01, 8, 0, h + 0.01), drum), surfaces(dome, top)], top };
-    }
-  }
+/** Telhado da casa de cantaria: a laje com o parapeito baixo. */
+function regionalRoof(w: number, h: number, d: number): { parts: Part[]; top: number } {
+  const top = h + 0.025;
+  const surfaces = (geo: THREE.BufferGeometry): Part => ({ geo, color: '#fff', tint: 1, grad: [0.83, 1.09, h, top] });
+  return { parts: [surfaces(box(w + 0.008, 0.01, d + 0.008, 0, h)), ...parapet(w, d, h + 0.01, 0.015).map(surfaces)], top };
 }
 
 /** Telhado de um tipo de casa, com a flâmula da última era e a escala da era. */
@@ -1197,7 +1112,7 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean | 'ped
   const round = body === 'round';
   const regional = gardenStudy ? architecture : undefined;
   if (regional && style !== 'reed' && style !== 'thatch') {
-    const roof = regionalRoof(regional, w, h, d);
+    const roof = regionalRoof(w, h, d);
     parts.push(...roof.parts);
     top = roof.top;
   } else switch (style) {
@@ -1239,19 +1154,6 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean | 'ped
       top = h + r;
       break;
     }
-    case 'awning': {
-      const aw = awningRoofParts();
-      parts.push(...aw.parts);
-      top = aw.top;
-      break;
-    }
-    case 'dome': {
-      const r = Math.max(w, d) / 2 + 0.004;
-      // Sem `glow`: a cúpula não é janela, e com ele a vila ficava salpicada de bolas acesas à noite.
-      parts.push({ geo: new THREE.SphereGeometry(r, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, h, 0), color: '#fff', tint: 1 });
-      top = h + r;
-      break;
-    }
     case 'cone': {
       const r = (round ? w / 2 : Math.max(w, d) / 2) + o;
       const rh = 0.09;
@@ -1288,22 +1190,6 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean | 'ped
       const c = colonialRoof(TOOLS, w, h, d);
       parts.push(...c.parts);
       top = c.top;
-      break;
-    }
-    case 'hip': {
-      const rh = 0.07;
-      const g = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4);
-      g.scale(w + o * 2, rh, d + o * 2).translate(0, h + rh / 2, 0);
-      parts.push({ geo: g, color: '#fff', tint: 1, bands: roofBands(h, h + rh) });
-      top = h + rh;
-      break;
-    }
-    case 'pagoda': {
-      const a = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4).scale(w + 0.05, 0.05, d + 0.05).translate(0, h + 0.025, 0);
-      const b = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4).scale(w * 0.62, 0.06, d * 0.62).translate(0, h + 0.06, 0);
-      parts.push({ geo: a, color: '#fff', tint: 1, bands: roofBands(h, h + 0.05) }, { geo: b, color: '#fff', tint: 1, bands: roofBands(h + 0.03, h + 0.09) });
-      parts.push({ geo: box(w * 0.5, 0.02, d * 0.5, 0, h + 0.02), color: '#fff', tint: 1 });
-      top = h + 0.09;
       break;
     }
     case 'sape': {
@@ -1419,7 +1305,7 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean | 'ped
     }
     default: {
       // gable / turf: prisma com cumeeira ao longo de x.
-      // steep: águas bem inclinadas e beiral curto; cross: um segundo telhado cruza o primeiro.
+      // steep: águas bem inclinadas e beiral curto.
       const rh = style === 'turf' ? 0.06 : style === 'steep' ? 0.125 : 0.07;
       const oe = style === 'steep' ? 0.008 : o;
       const g = new THREE.CylinderGeometry(1, 1, 1, 3, 1).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2);
@@ -1442,14 +1328,6 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean | 'ped
         for (const z of [d / 2 + oe, -d / 2 - oe]) parts.push({ geo: box(w + oe * 2 + 0.003, 0.007, 0.008, 0, h - 0.005, z), color: '#3e3530' });
       }
       top = h + rh;
-      if (style === 'cross') {
-        const rc = rh * 1.35;
-        const c = new THREE.CylinderGeometry(1, 1, 1, 3, 1).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2);
-        c.scale(d + o * 2 + 0.034, rc / 1.5, (w * 0.56) / 1.732).translate(0, h + rc / 3, 0).rotateY(Math.PI / 2);
-        parts.push({ geo: c, color: '#fff', tint: 1, bands: roofBands(h, h + rc) });
-        parts.push({ geo: ridge(d + o * 2 + 0.038, h + rc, 0, true), color: '#8c8c8c', tint: 1 });
-        top = h + rc;
-      }
     }
   }
   // Anexo: o telhado principal desliza com o corpo e um telhado baixo cobre o volume ao lado.
@@ -1479,20 +1357,17 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean | 'ped
     parts.push({ geo: box(0.022, 0.024, 0.018, vx, vy, vz), color: '#3a2c22' });
     parts.push({ geo: box(0.03, 0.004, 0.026, vx, vy + 0.024, vz), color: TURF });
     chim = [vx, vy + 0.03, vz];
-  } else if (chimney && style !== 'dome' && !round) {
+  } else if (chimney && !round) {
     // Na empena holandesa a cumeeira corre para o fundo e a água é íngreme: a chaminé sai junto da cumeeira, senão vira um poste.
     const cx = w * (chimTop === undefined ? 0.26 : 0.13) + ox;
     const ct = chimTop ?? top;
     const cy = style === 'flat' ? h + 0.02 : h + (ct - h) * 0.45;
-    const brick = regional === 'saltbox' || regional === 'federal';
-    const px = regional === 'saltbox' ? 0 : cx;
-    const pz = regional === 'saltbox' ? d * 0.21 : -d * 0.12;
+    const px = cx, pz = -d * 0.12;
     const mouth = ct + chimW;
     // Chaminé de pedra (`chimney: 'pedra'`, a casa de tábua nórdica): mais larga, cinza, com a laje por cima.
     const stone = chimney === 'pedra';
     const cw = stone ? chimW * 1.25 : chimW;
-    parts.push({ geo: box(cw, ct - cy + chimW, cw, px, cy, pz), color: brick ? '#883e2c' : stone ? '#8a8781' : '#7a6a60', grad: stone ? [0.8, 1.05, cy, mouth] : undefined });
-    if (brick) parts.push({ geo: box(chimW + 0.006, 0.004, chimW + 0.006, px, mouth - 0.004, pz), color: '#5a3c31' });
+    parts.push({ geo: box(cw, ct - cy + chimW, cw, px, cy, pz), color: stone ? '#8a8781' : '#7a6a60', grad: stone ? [0.8, 1.05, cy, mouth] : undefined });
     if (stone) parts.push({ geo: box(cw + 0.008, 0.004, cw + 0.008, px, mouth + 0.003, pz), color: '#5f5c57' });
     chim = [px, mouth + 0.012, pz];
   }
@@ -1900,7 +1775,6 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
 // ---------------------------------------------------------------- marcos
 
 /** Marcos com pás (`sails`): o moinho baixo do pôlder e o de galeria da cidade. */
-const SAIL_MARKS: ReadonlySet<Landmark> = new Set(['windmill', 'stellingmolen']);
 
 function landmarkGeometry(kind: Landmark, [wall, roof, det]: [string, string, string], win: Col, far = false, tints?: Record<string, string>): THREE.BufferGeometry | null {
   // Os 17 marcos do ateliê (A7): a geometria do Blender, gerada pelo porte (`kits/marcos.ts`), com as cores dele.
@@ -1908,30 +1782,6 @@ function landmarkGeometry(kind: Landmark, [wall, roof, det]: [string, string, st
   const gable = (w: number, rh: number, d: number, y: number) => new THREE.CylinderGeometry(1, 1, 1, 3, 1).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(w, rh / 1.5, d / 1.732).translate(0, y + rh / 3, 0);
   const pyr = (w: number, h: number, d: number, y: number) => new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4).scale(w, h, d).translate(0, y + h / 2, 0);
   switch (kind) {
-    case 'church':
-      return kit([
-        { geo: box(0.3, 0.14, 0.15), color: wall },
-        { geo: gable(0.32, 0.1, 0.17, 0.14), color: roof },
-        { geo: box(0.09, 0.3, 0.09, -0.19, 0, 0), color: wall },
-        { geo: pyr(0.1, 0.16, 0.1, 0.3).translate(-0.19, 0, 0), color: roof },
-        { geo: box(0.006, 0.04, 0.03, -0.235, 0.2, 0), color: win, glow: 1 },
-        { geo: box(0.006, 0.05, 0.03, -0.236, 0, 0), color: DOOR },
-        ...[-0.08, 0, 0.08].map((x) => ({ geo: box(0.025, 0.05, 0.006, x, 0.05, 0.076), color: win, glow: 1 })),
-        { geo: oct(0.012).translate(-0.19, 0.49, 0), color: det },
-      ]);
-    case 'baroque':
-      return kit([
-        { geo: box(0.2, 0.17, 0.26), color: wall },
-        { geo: gable(0.22, 0.09, 0.28, 0.17).rotateY(Math.PI / 2), color: roof },
-        ...[-0.085, 0.085].flatMap((z) => [
-          { geo: box(0.08, 0.28, 0.08, 0.1, 0, z), color: wall },
-          { geo: new THREE.SphereGeometry(0.035, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2).translate(0.1, 0.28, z), color: det },
-          { geo: box(0.006, 0.04, 0.025, 0.141, 0.19, z), color: win, glow: 1 },
-          { geo: box(0.084, 0.012, 0.084, 0.1, 0.2, z), color: det },
-        ]),
-        { geo: box(0.006, 0.07, 0.05, 0.101, 0, 0), color: det },
-        { geo: box(0.006, 0.03, 0.03, 0.101, 0.1, 0), color: win, glow: 1 },
-      ]);
     case 'tower':
       return kit([
         { geo: box(0.1, 0.42, 0.1), color: wall, grad: [0.85, 1.05, 0, 0.42] },
@@ -1945,20 +1795,6 @@ function landmarkGeometry(kind: Landmark, [wall, roof, det]: [string, string, st
         { geo: box(0.16, 0.1, 0.12, 0.1, 0, 0), color: wall },
         { geo: gable(0.18, 0.06, 0.14, 0.1).translate(0.1, 0, 0), color: roof },
       ]);
-    case 'pagoda': {
-      const parts: Part[] = [];
-      let y = 0;
-      for (let i = 0; i < 3; i++) {
-        const s = 1 - i * 0.22;
-        parts.push({ geo: box(0.16 * s, 0.08, 0.16 * s, 0, y), color: wall });
-        parts.push({ geo: box(0.008, 0.035, 0.05 * s, 0.081 * s, y + 0.025), color: win, glow: 1 });
-        parts.push({ geo: pyr(0.3 * s, 0.07, 0.3 * s, y + 0.07), color: roof });
-        y += 0.1;
-      }
-      parts.push({ geo: cyl(0.006, 0.008, 0.1, 5, 0, y + 0.02), color: det });
-      parts.push({ geo: box(0.16, 0.02, 0.16), color: '#8a7a6a' });
-      return kit(parts);
-    }
     case 'pyramid':
       return kit([
         { geo: pyr(0.42, 0.34, 0.42, 0), color: wall, grad: [0.85, 1.06, 0, 0.34] },
@@ -1970,8 +1806,6 @@ function landmarkGeometry(kind: Landmark, [wall, roof, det]: [string, string, st
         { geo: cyl(0.018, 0.028, 0.34, 4, 0, 0.03).rotateY(Math.PI / 4), color: wall },
         { geo: pyr(0.028, 0.035, 0.028, 0.37), color: det },
       ]);
-    case 'windmill':
-      return windmillBody(wall, roof, det, win);
     case 'temple':
       return kit([
         { geo: box(0.32, 0.03, 0.24), color: roof },
@@ -2019,26 +1853,6 @@ function landmarkGeometry(kind: Landmark, [wall, roof, det]: [string, string, st
         parts.push({ geo: cone(0.01, 0.04, 4).rotateZ(-s * 1.15).translate(x + s * 0.016, 0.24, 0.026), color: det });
         parts.push({ geo: cone(0.01, 0.04, 4).rotateZ(-s * 1.15).translate(x + s * 0.016, 0.24, -0.026), color: det });
       }
-      return kit(parts);
-    }
-    case 'pylon': {
-      // Templo do Novo Império: pilone de duas torres inclinadas, portal no meio e obeliscos à frente.
-      const parts: Part[] = [{ geo: box(0.34, 0.016, 0.34, 0, 0, -0.04), color: det }];
-      for (const s of [1, -1]) {
-        parts.push({ geo: taper(box(0.12, 0.2, 0.07, s * 0.085, 0.016, 0.04), 0.78), color: wall, grad: [0.88, 1.05, 0, 0.22] });
-        parts.push({ geo: box(0.1, 0.012, 0.062, s * 0.085, 0.216, 0.04), color: wall });
-        parts.push({ geo: box(0.09, 0.006, 0.004, s * 0.085, 0.12, 0.072), color: det });
-        // Obelisco: fuste de base quadrada e piramídio dourado.
-        parts.push({ geo: box(0.03, 0.012, 0.03, s * 0.07, 0.016, 0.125), color: det });
-        parts.push({ geo: cyl(0.0085, 0.013, 0.17, 4, s * 0.07, 0.028, 0.125).rotateY(Math.PI / 4), color: wall });
-        parts.push({ geo: pyr(0.013, 0.02, 0.013, 0.198).translate(s * 0.07, 0, 0.125), color: roof });
-      }
-      parts.push({ geo: box(0.05, 0.15, 0.05, 0, 0.016, 0.04), color: wall });
-      parts.push({ geo: box(0.026, 0.07, 0.004, 0, 0.016, 0.066), color: DOOR });
-      parts.push({ geo: box(0.2, 0.1, 0.17, 0, 0.016, -0.1), color: wall, grad: [0.9, 1.04, 0, 0.12] });
-      parts.push({ geo: box(0.12, 0.08, 0.06, 0, 0.016, -0.2), color: wall });
-      parts.push({ geo: box(0.004, 0.016, 0.03, 0.1, 0.08, -0.1), color: win, glow: 1 });
-      parts.push({ geo: box(0.004, 0.016, 0.03, -0.1, 0.08, -0.1), color: win, glow: 1 });
       return kit(parts);
     }
     case 'kancha': {
@@ -2133,23 +1947,6 @@ function gateGeometry(style: GateStyle, [main, top]: [string, string]): THREE.Bu
         { geo: box(0.26, 0.012, 0.022, 0, 0.164), color: top },
         ...[1, -1].map((s) => ({ geo: new THREE.BoxGeometry(0.05, 0.012, 0.022).rotateZ(s * 0.22).translate(s * 0.15, 0.174, 0), color: top })),
       ]);
-    case 'paifang': {
-      const parts: Part[] = [];
-      for (const [x, h] of [
-        [-0.15, 0.12],
-        [-0.065, 0.16],
-        [0.065, 0.16],
-        [0.15, 0.12],
-      ] as const) {
-        parts.push({ geo: cyl(0.008, 0.009, h, 6, x), color: main }, { geo: box(0.022, 0.014, 0.022, x), color: '#9a948a' });
-      }
-      parts.push({ geo: box(0.15, 0.022, 0.012, 0, 0.13), color: main }, { geo: box(0.06, 0.03, 0.006, 0, 0.098), color: top });
-      for (const x of [-0.108, 0.108]) parts.push({ geo: box(0.1, 0.016, 0.012, x, 0.098), color: main });
-      // Telhadinhos de beiral largo: o do meio mais alto.
-      parts.push({ geo: pyramid(0.21, 0.035, 0.06, 0.152), color: top }, { geo: box(0.17, 0.006, 0.028, 0, 0.183), color: top });
-      for (const x of [-0.112, 0.112]) parts.push({ geo: pyramid(0.12, 0.028, 0.05, 0.12).translate(x, 0, 0), color: top });
-      return kit(parts);
-    }
     case 'brick':
       return kit(brickGateParts(main, top));
     case 'pylon':
@@ -2305,20 +2102,7 @@ function stiltGeometry(walls: Col, roofs: Col, wood: Col) {
 
 /** Celeiros do cultivo: cabem na clareira aberta por developBuild, com a frente voltada para +z. */
 function barnGeometry({ style, colors: [wall, roof, detail] }: Theme['barn'], far = false) {
-  const gable = (w: number, h: number, d: number, y: number) => new THREE.CylinderGeometry(1, 1, 1, 3)
-    .rotateX(-Math.PI / 2).scale(w / Math.sqrt(3), h / 1.5, d).translate(0, y + h / 3, 0);
-  const door = (w: number, h: number, z: number, y = 0): Part =>
-    ({ geo: box(w, h, 0.003, 0, y, z), color: detail });
-
   switch (style) {
-    case 'schuur':
-      return kit([
-        { geo: box(0.096, 0.042, 0.063), color: wall },
-        { geo: gable(0.109, 0.048, 0.075, 0.042), color: roof },
-        { geo: box(0.034, 0.032, 0.003, 0, 0, 0.032), color: DOOR },
-        door(0.003, 0.032, 0.034),
-        { geo: box(0.094, 0.004, 0.064), color: detail },
-      ]);
     case 'silos':
       return celeiroNilo(PRIMS, [wall, roof, detail], far).scale(1.2, 1.35, 1.2);
     case 'kura':
@@ -2951,32 +2735,6 @@ function wonderGeometry(theme: Theme): { base: THREE.BufferGeometry; body: THREE
       windows(-0.05, 0.05, 2, 0.2, 0.116);
       break;
     }
-    case 'civic': {
-      add(box(0.62, 0.24, 0.3), c0, { grad: [0.9, 1.05, 0, 0.24] });
-      add(box(0.64, 0.02, 0.32, 0, 0.24), c2);
-      add(gable(0.62, 0.08, 0.3, 0.26), c1);
-      add(trapezoid(0.24, 0, 0.08).translate(0, 0.26, 0.152), c0);
-      add(cyl(0.04, 0.045, 0.08, 8, 0, 0.32), c0);
-      add(new THREE.SphereGeometry(0.045, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0.4, 0), c1);
-      for (const y of [0.06, 0.15]) windows(-0.27, 0.27, 9, y, 0.152);
-      add(box(0.06, 0.08, 0.01, 0, 0, 0.152), '#4a3a30');
-      break;
-    }
-    case 'church': {
-      add(box(0.26, 0.2, 0.42, 0, 0, -0.04), c0, { grad: [0.9, 1.05, 0, 0.2] });
-      add(gable(0.26, 0.12, 0.42, 0.2).translate(0, 0, -0.04), c1);
-      for (const x of [-0.12, 0.12]) {
-        add(box(0.1, 0.36, 0.1, x, 0, 0.17), c0, { grad: [0.9, 1.05, 0, 0.36] });
-        add(box(0.112, 0.014, 0.112, x, 0.24, 0.17), c2);
-        add(cone(0.075, 0.12, 4, x, 0.36, 0.17).rotateY(0), c1);
-        add(box(0.03, 0.05, 0.004, x, 0.27, 0.222), win, { glow: 0.6 });
-      }
-      add(box(0.14, 0.24, 0.02, 0, 0, 0.21), c0);
-      add(trapezoid(0.14, 0, 0.07).translate(0, 0.24, 0.221), c2);
-      add(box(0.05, 0.1, 0.01, 0, 0, 0.222), '#5a3f2e');
-      add(oct(0.02).translate(0, 0.16, 0.222), win, { glow: 1 });
-      break;
-    }
     case 'ice': {
       const blocks: [number, number, number, number, number][] = [[0, 0, 0.2, 0.42, 0.2], [-0.18, -0.06, 0.14, 0.26, 0.14], [0.18, -0.04, 0.14, 0.3, 0.14], [-0.1, 0.17, 0.12, 0.18, 0.12], [0.12, 0.18, 0.11, 0.2, 0.11]];
       for (const [x, z, wd, h, d] of blocks) {
@@ -3022,19 +2780,6 @@ function wonderGeometry(theme: Theme): { base: THREE.BufferGeometry; body: THREE
       for (let i = 0; i < 4; i++) for (const x of [-0.12, 0.12]) add(box(0.04, 0.03, 0.06, x, 0, 0.1 + i * 0.07), c1, { grad: [0.9, 1.05, 0, 0.03] }), add(box(0.025, 0.03, 0.02, x, 0.02, 0.125 + i * 0.07), c1);
       break;
     }
-    case 'pagoda': {
-      const n = w.stories ?? 5;
-      const hs = Math.min(0.11, 0.62 / n);
-      for (let i = 0; i < n; i++) {
-        const r = 0.15 - (0.08 * i) / n, y = i * hs;
-        add(cyl(r * 0.78, r * 0.82, hs * 0.72, 8, 0, y), c0, { grad: [0.9, 1.05, y, y + hs * 0.72] });
-        add(cone(r * 1.45, hs * 0.42, 8, 0, y + hs * 0.6), c1);
-        if (n <= 7) windows(-0.02, 0.02, 1, y + hs * 0.2, r * 0.8);
-      }
-      add(cyl(0.006, 0.008, 0.16, 5, 0, n * hs), c2);
-      for (let k = 0; k < 4; k++) add(cyl(0.02, 0.02, 0.008, 8, 0, n * hs + 0.03 + k * 0.03), c2);
-      break;
-    }
     case 'hall': {
       add(box(0.22, 0.12, 0.64), c0, { grad: [0.85, 1.05, 0, 0.12] });
       add(taper(gable(0.3, 0.22, 0.66, 0.1), 1), c1);
@@ -3060,25 +2805,6 @@ function wonderGeometry(theme: Theme): { base: THREE.BufferGeometry; body: THREE
       for (const y of [0.06, 0.2, 0.34]) windows(0.2, 0.24, 1, y, -0.159);
       break;
     }
-    case 'trestle': {
-      const L = 0.68, H = 0.24;
-      for (let i = 0; i < 6; i++) {
-        const z = -L / 2 + (L * (i + 0.5)) / 6;
-        for (const x of [-0.07, 0.07]) add(strut([x * 1.4, 0, z], [x, H, z], 0.012), c0);
-        add(strut([-0.09, 0.02, z], [0.075, H - 0.02, z], 0.008), c0);
-        add(strut([0.09, 0.02, z], [-0.075, H - 0.02, z], 0.008), c0);
-        add(box(0.17, 0.01, 0.01, 0, H * 0.5, z), c0);
-      }
-      for (const x of [-0.07, 0.07]) add(box(0.012, 0.012, L, x, H - 0.012, 0), c0);
-      add(box(0.2, 0.012, L + 0.02, 0, H), c1);
-      for (const x of [-0.035, 0.035]) add(box(0.006, 0.008, L + 0.02, x, H + 0.012), c2);
-      add(box(0.06, 0.07, 0.12, 0, H + 0.02, 0.1), c2, { grad: [0.8, 1.05, H, H + 0.09] });
-      add(cyl(0.012, 0.016, 0.04, 6, 0, H + 0.09, 0.14), '#2a2622');
-      break;
-    }
-    case 'stave':
-      P.push(...inv.staveWonderParts(PRIMS, w.colors, win));
-      break;
     case 'heddal':
       P.push(...heddalParts(PRIMS, w.colors, win));
       break;
@@ -3142,7 +2868,6 @@ function wonderGeometry(theme: Theme): { base: THREE.BufferGeometry; body: THREE
 // ---------------------------------------------------------------- Centro da vila e marco da era
 
 const GOLD = '#d9b44a';
-const FIRE = '#ff9a3c';
 
 /** Flâmula triangular apontando para +x, com a base em x = 0 e o meio em y. */
 const flagGeo = (len: number, h: number, y: number) => {
@@ -3244,25 +2969,18 @@ function monumentGeometry(kind: 'log' | 'statue' | 'reliquary', wood: string): T
   ]);
 }
 
-/** Desloca a geometria para (x, z) virando o +z dela para o centro. */
-const facing = (g: THREE.BufferGeometry, x: number, z: number) => g.rotateY(Math.atan2(-x, -z)).translate(x, 0, z);
-
 /**
- * Centro da vila na peça inicial, um por era: fogueira comunal com cabanas, salão comprido,
- * paço com torre e muro, e palácio com torreões e o remate do tema. Cabe num raio de ~0,26.
+ * Centro da vila na peça inicial, um por era: a sequência de cada lugar (`Theme.center`), do acampamento à cidade. Cabe num raio de ~0,26.
  */
 function centerGeometry(era: number, theme: Theme): THREE.BufferGeometry {
-  const [lw, lr, ld] = theme.landmarkColors;
+  const lw = theme.landmarkColors[0];
   const hw = theme.houses[0].walls[0], hr = theme.houses[0].roofs[0];
   const win = theme.window, wood = theme.trunk, stone = theme.rock;
-  const gable = (w: number, rh: number, d: number, y: number) => new THREE.CylinderGeometry(1, 1, 1, 3, 1).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(w, rh / 1.5, d / 1.732).translate(0, y + rh / 3, 0);
-  const pyr = (w: number, h: number, d: number, y: number) => new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4).scale(w, h, d).translate(0, y + h / 2, 0);
   // As bandeiras do Centro levam a cor da casa (a cor da instância, posta pelo World).
   const flagpole = (x: number, y: number, z: number, h: number): Part[] => [
     { geo: cyl(0.003, 0.0038, h, 5, x, y, z), color: wood },
     ...(theme.flag ? banner(theme, 0.088, 0.048, x, y + h - 0.03, z) : banner(theme, 0.075, 0.04, x, y + h - 0.026, z)),
   ];
-  const parts: Part[] = [];
   if (theme.center === 'waag') {
     // Cidade de canal: das casas de tábua à Waag (kits/cidade.ts), com as bandeiras da casa.
     const tall = theme.houses.find((k) => k.body === 'tall') ?? theme.houses[0];
@@ -3281,11 +2999,10 @@ function centerGeometry(era: number, theme: Theme): THREE.BufferGeometry {
     const c = prov.pracaCenterParts(PRIMS, era, { wall: k.walls[0], roof: k.roofs[0], stone: lw, shutter: k.trim ?? '#5f7f6a', iron: '#2e2a28', win, door: k.door ?? DOOR });
     return sculpt(PRIMS, [...c.parts, ...c.flags.flatMap(([x, y, z, h]) => flagpole(x, y, z, h))]);
   }
-  if (theme.center === 'tufo' || theme.center === 'patio') {
+  if (theme.center === 'patio') {
     // Capadócia: das celas de eremitas à cidade das igrejas, sempre na rocha (kits/capadocia.ts), com as bandeiras da casa.
-    // `patio` é a mesma sequência pelo estudo da arquitetura (o mosteiro de pátio no lugar do casarão otomano).
     const k = theme.houses[0];
-    const c = tufoCenterParts(PRIMS, era, { tuff: lw, wall: k.walls[0], roof: k.roofs[0], trim: k.trim ?? '#8a5a44', fresco: theme.landmarkColors[2], win, door: k.door ?? DOOR }, { patio: theme.center === 'patio' });
+    const c = tufoCenterParts(PRIMS, era, { tuff: lw, wall: k.walls[0], roof: k.roofs[0], trim: k.trim ?? '#8a5a44', fresco: theme.landmarkColors[2], win, door: k.door ?? DOOR });
     return sculpt(PRIMS, [...c.parts, ...c.flags.flatMap(([x, y, z, h]) => flagpole(x, y, z, h))]);
   }
   if (theme.center === 'green') {
@@ -3318,140 +3035,8 @@ function centerGeometry(era: number, theme: Theme): THREE.BufferGeometry {
     const c = alpeCenterParts(PRIMS, era, { wall: k.base ?? '#f3eee4', wood: k.walls[0], log: new THREE.Color(k.walls[0]).multiplyScalar(0.72), roof: hr, slab: '#9a9ea0', stone, win, door: k.door ?? DOOR, red: '#cf3a2c' });
     return sculpt(PRIMS, [...c.parts, ...c.flags.flatMap(([x, y, z, h]) => flagpole(x, y, z, h))]);
   }
-  if (era <= 0) {
-    // Fogueira no meio de três cabanas redondas, com as portas voltadas para o fogo.
-    for (let k = 0; k < 3; k++) {
-      const a = Math.PI / 2 + (k * Math.PI * 2) / 3;
-      const x = Math.cos(a) * 0.15, z = Math.sin(a) * 0.15;
-      parts.push({ geo: cyl(0.054, 0.06, 0.06, 9, x, 0, z), color: hw, grad: [0.85, 1.05, 0, 0.06] });
-      parts.push({ geo: cone(0.076, 0.09, 9, x, 0.058, z), color: hr, grad: [0.9, 1.08, 0.058, 0.148] });
-      parts.push({ geo: facing(box(0.024, 0.04, 0.004, 0, 0, 0.059), x, z), color: DOOR });
-    }
-    for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * Math.PI * 2;
-      parts.push({ geo: box(0.012, 0.008, 0.012, Math.cos(a) * 0.036, 0, Math.sin(a) * 0.036).rotateY(a), color: stone });
-    }
-    parts.push({ geo: cyl(0.005, 0.005, 0.05, 5).rotateZ(Math.PI / 2).rotateY(0.6).translate(0, 0.006, 0), color: wood });
-    parts.push({ geo: cyl(0.005, 0.005, 0.05, 5).rotateZ(Math.PI / 2).rotateY(-0.6).translate(0, 0.006, 0), color: wood });
-    parts.push({ geo: cone(0.022, 0.05, 6, 0, 0.006), color: FIRE, glow: 1 });
-    parts.push({ geo: cone(0.012, 0.072, 5, 0.004, 0.006, -0.003), color: '#ffd36a', glow: 1 });
-    // Varal com peles secando entre duas cabanas.
-    parts.push({ geo: box(0.005, 0.07, 0.005, -0.19, 0, -0.05), color: wood }, { geo: box(0.005, 0.07, 0.005, -0.19, 0, 0.07), color: wood });
-    parts.push({ geo: box(0.003, 0.003, 0.12, -0.19, 0.065, 0.01), color: wood });
-    parts.push({ geo: box(0.002, 0.036, 0.03, -0.19, 0.03, -0.01), color: ld }, { geo: box(0.002, 0.03, 0.026, -0.19, 0.036, 0.035), color: lr });
-    return kit(parts);
-  }
-  if (era === 1) {
-    // Salão comprido sobre soco de pedra, com duas flâmulas nas pontas.
-    parts.push({ geo: box(0.36, 0.016, 0.18), color: stone });
-    parts.push({ geo: box(0.34, 0.11, 0.15, 0, 0.016), color: hw, grad: [0.86, 1.04, 0.016, 0.126] });
-    parts.push({ geo: gable(0.37, 0.11, 0.19, 0.126), color: hr, grad: [0.9, 1.06, 0.126, 0.236] });
-    parts.push({ geo: box(0.034, 0.06, 0.004, 0, 0.016, 0.077), color: DOOR });
-    for (const x of [-0.12, -0.06, 0.06, 0.12]) for (const z of [0.0765, -0.0765]) parts.push({ geo: box(0.018, 0.022, 0.004, x, 0.06, z), color: win, glow: 1 });
-    parts.push(...flagpole(-0.2, 0, 0.1, 0.22), ...flagpole(0.2, 0, -0.1, 0.22));
-    return kit(parts);
-  }
-  if (era === 2) {
-    // Paço: salão, torre quadrada de telhado de quatro águas e muro baixo em U.
-    parts.push({ geo: box(0.25, 0.1, 0.13, -0.04, 0, -0.06), color: hw, grad: [0.86, 1.04, 0, 0.1] });
-    parts.push({ geo: gable(0.27, 0.09, 0.16, 0.1).translate(-0.04, 0, -0.06), color: hr });
-    parts.push({ geo: box(0.032, 0.056, 0.004, -0.06, 0, 0.006), color: DOOR });
-    for (const x of [-0.13, 0.0]) parts.push({ geo: box(0.018, 0.022, 0.004, x, 0.05, 0.006), color: win, glow: 1 });
-    parts.push({ geo: box(0.1, 0.36, 0.1, 0.11, 0, 0.04), color: lw, grad: [0.84, 1.05, 0, 0.36] });
-    parts.push({ geo: box(0.112, 0.014, 0.112, 0.11, 0.3, 0.04), color: ld });
-    parts.push({ geo: pyr(0.13, 0.1, 0.13, 0.36).translate(0.11, 0, 0.04), color: lr });
-    for (const y of [0.12, 0.22, 0.31]) parts.push({ geo: box(0.02, 0.03, 0.004, 0.11, y, 0.091), color: win, glow: 1 });
-    parts.push({ geo: box(0.004, 0.03, 0.02, 0.161, 0.22, 0.04), color: win, glow: 1 });
-    parts.push(...flagpole(0.11, 0.46, 0.04, 0.12));
-    const wall = (w: number, d: number, x: number, z: number): Part => ({ geo: box(w, 0.036, d, x, 0, z), color: stone, grad: [0.82, 1.04, 0, 0.036] });
-    parts.push(wall(0.44, 0.016, 0, -0.17), wall(0.016, 0.3, -0.215, -0.02), wall(0.016, 0.3, 0.215, -0.02));
-    for (const x of [-0.215, 0.215]) parts.push({ geo: box(0.028, 0.06, 0.028, x, 0, 0.13), color: stone });
-    return kit(parts);
-  }
-  // Palácio: corpo central, quatro torreões, e o remate do tema no alto.
-  const top = 0.175;
-  parts.push({ geo: box(0.44, 0.025, 0.36), color: stone });
-  parts.push({ geo: box(0.3, 0.15, 0.22, 0, 0.025), color: lw, grad: [0.85, 1.04, 0.025, top] });
-  parts.push({ geo: box(0.312, 0.012, 0.232, 0, top - 0.012), color: ld });
-  parts.push({ geo: box(0.05, 0.08, 0.004, 0, 0.025, 0.111), color: DOOR });
-  parts.push({ geo: box(0.07, 0.014, 0.02, 0, 0.105, 0.115), color: ld });
-  for (const x of [-0.1, -0.05, 0.05, 0.1]) {
-    parts.push({ geo: box(0.02, 0.03, 0.004, x, 0.06, 0.111), color: win, glow: 1 });
-    parts.push({ geo: box(0.02, 0.03, 0.004, x, 0.06, -0.111), color: win, glow: 1 });
-  }
-  for (const x of [-0.07, 0, 0.07]) {
-    parts.push({ geo: box(0.02, 0.026, 0.004, x, 0.12, 0.111), color: win, glow: 1 });
-    parts.push({ geo: box(0.02, 0.026, 0.004, x, 0.12, -0.111), color: win, glow: 1 });
-  }
-  const crown: CenterCrown = theme.center ?? 'spire';
-  // Torreões: coruchéu cônico na Europa, beiral de quatro águas na Ásia, terraço com ameias no Egito e nos Andes.
-  const cap = crown === 'pagoda' ? 'eave' : crown === 'pyramid' || crown === 'stepped' ? 'flat' : 'cone';
-  for (const [x, z] of [[-0.165, -0.125], [0.165, -0.125], [-0.165, 0.125], [0.165, 0.125]]) {
-    if (cap === 'flat') {
-      parts.push({ geo: box(0.07, 0.24, 0.07, x, 0.025, z), color: lw, grad: [0.84, 1.05, 0.025, 0.265] });
-      parts.push({ geo: box(0.078, 0.012, 0.078, x, 0.255, z), color: ld });
-      for (const [mx, mz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) parts.push({ geo: box(0.018, 0.022, 0.018, x + mx * 0.028, 0.267, z + mz * 0.028), color: lw });
-    } else {
-      parts.push({ geo: cyl(0.034, 0.038, 0.24, 9, x, 0.025, z), color: lw, grad: [0.84, 1.05, 0.025, 0.265] });
-      parts.push({ geo: cyl(0.04, 0.04, 0.012, 9, x, 0.255, z), color: ld });
-      if (cap === 'eave') parts.push({ geo: pyr(0.11, 0.06, 0.11, 0.262).translate(x, 0, z), color: lr });
-      else parts.push({ geo: cone(0.042, 0.09, 9, x, 0.267, z), color: lr, grad: [0.9, 1.08, 0.267, 0.357] });
-      parts.push({ geo: oct(0.008).translate(x, cap === 'eave' ? 0.33 : 0.365, z), color: GOLD, glow: 0.3 });
-    }
-    const a = Math.atan2(x, z);
-    parts.push({ geo: box(0.012, 0.022, 0.004, 0, 0.17, 0).rotateY(a).translate(x + Math.sin(a) * 0.037, 0, z + Math.cos(a) * 0.037), color: win, glow: 1 });
-  }
-  let peak = top;
-  if (crown === 'spire') {
-    parts.push({ geo: box(0.1, 0.17, 0.1, 0, top), color: lw, grad: [0.92, 1.05, top, top + 0.17] });
-    parts.push({ geo: box(0.02, 0.04, 0.004, 0, top + 0.09, 0.051), color: win, glow: 1 });
-    parts.push({ geo: pyr(0.12, 0.22, 0.12, top + 0.17), color: lr });
-    peak = top + 0.39;
-  } else if (crown === 'dome') {
-    parts.push({ geo: cyl(0.078, 0.082, 0.07, 14, 0, top), color: lw });
-    for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * Math.PI * 2;
-      parts.push({ geo: box(0.012, 0.03, 0.004, 0, top + 0.024, 0).rotateY(a).translate(Math.sin(a) * 0.08, 0, Math.cos(a) * 0.08), color: win, glow: 1 });
-    }
-    parts.push({ geo: new THREE.SphereGeometry(0.084, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.15, 1).translate(0, top + 0.07, 0), color: lr, grad: [0.88, 1.1, top + 0.07, top + 0.17] });
-    parts.push({ geo: cyl(0.014, 0.016, 0.04, 8, 0, top + 0.162), color: lw });
-    peak = top + 0.2;
-  } else if (crown === 'pagoda') {
-    let y = top;
-    for (let i = 0; i < 3; i++) {
-      const s = 1 - i * 0.24;
-      parts.push({ geo: box(0.13 * s, 0.06, 0.13 * s, 0, y), color: lw });
-      parts.push({ geo: box(0.004, 0.028, 0.04 * s, 0.066 * s, y + 0.018), color: win, glow: 1 });
-      parts.push({ geo: pyr(0.26 * s, 0.06, 0.26 * s, y + 0.05), color: lr });
-      y += 0.085;
-    }
-    parts.push({ geo: cyl(0.005, 0.007, 0.07, 5, 0, y + 0.02), color: GOLD, glow: 0.3 });
-    peak = y + 0.09;
-  } else if (crown === 'pyramid') {
-    parts.push({ geo: pyr(0.22, 0.17, 0.22, top), color: lw, grad: [0.86, 1.06, top, top + 0.17] });
-    parts.push({ geo: pyr(0.05, 0.04, 0.05, top + 0.13), color: GOLD, glow: 0.3 });
-    peak = top + 0.17;
-  } else if (crown === 'stepped') {
-    let y = top;
-    for (const w of [0.2, 0.15, 0.1]) {
-      parts.push({ geo: box(w, 0.04, w * 0.85, 0, y), color: lw, grad: [0.86, 1.04, y, y + 0.04] });
-      y += 0.04;
-    }
-    parts.push({ geo: cyl(0.04, 0.04, 0.008, 16).rotateX(Math.PI / 2).translate(0, y + 0.045, 0), color: GOLD, glow: 0.3 });
-    parts.push({ geo: box(0.008, 0.008, 0.006, 0, y, 0), color: GOLD });
-    peak = y + 0.085;
-  } else {
-    parts.push({ geo: box(0.22, 0.06, 0.12, 0, top), color: lw });
-    parts.push({ geo: gable(0.24, 0.15, 0.16, top + 0.06), color: lr, grad: [0.9, 1.06, top + 0.06, top + 0.21] });
-    for (const s of [1, -1]) {
-      parts.push({ geo: new THREE.BoxGeometry(0.008, 0.07, 0.012).rotateX(0.7).translate(s * 0.122, top + 0.23, 0.012), color: lr });
-      parts.push({ geo: new THREE.BoxGeometry(0.008, 0.07, 0.012).rotateX(-0.7).translate(s * 0.122, top + 0.23, -0.012), color: lr });
-    }
-    peak = top + 0.25;
-  }
-  // Remate dourado: com o brilho noturno, o bloom o pega de longe.
-  parts.push({ geo: cyl(0.003, 0.003, 0.03, 4, 0, peak), color: GOLD }, { geo: oct(0.013).translate(0, peak + 0.04, 0), color: GOLD, glow: 0.3 });
-  return kit(parts);
+  // Cada `CenterCrown` tem a sua sequência acima: o compilador cobra a de um tipo novo.
+  return theme.center;
 }
 
 // ---------------------------------------------------------------- estruturas das interações
@@ -3877,8 +3462,6 @@ export class Lib {
       const close = build(0);
       if (close) this.closeGeos.set(`tree:${f.geo}`, close);
     }
-    this.domeKeys.clear();
-    theme.houses.forEach((k, i) => k.roof === 'dome' && this.domeKeys.add(`roof:${i}`));
     // A decoração sai sempre das casas do tema como ele é (a segunda era): a era só troca a
     // geometria dos pools `wall:i` e `roof:i` (setEra), e a fumaça acompanha a altura da chaminé.
     this.houseMeta = theme.houses.map((k) => {
@@ -3929,10 +3512,10 @@ export class Lib {
     theme.houses.forEach((k, i) => {
       if (CARVED_ROOFS.has(k.roof)) this.softKeys.add(`wall:${i}`).add(`roof:${i}`);
     });
-    if (theme.center === 'waag' || theme.center === 'alpe' || theme.center === 'templo' || theme.center === 'praca' || theme.center === 'green' || theme.center === 'tufo' || theme.center === 'patio' || theme.center === 'camara' || theme.center === 'joka' || theme.center === 'tun') for (let e = 0; e < 4; e++) this.softKeys.add(`center:${e}`);
+    for (let e = 0; e < 4; e++) this.softKeys.add(`center:${e}`);
     if (theme.wonder?.core === 'stadhuis' || theme.wonder?.core === 'landwasser' || theme.wonder?.core === 'porcelana' || theme.wonder?.core === 'heddal') this.softKeys.add('wonder:body');
     const [lw, lr, ld] = theme.landmarkColors;
-    if (marks.some(([, kind]) => SAIL_MARKS.has(kind)) || theme.mill === 'windmill' || theme.mill === 'tower') set('sails', sailsGeometry(ld, '#f3ead8'));
+    if (marks.some(([, kind]) => kind === 'stellingmolen') || theme.mill === 'windmill' || theme.mill === 'tower') set('sails', sailsGeometry(ld, '#f3ead8'));
     set('mill', theme.mill === 'windmill' ? windmillBody(lw, lr, ld, theme.window) : theme.mill === 'tower' ? kit(prov.towerMillParts(lw, lr, ld, theme.window, DOOR)) : theme.mill === 'windpump' ? windpumpBody(theme.trunk) : theme.mill === 'stilt' ? stiltGeometry(theme.houses[0].walls[0], theme.houses[0].roofs[0], theme.trunk) : theme.mill === 'raccard' ? raccardGeometry(PRIMS, theme.houses[0].walls[0], theme.houses[0].roofs[2] ?? theme.houses[0].roofs[0], theme.rock) : theme.mill === 'engenho' ? engenhoGeometry(TOOLS, lw, lr, theme.window) : null);
     if (theme.mill === 'windpump') set('rotor', rotorGeometry());
     // Moinho d'água (`Theme.millByWater`): casa e roda grande; o engenho do Brasil leva só a roda, que gira.
@@ -4338,7 +3921,6 @@ export class Lib {
     if (key === 'icehole') return this.mats.ice;
     if (this.restCrop && key.startsWith(this.restCrop)) return this.mats.cropRest;
     if (key.startsWith('crop:') || key === 'grass' || key === 'reed' || key === 'flower') return this.mats.crop;
-    if (this.domeKeys.has(key)) return this.mats.glass;
     // O mosteiro escavado da Capadócia (`relief.monastery`) toma o lugar das chaminés: a mesma rocha.
     if (key === 'peak' && this.crag) return this.mats.crag;
     if (key === 'peak' || key === 'mosteiro') return this.mats.relief;
@@ -4361,7 +3943,6 @@ export class Lib {
     return Object.hasOwn(LAMPS, key) ? LAMPS[key] : undefined;
   }
 
-  private domeKeys = new Set<string>();
   /** Kits esculpidos do tema (marcos, Centro e maravilha da cidade de canal): normais suaves, material `reliefSoft`. */
   private softKeys = new Set<string>();
   private litKeys = new Map<string, boolean>();

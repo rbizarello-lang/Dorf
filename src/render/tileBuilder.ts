@@ -1776,7 +1776,7 @@ export const riceField = (theme: Theme, def: { edges: readonly T[]; seed: number
 };
 
 /** Marcos de planta larga: as casas guardam mais distância deles. */
-const WIDE_LANDMARKS: ReadonlySet<string> = new Set(['pyramid', 'pylon', 'kancha', 'hall']);
+const WIDE_LANDMARKS: ReadonlySet<string> = new Set(['pyramid', 'kancha', 'hall']);
 
 /** Ângulo de rotação em y que leva o eixo x local para a direção (dx, dz). */
 const yawTo = (dx: number, dz: number) => Math.atan2(-dz, dx);
@@ -4170,7 +4170,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const houseKinds = theme.houses.map((h, i) => [i, h.weight] as const);
   const houses: { x: number; z: number; s: number; sector: number; door?: V2; row?: RowSpot }[] = [];
   // Casas em fileira (`Theme.rows`, a casa de canal): a casa dominante e as extras da mesma rua ficam parede com parede, na mesma
-  // linha de fachada e de frente para a rua. `?quadra=base` e `?arquitetura=base` voltam às casas soltas.
+  // linha de fachada e de frente para a rua. `?quadra=base` volta às casas soltas.
   const rows = rowBase ? undefined : theme.rows;
   /** Lugar de uma casa na fileira: a posição ao longo da rua (`al`), a meia largura (`hw`), o lado da rua (`sd`), a escala da dominante (`s0`) e o raio que as casas das outras ruas respeitam (`span`). */
   type RowSpot = { al: number; hw: number; sd: number; s0: number; dom: number; span: number };

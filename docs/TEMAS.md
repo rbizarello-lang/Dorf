@@ -99,7 +99,7 @@ Terceiro dos três temas novos. A Anatólia central nos séculos X e XI, quando 
 O que o tema tem hoje, depois do aprofundamento (as seções de `song`, `edo` e `sakura` mais abaixo são a pesquisa histórica de origem):
 
 - **Peça-assinatura: o arrozal.** `paddyFields`: campo grande alagado, com taipas que atravessam as peças, alagado ou maduro, e patamares em curva de nível na encosta (`steps`). Há arroz alagado, arroz dourado e chá em sebe.
-- **Portais em lista.** `gates`: torii (cinabre e nanquim) e paifang (vermelho e telha jade); cada portal sorteia o estilo pela semente da peça. Desde o estudo da arquitetura (04/12/2026) a lista tem só o torii; o paifang volta com `?arquitetura=base`.
+- **Portais em lista.** `gates`: torii (cinabre e nanquim); com mais de um estilo na lista, cada portal sorteia o seu pela semente da peça. O paifang chinês saiu no estudo da arquitetura (04/12/2026).
 - **Caminho de posta.** `road: 'stepstone'`: terra batida com lajes de passo e tufos nas beiras, mais lanternas de papel. O antigo `dirt` desenhava dois sulcos paralelos e parecia trilho de trem.
 - **Cortejo do daimiô.** Na estrada anda o cortejo de um senhor a caminho de Edo, a viagem obrigatória do sankin-kotai que as estampas da Tokaido mostram (`drove`, `kind: 'daimio'`, `kits/daimio.ts`, 24/12/2026): lanceiros com penacho de plumas, carregadores de caixas de laca, um palanquim entre quatro homens e o senhor num cavalo branco, com o guarda-sol vermelho atrás.
 - **Serras de névoa em tinta.** `relief: { amp: 1.1, style: 'serra', rock: '#7d8c99', mist: '#dfe8ea', tall: 1.3, slopeTrees: ['conifer', 'niwaki'] }`: rocha cinza-azulada sem neve, pé perdido na bruma, cume escuro e pinheiros nas encostas.
@@ -272,7 +272,7 @@ Critério: quantos dos 8 temas (e dos temas base) melhoram, quanto o kit muda a 
 
 Como os novos kits entram num tema:
 
-- **Portal** (`Theme.gate`, opcional): sobre a estrada, na primeira borda de linha vizinha de um setor de vila. Estilos `torii`, `paifang` e `inca`.
+- **Portal** (`Theme.gate`, opcional): sobre a estrada, na primeira borda de linha vizinha de um setor de vila. Estilos `torii` e `inca`, entre outros.
 - **Ponte** (`Theme.bridge`, opcional): no meio de um rio de 2 bordas que tem vila numa margem e terra na outra. Estilos `stone`, `wood` e `rope`. Não consome sorteio, então o resto da peça não muda.
 - **Marcos** `watertower`, `hall`, `pylon` e `kancha`; **construções** `windpump` (com rotor que gira) e `stilt`; **culturas** `potato`, `flax` e `mulberry`; **árvores** `willow`, `umbrella` e `waxpalm`; **barcos** `nile` e `paddle`.
 

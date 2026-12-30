@@ -246,8 +246,8 @@ Um tema é um objeto de dados (`Theme`, em `src/themes/types.ts`, com comentári
 
 - **nomes e cores** dos 6 terrenos, do chão, da água, do fundo e da luz;
 - **floresta:** formas de árvore (`conifer`, `oak`, `cypress`, `palm`, `bamboo`, `araucaria`, `cactus`, `birch`, `blossom`, `round`, `willow`, `umbrella`, `crystal`) com peso e cores;
-- **vila:** tipos de casa (corpo `cottage`/`long`/`cube`/`tall`/`round` + telhado `gable`/`hip`/`flat`/`dome`/`pagoda`/`thatch`/`turf`/`stepgable`/`cone`, com enxaimel e chaminé opcionais) e um marco (`church`, `baroque`, `tower`, `pagoda`, `pyramid`, `obelisk`, `windmill`, `temple`, `stave`, `hall`, `pylon`, `kancha`, `watertower`, `dome`);
-- **construções opcionais:** a da interação vila + plantação (`windmill`, `granary`, `windpump`, `stilt`), um portal sobre a estrada na entrada da vila (`torii`, `paifang`, `inca`) e uma ponte sobre o rio (`stone`, `wood`, `rope`);
+- **vila:** tipos de casa (corpo `cottage`/`long`/`cube`/`tall`/`round` + telhado `gable`/`flat`/`thatch`/`turf`/`stepgable`/`cone` e os de cada lugar, com enxaimel e chaminé opcionais) e um marco (os esculpidos de cada tema, ou `tower`, `pyramid`, `obelisk`, `temple`, `hall`, `kancha`, `watertower`, `dome`);
+- **construções opcionais:** a da interação vila + plantação (`windmill`, `granary`, `windpump`, `stilt`), um portal sobre a estrada na entrada da vila (`torii`, `inca` e os de cada lugar) e uma ponte sobre o rio (`stone`, `wood`, `rope`);
 - **plantações:** `wheat`, `barley`, `spelt`, `corn`, `rice`, `tulip`, `lavender`, `sunflower`, `sugarcane`, `papyrus`, `tea`, `coffee`, `cotton`, `quinoa`, `potato`, `flax`, `mulberry`, `hydro`;
 - **aldeões** (`folk`: pele, chapéu `straw`/`cap`/`scarf`/`hood`/`helmet`/`none` e cor do chapéu) e **música** (`music`: a escala em semitons e o timbre `flute`/`reed`/`pluck`/`bell`/`glass`; a fanfarra de nova era usa a mesma escala, e a música ganha bordão, cordas e sinos a cada era);
 - **animais, barco, estilo de estrada e veículo**, nomes das interações e, se quiser, regras próprias (`rules`).

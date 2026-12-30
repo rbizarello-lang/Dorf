@@ -8,7 +8,7 @@ import type { Theme } from './types';
 // garrigue (o prado) tem as bories de pedra seca dos pastores. O entorno é a chapada de capim seco com manchas de ocre
 // (Roussillon), as serras são de calcário claro (os Alpilles), e o ar tem cigarras. Segredos causados: a abadia de Sénanque e o lavadouro da aldeia.
 
-/** Os detalhes vivos de antes do estudo da arquitetura; o tema os usa com os enfeites de rua novos (`?arquitetura=base` volta a estes). */
+/** Os detalhes vivos de antes do estudo da arquitetura; o tema os usa com os enfeites de rua novos. */
 const DETAILS_BASE: NonNullable<Theme['details']> = {
   scatter: [
     { kit: 'vasos', where: 'quintal', weight: 1, colors: ['#c47448', '#b5643c', '#d08a5a'] },

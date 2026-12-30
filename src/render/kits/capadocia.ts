@@ -487,25 +487,21 @@ function rockTools(P: Prims, add: AddFn, tuff: Col, seg = 12) {
 }
 
 /**
- * As quatro eras do Centro da vila da Capadócia (`center: 'tufo'` ou `'patio'`): o vale das chaminés de fada furadas de celas,
+ * As quatro eras do Centro da vila da Capadócia (`center: 'patio'`): o vale das chaminés de fada furadas de celas,
  * que vira aldeia e depois cidade, sem nunca sair da rocha. Celas de eremitas: as chaminés com a porta e as janelas escavadas,
  * a escada de mão e a fogueira. Aldeia de tufo: a casa de cantaria encostada na chaminé, com a escada para o terraço, o forno de
  * barro (tandır) e a parreira. A frente fica em +z. Medidas na escala das casas, antes do `centerScale`. `flags` = [x, y, z,
  * altura] dos mastros, que levam a cor da casa.
  *
- * As duas últimas eras têm duas versões. `tufo` (o `?arquitetura=base`): a vila dos pombais, com a fachada do pombal pintada de
- * cal e ocre, o sobrado de arcos e a fonte de bica (çeşme); a cidade das igrejas, com a igreja escavada, o casarão de pedra com
- * o balcão fechado (cumba) como os de Mustafapaşa, que é do século XIX. `patio` (`o.patio`, o rigor dos séculos X e XI): o pombal
- * na rocha crua, só com os buracos de pouso e uma faixa fina de ocre vermelho (a pintura bizantina era vermelha e geométrica),
- * o lagar escavado (piso de pisa, canal e cuba), a casa de cantaria de um andar e a cisterna de pedra; e a cidade das igrejas
- * com a igreja na chaminé e o mosteiro de pátio talhado na rocha (como Selime, Açıksaray e Çanlı Kilise): o pátio em U aberto
- * para a frente, a fachada do fundo em três registros de arcadas cegas em arco de ferradura, as alas com os estábulos, a fileira
- * de pombais no alto e o respiro da cozinha.
+ * As duas últimas eras seguem o rigor dos séculos X e XI. Vila dos pombais: o pombal na rocha crua, só com os buracos de pouso
+ * e uma faixa fina de ocre vermelho (a pintura bizantina era vermelha e geométrica), o lagar escavado (piso de pisa, canal e
+ * cuba), a casa de cantaria de um andar e a cisterna de pedra. Cidade das igrejas: a igreja na chaminé e o mosteiro de pátio
+ * talhado na rocha (como Selime, Açıksaray e Çanlı Kilise): o pátio em U aberto para a frente, a fachada do fundo em três
+ * registros de arcadas cegas em arco de ferradura, as alas com os estábulos, a fileira de pombais no alto e o respiro da cozinha.
  */
-export function tufoCenterParts(P: Prims, era: number, c: TufoColors, o: { patio?: boolean } = {}): { parts: SPart[]; flags: [number, number, number, number][] } {
+export function tufoCenterParts(P: Prims, era: number, c: TufoColors): { parts: SPart[]; flags: [number, number, number, number][] } {
   const parts: SPart[] = [];
   const add = (geo: THREE.BufferGeometry, color: Col, extra: Partial<SPart> = {}) => parts.push({ geo, color, ...extra });
-  const lit = { glow: 1 };
   const wood = '#6a5038', leaf = '#7f8f46';
   const { chimney, hole, panel } = rockTools(P, add, c.tuff);
   /** Janela ou porta em arco na face +z de um prédio cuja fachada fica em `fz`. */
@@ -522,15 +518,6 @@ export function tufoCenterParts(P: Prims, era: number, c: TufoColors, o: { patio
     // A copa em três tufos de alturas diferentes, para não ler como uma laje.
     for (let k = 0; k < 3; k++) parts.push(tuft(1, [x + ((k - 1) * (w + 0.008)) / 3, h + 0.005 + 0.002 * (k % 2), z], 41 + k, 1, { color: leaf, s: [w * 0.24, 0.01, d * 0.56], light: [0.76, 1.08] }));
     for (const dx of [-0.3, 0.1, 0.35]) add(P.oct(0.0035).scale(1, 1.4, 1).translate(x + dx * w, h - 0.003, z + d * 0.2), '#5a3a5a');
-  };
-  /** Fonte de bica (çeşme): o muro de cantaria com o nicho em arco, a bica e o cocho de pedra. Frente em +z. */
-  const cesme = (x: number, z: number) => {
-    add(P.box(0.05, 0.05, 0.014, x, 0, z), c.wall, { grad: [0.86, 1.04, 0, 0.05] });
-    add(P.box(0.056, 0.006, 0.02, x, 0.05, z), c.trim);
-    arch(x, 0.014, z + 0.007, 0.022, 0.016, '#b89878');
-    add(P.box(0.002, 0.002, 0.008, x, 0.024, z + 0.011), '#8a8a86');
-    add(P.box(0.04, 0.012, 0.016, x, 0, z + 0.015), '#bfa88c');
-    add(P.box(0.034, 0.002, 0.01, x, 0.0113, z + 0.015), '#5a86a0');
   };
   /** Casa de cantaria de terraço: o cubo de tufo cortado, a faixa de ocre, a porta e as janelas em arco. Frente em +z. */
   const house = (x: number, z: number, W: number, D: number, H: number, floors: number) => {
@@ -611,7 +598,7 @@ export function tufoCenterParts(P: Prims, era: number, c: TufoColors, o: { patio
     flags.push([-0.17, 0, 0, 0.2]);
     return { parts, flags };
   }
-  if (era === 2 && o.patio) {
+  if (era === 2) {
     // Vila dos pombais pelo rigor da época: o pombal na rocha crua, o lagar escavado, a casa de um andar e a cisterna.
     const A = chimney(-0.08, -0.08, 0.095, 0.29, 0.04);
     // O pombal: o plano talhado na rocha (do tom dela), as fileiras de buracos de pouso com a soleira de pedra embaixo e,
@@ -650,118 +637,64 @@ export function tufoCenterParts(P: Prims, era: number, c: TufoColors, o: { patio
     flags.push([0.18, 0, 0.0, 0.2]);
     return { parts, flags };
   }
-  if (era === 2) {
-    // Vila dos pombais: a rocha grande com a fachada do pombal, o sobrado de arcos e a fonte.
-    const A = chimney(-0.07, -0.08, 0.095, 0.29, 0.04);
-    // Fachada do pombal pintada na frente: o quadro de cal, as faixas de ocre e as fileiras de buracos.
-    const PY = 0.08, PH = 0.06;
-    const pf = panel(A, -0.07, -0.08, PY, PH, 0.06, '#efe4d0');
-    for (const y of [PY + 0.004, PY + PH - 0.006]) pf.put(P.box(0.06, 0.005, 0.003), 0, y, '#a8442f');
-    for (const [y, n] of [[PY + 0.016, 5], [PY + 0.03, 5], [PY + 0.044, 4]] as const) {
-      for (let i = 0; i < n; i++) pf.put(P.box(0.005, 0.006, 0.003), -0.02 + (i * 0.04) / (n - 1), y, HOLE);
-    }
-    hole(A, 0, -0.07, -0.08, 0.006, 0.024, 0.032);
-    hole(A, 0.7, -0.07, -0.08, 0.05, 0.012, 0.014, 0.8);
-    hole(A, -0.6, -0.07, -0.08, 0.16, 0.01, 0.012);
-    chimney(0.16, -0.12, 0.04, 0.13, -0.07);
-    const fz = house(0.08, -0.02, 0.1, 0.08, 0.1, 2);
-    add(P.box(0.026, 0.004, 0.012, 0.08, 0.044, fz + 0.006), c.roof);
-    cesme(-0.1, 0.1);
-    // Pombos no chapéu e no ar.
-    for (const [x, y, z] of [[-0.07, 0.302, -0.08], [0.03, 0.2, 0.04], [-0.02, 0.24, 0.06]] as const) add(P.oct(0.005).scale(1.5, 0.9, 0.9).translate(x, y, z), '#f2efe8');
-    flags.push([0.17, 0, 0.06, 0.2]);
-    return { parts, flags };
-  }
-  if (o.patio) {
-    // Cidade das igrejas pelo rigor da época: a igreja escavada na chaminé, à esquerda, e o mosteiro de pátio talhado na rocha.
-    const CX = 0.05, FZ = -0.07, FW = 0.2;
-    const A = chimney(-0.16, -0.11, 0.075, 0.27, 0.03);
-    // Fachada da igreja (a mesma de sempre, em escala menor): o recorte plano, duas colunas, três arcos escuros e o afresco.
-    const k = 0.66, GH = 0.07 * k, rc = (A(0) + A(GH)) / 2, gd = 0.006 + A(0) - A(GH), cxm = -0.16, czm = -0.11;
-    add(onFace(P.box(0.074 * k, GH, gd), 0, rc - 0.001, 0, cxm, czm), c.tuff, { grad: [0.9, 1.02, 0, GH] });
-    add(onFace(prism(2 * gd, gd * 0.8, 0.078 * k, 0, 0, 0, true), 0, rc - 0.001 + gd / 2 - gd, GH, cxm, czm), c.tuff);
-    const ff = A(0) + 0.0012;
-    for (const dx of [-0.022, 0, 0.022]) put(horse(0.012, 0.03 * k + 0.008), HOLE, 0, ff, 0.004 * k, cxm + dx * k, czm);
-    add(onFace(P.box(0.066 * k, 0.008 * k, 0.003), 0, ff + 0.0016, 0.048 * k, cxm, czm), c.fresco);
-    add(onFace(P.box(0.003, 0.012 * k, 0.003), 0, ff + 0.0016, 0.058 * k, cxm, czm), c.trim);
-    hole(A, 0.6, cxm, czm, 0.12, 0.011, 0.013, 0.8);
-    hole(A, -0.5, cxm, czm, 0.14, 0.009, 0.011, 0.8);
-    hole(A, 0.1, cxm, czm, 0.18, 0.009, 0.011);
+  // Cidade das igrejas pelo rigor da época: a igreja escavada na chaminé, à esquerda, e o mosteiro de pátio talhado na rocha.
+  const CX = 0.05, FZ = -0.07, FW = 0.2;
+  const A = chimney(-0.16, -0.11, 0.075, 0.27, 0.03);
+  // Fachada da igreja (a mesma de sempre, em escala menor): o recorte plano, duas colunas, três arcos escuros e o afresco.
+  const k = 0.66, GH = 0.07 * k, rc = (A(0) + A(GH)) / 2, gd = 0.006 + A(0) - A(GH), cxm = -0.16, czm = -0.11;
+  add(onFace(P.box(0.074 * k, GH, gd), 0, rc - 0.001, 0, cxm, czm), c.tuff, { grad: [0.9, 1.02, 0, GH] });
+  add(onFace(prism(2 * gd, gd * 0.8, 0.078 * k, 0, 0, 0, true), 0, rc - 0.001 + gd / 2 - gd, GH, cxm, czm), c.tuff);
+  const ff = A(0) + 0.0012;
+  for (const dx of [-0.022, 0, 0.022]) put(horse(0.012, 0.03 * k + 0.008), HOLE, 0, ff, 0.004 * k, cxm + dx * k, czm);
+  add(onFace(P.box(0.066 * k, 0.008 * k, 0.003), 0, ff + 0.0016, 0.048 * k, cxm, czm), c.fresco);
+  add(onFace(P.box(0.003, 0.012 * k, 0.003), 0, ff + 0.0016, 0.058 * k, cxm, czm), c.trim);
+  hole(A, 0.6, cxm, czm, 0.12, 0.011, 0.013, 0.8);
+  hole(A, -0.5, cxm, czm, 0.14, 0.009, 0.011, 0.8);
+  hole(A, 0.1, cxm, czm, 0.18, 0.009, 0.011);
 
-    // O mosteiro. Tudo é rocha de tufo arredondada: o fundo (a fachada do pátio e a cumeeira abaulada) e as duas alas, que
-    // deixam entre si o pátio em U aberto para +z.
-    const body = (rings: [number, number, number, number][], cx: number, cz: number) => loft(rings.map(([y, rx, rz, p]) => secY(y, rx, rz, 10, p, cx, cz)));
-    add(body([[0, 0.15, 0.06, 5], [0.125, 0.15, 0.06, 5], [0.152, 0.146, 0.058, 4.5], [0.174, 0.122, 0.048, 3.4], [0.19, 0.08, 0.034, 2.7], [0.2, 0.034, 0.016, 2.3]], CX, FZ - 0.06), c.tuff, { soft: 50, grad: [0.84, 1.06, 0, 0.2] });
-    for (const s of [-1, 1]) add(body([[0, 0.027, 0.122, 4], [0.058, 0.026, 0.12, 4], [0.07, 0.021, 0.108, 3], [0.078, 0.01, 0.07, 2.4]], CX + s * (FW / 2 + 0.025), -0.05), c.tuff, { soft: 50, grad: [0.84, 1.06, 0, 0.08] });
-    // Blocos soltos de tufo no pé da rocha (o talude de desmonte), para o maciço não ler como um prédio.
-    for (const [x, z, r, sy] of [[-0.105, -0.16, 0.03, 0.8], [0.205, -0.15, 0.032, 0.75], [-0.1, 0.075, 0.017, 0.7], [0.2, 0.078, 0.016, 0.7]] as const)
-      add(P.jitter(P.ico(r, 0), r * 0.18, Math.round(x * 100 + z * 1000)).scale(1.2, sy, 1).translate(x, r * sy * 0.4, z), c.tuff, { soft: 50, grad: [0.84, 1.04, 0, r * 2] });
-    // Fachada do fundo: três registros de arcadas cegas em ferradura (um tom abaixo da rocha, em relevo), separados por frisos.
-    const fz = FZ + 0.0006, pitch = 0.036;
-    const blind = (x: number, y0: number, w: number, h: number) => {
-      put(horse(w, h), shade(c.tuff, 0.72), 0, fz, y0, x, 0);
-    };
-    for (let i = 0; i < 5; i++) {
-      const x = CX + (i - 2) * pitch;
-      if (i === 2) {
-        put(horse(0.032, 0.052), shade(c.tuff, 1.07), 0, fz, 0.004, x, 0);
-        put(horse(0.026, 0.047), HOLE, 0, fz + 0.0009, 0.004, x, 0);
-        add(P.oct(0.0025).translate(x, 0.012, FZ + 0.004), '#ffc46a', { glow: 1 });
-      } else blind(x, 0.004, 0.026, 0.044);
-      blind(x, 0.066, 0.026, 0.034);
-      blind(x, 0.112, 0.022, 0.026);
-    }
-    for (const [y, th] of [[0.0575, 0.005], [0.1045, 0.005], [0.148, 0.006]] as const) add(P.box(FW - 0.01, th, 0.004, CX, y, FZ + 0.0016), shade(c.tuff, 1.1));
-    add(P.box(FW - 0.02, 0.0018, 0.0044, CX, 0.0615, FZ + 0.0016), '#9c4a34');
-    // No alto, a fileira de buracos de pombal e o respiro da cozinha (só a boca escura num cano baixo de tufo).
-    for (let i = 0; i < 9; i++) add(P.box(0.006, 0.007, 0.004, CX + (i - 4) * 0.018, 0.156, FZ - 0.002), HOLE);
-    add(lathe([[0.016, 0], [0.012, 0.012], [0.0105, 0.017], [0.0085, 0.017], [0, 0.015]], 8, CX + 0.07, FZ - 0.07).translate(0, 0.172, 0), c.tuff, { soft: 50 });
-    add(P.cyl(0.0085, 0.0085, 0.001, 8, CX + 0.07, 0.1895, FZ - 0.07), HOLE);
-    // As alas: portas em ferradura de estábulo (embaixo) nas faces do pátio e na ponta da frente, e janelas no andar de cima.
-    for (const s of [-1, 1]) {
-      const wx = CX + s * (FW / 2) + (s > 0 ? 0.0006 : -0.0006), a = s > 0 ? -Math.PI / 2 : Math.PI / 2;
-      for (const z of [-0.035, 0.015]) {
-        put(horse(0.012, 0.02), HOLE, a, 0.0008, 0.004, wx, z);
-        put(horse(0.007, 0.01), c.win, a, 0.0008, 0.034, wx, z, { glow: 1 });
-      }
-      put(horse(0.014, 0.022), HOLE, 0, 0.0725, 0.004, CX + s * (FW / 2 + 0.025), 0);
-    }
-    // Cisterna no meio do pátio e a parreira encostada na ala da direita.
-    add(lathe([[0.022, 0], [0.024, 0.006], [0.022, 0.012], [0.016, 0.012], [0.016, 0.009], [0, 0.009]], 12, CX, 0.035), shade(c.tuff, 1.06), { soft: 50 });
-    add(P.cyl(0.0165, 0.0165, 0.001, 12, CX, 0.0098, 0.035), '#5a86a0');
-    vine(CX + 0.082, 0.0, 0.045, 0.06);
-    flags.push([-0.17, 0, 0.1, 0.22], [0.21, 0, 0.1, 0.22]);
-    return { parts, flags };
+  // O mosteiro. Tudo é rocha de tufo arredondada: o fundo (a fachada do pátio e a cumeeira abaulada) e as duas alas, que
+  // deixam entre si o pátio em U aberto para +z.
+  const body = (rings: [number, number, number, number][], cx: number, cz: number) => loft(rings.map(([y, rx, rz, p]) => secY(y, rx, rz, 10, p, cx, cz)));
+  add(body([[0, 0.15, 0.06, 5], [0.125, 0.15, 0.06, 5], [0.152, 0.146, 0.058, 4.5], [0.174, 0.122, 0.048, 3.4], [0.19, 0.08, 0.034, 2.7], [0.2, 0.034, 0.016, 2.3]], CX, FZ - 0.06), c.tuff, { soft: 50, grad: [0.84, 1.06, 0, 0.2] });
+  for (const s of [-1, 1]) add(body([[0, 0.027, 0.122, 4], [0.058, 0.026, 0.12, 4], [0.07, 0.021, 0.108, 3], [0.078, 0.01, 0.07, 2.4]], CX + s * (FW / 2 + 0.025), -0.05), c.tuff, { soft: 50, grad: [0.84, 1.06, 0, 0.08] });
+  // Blocos soltos de tufo no pé da rocha (o talude de desmonte), para o maciço não ler como um prédio.
+  for (const [x, z, r, sy] of [[-0.105, -0.16, 0.03, 0.8], [0.205, -0.15, 0.032, 0.75], [-0.1, 0.075, 0.017, 0.7], [0.2, 0.078, 0.016, 0.7]] as const)
+    add(P.jitter(P.ico(r, 0), r * 0.18, Math.round(x * 100 + z * 1000)).scale(1.2, sy, 1).translate(x, r * sy * 0.4, z), c.tuff, { soft: 50, grad: [0.84, 1.04, 0, r * 2] });
+  // Fachada do fundo: três registros de arcadas cegas em ferradura (um tom abaixo da rocha, em relevo), separados por frisos.
+  const fz = FZ + 0.0006, pitch = 0.036;
+  const blind = (x: number, y0: number, w: number, h: number) => {
+    put(horse(w, h), shade(c.tuff, 0.72), 0, fz, y0, x, 0);
+  };
+  for (let i = 0; i < 5; i++) {
+    const x = CX + (i - 2) * pitch;
+    if (i === 2) {
+      put(horse(0.032, 0.052), shade(c.tuff, 1.07), 0, fz, 0.004, x, 0);
+      put(horse(0.026, 0.047), HOLE, 0, fz + 0.0009, 0.004, x, 0);
+      add(P.oct(0.0025).translate(x, 0.012, FZ + 0.004), '#ffc46a', { glow: 1 });
+    } else blind(x, 0.004, 0.026, 0.044);
+    blind(x, 0.066, 0.026, 0.034);
+    blind(x, 0.112, 0.022, 0.026);
   }
-  // Cidade das igrejas: a igreja escavada na rocha, o casarão de pedra com a cumba e a fonte.
-  const A = chimney(-0.07, -0.09, 0.11, 0.3, 0.03);
-  // Fachada da igreja escavada: o recorte plano na rocha, duas colunas, três arcos escuros e a faixa de afresco.
-  const GY = 0, GH = 0.07, rc = (A(GY) + A(GY + GH)) / 2, gd = 0.006 + A(GY) - A(GY + GH);
-  add(onFace(P.box(0.074, GH, gd), 0, rc - 0.001, GY, -0.07, -0.09), c.tuff, { grad: [0.9, 1.02, 0, GH] });
-  // A rocha desce em rampa até o alto do corte, em vez de terminar num patamar.
-  add(onFace(prism(2 * gd, gd * 0.8, 0.078, 0, 0, 0, true), 0, rc - 0.001 + gd / 2 - gd, GY + GH, -0.07, -0.09), c.tuff);
-  const ff = A(GY) + 0.0012;
-  for (const dx of [-0.022, 0, 0.022]) {
-    add(onFace(P.box(0.014, 0.03, 0.004), 0, ff, GY + 0.004, -0.07 + dx, -0.09), HOLE);
-    add(onFace(new THREE.CircleGeometry(0.007, 8, 0, Math.PI), 0, ff + 0.0022, GY + 0.034, -0.07 + dx, -0.09), HOLE);
+  for (const [y, th] of [[0.0575, 0.005], [0.1045, 0.005], [0.148, 0.006]] as const) add(P.box(FW - 0.01, th, 0.004, CX, y, FZ + 0.0016), shade(c.tuff, 1.1));
+  add(P.box(FW - 0.02, 0.0018, 0.0044, CX, 0.0615, FZ + 0.0016), '#9c4a34');
+  // No alto, a fileira de buracos de pombal e o respiro da cozinha (só a boca escura num cano baixo de tufo).
+  for (let i = 0; i < 9; i++) add(P.box(0.006, 0.007, 0.004, CX + (i - 4) * 0.018, 0.156, FZ - 0.002), HOLE);
+  add(lathe([[0.016, 0], [0.012, 0.012], [0.0105, 0.017], [0.0085, 0.017], [0, 0.015]], 8, CX + 0.07, FZ - 0.07).translate(0, 0.172, 0), c.tuff, { soft: 50 });
+  add(P.cyl(0.0085, 0.0085, 0.001, 8, CX + 0.07, 0.1895, FZ - 0.07), HOLE);
+  // As alas: portas em ferradura de estábulo (embaixo) nas faces do pátio e na ponta da frente, e janelas no andar de cima.
+  for (const s of [-1, 1]) {
+    const wx = CX + s * (FW / 2) + (s > 0 ? 0.0006 : -0.0006), a = s > 0 ? -Math.PI / 2 : Math.PI / 2;
+    for (const z of [-0.035, 0.015]) {
+      put(horse(0.012, 0.02), HOLE, a, 0.0008, 0.004, wx, z);
+      put(horse(0.007, 0.01), c.win, a, 0.0008, 0.034, wx, z, { glow: 1 });
+    }
+    put(horse(0.014, 0.022), HOLE, 0, 0.0725, 0.004, CX + s * (FW / 2 + 0.025), 0);
   }
-  for (const dx of [-0.011, 0.011]) add(onFace(P.cyl(0.003, 0.0034, 0.04, 6), 0, ff + 0.003, GY, -0.07 + dx, -0.09), c.tuff);
-  add(onFace(P.box(0.066, 0.008, 0.003), 0, ff + 0.0016, GY + 0.048, -0.07, -0.09), c.fresco);
-  add(onFace(P.box(0.003, 0.012, 0.003), 0, ff + 0.0016, GY + 0.058, -0.07, -0.09), c.trim);
-  add(onFace(P.box(0.009, 0.003, 0.003), 0, ff + 0.0016, GY + 0.0625, -0.07, -0.09), c.trim);
-  hole(A, 0.6, -0.07, -0.09, 0.11, 0.012, 0.014, 0.8);
-  hole(A, -0.5, -0.07, -0.09, 0.13, 0.01, 0.012, 0.8);
-  hole(A, 0.1, -0.07, -0.09, 0.17, 0.01, 0.012);
-  chimney(0.17, -0.15, 0.042, 0.15, -0.07);
-  // Casarão de pedra de dois andares, com o balcão fechado (cumba) do andar de cima sobre a rua.
-  const fz = house(0.1, -0.03, 0.11, 0.09, 0.11, 2);
-  add(P.box(0.044, 0.04, 0.02, 0.1, 0.056, fz + 0.01), c.wall, { grad: [0.86, 1.04, 0.056, 0.096] });
-  add(P.box(0.05, 0.005, 0.026, 0.1, 0.096, fz + 0.01), c.roof);
-  for (let k = 0; k < 3; k++) add(P.strut([0.084 + k * 0.016, 0.044, fz], [0.084 + k * 0.016, 0.056, fz + 0.016], 0.0024), c.trim);
-  for (const dx of [-0.012, 0.012]) add(P.box(0.012, 0.02, 0.002, 0.1 + dx, 0.066, fz + 0.0206), c.win, lit);
-  cesme(-0.11, 0.1);
-  vine(0.05, 0.11, 0.06, 0.04);
-  flags.push([-0.18, 0, 0.04, 0.22], [0.18, 0, 0.06, 0.22]);
+  // Cisterna no meio do pátio e a parreira encostada na ala da direita.
+  add(lathe([[0.022, 0], [0.024, 0.006], [0.022, 0.012], [0.016, 0.012], [0.016, 0.009], [0, 0.009]], 12, CX, 0.035), shade(c.tuff, 1.06), { soft: 50 });
+  add(P.cyl(0.0165, 0.0165, 0.001, 12, CX, 0.0098, 0.035), '#5a86a0');
+  vine(CX + 0.082, 0.0, 0.045, 0.06);
+  flags.push([-0.17, 0, 0.1, 0.22], [0.21, 0, 0.1, 0.22]);
   return { parts, flags };
 }
 

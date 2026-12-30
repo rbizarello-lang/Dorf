@@ -116,7 +116,7 @@ export const oriental: Theme = {
   markTints: { '39445a': '677689' },
   window: '#ffdf9a',
   mill: 'stilt',
-  // O portal da vila é o torii (o paifang chinês ficou com `?arquitetura=base`).
+  // O portal da vila é o torii (o paifang chinês saiu).
   gates: [{ style: 'torii', colors: ['#c8402e', '#2a2624'] }],
   bridge: { style: 'wood', colors: ['#8a6a4a', '#c8402e'] },
   barn: { style: 'kura', colors: ['#ece1cb', '#3a4850', '#77423a'] },
@@ -304,7 +304,7 @@ export const oriental: Theme = {
   music: { scale: [0, 1, 5, 7, 8], timbre: 'pluck' },
   // Da China fica só a maravilha (D3): a Torre de Porcelana de Nanquim, o pagode Ming de nove andares. Com ela nasce a Muralha (pedido
   // do Roger em 04/12/2026), em outro ponto do mapa: a passagem fortificada num vale e os braços pelos altos, de tijolo cinza Ming.
-  wonder: { name: 'Torre de Porcelana', core: 'porcelana', colors: ['#f3f0e8', '#4f8a64', '#d9b45a'], stories: 9, span: 'muralha', spanColors: ['#8e8a82', '#4b5056', '#9b3326'] },
+  wonder: { name: 'Torre de Porcelana', core: 'porcelana', colors: ['#f3f0e8', '#4f8a64', '#d9b45a'], span: 'muralha', spanColors: ['#8e8a82', '#4b5056', '#9b3326'] },
   levels: ['Mura', 'Aldeia dos arrozais', 'Vila de mercado', 'Vila dos artesãos', 'Vila de posta', 'Vila do templo', 'Cidade de castelo', 'Cidade das pontes', 'Cidade das lanternas', 'Grande Edo'],
   // Da aldeia de colmo à torre do castelo; o prédio da praça passa das casas.
   center: 'joka',

@@ -24,7 +24,7 @@ O renderizador desenha os kits e o tema escolhe e colore (invariante 8). O que n
 
 ## Ao refazer um tema que já existe
 
-Guarde o de antes no campo de volta, para a chave de URL mostrar antes e depois com o mesmo build: `archBefore` (`?arquitetura=base`). Nos temas claros (neve) a poça das luzes estoura: use `Theme.diorama.lamps` menor (o Inverno usa 0,5).
+Nos temas claros (neve) a poça das luzes estoura: use `Theme.diorama.lamps` menor (o Inverno usa 0,5).
 
 ## Os testes que cobram todo tema
 

@@ -1548,6 +1548,8 @@ export function makeDecoMaterials(): Record<MatKey, THREE.Material> {
     // Lago congelado (rachaduras, buracos e pesqueiro): quase sem neve por cima, para o gelo e a água escura lerem.
     ice: decoMaterial({ roughness: 0.55, side: THREE.DoubleSide, snow: 0.03 }),
     crystal: decoMaterial({ sway: 'tree', roughness: 0.25, metalness: 0.1, emissive: '#3a2a66', emissiveIntensity: 0.6 }),
+    // `glass` está sem uso desde que o telhado de cúpula saiu. Fica por ora: tirá-lo desloca o `Math.random` semeado de `tests/town-parade.ts`
+    // (cada material gera um UUID) e, nessa outra sequência, um carregador do cortejo sai do mapa (defeito a consertar em `parade.ts`).
     glass: decoMaterial({ melts: true, roughness: 0.2, metalness: 0.2 }),
     fire: flameMaterial(FIRE_H, true),
     flame: flameMaterial(),
