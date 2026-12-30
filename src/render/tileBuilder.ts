@@ -3597,12 +3597,13 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   };
   const synSpot = (sector: number, k: SynKind): V2 => edgeMid(sector).map((v) => v * synK(k)) as V2;
   /**
-   * Lugar da construção da interação: o de sempre (`synSpot`), se o disco dela couber no seco, ou o ponto firme mais perto dele. Sem sorteio.
+   * Lugar da construção da interação: o de sempre (`synSpot`), se o pé dela couber no seco, ou o ponto firme mais perto dele. Sem sorteio.
    * `sizes`: raios do maior ao menor; o menor só entra quando o maior não cabe ou cairia longe ou rente à borda. Sem lugar nenhum (o setor virou lago), nulo.
    */
   const seat = (s: { sector: number; kind: SynKind }, sizes: readonly number[]): V2 | null => {
     const [x, z] = synSpot(s.sector, s.kind);
-    if (dryRing(x, z, sizes[0])) return [x, z];
+    // Construção com o pé no seco não se muda: a volta folgada (a do maior raio) só escolhe o lugar novo de quem precisa sair. O cercado enche o anel.
+    if (dryRing(x, z, s.kind === 'pasture' ? sizes[0] : sizes[sizes.length - 1])) return [x, z];
     // O meio da peça fica para o marco, a praça ou o jardim.
     const core = busy || garden || opts.villageCore ? 0.24 : 0;
     const others = (opts.synergies ?? []).filter((o) => o.sector !== s.sector).map((o) => synSpot(o.sector, o.kind));
