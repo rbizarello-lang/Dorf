@@ -43,7 +43,7 @@ import { brasil, BRASIL_LANDMARK_BASE } from './themes/brasil';
 import { egito, EGITO_GROUND_BASE } from './themes/egito';
 import { novainglaterra } from './themes/novainglaterra';
 import { migrateBests } from './themes/legacy';
-import { THEMES, restoreColors, restorePalette, restoreSnow, restoreTones, themeById, type Theme } from './themes/themes';
+import { THEMES, restoreColors, restoreSnow, restoreTones, themeById, type Theme } from './themes/themes';
 import { vivaPreference, withSafeColors } from './ui/a11y';
 import { bannerSvg, dress, validBanner, validHouse, type Banner, type Unlocked } from './ui/banner';
 import { cleanFieldbook, marcosGot, marcosOf, rewardsFor, type Fieldbook } from './ui/fieldbook';
@@ -133,7 +133,7 @@ function visitBloom(enter: boolean) {
 // A prévia publicada não recebe parâmetros de URL, só o #hash: `#bench`, `#bench=relevo`, `#bench=grande`, `#benchlevel=ultra`, `#benchtiles=300`, `#gpu` e `#debug` valem como o `?` deles.
 // Só nomes e valores conhecidos (invariante 12); a query, quando existe, vence o hash.
 {
-  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo', 'grande'], benchlevel: ['low', 'medium', 'high', 'ultra'], benchtiles: ['45', '60', '300', '1000'], gpu: [''], debug: [''], passeio: ['0'], casas: ['base'], solo: ['base'], rastros: ['base'], tempestade: ['base'], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], chao: ['egito-base'], vilachao: ['base'], campo: ['base'], ciclo: ['0', '20', '60'], rio: ['base'], grade: ['base'], vazio: ['base'], barranco: ['base'], luar: ['base'], cintilo: ['base'], marco: ['brasil-base'], clareira: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], camadas: ['0', '1', '2', '3'], lavoura: ['base', 'sorteada'], momento: ['0'], quadra: ['base'], miolo: ['base'], jardim: ['base'], realce: ['0'], pouso: ['base', 'curto'], fachada: ['base'], vidro: ['base'], serra: ['base'], falesia: ['base'], nuvens: ['base'], noite: ['base'], poente: ['base'], paleta: ['base'], bichos: ['base'], neve: ['base'], tom: ['base'], vida: ['base', 'leva1', 'leva2', 'leva3', 'leva4'], pilha: ['base'], quina: ['base'], tinta: ['base'], taau: ['0'], longe: ['base'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], celular: ['0', '1'], lente: ['base'], arquitetura: ['base'], maravilha: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar', 'plano'], gelo: ['base'], aves: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], fusao: ['0', '1'], vento: ['0', '1'], arte: ['', 'base', '1', 'tudo', 'pintor', 'traco', '1,pintor', '1,traco', 'pintor,traco', '1,pintor,traco'], foco: ['base'], brisa: ['0', '1'], cresce: ['0', '1'], ui: [...UI_MODES], quadro: ['', 'pintura'], amplia: ['fsr'] };
+  const HASH_FLAGS: Record<string, readonly string[] | undefined> = { bench: ['', 'tudo', 'classico', 'relevo', 'grande'], benchlevel: ['low', 'medium', 'high', 'ultra'], benchtiles: ['45', '60', '300', '1000'], gpu: [''], debug: [''], passeio: ['0'], casas: ['base'], solo: ['base'], rastros: ['base'], tempestade: ['base'], encostas: ['0', '1'], viva: ['0', '1'], luz: ['base', 'diorama'], luzes: ['base'], relevo: ['base', 'suave'], talude: ['base'], chao: ['egito-base'], vilachao: ['base'], campo: ['base'], ciclo: ['0', '20', '60'], rio: ['base'], grade: ['base'], vazio: ['base'], barranco: ['base'], luar: ['base'], cintilo: ['base'], marco: ['brasil-base'], clareira: ['base'], valor: [''], calcada: [''], nitidez: ['base', 'meia'], lajes: ['base'], nevoa: ['base'], brilho: ['base'], camadas: ['0', '1', '2', '3'], lavoura: ['base', 'sorteada'], momento: ['0'], quadra: ['base'], miolo: ['base'], jardim: ['base'], realce: ['0'], pouso: ['base', 'curto'], fachada: ['base'], vidro: ['base'], serra: ['base'], falesia: ['base'], nuvens: ['base'], noite: ['base'], poente: ['base'], bichos: ['base'], neve: ['base'], tom: ['base'], vida: ['base', 'leva1', 'leva2', 'leva3', 'leva4'], pilha: ['base'], quina: ['base'], tinta: ['base'], taau: ['0'], longe: ['base'], miniatura: ['0', ...MINI_SETS], nativa: ['0', '1'], celular: ['0', '1'], lente: ['base'], arquitetura: ['base'], vegetacao: ['base'], arvores: ['base'], arrozal: ['base', 'patamar', 'plano'], gelo: ['base'], estacao: ['0', '1', '2', '3'], serras: ['0'], tulipas: ['base'], fusao: ['0', '1'], vento: ['0', '1'], arte: ['', 'base', '1', 'tudo', 'pintor', 'traco', '1,pintor', '1,traco', 'pintor,traco', '1,pintor,traco'], foco: ['base'], brisa: ['0', '1'], cresce: ['0', '1'], ui: [...UI_MODES], quadro: ['', 'pintura'], amplia: ['fsr'] };
   for (const part of location.hash.slice(1).split('&')) {
     const [k, v = ''] = part.split('=');
     if (Object.hasOwn(HASH_FLAGS, k) && HASH_FLAGS[k]!.includes(v) && !params.has(k)) params.set(k, v);
@@ -293,20 +293,16 @@ INK_SOFT.on = params.get('tinta') !== 'base';
   const t = params.get('camadas');
   if (t === '0' || t === '1' || t === '2' || t === '3') world.tierForce = Number(t);
 }
-// `?bichos=base` (ou `#bichos=base`): as cores de antes dos bichos, marcos e soltos (`Theme.coresBefore`). Vem antes de `paleta`.
+// `?bichos=base` (ou `#bichos=base`): as cores de antes dos bichos, marcos e soltos (`Theme.coresBefore`).
 if (params.get('bichos') === 'base') restoreColors(THEMES);
-// `?tom=base` (ou `#tom=base`): a cor, a luz e o material de antes do acerto de tom (`Theme.tomBefore`). Vem antes de `neve` e `paleta`.
+// `?tom=base` (ou `#tom=base`): a cor, a luz e o material de antes do acerto de tom (`Theme.tomBefore`). Vem antes de `neve`.
 if (params.get('tom') === 'base') {
   restoreTones(THEMES);
   U.tulipMatte.value = 0;
   U.silkKnee.value = 0;
 }
-// `?neve=base` (ou `#neve=base`): a luz, os telhados e o chão de vila de antes do Inverno (`Theme.neveBefore`). Vem antes de `paleta`,
-// que também troca os telhados dele.
+// `?neve=base` (ou `#neve=base`): a luz, os telhados e o chão de vila de antes do Inverno (`Theme.neveBefore`).
 if (params.get('neve') === 'base') restoreSnow(THEMES);
-// `?paleta=base` (ou `#paleta=base`): as cores de antes da separação entre ilha, entorno e telhados (`Theme.paletteBefore`). Vem antes
-// das outras chaves de tema (chão, vegetação, arquitetura), que continuam valendo por cima.
-if (params.get('paleta') === 'base') restorePalette(THEMES);
 // Campos que as ondas 3 e 4 do estudo da vegetação acrescentaram aos temas: a chave de volta os tira.
 const FLORA_OFF = { undergrowth: undefined, leafClumps: undefined, seasonLook: undefined, forestOpen: undefined, hedgerows: undefined, squareTree: undefined, orchard: undefined } satisfies Partial<Theme>;
 // `?vegetacao=base` (ou `#vegetacao=base`): a mata, o capim, as flores e a lavoura de antes do estudo da vegetação (`Theme.floraBefore`,
@@ -415,12 +411,6 @@ if (params.get('arquitetura') === 'base') {
   // O telhado de turfa de antes (faixa verde na cumeeira, chaminé): o de agora é do estudo do Inverno.
   setTurfStudy(false);
 }
-// `?aves=base` (ou `#aves=base`): as aves do céu de antes do estudo das aves (os pássaros escuros de sempre e o bando em V só nos
-// três temas que o tinham), para capturas antes e depois com o mesmo build.
-if (params.get('aves') === 'base') for (const th of THEMES) for (const k of th.birdsAdded ?? []) th[k] = undefined;
-// `?maravilha=base` (ou `#maravilha=base`): a maravilha de paisagem (`wonder.span`, o viaduto dos Alpes pelo vale) volta ao kit numa
-// peça só, no canteiro, para capturas antes e depois com o mesmo build.
-if (params.get('maravilha') === 'base') for (const th of THEMES) if (th.wonder?.span) th.wonder = { ...th.wonder, span: undefined };
 {
   const luz = params.get('luz');
   if (luz && Object.hasOwn(LUZ, luz)) world.luzPreset = luz as Luz;

@@ -2,8 +2,6 @@ import { T } from '../core/tiles';
 import type { HouseKind, Theme } from './types';
 
 const WHITE = '#f4f1e8';
-/** Telha de madeira (shingle) de cedro ou pinho, cinza do tempo ou parda. */
-const SHINGLE = ['#6e655c', '#6e6558', '#5e5852', '#6a5a4a'];
 
 // As casas e a primeira era de antes da rodada de arquitetura (`?arquitetura=base`).
 const HOUSES_BEFORE: HouseKind[] = [
@@ -41,8 +39,6 @@ const HOUSES: HouseKind[] = [
 ];
 /** Os telhados da leva 2, na ordem de `HOUSES` (`?tom=base`). */
 const ROOFS_GREY = [GREY_SHINGLE, GREY_SHINGLE, GREY_SHINGLE, ['#7c7874', '#89837c'], ['#857f78', '#958b7e']];
-/** Os telhados de antes, na ordem de `HOUSES` (`?paleta=base`). */
-const ROOFS_BEFORE = [SHINGLE, SHINGLE, SHINGLE, ['#4e4c50', '#5a5654'], ['#5e5852', '#6e655c']];
 
 const CROPS: Theme['crops'] = [
   { style: 'shock', weight: 0.45, colors: ['#d2b46a', '#c4a55a', '#dcc078'], soil: '#8a6e48' },
@@ -144,11 +140,6 @@ export const novainglaterra: Theme = {
   // velha e o frontão, a nova. Molduras e cunhais brancos; persianas e porta verde-escuras ou pretas.
   streetHouses: 'ianques',
   houses: HOUSES,
-  paletteBefore: {
-    houses: HOUSES.map((h, i) => ({ ...h, roofs: ROOFS_BEFORE[i] })),
-    landmarkColors: ['#ede8dc', '#6a5f55', '#2f4a3a'],
-    landmarks: [{ kind: 'schoolhouse', weight: 0.35, colors: ['#8e2f22', '#5e5852', '#ede8dc'] }],
-  },
   // Sem a flâmula da última era nos sobrados: bandeira no telhado de casa não é da vila ianque.
   pennants: false,
   archBefore: { houses: HOUSES_BEFORE, early: EARLY_BEFORE, eraHouses: false, pennants: undefined },
@@ -251,7 +242,6 @@ export const novainglaterra: Theme = {
   coresBefore: { animals: ['#1e1a18', '#efe8dc', '#8a5a3a'] },
   // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
   skyBirds: { kit: 'corvo', colors: ['#141519', '#1e1f25', '#0e0f12'] },
-  birdsAdded: ['skyBirds'],
   fauna: [
     { kind: 'deer', weight: 1, colors: ['#8a6247', '#aa7c58'], where: 'floresta', chance: 0.2 },
     { kind: 'moose', weight: 0.5, colors: ['#4a3a2a', '#5a4434'], where: 'agua', chance: 0.12 },

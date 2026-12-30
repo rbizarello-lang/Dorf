@@ -836,8 +836,6 @@ export interface Theme {
    * variação do quintal; `tread`, quanto a neve sai dos lugares pisados (só no inverno); `beds: false` tira as hortas.
    */
   villageGround?: { base?: string; yard?: string; path?: string; pave?: string; litter?: [string, string]; leaves?: boolean; cover?: number; tuft?: number; tread?: number; beds?: boolean };
-  /** Os valores de antes da separação de cor da vista de jogo; `?paleta=base` os repõe (`main.ts`). */
-  paletteBefore?: Partial<Pick<Theme, 'ground' | 'grass' | 'floodplain' | 'relief' | 'atmos' | 'houses' | 'landmarkColors' | 'landmarks' | 'surroundColors' | 'markTints'>>;
   /**
    * As cores de bichos, marcos e soltos do chão de antes de se separarem do terreno na vista de jogo; `?bichos=base` as repõe
    * (`restoreColors`). `fauna` é por espécie, `ground` por kit de `groundKits`, `racks` são as do varal do arroz, e `markTints: null`
@@ -1075,8 +1073,6 @@ export interface Theme {
    * araras voam em pares, 2 a 4). As aves do lugar se recolhem à noite.
    */
   skyBirds?: { kit: SkyBirdKit; colors: [string, string, string]; n?: [number, number] };
-  /** O que o estudo das aves (dezembro de 2026) acrescentou ao tema: `?aves=base` tira esses campos, para capturas antes e depois. */
-  birdsAdded?: ('migration' | 'skyBirds')[];
   /**
    * Balões de ar quente à deriva sobre o tabuleiro (kit `balloon`, `kits/capadocia.ts`): de dia e na hora dourada, todos
    * no mesmo vento, devagar, e somem à noite. `colors` são as cores dos gomos (uma por balão, em rodízio); `n` é quantos
@@ -1411,7 +1407,7 @@ export interface Theme {
    * rocha da ponta, onde a via entra num túnel, com a estação no canteiro e o trem indo e vindo (Alpes). `'muralha'`: o kit `core`
    * fica no canteiro e, ao lado dele, nasce uma segunda obra em outro ponto do mapa, a muralha com a passagem fortificada num vale e
    * os braços pelos altos das peças mais velhas, que continua crescendo pelas peças postas depois junto das pontas (Oriente; cores
-   * em `spanColors`: [tijolo, telha, laca]). Sem o campo, o kit `core` no canteiro, como sempre (`?maravilha=base` o devolve).
+   * em `spanColors`: [tijolo, telha, laca]). Sem o campo, o kit `core` no canteiro, como sempre.
    */
   wonder?: { name: string; core: WonderCore; colors: [string, string, string]; stories?: number; span?: 'viaduto' | 'muralha'; spanColors?: [string, string, string] };
   /** Escala da música (semitons a partir da tônica, em ordem) e timbre da melodia; a fanfarra de era também usa. */

@@ -29,7 +29,7 @@ const HOUSES_BEFORE: HouseKind[] = [
 
 /**
  * Telhas de madeira avermelhada, telha de barro e turfa cor de palha: o que separa a casa da neve de longe é o matiz quente. Os quase
- * pretos (`ROOFS_BEFORE`) faziam da vila uma mancha, e os grisalhos (`ROOFS_GRAY`) sumiam no azul da sombra.
+ * pretos faziam da vila uma mancha, e os grisalhos (`ROOFS_GRAY`) sumiam no azul da sombra.
  */
 const HOUSES: HouseKind[] = [
   // Stuga: troncos e turfa no Vilarejo, depois a tábua vermelha (falu) de moldura branca. Telhado de uma família só, quente
@@ -47,8 +47,6 @@ const HOUSES: HouseKind[] = [
 const ROOFS_GRAY = [['#877b6e', '#75706a', '#968a7a', '#9c5444', '#857466', '#f4f7fb'], ['#96906a', '#a49c72', '#878260', '#9a946e'], ['#877b6e', '#9c5444', '#75706a', '#94887a', '#968a7a'], ['#96906a', '#a49c72', '#878260', '#9a946e'], ['#877b6e', '#9c5444', '#75706a', '#968a7a']];
 /** O chão da vila na neve: pisado azulado entre as casas, caminhos e ruas mais fundos, neve fofa nos quintais e terra e palha à porta. No inverno não há horta. */
 const VILLAGE_GROUND: NonNullable<Theme['villageGround']> = { base: '#d3dde8', yard: '#fbfdff', path: '#8ea3c0', pave: '#c0cddc', litter: ['#7d6450', '#b79a5c'], cover: 0.02, tuft: 0.12, tread: 0.95, beds: false };
-/** Os mesmos tipos com os telhados escuros de antes (`?paleta=base`). */
-const ROOFS_BEFORE = [['#4a3c32', '#3c3029', '#56463a', '#8a3a2a', '#4e3e34', '#f4f7fb'], ['#6e6a48', '#7a7450', '#625e40', '#74704c'], ['#4a3c32', '#8a3a2a', '#3c3029', '#5a4a3c', '#56463a'], ['#6e6a48', '#7a7450', '#625e40', '#74704c'], ['#4a3c32', '#8a3a2a', '#3c3029', '#56463a']];
 
 export const inverno: Theme = {
   id: 'inverno',
@@ -121,7 +119,6 @@ export const inverno: Theme = {
   // chaminé de pedra (o tijolo é de outro lugar), e a casa comprida de tábua sobe para sobrado. A casa longa de turfa fica em todas.
   streetHouses: 'nordicas',
   houses: HOUSES,
-  paletteBefore: { houses: HOUSES.map((h, i) => ({ ...h, roofs: ROOFS_BEFORE[i] })) },
   // O Sítio: casas longas de troncos sob a turfa, um pouco menores, a madeira ainda crua.
   early: { roof: 'turf', trimStyle: 'laft', trim: '#4a3626', tone: '#e6dccb', scale: 0.88 },
   archBefore: { houses: HOUSES_BEFORE, early: undefined, center: 'hall', centerScale: undefined, wonder: { name: 'Grande Stavkirke', core: 'stave', colors: ['#4a3226', '#3d4652', '#c9a24a'] } },
@@ -207,7 +204,6 @@ export const inverno: Theme = {
   // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
   migration: { kit: 'cisne', colors: ['#f6f4ee', '#1a1816', '#e8c43a'], n: [5, 9], every: 60 },
   skyBirds: { kit: 'corvo', colors: ['#17181c', '#22232a', '#101114'] },
-  birdsAdded: ['migration', 'skyBirds'],
   fauna: [
     { kind: 'moose', weight: 1, colors: ['#5a4636', '#4a3a2e', '#68503c'], where: 'floresta', chance: 0.14 },
     { kind: 'fox', weight: 1, colors: ['#f2f6f9', '#6f7986', '#b89c78'], time: ['tarde', 'noite'], where: 'prado', chance: 0.18 },

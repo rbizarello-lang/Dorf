@@ -90,7 +90,6 @@ export const provenca: Theme = {
   // O planalto de Valensole em volta: calcário claro com bruma de lavanda ao longe e tufos de sálvia de perto. A sálvia fria de antes
   // lia como fundo de mar em volta da ilha.
   surroundColors: ['#e4d6bd', '#cbb39c'],
-  paletteBefore: { surroundColors: undefined },
   tomBefore: {
     roadLook: undefined,
     surroundGrid: undefined,
@@ -222,7 +221,6 @@ export const provenca: Theme = {
   animals: { kind: 'sheep', colors: ['#ffffff', '#f8f2e4', '#fffaf0'] },
   // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
   skyBirds: { kit: 'andorinhao', colors: ['#2c2723', '#1f1c19', '#d2cabd'] },
-  birdsAdded: ['skyBirds'],
   fauna: [
     // Cabras na garrigue e os cavalos brancos da Camargue na beira d'água.
     { kind: 'goat', weight: 1, colors: ['#4a2818', '#241a14', '#5c3420'], time: 'dia', where: 'prado', chance: 0.2 },

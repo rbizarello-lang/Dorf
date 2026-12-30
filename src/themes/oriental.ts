@@ -131,12 +131,6 @@ export const oriental: Theme = {
   houses: housesWith(SUGI, KAWARA, BACK_STREET, NAGAYA),
   // Antes do acerto de tom: a telha cinza-azulada em todas as casas e o véu claro fechado no pé das montanhas.
   tomBefore: { houses: housesWith(SUGI, KAWARA_GRAY), relief: { ...RELIEF, range: { ...RELIEF.range!, shore: false } } },
-  paletteBefore: {
-    markTints: undefined,
-    houses: housesWith(['#5b4535', '#4e3c2e', '#6a5240', '#463527', '#53402f', '#ece4d0'], ['#4a5468', '#3e4a5c', '#55607a', '#46536a', '#5e6678', '#2f3848']),
-    landmarkColors: ['#b8402c', '#3f4650', '#d9b45a'],
-    landmarks: [{ kind: 'jinja', weight: 0.35, colors: ['#b8402c', '#5b4a3c', '#d9b45a'] }],
-  },
   // A aldeia da primeira era: parede de terra e colmo, sem treliça nem telha.
   early: { tone: '#e6d8bc', roof: 'kayabuki', scale: 0.9 },
   archBefore: {
@@ -277,7 +271,6 @@ export const oriental: Theme = {
   // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
   migration: { kit: 'tancho', colors: ['#f4f2ec', '#1a1816', '#c8282c'], n: [5, 9], every: 60 },
   skyBirds: { kit: 'milhafre', colors: ['#5a4434', '#2e241c', '#9a8470'] },
-  birdsAdded: ['migration', 'skyBirds'],
   fauna: [
     { kind: 'heron', weight: 1, colors: ['#f4f6f2', '#e8eeea', '#b4bec8'], time: 'dia', where: 'margem', chance: 0.45 },
     { kind: 'deer', weight: 1, colors: ['#a8764a', '#9a6a44', '#b58656'], where: 'floresta', chance: 0.3 },

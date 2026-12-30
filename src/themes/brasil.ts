@@ -36,8 +36,8 @@ export const BRASIL_LANDMARK_BASE = {
   landmarkChance: 0.13,
 } satisfies Partial<Theme>;
 
-/** Serras e chapadões do entorno de antes (`?paleta=base`). */
-const RELIEF_BEFORE: NonNullable<Theme['relief']> = { amp: 0.75, style: 'serra', levels: 2, rock: '#b0583a', crown: '#3f7a44', range: { height: 3.2, density: 0.7, spread: 1.45, form: 'domo', giant: { form: 'serra', scale: 1.45, share: 0.14 }, treeline: 0.9, pasture: 99, snowline: 99, forest: '#3f7a44', meadow: '#b9ad5c', stone: '#b0603f' } };
+/** Base das serras e chapadões do entorno; o tema e o `tomBefore` partem dela. */
+const RELIEF_BASE: NonNullable<Theme['relief']> = { amp: 0.75, style: 'serra', levels: 2, rock: '#b0583a', crown: '#3f7a44', range: { height: 3.2, density: 0.7, spread: 1.45, form: 'domo', giant: { form: 'serra', scale: 1.45, share: 0.14 }, treeline: 0.9, pasture: 99, snowline: 99, forest: '#3f7a44', meadow: '#b9ad5c', stone: '#b0603f' } };
 
 const CROPS: Theme['crops'] = [
   // A roça do ciclo do ouro (D3 do estudo da vegetação): milho, mandioca e cana são a maioria; o café, que só pesa em Minas
@@ -263,7 +263,6 @@ export const brasil: Theme = {
   // Fauna do cerrado: a ema de dia, o lobo-guará do fim da tarde ao amanhecer e o tamanduá-bandeira de dia.
   // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
   migration: { kit: 'bigua', colors: ['#23211f', '#3b332c', '#c9b48a'], n: [9, 15], every: 45 },
-  birdsAdded: ['migration'],
   fauna: [
     { kind: 'rhea', weight: 0.4, colors: ['#423a32', '#50473d', '#362f29'], time: 'dia', chance: 0.22 },
     { kind: 'maned', weight: 0.3, colors: ['#d4692a', '#c85a24', '#dc7a34'], time: ['tarde', 'noite'], chance: 0.22 },
@@ -277,7 +276,7 @@ export const brasil: Theme = {
   // Os bandos de pássaros do céu são de araras, em pares: [corpo vermelho, asa amarela, ponta azul].
   skyBirds: { kit: 'arara', colors: ['#d8262c', '#f2c12e', '#2a5fc4'], n: [2, 4] },
   // Serras e chapadões de rocha avermelhada com mata no topo (sem neve).
-  relief: { ...RELIEF_BEFORE, rock: '#a5644a', before: { rock: RELIEF_BEFORE.rock! }, form: 'mesa', canopy: ['#5a9450', '#35713f'], range: { ...RELIEF_BEFORE.range!, forest: '#4c7055', meadow: '#86a066', stone: '#94705c', soft: 0.95, copses: 0.9 } },
+  relief: { ...RELIEF_BASE, rock: '#a5644a', before: { rock: RELIEF_BASE.rock! }, form: 'mesa', canopy: ['#5a9450', '#35713f'], range: { ...RELIEF_BASE.range!, forest: '#4c7055', meadow: '#86a066', stone: '#94705c', soft: 0.95, copses: 0.9 } },
   ambience: [
     { kind: 'cigarras', weight: 0.8 },
     { kind: 'aves', weight: 0.55 },
@@ -304,14 +303,7 @@ export const brasil: Theme = {
     surroundGrid: undefined,
     surroundLook: { relief: 0.28, scale: 3.6, stretch: 1.8, angle: 15, tint: '#9a8a58', patch: 0.32, tint2: '#b89a72', detail: 0.6 },
     surroundColors: ['#8b9a6c', '#96705a'],
-    relief: { ...RELIEF_BEFORE, rock: '#a5644a', before: { rock: RELIEF_BEFORE.rock! }, form: 'mesa', canopy: ['#5a9450', '#35713f'], range: { ...RELIEF_BEFORE.range!, forest: '#4a6650', meadow: '#8c9068', stone: '#94705c' } },
-  },
-  paletteBefore: {
-    ground: ['#c4b05a', '#4a7d45', '#a5663f', '#d9c69e', '#a8b88a', '#bba690'],
-    surroundColors: undefined,
-    grass: ['#b9ad52', '#c9bc60', '#a89c48'],
-    relief: RELIEF_BEFORE,
-    atmos: { haze: 0.9, hazeColor: '#f0e2c0', wind: 0.85, filter: [1.04, 1, 0.94] },
+    relief: { ...RELIEF_BASE, rock: '#a5644a', before: { rock: RELIEF_BASE.rock! }, form: 'mesa', canopy: ['#5a9450', '#35713f'], range: { ...RELIEF_BASE.range!, forest: '#4a6650', meadow: '#8c9068', stone: '#94705c' } },
   },
   roadLamps: true,
   // Luz de rua (estudo da luz, onda 2): o lampião de braço de ferro das vilas do ouro.

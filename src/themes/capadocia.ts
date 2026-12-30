@@ -225,7 +225,6 @@ export const capadocia: Theme = {
   balloons: { colors: ['#d23a2a', '#e8a62b', '#2f6fb8', '#3f9a5a', '#9a4ea8', '#e46a2a'], n: [4, 6] },
   // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
   skyBirds: { kit: 'pombo', colors: ['#8e939c', '#3c3e44', '#5d7c6c'] },
-  birdsAdded: ['skyBirds'],
   fauna: [
     { kind: 'donkey', weight: 1, colors: ['#4c4036', '#3a3028', '#5e5248'], time: 'dia', where: 'prado', chance: 0.18 },
     { kind: 'camel', weight: 0.4, colors: ['#b8946a', '#a8845a'], where: 'prado', chance: 0.1 },

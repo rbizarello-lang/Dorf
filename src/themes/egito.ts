@@ -25,7 +25,7 @@ export const EGITO_GROUND_BASE: Theme['ground'] = ['#c4aa74', '#7d8f52', '#b08a4
 const EGITO_GROUND: Theme['ground'] = [...EGITO_GROUND_BASE];
 // O lodo entre os sulcos separa o trigo dourado da várzea, inclusive sob a luz quente.
 EGITO_GROUND[T.Field] = '#856333';
-const RELIEF_BEFORE: NonNullable<Theme['relief']> = { amp: 0.4, style: 'falesia', levels: 1, rock: '#c9a26a', range: { height: 3.2, density: 0.55, spread: 1.5, form: 'mesa', treeline: 0, pasture: 0, snowline: 99, stone: '#cfa870' } };
+const RELIEF_BASE: NonNullable<Theme['relief']> = { amp: 0.4, style: 'falesia', levels: 1, rock: '#c9a26a', range: { height: 3.2, density: 0.55, spread: 1.5, form: 'mesa', treeline: 0, pasture: 0, snowline: 99, stone: '#cfa870' } };
 
 const CROPS: Theme['crops'] = [
   { style: 'wheat', weight: 0.35, colors: ['#e6b84a', '#d9a93c', '#efc65a'], soil: '#9a7440' },
@@ -201,7 +201,6 @@ export const egito: Theme = {
   // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
   migration: { kit: 'ibis', colors: ['#f1ede4', '#1d1a18', '#2a2522'], n: [7, 11] },
   skyBirds: { kit: 'abutre', colors: ['#eee6d6', '#1e1b18', '#e8b83a'] },
-  birdsAdded: ['migration', 'skyBirds'],
   fauna: [
     { kind: 'ox', weight: 1, colors: ['#f0e8d8', '#7a4a2a', '#2f2a28', '#c8a070'], where: 'prado', chance: 0.25 },
     { kind: 'ibis', weight: 0.65, colors: ['#f4f0e6', '#ece6d8'], time: 'dia', where: 'margem', chance: 0.4 },
@@ -211,11 +210,11 @@ export const egito: Theme = {
   coresBefore: { animals: ['#8a7a68', '#7a6a5a', '#9a8a76'], markTints: null },
   // Shaduf na margem: a água do Nilo levada ao campo.
   irrigation: true,
-  // Várzea: o chão perto do Nilo fica verde, e a lavoura guarda parte da cor da terra; longe do rio vale a duna de `ground`. Até 22/12/2026
-  // era terra negra (`paletteBefore`), que de longe lia como mancha queimada.
+  // Várzea: o chão perto do Nilo fica verde, e a lavoura guarda parte da cor da terra; longe do rio vale a duna de `ground`. A faixa de terra
+  // negra de antes lia de longe como mancha queimada.
   floodplain: { reach: 1.7, color: '#4d7a2c', field: 0.5 },
   // Falésias de arenito (estilo 'falesia') longe do rio, sem neve.
-  relief: { ...RELIEF_BEFORE, range: { ...RELIEF_BEFORE.range!, stone: '#ae8a74' } },
+  relief: { ...RELIEF_BASE, range: { ...RELIEF_BASE.range!, stone: '#ae8a74' } },
   // O deserto em volta: areia pálida ao sol, para a ilha dourada e a várzea verde serem a massa forte. O traço da grade das casas vazias é
   // próprio, porque o do `voidFill` some na areia clara.
   surroundGrid: '#a08058',
@@ -246,12 +245,6 @@ export const egito: Theme = {
   art: { land: 0.75, lutK: 0, shadow: [0.09, 0.14, 0.32] },
   grade: { shadow: '#4a6a9a', light: '#ffc86a', saturation: 1.04 },
   atmos: { haze: 1.2, hazeColor: '#dccbb2', wind: 0.65, filter: [1.02, 1, 0.95] },
-  paletteBefore: {
-    floodplain: { reach: 1.7, color: '#4f4326' },
-    surroundColors: undefined,
-    relief: RELIEF_BEFORE,
-    atmos: { haze: 1.45, hazeColor: '#e6d2a4', wind: 0.65, filter: [1.05, 1, 0.9] },
-  },
   // Luz de rua (estudo da luz, onda 2): o braseiro de barro sobre tripé de madeira.
   streetLight: { kit: 'braseiro', color: '#7a5a3a' },
   synergy: { lumber: 'Oficina de palmeira', mill: 'Celeiro real', pasture: 'Curral de gado', apiary: 'Colmeias de barro' },
