@@ -550,9 +550,12 @@ export class TileContext {
     const crop = this.cropSig(def, at, board);
     return `${hillSignature(o.hill)}|${o.skirt?.map(Number).join('') ?? ''}|${o.bay?.join(',') ?? ''}|${o.rapids?.join(',') ?? ''}|${o.lone?.map(Number).join('') ?? ''}|${o.sluice?.join(',') ?? ''}|a:${o.ascent?.map(Number).join('') ?? ''}|n:${o.nbSig ?? ''}|v:${this.h.spanSig(at)}${margins ? '|f:' + margins : ''}${towSig(o.tow)}${stepSig(o.steps)}${crop}${o.railway ? RAIL_MARK : ''}`;
   }
-  /** Quanto o chão sobe nesse ponto do mundo (já deslocado pelo fluido): a soma da encosta da peça que o cobre. */
-  riseAt(x: number, z: number): number {
-    if (!this.h.hillsOn || !this.h.board || !this.h.surfaces.size) return 0;
+  /**
+   * Quanto o chão sobe nesse ponto do mundo (já deslocado pelo fluido): a soma da encosta da peça que o cobre. `falling` é a peça que acaba de
+   * tocar o chão, que ainda não está entre as assentadas (`surfaces`).
+   */
+  riseAt(x: number, z: number, falling?: { key: number; hill?: HillSurface }): number {
+    if (!this.h.hillsOn || !this.h.board || !(this.h.surfaces.size || falling)) return 0;
     let ux = x, uz = z;
     if (this.h.unwarp) {
       const u = this.h.unwarp(x, z, UNWARP_OUT);
@@ -568,7 +571,7 @@ export class TileContext {
     if (dq > dr && dq > ds) q = -r - s;
     else if (dr > ds) r = -q - s;
     const p = this.h.board.get(q, r);
-    const hill = p && this.h.surfaces.get(p.key);
+    const hill = p && (falling?.key === p.key ? falling.hill : this.h.surfaces.get(p.key));
     if (!p || !hill || hill.flat) return 0;
     const dx = ux - 1.5 * HEX_R * q, dz = uz - SQRT3 * HEX_R * (r + q * 0.5);
     const c = COS6[p.rot], sn = SIN6[p.rot];

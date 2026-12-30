@@ -279,6 +279,7 @@ export const oriental: Theme = {
   boatColors: ['#5b4030', '#b98a52'],
   lily: '#6fa86a',
   smoke: '#f2f2ee',
+  dust: '#b89a70',
   weather: { kind: 'petals', colors: ['#f8c3d6', '#fbe0ea'], density: 0.7 },
   sparkle: '#fff0f6',
   // Nobori: o pano comprido com o brasão.

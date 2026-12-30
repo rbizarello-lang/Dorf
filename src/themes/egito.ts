@@ -209,6 +209,7 @@ export const egito: Theme = {
   boatColors: ['#8a6238', '#f4ecd8'],
   lily: '#5aa070',
   smoke: '#efe6d0',
+  dust: '#e2bf82',
   weather: { kind: 'dust', colors: ['#e8cf9a', '#d9b874'], density: 0.55 },
   ownWeather: { kind: 'sand' },
   sparkle: '#fff2b8',

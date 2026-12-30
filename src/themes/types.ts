@@ -1115,6 +1115,8 @@ export interface Theme {
 
   // --- efeitos e interface
   smoke: string;
+  /** A terra seca e solta do lugar: a cor do pó que a obra, a peça que pousa e a roda levantam (`looseRoad.ts` a mistura com o chão do ponto). */
+  dust: string;
   /** Partículas no ar e sua densidade (1 = padrão). */
   weather: { kind: WeatherKind; colors: [string, string]; density: number };
   /** O clima do lugar, primeiro no botão de clima (sem ele: chuva, neve e sol). */

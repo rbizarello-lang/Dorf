@@ -215,6 +215,7 @@ export const provenca: Theme = {
   boatColors: ['#6f7faf', '#e8dcc4'],
   lily: '#9ab07a',
   smoke: '#e8e4dc',
+  dust: '#dcc294',
   weather: { kind: 'pollen', colors: ['#fff2ca', '#e8dcf2'], density: 0.3 },
   sparkle: '#fff6dc',
   // O ouro e o sangue da Provença, em palas.

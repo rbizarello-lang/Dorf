@@ -178,6 +178,7 @@ export const chamonix: Theme = {
   boatColors: ['#76563e', '#b19571'],
   lily: '#dce6d6',
   smoke: '#d6dad7',
+  dust: '#a8977a',
   weather: { kind: 'pollen', colors: ['#fff2ca', '#ebefd2'], density: 0.32 },
   sparkle: '#f4f5de',
   // A cruz branca no vermelho, que é da Suíça e da Saboia.

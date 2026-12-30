@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, abs, atan, attribute, clamp, cos, dot, exp, float, fract, length, max, mix, normalize, positionGeometry, positionPrevious, sin, smoothstep, step, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { cameraPosition, Fn, abs, atan, attribute, clamp, cos, dot, exp, float, fract, length, max, mix, normalize, positionGeometry, positionPrevious, sin, smoothstep, step, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
 import type { Board } from '../core/board';
 import { hexToWorld } from '../core/hex';
 import { T } from '../core/tiles';
@@ -7,7 +7,7 @@ import type { Theme, WeatherKind } from '../themes/types';
 import { AR, rainAt } from './front';
 import { FALL, U, noiseTex } from './materials';
 import { FALL_D, RAPID_MARK } from './relief';
-import { atmosphereStudy, livingSoil } from './boardClarity';
+import { atmosphereStudy, livingSoil, soilDust } from './boardClarity';
 
 // Efeitos de partículas, todos em "sprites" voltados para a câmera:
 //   Sprites: poeira, fumaça e brilhos, simulados na CPU (algumas centenas);
@@ -28,6 +28,8 @@ export const FX = {
   scale: uniform(1),
   /** Quanto de luz há (as partículas não são iluminadas; escurecem à noite). */
   ambient: uniform(new THREE.Color(1, 1, 1)),
+  /** A luz que o chão plano recebe (sol mais céu): a poeira a usa, para ter a cor da terra e não a do céu. */
+  ground: uniform(new THREE.Color(1, 1, 1)),
 };
 
 /** Geometria de quadrado instanciada (sem InstancedMesh: atributos próprios por instância). */
@@ -78,6 +80,8 @@ interface Particle {
   seed: number;
   /** Fumaça de chaminé com a brisa (`Sprites.air`): a bola segue o vento do lugar a cada passo, e a rajada a deita mais. */
   carry?: boolean;
+  /** Pó de terra: baixo, com grão e na luz do chão (`FX.ground`). */
+  grit?: boolean;
 }
 
 /** Vento no ponto para a fumaça com a brisa: rumo (x, z) e rajada de 0 a 1. */
@@ -93,19 +97,21 @@ class SpriteLayer {
     additive: boolean,
     private plume = false,
   ) {
-    // `sSeed`: o sorteio da partícula e a idade dela, de 0 a 1.
-    this.geo = quad(cap, { sPos: 4, sCol: 4, sSeed: 2, sVel: 3 });
+    // `sSeed`: o sorteio da partícula, a idade dela, de 0 a 1, e se é pó de terra.
+    this.geo = quad(cap, { sPos: 4, sCol: 4, sSeed: 3, sVel: 3 });
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, fog: true });
     const sp = attribute('sPos', 'vec4');
     const sc = attribute('sCol', 'vec4');
-    const seed = attribute('sSeed', 'vec2').x as N;
+    const seed = attribute('sSeed', 'vec3').x as N;
     // A posição do quadro anterior sai da velocidade da partícula (`sVel`, por segundo do mundo, como o `U.dt`).
-    m.positionNode = billboard(sp.xyz, positionGeometry.xy.mul(sp.w), sp.xyz.sub(attribute('sVel', 'vec3').mul(U.dt)));
+    // O pó de terra nasce rente ao chão: puxado para a câmera, o cartão não entra no terreno, que o cortaria numa linha reta.
+    const at = additive || plume || !soilDust ? sp.xyz : sp.xyz.add(normalize(cameraPosition.sub(sp.xyz)).mul((attribute('sSeed', 'vec3') as N).z.mul(sp.w).mul(0.45)));
+    m.positionNode = billboard(at, positionGeometry.xy.mul(sp.w), at.sub(attribute('sVel', 'vec3').mul(U.dt)));
     const d = length(uv().sub(0.5));
     if (plume && AR.has('fumaca')) {
       // Vapor e fumaça de quem anda (locomotiva, facho da muralha): as volutas das chaminés (`AirLayer.columns`), uma a uma. O ruído passa de
       // uma para a vizinha (`seed` cresce de voluta em voluta), o lado do sol clareia, e com a idade só sobra o miolo dos rolos.
-      const age = (attribute('sSeed', 'vec2') as N).y;
+      const age = (attribute('sSeed', 'vec3') as N).y;
       const onScreen = (v: N) => vec2(dot(v, FX.right), dot(v, FX.up));
       const q = positionGeometry.xy.mul(sp.w).mul(1.5).add(vec2(seed.mul(0.11), seed.mul(0.043))).toVarying() as N;
       const puffy = (p: N): N => texture(noiseTex, p.mul(0.62)).g.mul(0.6).add(texture(noiseTex, p.mul(1.9)).g.mul(0.4));
@@ -127,8 +133,20 @@ class SpriteLayer {
       // Bordas irregulares (fumaça "fofa"): o ruído come o contorno do disco.
       const puff = texture(noiseTex, uv().mul(0.35).add(vec2(seed, seed.mul(1.7)))).a;
       const soft = smoothstep(0.5, 0.12, d.add(puff.sub(0.5).mul(additive ? 0 : 0.35)));
-      m.colorNode = additive ? sc.rgb : sc.rgb.mul(FX.ambient);
-      m.opacityNode = sc.a.mul(soft);
+      if (additive || !soilDust) {
+        m.colorNode = additive ? sc.rgb : sc.rgb.mul(FX.ambient);
+        m.opacityNode = sc.a.mul(soft);
+      } else {
+        // Pó de terra: uma nuvem achatada que se rasga em fiapos com a idade, em vez de uma bola que incha e some por igual, como vapor.
+        // O grão fino é o que diz que é terra; o rolo mais cheio fica mais escuro embaixo e pega sol em cima.
+        const s3 = attribute('sSeed', 'vec3') as N, q = uv().sub(0.5) as N;
+        const roll = texture(noiseTex, uv().mul(0.42).add(vec2(seed.mul(1.3), seed.mul(2.1)))).g as N;
+        const grain = texture(noiseTex, uv().mul(1.9).add(vec2(seed.mul(3.7), seed))).b as N;
+        const flat = float(1).sub(smoothstep(0.12, 0.5, length(q.mul(vec2(1, 1.45))).add(puff.sub(0.5).mul(0.3))));
+        const torn = smoothstep(s3.y.mul(0.5).sub(0.05), s3.y.mul(0.5).add(0.5), roll.mul(0.66).add(grain.mul(0.34)));
+        m.colorNode = mix(sc.rgb.mul(FX.ambient), sc.rgb.mul(FX.ground).mul(roll.mul(0.3).add(q.y.mul(0.24)).add(grain.mul(0.2)).add(0.8)), s3.z);
+        m.opacityNode = sc.a.mul(mix(soft, flat.mul(torn), s3.z));
+      }
     }
     this.mesh = new THREE.Mesh(this.geo, m);
     this.mesh.frustumCulled = false;
@@ -172,10 +190,10 @@ class SpriteLayer {
       p.vz *= k;
       p.vy = p.vy * k - p.gravity * dt;
       const t = p.age / p.life;
-      const fade = this.plume ? Math.min(1, t * 14) * (1 - t) : Math.min(1, t * 6) * (1 - t) * (1 - t);
+      const fade = this.plume ? Math.min(1, t * 14) * (1 - t) : Math.min(1, t * 6) * (1 - t) * (p.grit ? 1 : 1 - t);
       pos.setXYZW(i, p.x, p.y, p.z, p.size * (1 + p.grow * t));
       col.setXYZW(i, p.color.r, p.color.g, p.color.b, p.alpha * fade);
-      sd.setXY(i, p.seed, t);
+      sd.setXYZ(i, p.seed, t, p.grit ? 1 : 0);
       // O passo deste quadro (antes do arrasto, que é pequeno): o TRAA acompanha a partícula em vez de apagá-la na média.
       vel.setXYZ(i, p.vx, p.vy, p.vz);
       out.push(p);
@@ -227,12 +245,17 @@ export function makeFoamMaterial() {
 }
 
 const WHITE = new THREE.Color(1, 1, 1);
+/** A cor do pó que sai de um ponto do mundo; `null` = ali não sobe. */
+export type Soil = (x: number, z: number) => THREE.Color | null;
 const SPLASH = new THREE.Color(0.95, 0.97, 1);
+
+/** Partículas macias (poeira e vapor de quem trabalha) vivas ao mesmo tempo; o que passa disso não nasce. */
+const SOFT = 420;
 
 /** Poeira, brilhos aditivos e fumaça das chaminés. */
 export class Sprites {
   readonly group = new THREE.Group();
-  private soft = new SpriteLayer(420, false);
+  private soft = new SpriteLayer(SOFT, false);
   private glow = new SpriteLayer(420, true);
   private plumes = new SpriteLayer(240, false, true);
 
@@ -240,8 +263,34 @@ export class Sprites {
     this.group.add(this.soft.mesh, this.glow.mesh, this.plumes.mesh);
   }
 
+  /** Quanto do lote de poeira está em uso, de 0 a 1. */
+  get dustLoad() {
+    return this.soft.count / SOFT;
+  }
+
   get count() {
     return this.soft.count + this.glow.count + this.plumes.count;
+  }
+
+  /**
+   * Pó de terra (`soilDust`) que sai de um círculo de raio `r`: a cor é a do chão debaixo de cada partícula (`soil`; `null` = ali não sobe pó, como
+   * na água e no barro) e a altura também (`ground`), senão na encosta ele nasceria enterrado. Fica baixo, corre para fora, freia e assenta.
+   */
+  soilPuff(x: number, z: number, soil: Soil, ground: (x: number, z: number) => number, n: number, r: number, hex = false) {
+    for (let i = 0; i < n; i++) {
+      const a = ((i + Math.random() * 0.7) / n) * Math.PI * 2 + (n < 3 ? Math.random() * 6.3 : 0), c = Math.cos(a), s = Math.sin(a);
+      // No pouso ele sai do contorno do hexágono (vértices em 0°, 60°...), não de um círculo.
+      const sector = (((a % (Math.PI / 3)) + Math.PI / 3) % (Math.PI / 3)) - Math.PI / 6;
+      const d = hex ? (r * Math.cos(Math.PI / 6)) / Math.cos(sector) : r * (0.9 + Math.random() * 0.25);
+      const px = x + c * d, pz = z + s * d;
+      // A cor é a de dentro da peça: na divisa o ponto cairia na vizinha.
+      const color = soil(x + c * d * 0.9, z + s * d * 0.9);
+      if (!color) continue;
+      // Corre rente à ladeira: `run` é até onde o arrasto o deixa ir, e a subida acompanha a do chão nesse trecho.
+      const sp = (0.12 + Math.random() * 0.16) * (r < 0.4 ? 0.7 : 1), y = ground(px, pz), run = sp / 1.9;
+      const climb = (ground(px + c * run, pz + s * run) - y) / run;
+      this.soft.add({ x: px, y: y + 0.03, z: pz, vx: c * sp, vy: 0.035 + Math.random() * 0.05 + climb * sp, vz: s * sp, age: 0, life: 1.4 + Math.random() * 0.8, size: 0.11 + Math.random() * 0.08, grow: 1.5, color: color.multiplyScalar(1 + Math.random() * 0.2), alpha: 0.95, drag: 1.9, gravity: 0.03, seed: Math.random(), grit: true });
+    }
   }
 
   /** Anel de poeira quando a peça assenta. */
@@ -306,6 +355,11 @@ export class Sprites {
 
   /** Poeira (ou neve solta) que a roda levanta: rente à via, fica para trás e se desfaz; `k` = tamanho pelo afastamento da câmera. */
   wheelDust(x: number, y: number, z: number, color: THREE.Color, k: number) {
+    if (soilDust && livingSoil) {
+      const w = U.wind.value;
+      this.soft.add({ x: x + (Math.random() - 0.5) * 0.04, y: y + 0.016 * k, z: z + (Math.random() - 0.5) * 0.04, vx: w.x * 0.03 + (Math.random() - 0.5) * 0.02, vy: 0.02 * k, vz: w.y * 0.03 + (Math.random() - 0.5) * 0.02, age: 0, life: 2.2 + Math.random(), size: 0.062 * k, grow: 2.1, color: color.multiplyScalar(1.06 + Math.random() * 0.16), alpha: 1, drag: 0.8, gravity: 0.006, seed: Math.random(), grit: true });
+      return;
+    }
     if (livingSoil) {
       // Pó solto é mais claro que o chão de onde sai; na cor exata da via ele some contra ela. O vento o leva para o lado.
       const w = U.wind.value;

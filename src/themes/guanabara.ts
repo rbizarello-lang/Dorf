@@ -120,6 +120,7 @@ export const guanabara: Theme = {
   boatColors: ['#e5ddd2', '#fcf6e9'],
   lily: '#567c4b',
   smoke: '#e7e3d9',
+  dust: '#b98a66',
   weather: { kind: 'none', colors: ['#ffffff', '#d9ebe8'], density: 0 },
   sparkle: '#f3edd8',
   ui: { accent: '#147583', panel: '#f1f8f6', ink: '#183736', soft: '#456460', frame: 'papel', emblem: 'caravela' },

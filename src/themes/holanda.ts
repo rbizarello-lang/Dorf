@@ -184,6 +184,7 @@ export const holanda: Theme = {
   towboat: ['#2f5a4a', '#e8dcc0', '#d9c08a'],
   lily: '#5f8a42',
   smoke: '#f4f4f4',
+  dust: '#b0946c',
   weather: { kind: 'none', colors: ['#ffffff', '#f3efe0'], density: 0 },
   sparkle: '#fff6d0',
   // A bandeira do Príncipe (laranja, branco e azul), a da República até meados do século XVII.

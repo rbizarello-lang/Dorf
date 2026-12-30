@@ -240,6 +240,7 @@ export const brasil: Theme = {
   boatColors: ['#7a5238', '#d9c08a'],
   lily: '#5f9a4a',
   smoke: '#f6f2ea',
+  dust: '#bb8259',
   weather: { kind: 'pollen', colors: ['#fff3cf', '#f2c94c'], density: 0.6 },
   sparkle: '#fff1b0',
   // A bandeira da folia do Divino, com a pomba e as fitas.
