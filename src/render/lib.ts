@@ -28,7 +28,7 @@ import type { Foot } from './walkGrid';
 import { FALL, FIRE_H, U, leafTint, makeDecoMaterials, makeFallMaterial, makeGroundMaterial, makeWaterMaterial, type MatKey } from './materials';
 import { plantNear, wallCode } from './streetDetail';
 import type { EggKit } from '../core/eggs';
-import { brickGateParts, bulbParts, drawbridgeParts, duckParts, dutchGableParts, goldenTulipParts, poplarParts, tjalkParts, tulipParts, windmillParts } from './kits/holanda';
+import { brickGateParts, bulbParts, drawbridgeParts, duckParts, dutchGableParts, goldenTulipParts, tjalkParts, tulipParts, windmillParts } from './kits/holanda';
 import * as inv from './kits/inverno';
 import { tunCenterParts } from './kits/nordico';
 import { heddalParts } from './kits/heddal';
@@ -1563,16 +1563,8 @@ function treeGeometry(geo: TreeGeo, trunk: Col): THREE.BufferGeometry {
         { geo: oct(0.04).scale(1, 2.4, 1).rotateZ(0.35).translate(0.06, 0.09, 0.02), color: '#fff', tint: 1 },
         { geo: oct(0.035).scale(1, 2.2, 1).rotateZ(-0.4).translate(-0.05, 0.08, -0.03), color: '#fff', tint: 1 },
       ]);
-    case 'poplar':
-      return kit(poplarParts(trunk, farTree));
     case 'cypress':
       return kit([T(0.06, 0.016), { geo: jitter(ico(0.1, 0), 0.012, 5).scale(0.42, 2.0, 0.42).translate(0, 0.25, 0), color: '#fff', tint: 1, grad: [0.75, 1.05, 0.05, 0.45] }]);
-    case 'olive':
-      return kit([
-        { geo: cyl(0.014, 0.024, 0.09, 5).rotateZ(0.25), color: trunk },
-        { geo: cyl(0.012, 0.016, 0.06, 5).rotateZ(-0.5).translate(0.03, 0.06, 0), color: trunk },
-        { geo: jitter(ico(0.1, 0), 0.02, 6).scale(1.35, 0.62, 1.2).translate(0.01, 0.15, 0), color: '#fff', tint: 1, grad: [0.8, 1.1, 0.1, 0.2] },
-      ]);
     case 'oak':
       return kit([
         T(0.13, 0.028),
@@ -1672,17 +1664,6 @@ function treeGeometry(geo: TreeGeo, trunk: Col): THREE.BufferGeometry {
     case 'apple':
     case 'orange':
       return kit(floraParts(geo, trunk, farTree));
-    case 'waxpalm': {
-      // Palmeira-de-cera dos Andes: o tronco claro e altíssimo é o que a identifica. D53: copa com 8 folhas largas e coroa cheia.
-      const parts: Part[] = [{ geo: cyl(0.011, 0.015, 0.46, 5), color: '#d8d2c2', grad: [0.85, 1.05, 0, 0.46] }];
-      parts.push({ geo: oct(0.032).scale(1.2, 0.65, 1.2).translate(0, 0.455, 0), color: '#fff', tint: 1, grad: [0.85, 1.1, 0.2, 0.35] });
-      for (let i = 0; i < 8; i++) {
-        const leaf = new THREE.ConeGeometry(0.036, 0.16, 3, 1).rotateZ(-Math.PI / 2 - 0.55).translate(0.068, 0.45, 0).rotateY((i / 8) * Math.PI * 2 + 0.4);
-        parts.push({ geo: leaf, color: '#fff', tint: 1 });
-      }
-      parts.push({ geo: oct(0.014).translate(0, 0.45, 0), color: '#5a6a3a' });
-      return kit(parts);
-    }
   }
 }
 
@@ -1705,10 +1686,10 @@ const SOFT: Partial<Record<TreeGeo, number>> = { cypress: 0.45, spire: 0.5, sugi
  * não são perenes e já trazem a cor de uma estação só (o bordo `momiji`, o ipê em flor, o bordo de outono, o damasqueiro em flor),
  * e a galharia nua da sorveira.
  */
-const EVERGREEN: ReadonlySet<string> = new Set<TreeGeo>(['conifer', 'spire', 'cypress', 'umbrella', 'araucaria', 'bamboo', 'niwaki', 'sugi', 'scots', 'arolla', 'momiji', 'akamatsu', 'aleppo', 'whitepine', 'olive', 'oldolive', 'mango', 'orange', 'ipe', 'sugarmaple', 'apricot', 'rowan']);
+const EVERGREEN: ReadonlySet<string> = new Set<TreeGeo>(['conifer', 'spire', 'cypress', 'umbrella', 'araucaria', 'bamboo', 'niwaki', 'sugi', 'scots', 'arolla', 'momiji', 'akamatsu', 'aleppo', 'whitepine', 'oldolive', 'mango', 'orange', 'ipe', 'sugarmaple', 'apricot', 'rowan']);
 
 /** Formas com ponta, folha ou cristal: a quina é a forma, então ficam facetadas. */
-const FACETED: ReadonlySet<TreeGeo> = new Set<TreeGeo>(['crystal', 'cactus', 'palm', 'waxpalm', 'bamboo', 'doum', 'buriti', 'birchbare', 'rowan']);
+const FACETED: ReadonlySet<TreeGeo> = new Set<TreeGeo>(['crystal', 'cactus', 'palm', 'bamboo', 'doum', 'buriti', 'birchbare', 'rowan']);
 
 /**
  * Copa arredondada: a normal das partes tingidas aponta do centro da copa (elipsoide do
@@ -1790,7 +1771,6 @@ export const CROP_LAYOUT: Record<CropStyle, CropLayout> = {
   tulip: { rowGap: 0.036, step: 0.028, scale: [1.05, 1.3], rowColor: true },
   lavender: { rowGap: 0.052, step: 0.04, scale: [0.8, 1.0], rowColor: false },
   sunflower: { rowGap: 0.05, step: 0.036, scale: [1.05, 1.3], rowColor: false },
-  vineyard: { rowGap: 0.065, step: 0.045, scale: [1, 1.1], rowColor: false },
   gobelet: { rowGap: 0.082, step: 0.078, scale: [0.9, 1.1], rowColor: false },
   cassava: { rowGap: 0.06, step: 0.048, scale: [0.85, 1.15], rowColor: false },
   papyrus: { rowGap: 0.06, step: 0.05, scale: [0.85, 1.15], rowColor: false },
@@ -1931,13 +1911,6 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
         ...green(tuft(2, 0.05, 0.01, 0.02, 0.5, 0.01, 19)),
         { geo: new THREE.CircleGeometry(0.026, 6).rotateY(Math.PI / 2).rotateZ(-0.3).translate(0.004, 0.1, 0), color: '#fff', tint: 1 },
         { geo: new THREE.CircleGeometry(0.009, 6).rotateY(Math.PI / 2).rotateZ(-0.3).translate(0.0055, 0.1, 0), color: '#5a3a1a' },
-      ]);
-    case 'vineyard':
-      return kit([
-        { geo: box(0.005, 0.07, 0.005), color: '#6a4a32' },
-        { geo: jitter(ico(0.028, 0), 0.006, 13).scale(1.6, 0.9, 0.8).translate(0, 0.05, 0), color: '#fff', tint: 1, grad: [0.8, 1.05, 0.03, 0.08] },
-        { geo: oct(0.007).translate(0.012, 0.03, 0.012), color: '#5a2a5a' },
-        { geo: oct(0.007).translate(-0.014, 0.032, -0.012), color: '#5a2a5a' },
       ]);
     case 'papyrus': {
       if (!farCrop) return kit(papyrusParts());

@@ -111,18 +111,6 @@ export const oriental: Theme = {
     { geo: 'momiji', weight: 0.13, colors: ['#c8583c', '#d9703f', '#86a860', '#7a9e58'] },
     { geo: 'willow', weight: 0.1, colors: ['#8fb86a', '#a0c477', '#7fa85e'], near: 'agua' },
   ],
-  // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
-  floraBefore: {
-    forest: [
-      { geo: 'bamboo', weight: 0.3, colors: ['#6f9f4f', '#82b05c', '#5f9048'] },
-      { geo: 'niwaki', weight: 0.2, colors: ['#2f5340', '#284836', '#3a6049'] },
-      { geo: 'conifer', weight: 0.2, colors: ['#30594a', '#3a6757', '#294d3f'] },
-      { geo: 'blossom', weight: 0.15, colors: ['#f7b7cf', '#f4a3c0', '#fbd0de', '#f3c9d2'] },
-      { geo: 'willow', weight: 0.08, colors: ['#8fb86a', '#a0c477', '#7fa85e'] },
-      { geo: 'round', weight: 0.07, colors: ['#c8583c', '#d9703f', '#b84a34'] },
-    ],
-    slopeTrees: ['conifer', 'niwaki'],
-  },
   trunk: '#4e3a30',
   treesPerSector: [4, 7],
   // Japão de Edo (decisão D3 do estudo da arquitetura): a rua de casas de comerciante. Madeira escura de cedro, reboco de terra

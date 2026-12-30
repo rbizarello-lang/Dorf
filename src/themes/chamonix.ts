@@ -79,17 +79,6 @@ export const chamonix: Theme = {
     { geo: 'arolla', weight: 0.16, colors: ['#2c5044', '#345c4c', '#28483e'], alt: [0.25, 0.8, 2.6] },
     { geo: 'round', weight: 0.16, colors: ['#5f8f4a', '#6f9c52', '#55843f'], alt: [2, 0.6, 0.12] },
   ],
-  // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
-  floraBefore: {
-    forest: [
-      { geo: 'spire', weight: 0.5, colors: ['#254e37', '#315c40', '#3c6342'] },
-      { geo: 'conifer', weight: 0.38, colors: ['#365d3b', '#487348', '#567c4b'] },
-      { geo: 'birch', weight: 0.12, colors: ['#75934e', '#87a65c', '#65874f'] },
-    ],
-    flowers: ['#f6ebc4', '#eac267', '#9a8aaa'],
-    bush: ['#507044', '#6c8a4f'],
-    slopeTrees: ['spire', 'conifer'],
-  },
   trunk: '#584936',
   treesPerSector: [6, 9],
   // Uma casa de cada região (docs/propostas/arquitetura/ALPES.md, opção A): o chalé do Oberland e da Saboia, a casa engadina

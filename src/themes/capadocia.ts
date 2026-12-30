@@ -89,18 +89,6 @@ export const capadocia: Theme = {
     { geo: 'oldolive', weight: 0.2, colors: ['#a8b094', '#b4ba9c', '#9aa486'] },
     { geo: 'round', weight: 0.16, colors: ['#8a9a5a', '#9aa86a'] },
   ],
-  // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
-  floraBefore: {
-    forest: [
-      { geo: 'poplar', weight: 0.5, colors: ['#7f9150', '#8a9a5a', '#6f8a48'] },
-      { geo: 'round', weight: 0.3, colors: ['#8a9a5a', '#9aa86a'] },
-      { geo: 'willow', weight: 0.2, colors: ['#8aa060', '#7a9050'] },
-    ],
-    crops: [
-      { style: 'vineyard', weight: 0.6, colors: ['#6e8a3c', '#7a9444', '#647e38'], soil: '#a8805e' },
-      { style: 'wheat', weight: 0.4, colors: ['#d3b063', '#c8a050'], soil: '#c4a880' },
-    ],
-  },
   trunk: '#584936',
   treesPerSector: [5, 8],
   // Casas escavadas (estudo da arquitetura, docs/propostas/arquitetura/): nos séculos X e XI a vila mora na rocha. O morrote de

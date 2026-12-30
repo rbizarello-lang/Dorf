@@ -122,16 +122,6 @@ export const novainglaterra: Theme = {
     { geo: 'birch', weight: 0.12, colors: ['#cfa63c', '#d4b450', '#a3a046'] },
   ],
   leafClumps: 1,
-  // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
-  floraBefore: {
-    forest: [
-      { geo: 'round', weight: 0.4, colors: ['#b3321f', '#c8421f', '#a82a1a'] },
-      { geo: 'oak', weight: 0.25, colors: ['#d9741e', '#c8641a', '#e08a2a'] },
-      { geo: 'birch', weight: 0.15, colors: ['#e0b02b', '#e8c040'] },
-      { geo: 'conifer', weight: 0.2, colors: ['#2f4a3a', '#38553f'] },
-    ],
-    slopeTrees: ['conifer', 'round'],
-  },
   trunk: '#584936',
   treesPerSector: [6, 9],
   // Rodada própria de arquitetura (21/12/2026, docs/propostas/arquitetura/NOVAINGLATERRA.md): a casa de tábuas com as

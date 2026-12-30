@@ -23,7 +23,6 @@ export type TreeGeo =
   | 'cypress' // cipreste estreito e alto (quina marcada)
   | 'puff' // copa gorda e baixa em um bloco só (o contraste da mata contra o cipreste e o abeto)
   | 'spire' // abeto estreito e alto, de ponta
-  | 'olive' // oliveira: copa larga e baixa, tronco retorcido
   | 'oak' // carvalho: copa grande em vários blocos
   | 'birch' // bétula: tronco branco, copa pequena
   | 'cactus' // cacto saguaro
@@ -31,8 +30,6 @@ export type TreeGeo =
   | 'araucaria' // araucária em "candelabro"
   | 'willow' // salgueiro-chorão: ramos pendentes
   | 'umbrella' // pinheiro-manso: tronco alto e copa chata em guarda-sol
-  | 'waxpalm' // palmeira-de-cera: tronco muito alto e claro, copa pequena
-  | 'poplar' // álamo: coluna estreita e alta de três blocos (alamedas e cortinados de pôlder)
   | 'niwaki' // pinheiro podado de jardim: tronco torcido e nuvens de agulhas achatadas (perene)
   | FloraGeo; // árvores-assinatura do estudo da vegetação, cada uma comentada em render/kits/flora.ts
 
@@ -292,7 +289,6 @@ export type CropStyle =
   | 'tulip' // tulipas em faixas de cor
   | 'lavender' // lavanda em fileiras de tufos
   | 'sunflower' // girassol
-  | 'vineyard' // vinha em espaldeira
   | 'gobelet' // vinha em taça: cepa baixa sem estaca nem arame, em grade (Provença, Capadócia)
   | 'cassava' // mandioca: hastes finas com estrelas de folhas palmadas (a roça mineira)
   | 'sugarcane' // cana-de-açúcar alta
@@ -812,14 +808,6 @@ export interface Theme {
   // --- chão
   /** Cor do chão de cada terreno (índice = T). */
   ground: [string, string, string, string, string, string];
-  /**
-   * A vegetação de antes do estudo da vegetação (docs/propostas/vegetacao/): os campos que a onda mudou, como eram (a mata, o
-   * capim, as flores e, onde as decisões D3 e D4 mexeram, a lavoura).
-   * `?vegetacao=base` os devolve ao tema, para capturas antes e depois com o mesmo build. Do relevo só vale `slopeTrees`
-   * (as árvores que sobem a encosta), posto por cima do `relief` de agora: uma cópia da linha inteira desfaria, na chave, o que
-   * outra frente mudasse no relevo depois.
-   */
-  floraBefore?: Partial<Pick<Theme, 'forest' | 'treesPerSector' | 'forestRows' | 'grass' | 'bush' | 'flowers' | 'berry' | 'crops' | 'terraces'>> & { slopeTrees?: TreeGeo[] };
   /** O `ground` de antes da onda 2 do visual (vila como foco de valor): `?chao=base` o devolve, para capturas antes e depois. */
   groundBefore?: [string, string, string, string, string, string];
   /**

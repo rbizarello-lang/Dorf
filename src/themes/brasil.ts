@@ -112,27 +112,6 @@ export const brasil: Theme = {
     { geo: 'buriti', weight: 0.1, colors: ['#5f9a40', '#6aa545', '#548c3a'], near: 'agua' },
     { geo: 'palm', weight: 0.12, colors: ['#4f8a3a', '#5f9a40'] },
   ],
-  // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
-  floraBefore: {
-    forest: [
-      { geo: 'olive', weight: 0.24, colors: ['#7a9a4a', '#869f55', '#6a8a40'] },
-      { geo: 'blossom', weight: 0.14, colors: ['#f2c12e', '#f5cf3a', '#e8b21e'] },
-      { geo: 'blossom', weight: 0.09, colors: ['#e96fae', '#d85c9e', '#f18cc0'] },
-      { geo: 'blossom', weight: 0.04, colors: ['#f6efe4', '#efe4d2'] },
-      { geo: 'blossom', weight: 0.05, colors: ['#c58ad0', '#b872c8', '#d9a0d8'] },
-      { geo: 'round', weight: 0.2, colors: ['#3f7a44', '#4f8a48', '#35683c'] },
-      { geo: 'waxpalm', weight: 0.1, colors: ['#5f9a40', '#6aa545'] },
-      { geo: 'palm', weight: 0.12, colors: ['#4f8a3a', '#5f9a40'] },
-    ],
-    crops: [
-      { style: 'coffee', weight: 0.3, colors: ['#3f7a3a', '#4a8a40'], soil: '#8a4a30' },
-      { style: 'coffeebloom', weight: 0.14, colors: ['#3f7a3a', '#4a8a40'], soil: '#8a4a30' },
-      { style: 'sugarcane', weight: 0.3, colors: ['#86b04a', '#9cc457', '#78a442'], soil: '#a5603a' },
-      { style: 'corn', weight: 0.13, colors: ['#93b84a', '#a3c455'], soil: '#a06a44' },
-      { style: 'cotton', weight: 0.13, colors: ['#f8f6f0'], soil: '#a86a44' },
-    ],
-    terraces: { levels: 3, styles: ['coffee', 'coffeebloom'] },
-  },
   trunk: '#5a3b2a',
   treesPerSector: [3, 6],
   streetHouses: 'mineiras',

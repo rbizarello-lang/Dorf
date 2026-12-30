@@ -102,15 +102,6 @@ export const inverno: Theme = {
     // Onda 2: a sorveira, que guarda os cachos de bagas vermelhas no inverno (a árvore plantada junto das casas, contra o azar).
     { geo: 'rowan', weight: 0.08, colors: ['#6a4c58', '#7a5a62'], alt: [1.8, 0.8, 0.3] },
   ],
-  // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
-  floraBefore: {
-    forest: [
-      { geo: 'conifer', weight: 0.48, colors: ['#2e5a4c', '#3b6b58', '#24493f', '#355f52'] },
-      { geo: 'spire', weight: 0.17, colors: ['#24493f', '#2a5446', '#1f4238'] },
-      { geo: 'birch', weight: 0.2, colors: ['#dfe9ee', '#cfdde4'] },
-      { geo: 'conifer', weight: 0.15, colors: ['#dfe9ee', '#cfdde4'] },
-    ],
-  },
   trunk: '#4b3a30',
   treesPerSector: [5, 8],
   // Estudo da arquitetura (docs/propostas/arquitetura/): as eras contam a história. No Sítio, só casas longas de troncos e turfa

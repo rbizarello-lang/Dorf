@@ -20,7 +20,7 @@ const MAX_FAR = 110;
 /** Árvore de miniatura, por nível de detalhe (0 = de perto, só com a câmera a menos de `TREE_CLOSE`; 1 = vista de jogo; 2 = de longe). */
 const MAX_MINI: Record<Lod, number> = { 0: 900, 1: MAX_NEAR, 2: MAX_FAR };
 /** As formas de árvore de antes do estudo (as de `FloraGeo` vêm de `FLORA_GEOS`): a lista de quem pode ter miniatura. */
-const CLASSIC: TreeGeo[] = ['conifer', 'round', 'atlantic', 'blossom', 'palm', 'crystal', 'cypress', 'puff', 'spire', 'olive', 'oak', 'birch', 'cactus', 'bamboo', 'araucaria', 'willow', 'umbrella', 'waxpalm', 'poplar', 'niwaki'];
+const CLASSIC: TreeGeo[] = ['conifer', 'round', 'atlantic', 'blossom', 'palm', 'crystal', 'cypress', 'puff', 'spire', 'oak', 'birch', 'cactus', 'bamboo', 'araucaria', 'willow', 'umbrella', 'niwaki'];
 /** Altura máxima de uma árvore, na medida do kit (a conífera tem 0,47; o sugi, a mais alta, 0,62). */
 const MAX_HEIGHT = 0.7;
 /** Parte da mata (0 a 1) que dois temas podem ter nas mesmas formas. Era 0,67 entre o Inverno e Chamonix. */
@@ -115,12 +115,10 @@ for (const theme of THEMES) {
     ok(!!lib.geo(`tree:${f.geo}`) && !!lib.farGeo(`tree:${f.geo}`), `${theme.id}: tree:${f.geo}, fora da mata, sem geometria de perto ou de longe`);
     for (const c of f.colors) ok(/^#[0-9a-f]{6}$/i.test(c), `${theme.id}: cor de copa inválida "${c}" em tree:${f.geo}`);
   }
-  // As árvores que sobem a encosta (`relief.slopeTrees`) são da mata do tema, e as de antes (`floraBefore.slopeTrees`) da mata de
-  // antes: uma espécie fora da lista da mata é ignorada em silêncio, e a encosta ficaria com a mata inteira ou com uma espécie só.
-  const forestNow = new Set(theme.forest.map((f) => f.geo)), forestWas = new Set((theme.floraBefore?.forest ?? theme.forest).map((f) => f.geo));
+  // As árvores que sobem a encosta (`relief.slopeTrees`) são da mata do tema: uma espécie fora da lista da mata é ignorada em
+  // silêncio, e a encosta ficaria com a mata inteira ou com uma espécie só.
+  const forestNow = new Set(theme.forest.map((f) => f.geo));
   for (const g of theme.relief?.slopeTrees ?? []) ok(forestNow.has(g), `${theme.id}: a árvore de encosta "${g}" não está na mata do tema`);
-  for (const g of theme.floraBefore?.slopeTrees ?? theme.relief?.slopeTrees ?? []) ok(forestWas.has(g), `${theme.id}: a árvore de encosta de antes "${g}" não está na mata de antes`);
-  if (theme.floraBefore?.slopeTrees) ok(!!theme.relief, `${theme.id}: floraBefore.slopeTrees num tema sem relevo`);
 }
 
 // (1b) As formas de `kits/flora.ts` que ainda não estão na mata de nenhum tema (as dos temas que vão entrar) montam e cabem no

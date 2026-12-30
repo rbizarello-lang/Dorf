@@ -63,7 +63,7 @@ const edgeMid = (i: number): [number, number] => (edgeMidMemo[i + 8] ??= edgeMid
 // no bloco estático: só muda a matriz. Tudo é determinístico pela semente.
 
 /** Culturas mais altas que uma pessoa (arbusto, cana, parreira): o espantalho dos detalhes vivos some no meio delas e vai para a beira da parcela. */
-const TALL_CROPS: ReadonlySet<CropStyle> = new Set<CropStyle>(['corn', 'sugarcane', 'sunflower', 'vineyard', 'papyrus', 'tea', 'coffee', 'coffeebloom', 'cotton', 'mulberry']);
+const TALL_CROPS: ReadonlySet<CropStyle> = new Set<CropStyle>(['corn', 'sugarcane', 'sunflower', 'papyrus', 'tea', 'coffee', 'coffeebloom', 'cotton', 'mulberry']);
 /** Distância da lavadeira à casa mais próxima que o sorteio procura (centro a centro). */
 const WASH_HOME = 0.24;
 /** Detalhes vivos: chance de cada casa ganhar mais um enfeite de quintal em cada camada (0 a 3). */
@@ -4399,7 +4399,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           if (cell && clear(x, z) < 0.02) continue; // a célula do campo encosta no rio e na estrada: a planta não entra neles
           // Dentro do polígono antigo (86%) os sorteios saem do rng da peça, na mesma ordem de
           // antes: cultura e cor das parcelas não mudam. Só a faixa nova de borda usa o derivado.
-          const hedge = crop.style === 'tea' || crop.style === 'vineyard' || crop.style === 'lavender';
+          const hedge = crop.style === 'tea' || crop.style === 'lavender';
           const R = insidePoly(x, z, old) ? plantRng : pr;
           // Perto da borda da parcela as plantas diminuem e rareiam (degradê até o prado).
           const edgeT = smooth(0, 0.08, cell ? polyEdgeDistOut(x, z, pts, cell.out) : polyEdgeDist(x, z, pts));
@@ -4422,7 +4422,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       }
       if (rows) {
         const pr2 = mulberry32((seed ^ 0x9a7b1e) + i * 131 + k * 17);
-        const hedge = crop.style === 'tea' || crop.style === 'vineyard' || crop.style === 'lavender';
+        const hedge = crop.style === 'tea' || crop.style === 'lavender';
         const polished = !ARROZAL_BASE;
         const row = polished && !!L.row;
         // Arroz na água: mudas em fileiras abertas (a lâmina é o que a parcela mostra). Polido: fileiras mais juntas e touceiras
@@ -5491,7 +5491,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const gap = L.rowGap * dens * ABA_SPARSE, step = L.step * dens * ABA_SPARSE;
     const ar = mulberry32((seed ^ 0xab4c0f) + i * 131);
     const poly = inner.concat([at(-ABA_A, INR), at(ABA_A, INR)]);
-    const hedge = crop.style === 'tea' || crop.style === 'vineyard' || crop.style === 'lavender';
+    const hedge = crop.style === 'tea' || crop.style === 'lavender';
     const yawRow = yawTo(tx, tz);
     for (let r = 0; (r + 0.5) * gap < ABA_D; r++) {
       const d = INR - (r + 0.5) * gap;

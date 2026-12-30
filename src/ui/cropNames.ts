@@ -11,7 +11,6 @@ const CROP_NAME: Record<CropStyle, string> = {
   tulip: 'tulipas',
   lavender: 'lavanda',
   sunflower: 'girassol',
-  vineyard: 'vinha',
   gobelet: 'vinha',
   cassava: 'mandioca',
   sugarcane: 'cana',

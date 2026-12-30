@@ -70,18 +70,6 @@ export const holanda: Theme = {
     { geo: 'birch', weight: 0.06, colors: ['#5f8f52', '#6c9d5a'] },
     { geo: 'puff', weight: 0.02, colors: ['#c9803a', '#b8553a'] },
   ],
-  // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
-  floraBefore: {
-    forest: [
-      { geo: 'poplar', weight: 0.42, colors: ['#3a7a4e', '#2f6e48', '#437f50'] },
-      { geo: 'poplar', weight: 0.14, colors: ['#5f8f52', '#6c9d5a'] },
-      { geo: 'willow', weight: 0.12, colors: ['#5f8a4a', '#6d9852'] },
-      { geo: 'oak', weight: 0.14, colors: ['#2f7a52', '#3a8454', '#2b6e4e'] },
-      { geo: 'puff', weight: 0.1, colors: ['#245a4a', '#2d6a50'] },
-      { geo: 'birch', weight: 0.06, colors: ['#5f8f52', '#6c9d5a'] },
-      { geo: 'puff', weight: 0.02, colors: ['#c9803a', '#b8553a'] },
-    ],
-  },
   forestRows: true,
   trunk: '#5a4232',
   treesPerSector: [4, 7],

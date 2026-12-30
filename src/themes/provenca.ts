@@ -123,16 +123,6 @@ export const provenca: Theme = {
     { geo: 'plane', weight: 0.14, colors: ['#7f9a4a', '#8aa552', '#718c40'] },
     { geo: 'umbrella', weight: 0.1, colors: ['#4f6a3e', '#5a7444'] },
   ],
-  // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
-  floraBefore: {
-    forest: [
-      { geo: 'olive', weight: 0.5, colors: ['#8a9670', '#97a27a', '#7c8a62'] },
-      { geo: 'cypress', weight: 0.28, colors: ['#2f4a32', '#38553a', '#2a4430'] },
-      { geo: 'umbrella', weight: 0.22, colors: ['#4f6a3e', '#5a7444'] },
-    ],
-    slopeTrees: ['cypress', 'olive'],
-    crops: [{ style: 'lavender', weight: 1, colors: ['#7b6bb5', '#8574bd', '#6f60aa', '#8a7cc2', '#7766b0', '#9283c6'], soil: '#a89676' }],
-  },
   trunk: '#5e4a36',
   treesPerSector: [6, 9],
   // Estudo da arquitetura (docs/propostas/arquitetura/PROVENCA.md): a cor da casa provençal está nas persianas de madeira e na

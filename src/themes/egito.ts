@@ -85,14 +85,6 @@ export const egito: Theme = {
     // Onda 2: a tamargueira, moita alta de plumas rosadas que fecha a margem (dela era a madeira miúda do dia a dia).
     { geo: 'tamarisk', weight: 0.1, colors: ['#d8a8a2', '#cfa0a8', '#e0b8ac'], near: 'agua' },
   ],
-  // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
-  floraBefore: {
-    forest: [
-      { geo: 'palm', weight: 0.63, colors: ['#5f8f3c', '#6ea044', '#4f8238'] },
-      { geo: 'round', weight: 0.25, colors: ['#7a9c46', '#8aaa4e', '#6f9040'] },
-      { geo: 'umbrella', weight: 0.12, colors: ['#8fa060', '#9caa68', '#7f9256'] },
-    ],
-  },
   trunk: '#7a5a3a',
   treesPerSector: [3, 5],
   streetHouses: 'egipcias',
