@@ -863,7 +863,8 @@ export class Town {
 
   /** O contrário de `world`: o ponto do mundo na orientação de origem da peça. */
   local(p: Placed, x: number, z: number): V2 {
-    if (this.h.warp) [x, z] = this.h.warp.inverse(x, z);
+    // Oito passos: com os quatro de sempre o ponto erra até 0,023, e no barranco do dique isso é quase metade da altura dele.
+    if (this.h.warp) [x, z] = this.h.warp.inverse(x, z, 8);
     return this.inTile(p, x, z);
   }
 

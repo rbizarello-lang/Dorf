@@ -65,6 +65,28 @@ function rings(m: typeof ROCHA, seg: number, p: number, from: number, to: number
   return out;
 }
 
+/**
+ * Cola na rocha, dos lados e atrás, o que foi desenhado de frente no plano z = 0 em volta da origem: acha a faceta da parede no
+ * ângulo `a` (0 = +z, a fachada; π = os fundos) e na altura `y`, e a deita nela, para o vão não flutuar nem afundar.
+ */
+function onRock(m: typeof ROCHA, seg: number, p: number, a: number, y: number) {
+  const all = rings(m, seg, p, 0, m.split), dir = new THREE.Vector3(Math.sin(a), 0, Math.cos(a)), eye = new THREE.Vector3(0, y, 0).addScaledVector(dir, 1);
+  const ray = new THREE.Ray(eye, dir.clone().negate()), v = (q: V3) => new THREE.Vector3(...q), hit = new THREE.Vector3();
+  let best = Infinity, normal = dir, at = eye;
+  for (let i = 1; i < all.length; i++) for (let j = 0; j < seg; j++) {
+    const k = (j + 1) % seg, q = [v(all[i - 1][j]), v(all[i - 1][k]), v(all[i][k]), v(all[i][j])];
+    for (const [b, c, d] of [[q[0], q[1], q[2]], [q[0], q[2], q[3]]]) {
+      if (!ray.intersectTriangle(b, c, d, false, hit) || hit.distanceTo(eye) >= best) continue;
+      best = hit.distanceTo(eye), at = hit.clone();
+      normal = c.clone().sub(b).cross(d.clone().sub(b)).normalize();
+      if (normal.dot(dir) < 0) normal.negate();
+    }
+  }
+  const x = new THREE.Vector3(0, 1, 0).cross(normal).normalize();
+  const turn = new THREE.Matrix4().makeBasis(x, normal.clone().cross(x), normal).setPosition(at.addScaledVector(normal, 0.0016));
+  return (g: THREE.BufferGeometry[]) => g.map((q) => q.applyMatrix4(turn));
+}
+
 /** Arco (porta, janela ou arcada cega) num plano de frente em `z`: o retângulo e o meio disco em cima. */
 function arch(x: number, y: number, z: number, w: number, h: number, seg = 6): THREE.BufferGeometry[] {
   return [new THREE.PlaneGeometry(w, h).translate(x, y + h / 2, z), new THREE.CircleGeometry(w / 2, seg, 0, Math.PI).translate(x, y + h, z)];
@@ -130,8 +152,13 @@ export function carvedParts(style: CarvedRoof, part: 'wall' | 'roof', o: CarvedO
     add(onCone(arch(0, 0, 0, 0.022, 0.026), 0, 0, 0.034), HOLE);
     add(onCone(arch(0, 0.085, 0, 0.012, 0.012), 0.35, 0.085, 0.018), o.win, lit);
     add(onCone(arch(0, 0.125, 0, 0.009, 0.01), -0.6, 0.125, 0.014), o.painted ? o.win : HOLE, o.painted ? lit : {});
+    // A janela dos fundos acende: fica também na casa de longe.
+    if (o.painted) add(onCone(arch(0, 0.07, 0, 0.011, 0.012, 4), 2.7, 0.07, 0.018), o.win, lit);
     if (o.painted && !o.far) {
       add(onCone(cross(0, 0.058, 0, 0.012), 0, 0.052, 0.012), OCHRE);
+      // Os fundos: o nicho e a portinha do depósito.
+      add(onCone(arch(0, 0.002, 0, 0.016, 0.018), 3.5, 0.002, 0.026), HOLE);
+      add(onCone(arch(0, 0.1, 0, 0.012, 0.008), 4.1, 0.1, 0.014), SHADE, { tint: 1 });
       // Os buracos de pombo no pescoço da chaminé.
       for (let i = 0; i < 4; i++) add(onCone([new THREE.PlaneGeometry(0.004, 0.005).translate(0, 0.148, 0)], 1.2 + i * 0.32, 0.146, 0.006), HOLE);
     }
@@ -148,6 +175,22 @@ export function carvedParts(style: CarvedRoof, part: 'wall' | 'roof', o: CarvedO
   }
   add(loft(rings(m, seg, pw, 0, m.split), [false, false]), stone, { ...rock, grad: [0.88, 1, 0, m.ys[m.split]] });
   const z = m.zf + 0.0012, zz = z + 0.0008;
+  // Os lados e os fundos também são talhados: janelinhas, o arco cego em volta delas, a porta do depósito e os buracos de pombo. As
+  // janelas acendem, então ficam também na casa de longe: sem elas a luz sumiria no zoom aberto. No pátio, os lados são das alas.
+  const big = style === 'patio', on = (a: number, y: number) => onRock(m, seg, pw, a, y);
+  const wins = big ? [[2.95, 0.058], [2.35, 0.062], [3.75, 0.064]] : [[2.75, 0.056], [1.5, 0.052], [4.6, 0.05]];
+  for (const [i, [a, y]] of (o.painted ? wins : wins.slice(0, 2)).entries()) {
+    const lay = on(a, y), ochre = i % 2 && o.painted;
+    add(lay(arch(0, -0.006, 0.0004, 0.0115, 0.012, 4)), o.win, lit);
+    if (!o.far) add(lay(horseshoe(0, -0.009, -0.0006, 0.019, 0.017, 5)), ochre ? OCHRE : SHADE, ochre ? {} : { tint: 1 });
+  }
+  if (!o.far) {
+    add(on(big ? 3.35 : 3.4, 0.0165)(arch(0, -0.015, 0, 0.022, 0.024, 4)), HOLE);
+    if (o.painted) for (const [a, y] of big ? [[2.1, 0.093], [3.2, 0.095]] : [[3.5, 0.09]]) {
+      const holes = [-1, 0, 1].flatMap((i) => [0, 1].map((j) => new THREE.PlaneGeometry(0.0045, 0.0055).translate(i * 0.0105 + j * 0.005, j * 0.0095 - 0.005, 0)));
+      add(on(a, y)(holes), HOLE);
+    }
+  }
   if (style === 'rocha') {
     // Porta em arco com a moldura pintada de ocre, as janelas, a cruz e, da segunda era, a fileira de buracos de pombo.
     if (o.painted) add(arch(0, 0, z, 0.03, 0.03, 7), OCHRE);

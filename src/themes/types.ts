@@ -613,7 +613,7 @@ export type GateStyle =
   | 'torii' // dois pilares e duas travessas, a de cima recurvada
   | 'paifang' // três vãos com telhadinhos
   | 'inca' // portal trapezoidal de pedra
-  | 'brick' // portão de cidade de tijolo (stadspoort): pilares, frontão de degraus e torrezinha com relógio
+  | 'brick' // portão de cidade de tijolo (stadspoort): arco entre duas torres, empena de degraus e torrezinha com relógio
   | 'pylon' // pilone egípcio: duas torres de paredes inclinadas, cornija e travessa
   | 'porteira' // porteira de fazenda: mourões, travessa com tabuleta e uma folha aberta
   | 'dragon' // pórtico de madeira escura com cabeças de dragão nos pilares (nórdico)
