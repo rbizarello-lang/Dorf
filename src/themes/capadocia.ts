@@ -143,7 +143,7 @@ export const capadocia: Theme = {
   fieldRows: { depth: 0.6 },
   crops: [
     // A vinha rasteira do tufo vulcânico, sem estaca nem arame (C3 do estudo da vegetação), no lugar da espaldeira.
-    { style: 'gobelet', weight: 0.6, colors: ['#46822e', '#5c9a34', '#6ca83c'], soil: '#b4432e' },
+    { style: 'gobelet', weight: 0.6, colors: ['#527c33', '#64903c', '#769f48'], soil: '#b4432e' },
     { style: 'wheat', weight: 0.4, colors: ['#d3b063', '#c8a050'], soil: '#c4a880' },
   ],
   barn: { style: 'ahir', colors: ['#e2c4a2', '#7a5438', '#5e4c42'] },

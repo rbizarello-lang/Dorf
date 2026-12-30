@@ -576,3 +576,30 @@ Pedidos dele: "tulipas maiores que pessoas"; "árvore com objeto circular não i
 Conferido por software (WebGL2): tulipas de perto, de médio e de longe; a passagem na Holanda de dia, à noite e de perto no Ultra com a Maquete, nos Alpes, no Brasil e na Capadócia; a fila em quatro temas. Falta a RTX 3060.
 
 **Sobras:** a luz das lanternas da fila é fraca na Provença; o trigo (0,106) também é mais alto que as pessoas.
+
+# Leva 33: trigo, lavanda, fogo e o que mais lia como papel (29/12/2026)
+
+Pedidos do Roger: "Trigo, o fogo e a lavanda. A lavanda está mal definida, parece um bloco verde único, não tem detalhe e delicadeza. O fogo do farol é apenas uma bola laranja" e "Identificar outros pontos visuais como esse. Coloque um agente Sonnet para criticar a vegetação e outro para criticar os detalhes visuais das construções". Os dois críticos olharam 117 imagens de perto dos nove temas; cada achado foi conferido nas imagens antes de mexer. Prancha: `leva-33.jpg`.
+
+**O que ele apontou**
+
+- **Lavanda** (`lavenderRowGeometry`, `kits/provenca.ts`): eram três seixos facetados por touceira. Agora são folhas finas cinza-sálvia e 21 espigas soltas, cada uma no seu rumo. As faixas de lavanda e de tulipa também deixavam sem planta um V no miolo da peça, perto de um terço do chão já pintado; agora vão até onde a cor chega.
+- **Trigo, cevada e espelta** (`earGeometry`, `lib.ts`): eram lâminas de 0,11 a 0,14, até o dobro do aldeão (0,068), e escuras. Agora têm colmo, espiga abaulada e aristas, entre 0,057 e 0,086. Linho, arroz, milho, cana e a meda de milho baixaram junto.
+- **Fogo** (`flameGeometry`, `kits/luzes.ts`; `flameMaterial`, `materials.ts`): a chama das torres eram gotas maciças de uma cor. Agora são línguas tortas que ondulam devagar, amarelas no miolo, laranja e vermelhas na beirada, de dia e de noite. A fogueira da praça usa a mesma forma e só aparece à noite, como antes; tochas e braseiros de rua ganharam a versão parada, em três cores.
+
+**O que os críticos acharam e entrou**
+
+- Vegetação: meda de milho feita de colmos soltos (lia como boneca de vestido); vinha em taça com folhas; palmeiras com folíolos separados; roseta do Brasil rente ao chão (era uma palmeirinha); capim da Nova Inglaterra trocado de samambaia para touceira, e samambaia do Oriente com lâmina inteira; moitas até um terço menores, com folha mais miúda; meda de feno abaulada com mechas.
+- Construções: pás do moinho holandês em grade, com a lona recolhida antes da ponta; seixos no telhado do chalé; pedras da casa alpina na cor da parede; uma janela de cada lado na casa alta da Provença; lenheiro com quatro esteios.
+- Lanterna do vigia (e da fila de lanternas) um terço maior.
+
+**O que mudou por tabela**
+
+- As plantas que faltavam no miolo da faixa dão lugar a mais celeiros nas peças de lavanda e de tulipa (de 1.267 para 1.380 no teste). O celeiro de reserva, que só conferia o meio, agora não sai com uma ponta na água (`livingBuild.ts`).
+- As moitas soltas da vila ficaram no tamanho antigo: menores, abriam passagem estreita e os rebanhos da Provença andavam amontoados (de 0,3% para 3,8% dos pares).
+- As versões de longe dos cereais, da lavanda, da vinha e da meda foram refeitas para a troca de nível não aparecer (`tests/crop-far.ts`).
+
+**Testes e medidas:** a suíte inteira rodou uma vez e acusou oito testes (forma de longe, tetos de triângulos da tocha e do feno, celeiro, rebanhos, palmeira); foram consertados e refeitos. Dois testes mudaram. Em `tests/epoca.ts`, a chama das torres é um lote próprio e sai da comparação. Em `tests/town.ts`, a espera antes de medir se o rebanho dorme quieto passou de 45 para 60 s: numa partida o último dos vinte bichos chegava ao lugar depois dos 45 s e ficava parado, e a chegada contava como inquietação. A fila dos Alpes foi medida em 25 partidas nas duas versões: completa em 52% da marcha antes e 66% depois. Smoke, WebGL2 por software: 61 peças, 412 mil triângulos (95% do teto); 300 peças na Alta, 1,72 milhão (96%); na Baixa, 1,04 milhão (91%). O pacote cresce 5,7 KB (2,3 comprimidos) e o teto subiu junto. Falta medir na RTX 3060.
+
+**Sobras, para a próxima leva:** portão da cidade da Holanda achatado; casas escavadas da Capadócia lisas por trás; paradas e estações menores que as casas; pedras da ilhota do farol brancas e facetadas; árvore do cerrado em discos; álamo da Capadócia em bolinhas.
+
