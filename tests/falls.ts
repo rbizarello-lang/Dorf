@@ -61,8 +61,9 @@ for (const seed of [11, 123, 4242, 99999]) {
   // Determinismo: a mesma peça sai igual.
   const hi2 = buildTile(edges, seed, theme, { ...base, levels: { own: 1, nb: [1, 1, 1, 0, 1, 1] } });
   ok(same(hi.fall.pos, hi2.fall.pos) && same(hi.pos, hi2.pos) && same(hi.water, hi2.water), 'a peça alta é determinística');
-  // O rio não desce em rampa: a água fica em WATER_Y em toda a peça.
-  ok(hi.water.length > 0 && Array.prototype.every.call(hi.water, (v: number, i: number) => i % 3 !== 1 || v === Math.fround(WATER_Y)), 'a água da peça alta é plana');
+  // O rio não desce em rampa: a água à vista fica em WATER_Y em toda a peça. Só o vértice do barranco afundado passa disso, e sempre
+  // enterrado no chão (profundidade negativa em `wbed`), para a lâmina acabar na margem.
+  ok(hi.water.length > 0 && Array.prototype.every.call(hi.water, (v: number, i: number) => i % 3 !== 1 || v === Math.fround(WATER_Y) || (v < WATER_Y && hi.wbed[((i - 1) / 3) * 4 + 3] < 0)), 'a água da peça alta é plana');
 
   // Peça baixa: o rio entra pela borda 3 vindo de uma casa mais alta; só a espuma, na água dela.
   const lo = buildTile(edges, seed, theme, { ...base, levels: { own: 0, nb: [0, 0, 0, 1, 0, 0] } });

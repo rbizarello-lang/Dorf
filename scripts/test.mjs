@@ -35,6 +35,7 @@ const ALL = [
   ['village-mark', '40'],
   ['niveis'],
   ['moinho-dagua'],
+  ['pastos'],
   ['house-lod'],
   ['synthetic'],
   ['terra-bancada', '16'],

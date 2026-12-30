@@ -243,6 +243,9 @@ const BANK_EXTRA = 0.055;
 /** Profundidade do leito e largura da margem inclinada (a partir da linha d'água nominal). */
 const BED_DEPTH = 0.048;
 const BANK_W = 0.075;
+/** Raio do cercado em escala 1 (o anel do kit `fence`) e as escalas dele, da de sempre à menor em que os três bichos ainda cabem. */
+const PEN_R = 0.125;
+const PEN_SCALES = [1.5, 1.35, 1.2, 1.1];
 /** Relevo suave abaixo do platô: até que distância além da margem a terra fica na cota da água antes de descer (ver `rawHill`). */
 const BANK_HOLD = 0.05;
 /**
@@ -1625,7 +1628,7 @@ class WaterBuf {
   bed: number[] = [];
   private cache = new Map<string, [number, number]>();
   /**
-   * `wet` diz se o ponto está no corpo d'água (leito ou margem do rio, lago, poço). Chão que só desce abaixo da linha d'água,
+   * `wet` diz se o ponto está no corpo d'água (o leito do rio, do lago ou do poço). Chão que só desce abaixo da linha d'água,
    * como a encosta de uma peça de platô a caminho da vizinha mais baixa (relevo suave), não é água: alagar esse chão punha uma
    * lâmina reta, presa à borda do hexágono, sobre um paredão azul na emenda.
    */
@@ -1640,15 +1643,19 @@ class WaterBuf {
 
   tri(a: { p: V3; c: THREE.Color }, b: { p: V3; c: THREE.Color }, c: { p: V3; c: THREE.Color }) {
     if (Math.min(a.p[1], b.p[1], c.p[1]) > WATER_Y - 1e-4) return;
-    if (!this.wet(a.p[0], a.p[2]) && !this.wet(b.p[0], b.p[2]) && !this.wet(c.p[0], c.p[2])) return;
+    // O mesmo vértice precisa estar no leito e abaixo da linha: a margem de um lado e a encosta que desce para a vizinha do outro
+    // somavam as duas condições, e uma lasca de água aparecia no barro, longe do rio (29/12/2026).
+    if (![a, b, c].some(({ p }) => p[1] <= WATER_Y - 1e-4 && this.wet(p[0], p[2]))) return;
     // Sempre virado para cima.
     const cross = (b.p[0] - a.p[0]) * (c.p[2] - a.p[2]) - (b.p[2] - a.p[2]) * (c.p[0] - a.p[0]);
     for (const v of cross > 0 ? [a, c, b] : [a, b, c]) {
       const [x, y, z] = v.p;
       const [fx, fz] = this.attr(x, z);
-      this.pos.push(x, WATER_Y, z);
+      // No barranco que a encosta afundou, a lâmina mergulha no chão: a água acaba na margem em vez de seguir ladeira abaixo.
+      const top = y > WATER_Y || this.wet(x, z) ? WATER_Y : y - 0.02;
+      this.pos.push(x, top, z);
       this.flow.push(fx, fz);
-      this.bed.push(v.c.r, v.c.g, v.c.b, WATER_Y - y);
+      this.bed.push(v.c.r, v.c.g, v.c.b, top - y);
     }
   }
 }
@@ -2286,8 +2293,11 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     for (const i of fallHi) k = Math.max(k, 1 + 1.6 * (1 - smooth(0, 0.5, edgeDist(i, x, z))));
     return [fx * k, fz * k];
   } } : field;
-  /** O ponto está no corpo d'água: só ali a água cobre o chão abaixo da linha d'água e corta a lateral (ver `WaterBuf`). */
-  const inWater = (x: number, z: number) => !!field && field.e(x, z) < BANK_W;
+  /**
+   * O ponto está no corpo d'água: só ali a água cobre o chão abaixo da linha d'água e corta a lateral (ver `WaterBuf`). Vale o leito
+   * antes da encosta: o barranco seco que ela afunda a caminho da vizinha mais baixa continua seco.
+   */
+  const inWater = (x: number, z: number) => !!field && field.ground(x, z) < WATER_Y;
   const wb = wField ? new WaterBuf(wField, inWater) : null;
   // Lâmina d'água dos patamares alagados (Theme.terraces.flooded): vai para o mesmo mesh da água dos rios.
   const pad = theme.terraces?.flooded || theme.crops.some((c) => c.glaze) || theme.jardim ? new PaddyBuf() : null;
@@ -2922,7 +2932,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         // Corte da água na lateral (só aparece na beira aberta do mapa, como num aquário), na altura da água da rampa.
         const r0 = rampY(x0, z0), r1 = rampY(x1, z1);
         const w0 = WATER_Y + r0, w1 = WATER_Y + r1;
-        if (hasWater && (!fallHi.includes(i) || opts.lone?.[i]) && (y0 - r0 < WATER_Y - 0.001 || y1 - r1 < WATER_Y - 0.001) && (inWater(x0, z0) || inWater(x1, z1))) {
+        if (hasWater && (!fallHi.includes(i) || opts.lone?.[i]) && ((y0 - r0 < WATER_Y - 0.001 && inWater(x0, z0)) || (y1 - r1 < WATER_Y - 0.001 && inWater(x1, z1)))) {
           const c0 = Math.min(y0, w0), c1 = Math.min(y1, w1);
           g.quad([x0, w0, z0], [x1, w1, z1], [x1, c1, z1], [x0, c0, z0], waterSide, waterSide, waterDeep, waterDeep, [mx * 1.01, 0, mz * 1.01]);
         }
@@ -2942,7 +2952,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         g.quad([x0, r0, z0], [x1, r1, z1], [x1, f1, z1], [x0, f0, z0], rockTop, rockTop, rockBot, rockBot, nrm);
       }
       // Corte da água na lateral (só aparece na beira aberta do mapa, como num aquário).
-      if ((y0 < WATER_Y - 0.001 || y1 < WATER_Y - 0.001) && (inWater(x0, z0) || inWater(x1, z1))) {
+      if ((y0 < WATER_Y - 0.001 && inWater(x0, z0)) || (y1 < WATER_Y - 0.001 && inWater(x1, z1))) {
         const c0 = Math.min(y0, WATER_Y), c1 = Math.min(y1, WATER_Y);
         g.quad([x0, WATER_Y, z0], [x1, WATER_Y, z1], [x1, c1, z1], [x0, c0, z0], waterSide, waterSide, waterDeep, waterDeep, [mx * 1.01, 0, mz * 1.01]);
       }
@@ -3530,15 +3540,67 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // Com o jardim no meio, a construção da interação (e quem trabalha nela) chega mais para a beira: a 0,64 ela pisava nas plantas.
   // O moinho de vento tem o rabicho para trás: recua menos, e o do pôlder sai um pouco menor, para não passar da borda da peça.
   const synK = (k: SynKind) => !garden ? 0.64 : k === 'mill' && (theme.mill === 'windmill' || theme.mill === 'tower') ? 0.715 : 0.755, synIn = garden ? 0.045 : 0;
+  /** O disco de raio `r` em volta do ponto fica dentro da peça, no seco e fora da via. */
+  const dryRing = (x: number, z: number, r: number) => {
+    for (let k = 0; k <= 16; k++) {
+      const px = k ? x + Math.cos(k * Math.PI / 8) * r : x, pz = k ? z + Math.sin(k * Math.PI / 8) * r : z;
+      if (!inHex(px, pz, 0) || (field && field.ground(px, pz) < WATER_Y + 0.008) || (road.paths.length && distToPaths(px, pz, road.paths) < 0.01)) return false;
+    }
+    return true;
+  };
+  const synSpot = (sector: number, k: SynKind): V2 => edgeMid(sector).map((v) => v * synK(k)) as V2;
+  /**
+   * Lugar da construção da interação: o de sempre (`synSpot`), se o disco dela couber no seco, ou o ponto firme mais perto dele. Sem sorteio.
+   * `sizes`: raios do maior ao menor; o menor só entra quando o maior não cabe ou cairia longe ou rente à borda. Sem lugar nenhum (o setor virou lago), nulo.
+   */
+  const seat = (s: { sector: number; kind: SynKind }, sizes: readonly number[]): V2 | null => {
+    const [x, z] = synSpot(s.sector, s.kind);
+    if (dryRing(x, z, sizes[0])) return [x, z];
+    // O meio da peça fica para o marco, a praça ou o jardim.
+    const core = busy || garden || opts.villageCore ? 0.24 : 0;
+    const others = (opts.synergies ?? []).filter((o) => o.sector !== s.sector).map((o) => synSpot(o.sector, o.kind));
+    let best: V2 | null = null, cost = Infinity;
+    for (const [n, r] of sizes.entries()) for (let i = 0; i <= 18; i++) for (let j = 0; j < (i ? 24 : 1); j++) {
+      const d = i * 0.03, px = x + Math.cos(j * Math.PI / 12) * d, pz = z + Math.sin(j * Math.PI / 12) * d;
+      // Rente à borda, a árvore da peça vizinha cairia em cima; na lavoura, a construção abriria um buraco nas fileiras.
+      const c = d + n * 0.04 + (edges[sectorAt(px, pz)] === T.Field ? 0.12 : 0) + (inHex(px, pz, r + 0.08) ? 0 : 0.15);
+      if (c >= cost || (core && Math.hypot(px, pz) < core + r) || others.some(([ox, oz]) => Math.hypot(ox - px, oz - pz) < r + 0.13)) continue;
+      if (reserved.some(([rx, rz, rr]) => Math.hypot(rx - px, rz - pz) < rr + r * 0.8) || !dryRing(px, pz, r)) continue;
+      best = [px, pz];
+      cost = c;
+    }
+    return best;
+  };
+  /** O ponto a (`dx`, `dz`) da construção, ou o primeiro no seco em volta dela, à mesma distância. */
+  const beside = (x: number, z: number, dx: number, dz: number): V2 => {
+    for (const t of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, Math.PI]) {
+      const c = Math.cos(t), n = Math.sin(t), px = x + dx * c - dz * n, pz = z + dx * n + dz * c;
+      if (dryRing(px, pz, 0.03)) return [px, pz];
+    }
+    return [x + dx, z + dz];
+  };
   for (const s of opts.synergies ?? []) {
     const [mx, mz] = edgeMid(s.sector);
-    const x = mx * synK(s.kind), z = mz * synK(s.kind);
+    const sails = theme.mill === 'windmill' || theme.mill === 'tower';
+    // O moinho do pôlder passa da cumeeira da casa ao lado (26/12/2026: a 1,1 ele ficava da altura dela).
+    const sc = (theme.mill === 'windmill' ? (garden ? 1.27 : 1.5) : sails ? 1.1 : theme.mill === 'windpump' ? 1 : theme.mill === 'engenho' ? 1.55 : 1.2) * LANDMARK_SCALE;
+    // Moinho d'água (`Theme.millByWater`): com rio de caminho na peça (não lago), a casa fica na margem mais perto do setor e a
+    // roda gira na corrente, com o eixo para a água. Sem sorteio: só as bordas e o rio decidem. Uma roda só por peça: a peça
+    // especial (o moinho d'água grande) já tem a sua.
+    const byWater = s.kind === 'mill' && theme.millByWater && !opts.special && !millWheel && water.paths.length && !(shape.lake && water.idx.length >= 2);
+    const wm = byWater ? waterMillSpot(...synSpot(s.sector, s.kind), water.paths, sc, field) : null;
+    const at = wm ? synSpot(s.sector, s.kind) : seat(s, s.kind === 'pasture' ? PEN_SCALES.map((k) => k * PEN_R) : s.kind === 'mill' ? [0.1 * sc, 0.07 * sc] : [0.12, 0.09, 0.06]);
+    // O lago do Terra contínua às vezes toma o setor inteiro: a construção fica de fora, nunca dentro da água. O pasto ainda solta os bichos na margem.
+    if (!at && s.kind !== 'pasture') continue;
+    const [x, z] = at ?? synSpot(s.sector, s.kind);
     // O pé de pedra do moinho de vento é largo: a reserva cresce, e o moleiro anda ao longo dele, não para o meio da peça (rio, estrada).
     const wide = s.kind === 'mill' && theme.mill === 'windmill';
-    reserved.push([x, z, wide ? 0.2 : 0.15]);
+    // Cercado que saiu do lugar de sempre guarda o anel inteiro: na margem nova já podia haver pomar ou casa.
+    const moved = s.kind === 'pasture' && Math.hypot(x - synSpot(s.sector, s.kind)[0], z - synSpot(s.sector, s.kind)[1]) > 1e-6;
+    reserved.push([x, z, moved ? PEN_R * (PEN_SCALES.find((k) => dryRing(x, z, k * PEN_R)) ?? 1) + 0.09 : wide ? 0.2 : 0.15]);
     const ry = yawTo(mx, mz) + Math.PI / 2;
     // Aldeão do ofício, dentro da área reservada, entre a construção e o meio da peça (sem sorteio).
-    const out = (wide ? 0.21 : 0.13) - synIn, side = (wide ? 0.069 : 0.06) + synIn * 1.6, wx = x - mx * out - mz * side, wz = z - mz * out + mx * side;
+    const out = (wide ? 0.21 : 0.13) - synIn, side = (wide ? 0.069 : 0.06) + synIn * 1.6, [wx, wz] = beside(x, z, -mx * out - mz * side, -mz * out + mx * side);
     if (s.kind === 'mill') D('folk:sack', wx, 0, wz, wide ? yawTo(mz, -mx) : yawTo(-mx, -mz), 1, shirt(s.sector), 'carry');
     else D(s.kind === 'lumber' ? 'folk:axe' : 'folk:hoe', wx, 0, wz, yawTo(x - wx, z - wz), 1, shirt(s.sector), s.kind === 'lumber' ? 'chop' : 'tend');
     if (s.kind === 'lumber') {
@@ -3551,17 +3613,10 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       for (let f = 0; f < 6; f++) D('flower', x + (rng() - 0.5) * 0.18, 0, z + (rng() - 0.5) * 0.18, 0, 1, c);
     } else if (s.kind === 'pasture') {
       D('fence', x, 0, z, ry, 1, WHITE);
-      scaffold(x, z, ry, 0.26, 0.04);
+      if (at) scaffold(x, z, ry, 0.26, 0.04);
       for (let a = 0; a < 3; a++) D('animal', x + (rng() - 0.5) * 0.1, 0, z + (rng() - 0.5) * 0.1, rng() * 6, randRange(rng, 0.9, 1.15), vary(rng, tc(pick(rng, theme.animals.colors)), 0.05), 'wander');
     } else if (s.kind === 'mill') {
-      const sails = theme.mill === 'windmill' || theme.mill === 'tower';
-      // O moinho do pôlder passa da cumeeira da casa ao lado (26/12/2026: a 1,1 ele ficava da altura dela).
-      const sc = (theme.mill === 'windmill' ? (garden ? 1.27 : 1.5) : sails ? 1.1 : theme.mill === 'windpump' ? 1 : theme.mill === 'engenho' ? 1.55 : 1.2) * LANDMARK_SCALE;
       const face = Math.atan2(-mx, -mz); // +z local (porta e pás) voltado para o centro da peça
-      // Moinho d'água (`Theme.millByWater`): com rio de caminho na peça (não lago), a casa fica na margem mais perto do setor e a
-      // roda gira na corrente, com o eixo para a água. Sem sorteio: só as bordas e o rio decidem. Uma roda só por peça: a peça
-      // especial (o moinho d'água grande) já tem a sua.
-      const wm = theme.millByWater && !opts.special && !millWheel && water.paths.length && !(shape.lake && water.idx.length >= 2) ? waterMillSpot(x, z, water.paths, sc, field) : null;
       if (wm) {
         millWheel = true;
         millAt = [wm.hx, wm.hz, wm.wx, wm.wz];
@@ -3588,7 +3643,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       }
     }
     // Fogueira ao lado da construção: o material só acende à noite.
-    D('fire', x - mz * 0.1, 0, z + mx * 0.1, ry, 0.5, WHITE);
+    const [fx, fz] = beside(x, z, -mz * 0.1, mx * 0.1);
+    D('fire', fx, 0, fz, ry, 0.5, WHITE);
   }
 
   // --- Sítios de lavoura (`Theme.farmstead`, só paisagem): a construção de fazenda sai das bordas da própria peça e de um gerador à
@@ -6722,6 +6778,37 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     }
     return gap;
   };
+  /**
+   * Quem cuida do cercado e a fogueira dele ficam no chão livre mais perto de onde nasceram: dentro da cerca, entre ela e os bichos, se
+   * couber, ou logo ao lado dela. A 0,14 do meio os dois caíam em cima dos bichos (29/12/2026).
+   */
+  const tendPen = (pen: Deco) => {
+    const R = PEN_R * pen.sx, others = decos.filter((d) => d.key === 'animal');
+    for (const d of decos) {
+      if ((d.key !== 'fire' && !d.key.startsWith('folk:')) || Math.hypot(d.x - pen.x, d.z - pen.z) > 0.24) continue;
+      const a0 = Math.atan2(d.z - pen.z, d.x - pen.x);
+      search: for (const gap of [0.1, 0.085]) for (const r of [R - 0.05, R + 0.05, R + 0.08]) for (let j = 0; j < 24; j++) {
+        const a = a0 + Math.ceil(j / 2) * (j % 2 ? 1 : -1) * (Math.PI / 12), x = pen.x + Math.cos(a) * r, z = pen.z + Math.sin(a) * r;
+        if (others.some((o) => Math.hypot(o.x - x, o.z - z) < gap) || homeRoom(x, z) < 0.03 || !dryRing(x, z, 0.03)) continue;
+        d.x = x;
+        d.z = z;
+        if (d.key !== 'fire') d.ry = yawTo(pen.x - x, pen.z - z);
+        break search;
+      }
+      others.push(d);
+      // O que entra depois (o rebanho solto, os detalhes vivos) desvia do cercado do tamanho que ele ficou e de quem está junto dele.
+      reserved.push([d.x, d.z, 0.05]);
+    }
+    reserved.push([pen.x, pen.z, R]);
+  };
+  /** O chão seco e livre mais perto do ponto, para um bicho ou uma pessoa. */
+  const foothold = (x: number, z: number, others: readonly Deco[]): V2 | null => {
+    for (let i = 0; i <= 14; i++) for (let j = 0; j < (i ? 16 : 1); j++) {
+      const px = x + Math.cos(j * Math.PI / 8) * i * 0.03, pz = z + Math.sin(j * Math.PI / 8) * i * 0.03;
+      if (dryRing(px, pz, 0.045) && homeRoom(px, pz) >= 0.05 && others.every((o) => Math.hypot(o.x - px, o.z - pz) >= 0.12)) return [px, pz];
+    }
+    return null;
+  };
   const loose: Deco[] = [];
   let herdSeen = 0;
   const settleHerd = () => {
@@ -6730,8 +6817,30 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     for (const d of decos.slice(herdSeen)) if (d.key === 'fence') {
       const group = herd.filter((a) => Math.hypot(a.x - d.x, a.z - d.z) < 0.095);
       if (group.length !== 3) continue;
-      d.sx = d.sz = 1.5;
-      penHerd(group, d, groundY, figures ? homeRoom : undefined);
+      // A cerca cresce até onde o anel inteiro fica no seco, dentro da peça e fora da via.
+      const fit = PEN_SCALES.find((k) => dryRing(d.x, d.z, k * PEN_R));
+      if (!fit) {
+        // Cunha de terra entre dois braços de rio: não cabe cerca. Os bichos pastam soltos na margem, com quem cuida deles.
+        decos.splice(decos.indexOf(d), 1);
+        const keeper = decos.find((o) => o.key.startsWith('folk:') && Math.hypot(o.x - d.x, o.z - d.z) < 0.24);
+        const placed: Deco[] = [], fire = decos.findIndex((o) => o.key === 'fire' && Math.hypot(o.x - d.x, o.z - d.z) < 0.12);
+        if (fire >= 0) decos.splice(fire, 1);
+        for (const o of keeper ? [...group, keeper] : group) {
+          const at = foothold(d.x, d.z, placed);
+          if (!at) {
+            decos.splice(decos.indexOf(o), 1);
+            continue;
+          }
+          [o.x, o.z] = at;
+          o.y = groundY(o.x, o.z);
+          placed.push(o);
+        }
+        for (const a of group) herd.splice(herd.indexOf(a), 1);
+        continue;
+      }
+      d.sx = d.sz = fit;
+      penHerd(group, d, groundY, figures ? (x, z) => Math.min(homeRoom(x, z), field ? field.e(x, z) - 0.03 : Infinity) : undefined);
+      tendPen(d);
       for (const a of group) herd.splice(herd.indexOf(a), 1);
     }
     herdSeen = decos.length;
