@@ -360,3 +360,28 @@ Custo com 300 peças na Alta (WebGL2 por software, semente 7, contra a main `c1b
 - Medida em placa de vídeo (`vida=leva4` do `ROTEIRO-RTX.md`).
 - Os sons das cenas foram conferidos só no grafo de áudio; ninguém os ouviu.
 - Na semente 4 do Egito a mata ainda cobre parte do caminho do cortejo.
+
+## Quarta auditoria (30/12/2026)
+
+### O que mudou
+
+- **Trens do Brasil, da Provença e da Nova Inglaterra** (`Theme.railway.min`, de `[4, 3]` para `[3, 3]`). O auditor não os achou. Eles existem, mas chegam tarde. Em 16 partidas simuladas do Clássico, com as regras do Brasil:
+
+| Exigência | Trem na partida, melhor lance | Trem, emendando estradas | Jogadas com tropa de mulas na rua, da era III em diante (melhor lance) |
+|---|---|---|---|
+| `[4, 3]` (antes) | 7 de 16 | 14 de 16 | 613 |
+| `[3, 3]` (agora) | 9 de 16 | 15 de 16 | 588 |
+| `[3, 2]` | 13 de 16 | 16 de 16 | 240 |
+
+  Com `[3, 2]` o trem viria mais, mas toda estrada de duas peças viraria trilho na última era e a tropa, que o Roger aprovou, quase sumiria do jogo.
+
+- **Roupa da gente:** de duas a seis das dez camisas, conforme o tema, quase não diferiam do chão (pastéis e linho). De longe, cada uma guarda o matiz e ganha força até se destacar (`dyes.ts`, `?vida=leva5` tira).
+- **Tropa de mulas:** sacas claras e manta vermelha, porque couro, juta e palha tinham a cor do calçamento. A cor da manta é escolha de desenho, sem fonte.
+
+### O que ficou de fora
+
+- As figuras não cresceram: na vista de jogo já têm quase meia altura de casa.
+- A câmera olha quase de cima, e o que mais se vê da pessoa é o chapéu. A cor dele fica com a frente que refaz as pessoas.
+- Medida em placa de vídeo (`vida=leva5` do `ROTEIRO-RTX.md`); a mudança é só de cor.
+
+**Carregador fora do mapa** (achado da frente de otimização, 30/12/2026): com a câmera longe a fila do cortejo cresce até 3,4 vezes, mas o caminho só era conferido no tamanho de perto. Em quatro mapas de 100 peças (sementes 3, 7, 12 e 21, 60 caminhos cada), 8, 4, 46 e 10 caminhos deixavam o varal passar da beira em algum tamanho. Agora o caminho guarda o maior tamanho que cabe (`Procession.roomy`) e a fila para de crescer ali; nos mesmos 240 caminhos, nenhum ponto fora. Entre dois caminhos bons, a procissão agora prefere o que a deixa crescer, isto é, o mais longe da beira. Sobra um caso curto: quem desfaz uma peça vizinha com a câmera longe pode ver um carregador fora do mapa por cerca de um segundo, enquanto a fila encolhe. `tests/town-parade.ts` desenha a fila de longe e cobra.

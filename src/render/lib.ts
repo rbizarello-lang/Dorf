@@ -3832,7 +3832,7 @@ export class Lib {
     const top = (g: THREE.BufferGeometry) => (g.computeBoundingBox(), g.boundingBox!.max.y);
     // O tamanho das plantas na rua (`streetDetail.ts`); a matéria das paredes vai com a casa, acima.
     for (const geos of [this.geos, this.farGeos]) for (const [k, g] of geos) if (plantNear(k) !== undefined) g.userData.near = plantNear(k);
-    // Triângulos grandes na frente, para a sombra (`shadeFirst`), em toda construção. Planta, bicho, morro e serra ficam como estão. A maravilha, o
+    // Triângulos grandes na frente, para a sombra (`shadeFirst`), em toda construção. Bicho, morro, serra e planta (menos o chá) ficam como estão. A maravilha, o
     // Centro e os monumentos dos segredos também: há um de cada, e 6% da área deles já é uma cúpula, uma bandeira ou três fiadas da
     // pirâmide. Marco e jardim guardam um pouco mais, pela forma leve do zoom aberto. Quem mede é `tests/sombra-contorno.ts`.
     for (const [k, g] of [...this.geos, ...this.farGeos]) {

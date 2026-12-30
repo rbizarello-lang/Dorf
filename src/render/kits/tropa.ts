@@ -1,3 +1,4 @@
+import { dyedFolk } from '../boardClarity';
 import { drawBeast } from './bichos';
 import { daimyoFigure } from './daimio';
 import type { V3 } from './escultura';
@@ -28,7 +29,7 @@ export const DROVES: Record<DroveKind, { lead: string; rear: string; name: strin
   renas: { lead: '#2f62ad', rear: '#6e5e4e', name: 'a fila de renas', packA: (k) => k % 2 === 1 },
 };
 
-const LEATHER = '#8a5a38', DARK = '#3a2a20', SILVER = '#dcdcd6', RED = '#c23b2e', JUTE = '#e2cda0', STRAW = '#b08a4a', BRASS = '#d0a548';
+const LEATHER = '#8a5a38', DARK = '#3a2a20', SILVER = '#dcdcd6', RED = '#c23b2e', JUTE = dyedFolk ? '#f6efdf' : '#e2cda0', MAT = dyedFolk ? '#b5382c' : '#b08a4a', BRASS = '#d0a548';
 
 /** Cabeçada com o penacho, na cabeça de quem vai na frente (o pescoço da mula e o do cavalo sobem quase igual). */
 function plume(f: Figure) {
@@ -42,9 +43,9 @@ function bells(f: Figure) {
   if (!f.far) for (const [y, z] of [[33, 8.4], [30, 3], [30, -3], [33, -8.4]] as const) f.ball(20.5 - Math.abs(z) * 0.4, y, z, 2.3, 2.9, 2.3, BRASS);
 }
 
-/** Cangalha: a armação sobre a esteira de palha. */
+/** Cangalha: a armação sobre a manta de lã (vermelha, para a tropa não ter a cor da estrada na vista de jogo). */
 function saddle(f: Figure) {
-  for (const s of [1, -1]) f.leaf([[-17, 47.6, 0], [11, 47.6, 0], [11, 40, s * 11], [11, 27, s * 12], [-17, 27, s * 12], [-17, 40, s * 11]], STRAW);
+  for (const s of [1, -1]) f.leaf([[-17, 47.6, 0], [11, 47.6, 0], [11, 40, s * 11], [11, 27, s * 12], [-17, 27, s * 12], [-17, 40, s * 11]], MAT);
   if (f.far) return;
   for (const x of [-12, 6]) for (const s of [1, -1]) f.rod([x, 40, s * 10], [x, 57, -s * 2.4], 1.2, DARK);
 }
