@@ -186,7 +186,8 @@ for (const why of ['noite', 'chuva']) {
   };
   assert(local(ahead.x, ahead.z)!.p.key === ahead.p.key);
   const things = [...g.things];
-  g.things.push(put(0.1));
+  // Ao lado de verdade: a 0,1 a pedra encostava no meio da via em alguns mapas, e aí o certo é o cortejo sair.
+  g.things.push(put(0.13));
   life.setGround(ahead.p.key, g);
   go(0.3);
   assert(ahead.fit < 0.85 && ahead.room > ahead.fit + 0.05 && !o.leaving, `a pedra ao lado não afinou a fila (${ahead.fit.toFixed(2)}, ${ahead.room.toFixed(2)})`);
