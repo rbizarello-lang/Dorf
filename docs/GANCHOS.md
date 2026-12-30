@@ -84,6 +84,7 @@
 | `?vila=base` | volta à vila sem os quintais do item 3.1 da rodada 2 do visual (`YARD_SEED` e `setYardBase` em `tileBuilder.ts`): atrás de cada casa, do lado de fora da rua, um quintal de grama com tufos, flores ou horta e mureta baixa de pedra (kit `mureta`, `lib.ts`). Para capturas antes e depois com o mesmo build |
 | `window.__obra(t?)` | as obras em curso (casa, segundos desde o pouso, prazo, construções, plantas, gente, fim da via e da água, e por quantas bordas cada uma entra); com `t`, leva todas ao segundo `t` |
 | `window.__lida(t?)` | as obras em peça já pronta: reforma, safra e chegada (casa, modo, segundos, prazo, casas, plantas); com `t`, leva todas ao segundo `t` |
+| `window.__maos()` | quantas pessoas de obra estão no mapa; depois de desfazer ou recarregar tem de ser zero |
 | `window.__sobe(n)` | sobe a vila ao nível `n` como na jogada, com a reforma; se a era muda, ela começa depois de o Centro subir |
 | `window.__morador(i?, zoom?)` | centraliza a câmera no i-ésimo morador do elenco (`Town` em `town.ts`; com `?vida=base`, no i-ésimo `Villager` do passeio antigo); `i = -1` centraliza no primeiro que conversa. `__stats.life.villagers` e `chats` contam |
 | `window.__rebanho(i?, zoom?)` | centraliza a câmera no pastor do i-ésimo rebanho em marcha e diz onde ele está, para onde vai, se descansa, se é o rebanho em festa (`fete`) e se a fila está completa (`formed`); null sem rebanho |

@@ -170,9 +170,9 @@ export function folkFigure(tool: Tool, folk: Folk, wood: string, d: Detail): Fig
       // Vigia: capote comprido, a lanterna no braço estendido e a alabarda na outra mão.
       person(f, folk, { hands: [[15, 27, 10], [3, 22, -11]] });
       f.rod([15, 27, 10], [15, 22, 10], 0.35, '#2a2622');
-      f.box(6.4, 7.6, 6.4, 15, 13.6, 10, '#ffd98a', { glow: 1 });
-      f.column([[21, 4.6, 4.6, 15], [24, 0.6, 0.6, 15]], 4, '#2a2622', {}, 10, [true, false]);
-      f.box(7, 1, 7, 15, 12.8, 10, '#2a2622');
+      f.box(8.4, 9.6, 8.4, 15, 11.6, 10, '#ffe0a0', { glow: 1 });
+      f.column([[21, 6, 6, 15], [24.4, 0.7, 0.7, 15]], 4, '#2a2622', {}, 10, [true, false]);
+      f.box(9.2, 1.1, 9.2, 15, 10.6, 10, '#2a2622');
       stick([3, 0, -11.5], [3, 55, -11.5], 0.95);
       f.limb([[3, 53, -11.5, 0.5, 2.2], [3.2, 62, -11.5, 0.2, 0.3]], 4, IRON, { soft: 30 });
       if (f.street) capeNear(f, '#3d4450', 9);

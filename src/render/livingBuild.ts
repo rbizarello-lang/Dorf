@@ -155,6 +155,7 @@ export function developBuild(tile: TileBuild, edges: readonly T[], stages: Stage
   // Celeiro (estágios 2 e 3) no eixo do primeiro setor de plantação com o chão livre: as plantas sob ele cedem lugar, e ele olha
   // para o centro da peça. A cota é a da planta mais próxima (já assentada na encosta). Sem setor livre, a peça fica sem celeiro.
   if (field >= 2) {
+    const wet = (bx: number, bz: number, r: number) => MIDS.some(([x, z]) => onWater(tile.water, bx + x * r, bz + z * r) || onWater(tile.water, bx - z * r, bz + x * r));
     /** O primeiro setor em que o celeiro de escala `size` cabe a `at` do centro da peça; `strict` = a planta inteira livre de parede e de água, não só o meio. */
     const spot = (size: number, at: number, strict: boolean) => {
       const grown = (size + GROW.barnUp) / (GROW.barn + GROW.barnUp), barnR = barnClear(barn) * grown, room = Math.max(barnR, (BARN_ROOM[barn ?? ''] ?? 0) * grown);
@@ -165,10 +166,10 @@ export function developBuild(tile: TileBuild, edges: readonly T[], stages: Stage
         const from = (d: Deco) => Math.hypot(d.x - bx, d.z - bz);
         if (tile.decos.some((d) => from(d) < barnR && !BARN_OVER.test(d.key) && !BARN_PASS.test(d.key))) continue;
         if (strict && tile.decos.some((d) => BARN_WALL.test(d.key) && nearWall(d, bx, bz, r, town))) continue;
-        if (strict && MIDS.some(([x, z]) => onWater(tile.water, bx + x * r, bz + z * r) || onWater(tile.water, bx - z * r, bz + x * r))) continue;
+        if (strict && wet(bx, bz, r)) continue;
         let base: Deco | null = null, bd = 0.08;
         for (const d of tile.decos) if ((d.key.startsWith('crop:') || d.key.startsWith('row:')) && from(d) < bd) (bd = from(d)), (base = d);
-        if (base) return { bx, bz, size, room, base: base as Deco };
+        if (base) return { bx, bz, size, room, base: base as Deco, wet: !strict && wet(bx, bz, r) };
       }
       return null;
     };
@@ -183,6 +184,8 @@ export function developBuild(tile: TileBuild, edges: readonly T[], stages: Stage
         break;
       }
     }
+    // Ficou o de reserva, que só confere o meio: com uma ponta na água, a peça fica sem celeiro.
+    if (b && b.size === GROW.barn && b.wet) b = null;
     if (b) {
       const { bx, bz, base, room } = b, s = b.size + GROW.barnUp * (field - 2);
       const under = (d: Deco) => Math.hypot(d.x - bx, d.z - bz) < room && BARN_OVER.test(d.key);

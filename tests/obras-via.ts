@@ -110,7 +110,7 @@ for (const theme of THEMES) for (const track of theme.railway ? [false, true] : 
   const pool = { tag: '', set: (i: number, m: Matrix4) => mats[i].set(m.elements), add: (m: Matrix4) => mats.push(Float32Array.from(m.elements)) - 1, remove: () => {} } as unknown as Pool;
   const works = new Works({
     get time() { return time; }, matrix: (_p, i) => mats[i], put: (p, i, m, c) => p.set(i, m, c), pool: () => pool, shape: (k) => lib.geo(k) ?? undefined,
-    ground: () => 0, wet: () => false, dust: () => {}, redrawShadow: () => {}, eye: { x: 0, z: 0 }, finished: () => {}, opened: (_k, what) => opened.push(what), noise: () => {},
+    ground: () => 0, wet: () => false, dust: () => {}, redrawShadow: () => {}, standing: () => [], eye: { x: 0, z: 0 }, finished: () => {}, opened: (_k, what) => opened.push(what), noise: () => {},
   });
   const at = new Matrix4(), edge = (i: number): [number, number] => edgeMid(i) as [number, number];
   const piece = (edges: T[], railway: boolean) => {

@@ -19,8 +19,8 @@ const RISE: [RegExp, number, number, number][] = [
 const SOWN = /^(crop:|row:)/;
 /** O que nasce muda e ganha corpo no lugar, sem ninguém. */
 const SPROUT = /^(tree:|bush)/;
-/** O que só faz sentido com a obra pronta: a flâmula do marco. */
-const LATE = /^pennant/;
+/** O que só faz sentido com a obra pronta: a flâmula do marco e o fogo da torre. */
+const LATE = /^(pennant|flame$)/;
 /** Andaime de antes e o que gira: ficam fora da queda. */
 const MOVES = /^(scaffold|sails|rotor|wheel:)/;
 /**
@@ -34,7 +34,7 @@ const STUBBLE = 0.2, SHEAF_GAP = 0.19;
 const KEEP = 0.35, TAKE = 0.32, REFORM = 9;
 /** Fim de toda obra da peça, contado do pouso. */
 const LAST = 26;
-/** Gente em obra ao mesmo tempo, no mapa todo (a reforma de uma vila grande abre dezenas de canteiros). */
+/** Gente em obra ao mesmo tempo em cada `Works` (a reforma de uma vila grande abre dezenas de canteiros). */
 const CREW = 40;
 const COURSES = 14;
 /** Plantas mais próximas que isto são da mesma mancha de lavoura. */
@@ -83,6 +83,8 @@ interface Site {
   mode?: Mode;
   /** Safra: quando começa a segunda passada, a do replantio. */
   again: number;
+  /** Chegada: as construções da peça que já estavam prontas (`holds`). */
+  ready?: (readonly [number, number])[];
 }
 
 export interface WorksHost {
@@ -96,6 +98,8 @@ export interface WorksHost {
   wet(x: number, z: number): boolean;
   dust(x: number, z: number, n: number): void;
   redrawShadow(): void;
+  /** Tudo o que está gravado na peça. */
+  standing(key: number): readonly (Slot | null)[];
   /** Para onde se olha: a gente trabalha primeiro ali. */
   readonly eye: { x: number; z: number };
   /** Batida de martelo ou de enxada naquele ponto. */
@@ -526,7 +530,10 @@ export class Works {
         crews.push([e ? Math.hypot(e[12] - eye.x, e[14] - eye.z) : 0, s, t]);
       }
     }
-    for (const [, s, t] of crews.sort((a, b) => a[0] - b[0])) this.crew(s, t);
+    for (const [, s, t] of crews.sort((a, b) => a[0] - b[0])) {
+      if (this.used >= CREW) break;
+      this.crew(s, t);
+    }
     for (const p of this.before.values()) p.flush();
     this.hands.length = Math.min(this.hands.length, this.used);
   }
@@ -622,6 +629,15 @@ export class Works {
     if (!s || s.mode === 'reforma' || s.mode === 'safra') return false;
     const far = (j: Job) => (j.tall ? Math.hypot(j.x - x, j.z - z) : Infinity);
     const near = Math.min(...s.jobs.map(far)) + 0.1;
+    if (s.mode) {
+      // Na chegada a peça já tinha prédios: o moinho pronto não para porque o celeiro ao lado está subindo.
+      s.ready ??= this.h.standing(key).flatMap((o) => {
+        if (!o || !(RISE[0][0].test(o.pool.tag) || RISE[1][0].test(o.pool.tag)) || s.slots.some((sl) => sl && sl.pool === o.pool && sl.i === o.i)) return [];
+        const e = this.h.matrix(o.pool, o.i);
+        return [[e[12], e[14]] as const];
+      });
+      if (s.ready.some(([a, b]) => Math.hypot(a - x, b - z) < near - 0.1)) return false;
+    }
     let end = -Infinity;
     for (const j of s.jobs) if (j.tall && far(j) <= near) end = Math.max(end, j.t0 + j.dur);
     return this.h.time - s.t0 < end + 0.4;

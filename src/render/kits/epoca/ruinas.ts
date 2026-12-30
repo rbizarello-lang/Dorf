@@ -473,18 +473,6 @@ function islet(P: Prims, add: Add, rockCol: Col, snow = false) {
   }
 }
 
-/** Labareda: línguas torcidas, de fora (laranja) para dentro (amarelo claro), todas acesas. */
-function flames(add: Add, y: number, r: number, h: number) {
-  const tongue = (x: number, z: number, br: number, th: number, bend: number, turn: number, color: Col) => {
-    const ring = (k: number, rr: number): V3[] => [0, 1, 2, 3].map((i) => { const a = -(i / 4) * PI * 2 - turn; return [x + Math.cos(turn) * bend * Math.sin(k * PI * 1.4) + Math.cos(a) * rr, y + th * k, z + Math.sin(turn) * bend * Math.sin(k * PI * 1.4) + Math.sin(a) * rr] as V3; });
-    add(loft([ring(0, br * 0.7), ring(0.28, br * 1.08), ring(0.66, br * 0.48), ring(1, 0.0002)]), color, { glow: 1 });
-  };
-  for (let i = 0; i < 6; i++) { const a = (i / 6) * PI * 2; tongue(Math.cos(a) * r * 0.62, Math.sin(a) * r * 0.62, r * 0.42, h * (0.52 + (i % 3) * 0.13), r * 0.3, a, i % 2 ? '#ff6a1e' : '#f2501a'); }
-  tongue(0, 0, r * 0.66, h, r * 0.3, 1, '#ff9a24');
-  tongue(r * 0.28, r * 0.42, r * 0.34, h * 0.66, r * 0.2, 4, '#ffd23c');
-  tongue(-r * 0.36, r * 0.3, r * 0.3, h * 0.5, r * 0.2, 2, '#ffe25a');
-}
-
 const sq = (y: number, h: number): V3[] => [[h, y, -h], [h, y, h], [-h, y, h], [-h, y, -h]];
 
 const faroEgito: Make = (P) => {
@@ -526,7 +514,6 @@ const faroEgito: Make = (P) => {
   add(lathe([[0.022, T], [0.012, T + 0.008], [0.013, T + 0.013]], 10), tone(STONE, 0.8), { soft: 50 });
   add(lathe([[0.012, T + 0.012], [0.034, T + 0.024], [0.04, T + 0.034], [0.036, T + 0.034], [0.03, T + 0.028]], 14), '#8a5a2e', { soft: 40 });
   add(lathe([[0.033, T + 0.028], [0.02, T + 0.036], [0.001, T + 0.038]], 10), '#ff7a1e', { glow: 1 });
-  flames(add, T + 0.031, 0.031, 0.082);
   return done();
 };
 
@@ -615,7 +602,6 @@ const faroNorte: Make = (P, c) => {
     if (k % 2) log([-0.04, y, d], [0.04, y, d], col); else log([d, y, -0.04], [d, y, 0.04], col);
   }
   for (let i = 0; i < 5; i++) { const a = i * 1.26 + 0.5; log([Math.cos(a) * 0.032, T + 0.012, Math.sin(a) * 0.032], [Math.cos(a) * 0.004, T + 0.08, Math.sin(a) * 0.004], '#57392a'); }
-  flames(add, T + 0.046, 0.034, 0.1);
   // Escada de madeira encostada.
   const foot = 0.13, head = 0.056, a = -1.05;
   const lad = (g: THREE.BufferGeometry) => g.rotateY(a);

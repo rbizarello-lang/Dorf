@@ -120,21 +120,21 @@ interface PlumeOpts {
 }
 
 /**
- * Fronde em pena com folíolos sugeridos: a fita da `frond` mais dentes triangulares que saem da borda para fora e
- * para a ponta. Só no nível 0 (nos outros a fita lisa já é a fronde).
+ * Fronde em pena. De perto (nível 0) é a nervura estreita com os folíolos soltos dos dois lados, compridos no meio, que pendem para a ponta:
+ * entre um e outro se vê o céu. Antes era uma fita larga com dentes na borda, e lia como uma chapa recortada. Nos outros níveis a
+ * fita lisa já é a fronde.
  */
 function plume(from: V3, ang: number, len: number, w: number, lod: Lod, o: PlumeOpts = {}): Part[] {
-  const base = frond(from, ang, len, w, lod, { droop: o.droop, rise: o.rise, light: o.light });
-  if (lod !== 0) return [base];
-  const droop = o.droop ?? 0.45, rise = o.rise ?? 0.25, teeth = o.teeth ?? 5, c = Math.cos(ang), s = Math.sin(ang), [l0, l1] = o.light ?? [0.8, 1.1];
-  const rib = (t: number): V3 => [from[0] + c * len * t, from[1] + len * (rise * Math.sin(t * Math.PI * 0.6) * 1.2 - droop * t * t), from[2] + s * len * t];
+  if (lod !== 0) return [frond(from, ang, len, w, lod, { droop: o.droop, rise: o.rise, light: o.light })];
+  const base = frond(from, ang, len, w * 0.3, lod, { droop: o.droop, rise: o.rise, light: o.light });
+  const droop = o.droop ?? 0.45, rise = o.rise ?? 0.25, n = (o.teeth ?? 5) * 2, c = Math.cos(ang), s = Math.sin(ang), [l0, l1] = o.light ?? [0.8, 1.1];
+  const rib = (t: number, e = 0, dy = 0): V3 => [from[0] + c * len * t - s * e, from[1] + len * (rise * Math.sin(t * Math.PI * 0.6) * 1.2 - droop * t * t) + dy, from[2] + s * len * t + c * e];
   const tris: { p: [V3, V3, V3]; f: number; up?: V3 }[] = [];
-  for (let i = 0; i < teeth; i++) {
-    const t = 0.22 + (0.74 * i) / teeth, tn = t + 0.62 / teeth, ww = w * Math.sin(Math.min(1, t * 1.15 + 0.08) * Math.PI) ** 0.7;
+  for (let i = 0; i < n; i++) {
+    const t = 0.13 + (0.84 * i) / n, long = w * 1.75 * Math.sin(Math.min(1, t * 0.86 + 0.16) * Math.PI) ** 0.6, thick = 0.5 / n;
     for (const side of [1, -1]) {
-      const a = rib(t), b = rib(tn), k = ww * (1.55 - 0.5 * t) * side;
-      const tip: V3 = [rib(tn)[0] - s * k + c * len * 0.04, b[1] - ww * 0.9, rib(tn)[2] + c * k + s * len * 0.04];
-      tris.push({ p: [[a[0] - s * ww * side, a[1] - ww * 0.42, a[2] + c * ww * side], tip, [b[0] - s * ww * 0.5 * side, b[1] - ww * 0.3, b[2] + c * ww * 0.5 * side]], f: (l0 + (l1 - l0) * (1 - t)) * 0.95, up: [0, 1, 0] });
+      const tip = rib(Math.min(1.04, t + 0.17), side * long, -long * (0.2 + (i % 3) * 0.06));
+      tris.push({ p: [rib(t), tip, rib(t + thick * 1.5)], f: (l0 + (l1 - l0) * (1 - t * 0.7)) * (side > 0 ? 1.04 : 0.9) * (0.94 + (i % 2) * 0.1), up: [0, 1, 0] });
     }
   }
   return [base, { geo: flat(tris), color: '#fff', tint: 1 }];

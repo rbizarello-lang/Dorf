@@ -1,9 +1,10 @@
 // Obras em peça já pronta (`works.ts`, leva 3): a vila reformada casa a casa, a colheita e o que a paisagem ganha depois. São só imagem:
 // no fim cada instância está na forma gravada, nada da obra sobra no mapa, e no caminho cada casa aparece numa forma só, a velha ou a nova.
 import assert from 'node:assert/strict';
-import type * as THREE from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 import { DEFAULT_RULES } from '../src/core/board';
 import { Game } from '../src/core/game';
+import { Growth } from '../src/render/growth';
 import { Lib } from '../src/render/lib';
 import type { Pool } from '../src/render/pool';
 import { buildTile, decoMatrix, type Deco } from '../src/render/tileBuilder';
@@ -30,11 +31,12 @@ function table(themeId: string, seed: number, plays: number) {
   const theme = THEMES.find((t) => t.id === themeId)!, lots = new Map<string, Lot>(), clock = { t: 100 };
   lib.applyTheme(theme);
   const lot = (key: string) => { let l = lots.get(key); if (!l) lots.set(key, (l = new Lot(key, lib.geo(key) ?? undefined))); return as(l); };
+  const tiles: { key: number; decos: Deco[]; slots: (Slot | null)[] }[] = [];
   const works = new Works({
-    get time() { return clock.t; }, matrix: (p, i) => of(p).a[i]!, put: (p, i, m) => of(p).set(i, m), pool: lot, shape: (k) => lib.geo(k) ?? undefined, eye: { x: 0, z: 0 },
+    get time() { return clock.t; }, matrix: (p, i) => of(p).a[i]!, put: (p, i, m) => of(p).set(i, m), pool: lot, shape: (k) => lib.geo(k) ?? undefined, standing: (k) => tiles.find((t) => t.key === k)?.slots ?? [], eye: { x: 0, z: 0 },
     ground: () => 0, wet: () => false, dust: () => {}, redrawShadow: () => {}, finished: () => {}, opened: () => {}, noise: () => {},
   });
-  const game = new Game(seed, DEFAULT_RULES), tiles: { key: number; decos: Deco[]; slots: (Slot | null)[] }[] = [];
+  const game = new Game(seed, DEFAULT_RULES);
   let a = seed;
   const rnd = () => (a = (a * 16807) % 2147483647) / 2147483647;
   for (let n = 0; n < plays; n++) {
@@ -132,5 +134,36 @@ for (const { id } of THEMES) {
   assert.equal(h.works.sites.get(p.key)!.rows.length + h.works.sites.get(p.key)!.jobs.length, 1, 'a árvore nova pôs a peça inteira em obra');
   h.run(28);
   h.settled('chegada');
+}
+// O moinho pronto não perde as pás porque a vizinha trouxe um celeiro; as pás do que está subindo esperam.
+{
+  const g = table('holanda', 5, 30), rises = /^(wall:|barn|mill|farm:|landmark)/;
+  const t = g.tiles.find((x) => x.decos.filter((d, i) => x.slots[i] && rises.test(d.key)).length > 1)!, tall = t.decos.flatMap((d, i) => (t.slots[i] && rises.test(d.key) ? [i] : []));
+  const [born, old] = tall, at = (i: number) => { const m = of(t.slots[i]!.pool).a[t.slots[i]!.i]!; return [m[12], m[14]] as const; };
+  g.works.begin(t.key, t.decos, t.slots.map((s, i) => (i === born ? s : null)), g.clock.t, null, 'chegada');
+  g.run(1);
+  assert.ok(g.works.holds(t.key, ...at(born)), 'as pás giram antes de o moinho novo existir');
+  assert.ok(!g.works.holds(t.key, ...at(old)), 'o prédio pronto perdeu as pás por causa do vizinho em obra');
+}
+// A obra aberta no meio da onda do tabuleiro que cresce parte da forma final, e a onda não mexe mais no que ela tomou.
+{
+  const m = new THREE.Matrix4(), half = Float32Array.from(m.elements), a = new Lot('wall:0'), b = new Lot('tree:x'), white = new THREE.Color();
+  half[0] = half[5] = half[10] = 0.85;
+  for (const l of [a, b]) Object.assign(l, { regrow: (i: number, x: THREE.Matrix4) => l.set(i, x), matrixAt: (i: number) => l.a[i]!.slice() });
+  const host = { time: 0, reducedMotion: false, lent: { get: () => undefined }, closeTouched: new Set<Pool>(), closeDirty: false, queued: 0, flushPools() {}, redrawShadow() {} };
+  const growth = new Growth(host);
+  growth.cresce = true;
+  growth.startWave({ q: 0, r: 0, key: 0 } as Parameters<Growth['startWave']>[0], 0);
+  for (const l of [a, b]) growth.growFrom(as(l), l.add(m), l.tag, half, m, white);
+  host.time = 0.2;
+  growth.tickGrow();
+  assert.ok(a.a[0]![5] < 1, 'a onda não estava no meio');
+  growth.settle([{ pool: as(a), i: 0 }]);
+  assert.equal(a.a[0]![5], 1, 'a obra leu a casa no meio da onda');
+  a.set(0, new THREE.Matrix4().makeScale(0, 0, 0));
+  host.time = 9;
+  growth.tickGrow();
+  assert.equal(a.a[0]![5], 0, 'a onda mexeu na casa que já era da obra');
+  assert.equal(b.a[0]![5], 1, 'a onda largou quem não era da obra');
 }
 console.log('obras-longas: ok');

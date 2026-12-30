@@ -451,7 +451,7 @@ export class World {
       this.chimDirty = false;
       this.chimFlat = [];
       // Casa em obra ainda não tem fogo aceso.
-      for (const [key, list] of this.chimMap) if (!this.works.sites.get(key)?.jobs.length && !this.upkeep.sites.get(key)?.jobs.length) for (const v of list) this.chimFlat.push(v);
+      for (const [key, list] of this.chimMap) if (!this.works.sites.get(key)?.jobs.length && !this.upkeep.sites.get(key)?.jobs.some((j) => j.roof >= 0)) for (const v of list) this.chimFlat.push(v);
     }
     return this.chimFlat;
   }
@@ -1989,6 +1989,7 @@ export class World {
     if (!rec) return;
     this.works.drop(p.key);
     this.upkeep.drop(p.key);
+    this.reaped.delete(p.key);
     const { x, z } = hexToWorld(p.q, p.r);
     if (!rec.chunk.remove(rec, this.waterSlots.get(p.key), x, z)) {
       rec.chunk.dispose(this.staticRoot);
@@ -2247,7 +2248,7 @@ export class World {
     const slow = dust && sitesLong && this.building, was = new Map<string, THREE.BufferGeometry>();
     if (slow) {
       this.upkeep.finish('reforma');
-      for (const p of this.pools.values()) if (/^(wall|roof):/.test(p.tag)) was.set(p.tag, p.shape);
+      for (const p of this.pools.values()) if (/^(wall|roof):/.test(p.tag)) was.set(p.tag, this.lib.lodGeo(p.tag, 1) ?? p.shape);
     }
     const changed = this.lib.setEra(era);
     if (changed.length) this.life.refit();
@@ -2853,6 +2854,7 @@ export class World {
   /** O que está gravado na peça e que a obra vai mexer (`keep`), na forma que ela lê. */
   private standing(rec: BakedRec, keep: (tag: string) => boolean) {
     const slots = rec.decos.filter((sl) => sl && keep(sl.pool.tag)) as { pool: Pool; i: number }[];
+    this.growth.settle(slots);
     const decos = slots.map((sl) => {
       const e = this.growth.instMatrix(sl.pool, sl.i);
       return { key: sl.pool.tag, x: e[12], z: e[14], color: sl.pool.colorAt(sl.i, new THREE.Color()) } as Deco;
@@ -2909,6 +2911,7 @@ export class World {
       get time() { return w.time; },
       get eye() { return w.rig.target; },
       matrix: (p, i) => w.growth.instMatrix(p, i),
+      standing: (key) => w.baked.get(key)?.decos ?? [],
       put: (p, i, m, c) => w.growth.growSet(p, i, m, c),
       pool: (key, x, z) => { const [q, r] = worldToHex(x, z); return w.pool(key, q, r); },
       shape: (key) => w.lib.geo(key) ?? undefined,
@@ -3302,7 +3305,7 @@ export class World {
       });
       // Tabuleiro que cresce: a instância nova que tem uma de antes no mesmo ponto e do mesmo kit (perto ou longe, com ou sem "~") parte
       // da forma dela; a que não tem nasce do pé; a de antes que ficou sem par encolhe e sai.
-      const leaving = new Set<{ pool: Pool; i: number }>();
+      const leaving = new Set<{ pool: Pool; i: number }>(), gone: Record<string, [number, number][]> = {};
       if (grow) {
         const at = (pool: Pool, e: ArrayLike<number>) => `${pool.tag.replace(/~$/, '')}|${e[12].toFixed(3)}|${e[14].toFixed(3)}`;
         const olds = new Map<string, { slot: { pool: Pool; i: number }; e: Float32Array }>();
@@ -3319,6 +3322,10 @@ export class World {
           olds.delete(at(f.pool, f.m));
         }
         for (const { slot } of olds.values()) leaving.add(slot);
+        for (const slot of leaving) {
+          const e = this.growth.instMatrix(slot.pool, slot.i), kind = slot.pool.tag.split(':')[0];
+          (gone[kind] ??= []).push([e[12], e[14]]);
+        }
       }
       for (const slot of rec.decos) {
         if (!slot) continue;
@@ -3329,8 +3336,10 @@ export class World {
         if (!f) return null;
         tmpM.fromArray(f.m);
         const i = f.pool.add(tmpM, f.d.color);
-        // O celeiro e a árvore que a peça ganhou agora são construído e muda, como os da peça nova.
-        if (grow && !f.from && sitesLong && this.building && Works.waits(f.d.key)) born.add(k);
+        // O celeiro e a árvore que a peça ganhou agora são construído e muda, como os da peça nova. O que só mudou de lugar (a vizinha
+        // empurra a casa uns centímetros) já estava pronto: troca na onda, sem virar canteiro.
+        const moved = () => gone[f.d.key.split(':')[0]]?.some(([x, z]) => Math.hypot(x - f.m[12], z - f.m[14]) < 0.12);
+        if (grow && !f.from && sitesLong && this.building && Works.waits(f.d.key) && !moved()) born.add(k);
         else if (grow) this.growth.growFrom(f.pool, i, f.d.key, f.from, tmpM, f.d.color);
         return { pool: f.pool, i };
       });
@@ -4711,8 +4720,9 @@ export class World {
       }
       this.trees.closeDirty = dirty;
       this.flushPools();
-      this.life.hands = [...this.works.hands, ...this.upkeep.hands];
     }
+    // Fora do `if`: desfazer e recarregar esvaziam as obras entre um quadro e outro, e a gente delas sai junto.
+    this.life.hands = this.upkeep.hands.length ? [...this.works.hands, ...this.upkeep.hands] : this.works.hands;
 
     // Nível de detalhe: de longe, metade das plantas basta (as parcelas já têm a cor da cultura).
     // Entre 11,5 e 14,5 de distância, cada planta dessa metade afunda no chão na sua vez.

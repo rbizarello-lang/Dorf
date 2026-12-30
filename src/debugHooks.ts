@@ -325,6 +325,8 @@ export function installDebugHooks(ctx: DebugCtx) {
   // Obras em curso (`works.ts`): onde, há quanto tempo, quantas construções e plantas, e quando acaba.
   (dbg as Record<string, unknown>).__obra = (seek?: number) => { if (seek !== undefined) for (const s of world.works.sites.values()) s.t0 = world.time - seek; return [...world.works.sites].map(([k, s]) => { const c = world.works.centerOf(k); return { q: unkey(k)[0], r: unkey(k)[1], x: c?.x, z: c?.z, t: world.time - s.t0, end: s.end, jobs: s.jobs.map((j) => ({ key: s.slots[j.k]?.pool.tag, t0: j.t0, dur: j.dur, x: j.x, z: j.z, tall: j.tall })), rows: s.rows.length, sowers: s.sowers.length, hands: world.works.hands.length, via: s.lay?.roadEnd ?? 0, agua: s.lay?.waterEnd ?? 0, over: !!s.lay?.way.over, de: [s.lay?.way.roads.length ?? 0, s.lay?.way.waters.length ?? 0] }; }); };
   // A vila sobe ao nível `n` como na jogada (a reforma casa a casa); `__nivel` mostra o nível de uma vez.
+  // Quantas pessoas de obra a `Life` desenha agora (depois de desfazer ou recarregar tem de ser zero).
+  (dbg as Record<string, unknown>).__maos = () => world.life.hands.length;
   (dbg as Record<string, unknown>).__sobe = (n: number) => world.levelUp(n);
   // Obras em peça já pronta (`World.upkeep`): reforma, safra e chegada. `seek` leva todas àquele instante.
   (dbg as Record<string, unknown>).__lida = (seek?: number) => { if (seek !== undefined) for (const s of world.upkeep.sites.values()) s.t0 = world.time - seek; return [...world.upkeep.sites].map(([k, s]) => { const c = world.upkeep.centerOf(k); return { q: unkey(k)[0], r: unkey(k)[1], x: c?.x, z: c?.z, mode: s.mode, t: world.time - s.t0, end: s.end, jobs: s.jobs.length, rows: s.rows.length, key: s.keys.find((_, i) => s.slots[i]) }; }); };
