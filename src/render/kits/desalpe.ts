@@ -106,7 +106,7 @@ function herdsman(f: Figure, folk: Folk) {
 
 /** A moça do fim da fila: saia vermelha, avental, chapéu de palha, a cesta de flores no braço e a vara. */
 function maid(f: Figure, folk: Folk) {
-  person(f, { ...folk, hat: 'straw', hatColor: '#e6c67c' }, { hands: [[10, 24, 7.4], [9.6, 30, -7]], skirt: RED, apron: WHITE }, 0, 0, 0, 0.97, LINEN);
+  person(f, { ...folk, hat: 'straw', hatColor: '#e6c67c' }, { hands: [[10, 24, 7.4], [9.6, 30, -7]], skirt: RED, apron: WHITE, walk: true }, 0, 0, 0, 0.97, LINEN);
   f.column([[19.4, 5.2, 6.4, 0.2], [25, 5, 6.5, 0.4], [30.4, 5.9, 7.6, 0.5]], f.pick(4, 6, 8), BLUE, { soft: 55 }, 0, [false, false]);
   f.rod([12, 6, -7.4], [6, 52, -6.6], 0.8, WOOD);
   const at: V3 = [9.6, 19.5, 8.4];

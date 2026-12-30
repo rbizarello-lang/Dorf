@@ -38,7 +38,8 @@ export function barrowFigure(folk: Folk, d: Detail) {
   }
   f.box(26, 1.6, 17.6, 33, 11.6, 0, WOOD, { grad: [0.85, 1.05, 11, 14] });
   f.box(1.4, 7, 17.6, 45.6, 12.6, 0, WOOD);
-  f.add(new THREE.CylinderGeometry(7.4, 7.4, 2.4, f.pick(6, 9, 14)).rotateX(Math.PI / 2).translate(49, 7.4, 0), DARK, { soft: 40 });
+  if (f.near) f.wheel(49, 7.4, 0, 7.4, 2.4, DARK, WOOD, 5, true);
+  else f.add(new THREE.CylinderGeometry(7.4, 7.4, 2.4, f.pick(6, 9, 14)).rotateX(Math.PI / 2).translate(49, 7.4, 0), DARK, { soft: 40 });
   return f;
 }
 /** Onde a carga pousa no carrinho, e no ombro de quem a leva: x, y, z em milésimos. */

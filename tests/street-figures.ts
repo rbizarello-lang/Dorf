@@ -3,6 +3,7 @@
 // próximas sem que o lote do mapa mude; a vaga de cada uma não muda enquanto ela está perto; e na volta nada fica para trás.
 import assert from 'node:assert/strict';
 import * as THREE from 'three/webgpu';
+import { BARE, GOWN, HUMAN, PART } from '../src/render/gait';
 import { Figure } from '../src/render/kits/figura';
 import { setInstColor, Lib } from '../src/render/lib';
 import { AnimPool } from '../src/render/life';
@@ -14,8 +15,12 @@ import { THEMES, themeById } from '../src/themes/themes';
 const lib = new Lib();
 /** Teto de triângulos de uma figura e de um conjunto (barco com a tripulação, carroça com o cavalo). */
 const ONE = 16_000, GROUP = 72_000;
-/** Do joelho (`SHANK`, kits/figura.ts) e do pasto (`life.ts`). */
-const SHANK = 10, GRAZE = 1.19;
+/** Do pasto (`life.ts`). */
+const GRAZE = 1.19;
+/** O que uma junta de gente pode ser (`gait.ts`); no braço, a unidade é quanto ele está ocupado. */
+const CODES = new Set<number>([PART.leg, PART.leg + BARE, PART.leg + GOWN, PART.leg + BARE + GOWN, PART.body, PART.skirt, PART.skirt + GOWN, PART.head, PART.wheel, PART.tool]);
+/** Perna: de bicho (a roda e o vaivém também) ou de gente. */
+const isLeg = (w: number) => w !== 0 && (Math.abs(w) < HUMAN || (Math.abs(w) >= PART.leg && Math.abs(w) < PART.arm));
 
 // --- as formas
 let forms = 0, heavy: [string, number] = ['', 0];
@@ -27,7 +32,7 @@ for (const theme of THEMES) {
     const folk = key.startsWith('folk:'), lod = (map.userData.lods as { start: number; count: number }[])[2], from = map.attributes.position.array;
     const b = new THREE.Box3();
     let legs = false;
-    for (let i = lod.start; i < lod.start + lod.count; i++) legs ||= map.attributes.joint.getW(i) !== 0, b.expandByPoint(new THREE.Vector3(from[i * 3], from[i * 3 + 1], from[i * 3 + 2]));
+    for (let i = lod.start; i < lod.start + lod.count; i++) legs ||= isLeg(map.attributes.joint.getW(i)), b.expandByPoint(new THREE.Vector3(from[i * 3], from[i * 3 + 1], from[i * 3 + 2]));
     for (const v of folk ? [0, 1, 2, 3] : [0]) {
       const at = `${theme.id}, ${key}, rosto ${v}`, g = finish(make(v)), p = g.attributes.position, j = g.attributes.joint, tris = p.count / 3;
       forms++;
@@ -44,10 +49,15 @@ for (const theme of THEMES) {
       let left = 0, right = 0, knee = 0, odd = 0, neck = false, dip = Infinity;
       for (let i = 0; i < p.count; i++) {
         const w = j.getW(i);
-        if (w > 0) left++;
-        if (w < 0) right++;
-        if (Math.abs(w) >= SHANK) knee++;
-        else if (Math.abs(w) > 1.001 && Math.abs(w) !== 2 && (Math.abs(w) < 3 || Math.abs(w) > 4.001)) odd = w;
+        if (isLeg(w) && w > 0) left++;
+        if (isLeg(w) && w < 0) right++;
+        if (Math.abs(w) >= HUMAN) {
+          const code = Math.abs(w);
+          if (code >= PART.leg && code < PART.arm && j.getZ(i) > 0 && j.getZ(i) <= 2) knee++;
+          if (!CODES.has(code) && (code < PART.arm || code >= PART.arm + 1)) odd = w;
+          continue;
+        }
+        if (Math.abs(w) > 1.001 && Math.abs(w) !== 2 && (Math.abs(w) < 3 || Math.abs(w) > 4.001)) odd = w;
         neck ||= !!j.getZ(i);
         if (!j.getZ(i)) continue;
         const t = GRAZE * j.getZ(i);
@@ -55,8 +65,7 @@ for (const theme of THEMES) {
       }
       // Entre 1 e 3 (fora o 2 das rodas miúdas) a perna giraria com a roda, como hélice (`Figure.onWheels`).
       assert(!odd, `${at}: peso de perna ${odd}`);
-      assert(!(knee && neck), `${at}: joelho e pasto dividem a mesma parte da pose`);
-      if (folk && legs) assert(left && right && (knee || !/^folk:(walk|sack)$/.test(key)), `${at}: anda sem perna ou sem joelho (${left}, ${right}, ${knee})`);
+      if (folk && legs) assert(left && right && (knee || !/^folk:(walk|sack|moca|axe|hoe|basket|watch)$/.test(key)), `${at}: anda sem perna ou sem joelho (${left}, ${right}, ${knee})`);
       if (/^(animal|fauna)/.test(key)) assert(dip === Infinity || dip > -0.008, `${at}: no pasto o focinho afunda ${dip.toFixed(4)}`);
       g.dispose();
     }
@@ -131,6 +140,22 @@ for (const o of near) {
 }
 assert(kept > 12, `só ${kept} continuaram perto`);
 assert.equal(new Set(after.map((o) => `${o.x} ${o.z}`)).size, after.length, 'ninguém em dobro');
+
+// Ampliada, a pessoa anda `k` vezes mais num ciclo do que no mapa: a hora do passo da rua corre `k` vezes mais devagar, senão o pé patina.
+{
+  const pool = pools.get('folk:walk')!, pose = pool.mesh.geometry.getAttribute('iPose').array as Float32Array, o = lent().find((q) => Math.hypot(q.x - 0.12, q.z) < 0.4 && q.k > 1.19 && Math.abs(q.z) < 1e-6)!;
+  assert(o, 'ninguém a pé, inteiro e por perto');
+  const i = Math.round((o.x - 0.1) / 0.05), base = 2048 + 95.1, street2 = o.mesh.geometry.getAttribute('iPose').array as Float32Array, was = pose[i * 4 + 2];
+  pose[i * 4 + 2] = base;
+  street.step(1, 0.12, 0);
+  const from = street2[o.s * 4 + 2];
+  for (let n = 1; n <= 12; n++) (pose[i * 4 + 2] = base + n * 0.05), street.step(1, 0.12, 0);
+  const went = (street2[o.s * 4 + 2] - from + 1) % 1;
+  assert(Math.abs(went * o.k - 0.6) < 0.01, `na rua o passo andou ${went.toFixed(3)} de ciclo, ampliado ${o.k.toFixed(2)}, contra 0,6 no mapa`);
+  assert.equal(Math.floor(street2[o.s * 4 + 2]), Math.floor(base), 'a força do passo ou quem é a pessoa mudou na rua');
+  pose[i * 4 + 2] = was;
+  settle(0.12, 0);
+}
 
 // Longe de todos, e de volta ao mapa.
 settle(50, 50);

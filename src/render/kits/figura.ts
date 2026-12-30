@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { FlagStyle } from '../../themes/types';
 import { clothParts } from './bandeiras';
+import { GOWN, HUMAN, PART } from '../gait';
 import { finish } from '../slices';
 import type { Malha } from './pele';
 import { loft, normalsJob, RUN, secX, secY, softenJob, sweep, type V3 } from './escultura';
@@ -30,8 +31,6 @@ type Obra = Generator<void> | void;
 const rest = (o: Obra | Figure): Obra => (o instanceof Figure ? undefined : o);
 
 const STILL: Joint = [0, 0, 0, 0];
-/** Peso do passo a partir do qual a junta é uma canela (`Figure.shank`; o material decodifica). */
-export const SHANK = 10;
 
 /** Os mesmos pontos de controle com `n` trechos entre cada dois, em curva que passa por eles (o perfil arredonda, a ponta não sai do lugar). */
 export function rounded<T extends number[]>(path: T[], n: number): T[] {
@@ -85,7 +84,7 @@ export class Figure {
   private joi: number[] = [];
   private softs: [number, number, number][] = [];
   /** Junta das próximas partes (`at`). */
-  private joint: (x: number, y: number) => Joint = () => STILL;
+  private joint: (x: number, y: number, z: number) => Joint = () => STILL;
   /** De que são as próximas partes que não dizem. */
   stuff: Stuff | null = null;
   /**
@@ -145,9 +144,20 @@ export class Figure {
     return this.moving(() => [x, y, neck, step], fn);
   }
 
-  /** Canela de quem anda na rua: dobra no joelho (x, y) e segue a coxa, que gira no quadril, em `hip`. */
-  shank(x: number, y: number, hip: number, side: number, fn: () => void) {
-    return this.moving(() => [x, y, 0, side * (SHANK + hip - y)], fn);
+  /**
+   * Parte de uma pessoa (`gait.ts`): `k` = quanto cada altura segue a parte de baixo (joelho, cotovelo, barra da saia), `side` = o lado dela,
+   * `more` = o ajuste da parte. Só para quem pisa em y = 0.
+   */
+  human(part: keyof typeof PART, x: number, y: number, k: number | ((y: number) => number), fn: () => void, side = 1, more = 0) {
+    return this.moving((_x, h) => [x, y, typeof k === 'number' ? k : k(h), side * (PART[part] + more)], fn);
+  }
+
+  /**
+   * O que veste o tronco: da cintura (`hip`) para baixo acompanha as pernas; para cima, com `twist`, os ombros (em `top`). `gown`: saia
+   * comprida, que é dela até o cós; a aba do casaco segue a coxa do lado dela.
+   */
+  worn(x: number, hip: number, top: number, twist: boolean, fn: () => void, gown = false) {
+    return this.moving((_x, y, z) => (y < hip * (gown ? 1.3 : 1) ? [x, hip, Math.max(0, hip - y) / (hip * 0.95), gown ? PART.skirt + GOWN : z < 0 ? -PART.skirt : PART.skirt] : twist ? [x, hip, Math.min(1, (y - hip) / (top - hip)), PART.body] : STILL), fn);
   }
 
   /**
@@ -156,7 +166,7 @@ export class Figure {
    */
   onWheels(fn: () => void) {
     this.after(fn, (from) => {
-      for (let i = from; i < this.tin.length; i++) this.joi[i * 4 + 3] += Math.sign(this.joi[i * 4 + 3]) * 3;
+      for (let i = from; i < this.tin.length; i++) if (Math.abs(this.joi[i * 4 + 3]) < HUMAN) this.joi[i * 4 + 3] += Math.sign(this.joi[i * 4 + 3]) * 3;
     });
   }
 
@@ -209,7 +219,7 @@ export class Figure {
     return this.later(() => change(from));
   }
 
-  private moving(j: (x: number, y: number) => Joint, fn: () => void) {
+  private moving(j: (x: number, y: number, z: number) => Joint, fn: () => void) {
     const was = this.joint;
     this.joint = j;
     fn();
@@ -252,7 +262,7 @@ export class Figure {
           this.col.push(tmp.r * f, tmp.g * f, tmp.b * f);
           this.tin.push(tint);
           this.glo.push(o.glow ?? stuff);
-          const j = this.joint(p[k], p[k + 1]);
+          const j = this.joint(p[k], p[k + 1], p[k + 2]);
           this.joi.push(j[0], j[1], j[2], j[3]);
         }
       }
@@ -401,10 +411,10 @@ export class Figure {
     });
   }
 
-  /** Roda de raios que gira com o passo: aro, cubo e raios (de longe, um disco). */
-  wheel(x: number, y: number, z: number, r: number, w: number, rim: string, spoke: string, spokes = 6) {
+  /** Roda de raios que gira com o passo: aro, cubo e raios (de longe, um disco). `afoot`: a de quem anda empurrando, de cinco raios (`gait.ts`). */
+  wheel(x: number, y: number, z: number, r: number, w: number, rim: string, spoke: string, spokes = 6, afoot = false) {
     return this.later(() => {
-      return this.at(x, y, 0, 1, () => {
+      const draw = () => {
         const s = Math.sign(z) || 1;
         if (this.far) {
           this.add(new THREE.CylinderGeometry(r, r, w, 6, 1).rotateX(Math.PI / 2).translate(x, y, z), rim);
@@ -432,7 +442,8 @@ export class Figure {
           this.leaf([[x - k * t, y + c * t, z], [x + k * t, y - c * t, z], [x + c * ri + k * t, y + k * ri - c * t, z], [x + c * ri - k * t, y + k * ri + c * t, z]], spoke);
         }
         if (this.near) this.add(new THREE.CylinderGeometry(r * 0.2, r * 0.24, w * 1.5, 5, 1).rotateX((s * Math.PI) / 2).translate(x, y, z + s * w * 0.2), spoke);
-      });
+      };
+      return afoot ? this.human('wheel', x, y, 0, draw) : this.at(x, y, 0, 1, draw);
     });
   }
 
@@ -464,12 +475,12 @@ export class Figure {
     }
     yield;
     const joint = new Float32Array(this.joi);
-    let knee = false;
+    let afoot = false, gown = false;
     for (let i = 0; i < joint.length; i += 4) {
       joint[i] *= k, joint[i + 1] *= k;
-      // Na canela o peso leva a distância do joelho ao quadril, que o material lê em unidades do jogo.
-      const w = joint[i + 3];
-      if (Math.abs(w) >= SHANK) knee = true, joint[i + 3] = Math.sign(w) * (SHANK + (Math.abs(w) - SHANK) * k * 10);
+      const part = Math.abs(joint[i + 3]);
+      afoot ||= part >= PART.leg && part < PART.arm;
+      gown ||= part >= PART.skirt + GOWN && part < PART.head;
     }
     const part = (a: Float32Array, i: number) => new THREE.BufferAttribute(a.subarray(i, i + RUN * 3), 3);
     const size = new THREE.Matrix4().makeScale(k, k, k), turn = new THREE.Matrix3().getNormalMatrix(size);
@@ -484,8 +495,9 @@ export class Figure {
     g.setAttribute('tint', new THREE.Float32BufferAttribute(this.tin, 1));
     g.setAttribute('glow', new THREE.Float32BufferAttribute(this.glo, 1));
     g.setAttribute('joint', new THREE.BufferAttribute(joint, 4));
-    // Gente que anda com o joelho: a pose dela leva a hora dele no lugar do pasto (`StreetFigures`).
-    g.userData.knee = knee;
+    // Leva gente que anda: a pose do lote diz a hora do passo, e não o ângulo da perna (`packWalk`).
+    g.userData.afoot = afoot;
+    g.userData.gown = gown;
     return g;
   }
 }
@@ -493,15 +505,19 @@ export class Figure {
 /** Os três níveis da mesma figura numa geometria só; o lote desenha um trecho (`selectDetail`). Nasce na vista de jogo. */
 export function withLods(make: (d: Detail) => Figure, scale = 1): THREE.BufferGeometry {
   const lods: Range[] = [];
-  let start = 0;
+  let start = 0, afoot = false, gown = false;
   const g = mergeGeometries(([0, 1, 2] as const).map((d) => {
     const part = make(d).build(scale), count = part.attributes.position.count;
     lods.push({ start, count });
     start += count;
+    afoot ||= part.userData.afoot;
+    gown ||= part.userData.gown;
     return part;
   }))!;
   g.computeBoundingSphere();
   g.userData.lods = lods;
+  g.userData.afoot = afoot;
+  g.userData.gown = gown;
   g.userData.street = function* (variant: number): Generator<void, THREE.BufferGeometry> {
     Figure.variant = variant;
     const form = yield* make(3).steps(scale);

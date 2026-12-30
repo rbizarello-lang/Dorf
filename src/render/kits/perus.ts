@@ -55,7 +55,7 @@ function hat(f: Figure, x: number, y: number, s: number, c: string, top: number)
 function drover(f: Figure, folk: Folk) {
   person(f, { ...folk, hat: 'none' }, { hands: [[12, 29, 6.4], [3, 21, -7.6]], walk: true, legs: '#5a4a3a' }, 0, 0, 0, 1.06, LINEN);
   const n = f.pick(5, 7, 9);
-  f.column([[14, 8, 9.4, 0], [22, 5.8, 7.2, 0.4], [32, 6.4, 8.2, 0.2], [37, 4, 5.4, 0]], n, BLUE, { soft: 58, grad: [0.8, 1.08, 14, 36] }, 0, [false, true]);
+  f.worn(0, 18, 34, false, () => f.column([[14, 8, 9.4, 0], [22, 5.8, 7.2, 0.4], [32, 6.4, 8.2, 0.2], [37, 4, 5.4, 0]], n, BLUE, { soft: 58, grad: [0.8, 1.08, 14, 36] }, 0, [false, true]));
   if (!f.far) {
     f.column([[21, 6.3, 7.7, 0.4], [23.4, 6.1, 7.5, 0.4]], n, LEATHER, { soft: 60 }, 0, [false, false]);
     f.column([[36, 4.8, 5.8, 0.4], [39, 3.8, 4.4, 0.6]], n, RED, { soft: 60 }, 0, [false, false]);

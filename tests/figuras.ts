@@ -7,8 +7,9 @@ import { BEASTS, beastFigure, hasFigure } from '../src/render/kits/bichos';
 import { selectDetail, still, withLods, type Detail, type Figure } from '../src/render/kits/figura';
 import { folkFigure, type Folk, type Tool } from '../src/render/kits/gente';
 import { TRAIN, vehicleFigure, vehicleScale, type VehiclePart } from '../src/render/kits/veiculos';
+import { HUMAN } from '../src/render/gait';
 import { KitMesh, SHADE } from '../src/render/kitMesh';
-import { packPose } from '../src/render/materials';
+import { packPose, packWalk } from '../src/render/materials';
 import { THEMES } from '../src/themes/themes';
 
 let fails = 0;
@@ -37,11 +38,13 @@ function check(family: keyof typeof CAPS, name: string, make: (d: Detail) => Fig
       for (const v of [p.getX(i), p.getY(i), p.getZ(i), j.getX(i), j.getY(i), j.getZ(i), j.getW(i), g.attributes.normal.getX(i)]) finite &&= Number.isFinite(v);
       if (!j.getZ(i) && !j.getW(i)) continue;
       inside &&= j.getX(i) >= b.min.x - 0.004 && j.getX(i) <= b.max.x + 0.004 && j.getY(i) >= b.min.y - 0.004 && j.getY(i) <= b.max.y + 0.004;
+      fore = Math.max(fore, j.getW(i));
+      back = Math.min(back, j.getW(i));
+      // A junta de gente não pasta: o terceiro número dela é quanto o vértice segue a parte de baixo (`gait.ts`).
+      if (Math.abs(j.getW(i)) >= HUMAN) continue;
       // A cabeça no pasto, com a mesma conta do material (`joints`, materials.ts) no maior ângulo que o `Life` pede.
       const a = GRAZE * j.getZ(i), dx = p.getX(i) - j.getX(i), dy = p.getY(i) - j.getY(i);
       if (j.getZ(i)) dip = Math.min(dip, j.getY(i) + dy * Math.cos(a) - dx * Math.sin(a));
-      fore = Math.max(fore, j.getW(i));
-      back = Math.min(back, j.getW(i));
     }
     const id = `${name} (nível ${d})`, tris = p.count / 3;
     ok(finite, `${id}: número inválido na geometria`);
@@ -65,8 +68,8 @@ for (const kind of BEASTS) {
   ok(hasFigure(kind), `${kind}: fora da lista de bichos`);
   check('bicho', kind, (d) => beastFigure(kind, d), !['duck', 'crocodile', 'marmot', 'hen', 'ibis', 'heron', 'rhea', 'anteater'].includes(kind));
 }
-const TOOLS: Tool[] = ['axe', 'hoe', 'sack', 'staff', 'wash', 'plain', 'rod', 'walk', 'basket', 'watch', 'plant'];
-for (const tool of TOOLS) check('gente', tool, (d) => folkFigure(tool, FOLK, '#7a5a3a', d), tool === 'walk');
+const TOOLS: Tool[] = ['axe', 'hoe', 'sack', 'staff', 'wash', 'plain', 'rod', 'walk', 'basket', 'watch', 'plant', 'moca'];
+for (const tool of TOOLS) check('gente', tool, (d) => folkFigure(tool, FOLK, '#7a5a3a', d), ['walk', 'sack', 'axe', 'hoe', 'basket', 'watch', 'moca'].includes(tool));
 for (const kind of BOAT_KINDS) check('barco', kind, (d) => boatFigure(kind, LOOK.colors, FOLK, 'all', d), false);
 // O barco atracado vai na peça que cai, que não preenche a pose: sem bandeira (pano = tint acima de 1), que depende da direção dela.
 for (const kind of BOAT_KINDS) for (const d of [0, 1, 2] as const) {
@@ -106,7 +109,7 @@ for (const [kind, part] of [['steam', 'head'], ['steam', 'car'], ['steam', 'load
   let legs = 0;
   for (let i = 0; i < p.count; i++) {
     const w = Math.abs(j.getW(i));
-    if (!w) continue;
+    if (!w || w >= HUMAN) continue;
     if (w > 2.5) { legs++; continue; }
     const id = `${j.getX(i).toFixed(5)},${j.getY(i).toFixed(5)}`, dy = p.getY(i) - j.getY(i), s = spans.get(id) ?? [0, 0, 0];
     spans.set(id, [Math.min(s[0], dy), Math.max(s[1], dy), s[2] + 1]);
@@ -141,6 +144,13 @@ for (let graze = -0.5; graze <= 1.4; graze += 0.13) for (let step = -9; step <= 
   const turn = Math.atan2(Math.sin(b - step), Math.cos(b - step));
   ok(Math.abs(a - graze) <= 0.0011 && Math.abs(turn) < 0.002, `pose (${graze.toFixed(2)}, ${step.toFixed(2)}) volta como (${a.toFixed(3)}, ${b.toFixed(3)})`);
 }
+
+// Num lote que anda a pé vão a pessoa, a força e a hora do passo, acima de toda pose de bicho.
+for (let who = 0; who < 16; who++) for (let go = 0; go <= 1; go += 0.125) for (let phase = -2; phase < 9; phase += 0.37) {
+  const v = Math.fround(packWalk(phase, go, who)) - 2048, foot = v - Math.floor(v), turn = Math.abs(foot - (phase - Math.floor(phase)));
+  ok(v >= 0 && Math.floor(v / 32) === who && Math.abs((Math.floor(v) % 32) / 31 - go) < 0.017 && Math.min(turn, 1 - turn) < 0.002, `passo (${phase}, ${go}, ${who}) volta errado`);
+}
+ok(packPose(1.4, 9) < 2048, 'a pose de bicho passa do começo do passo de gente');
 
 console.log(`figuras: ${BEASTS.length} bichos, ${TOOLS.length} ofícios, ${BOAT_KINDS.length} barcos e 5 veículos; os mais pesados de perto: ${Object.entries(heaviest).map(([f, [n, t]]) => `${f} ${n} ${t}`).join(', ')}`);
 if (fails) {
