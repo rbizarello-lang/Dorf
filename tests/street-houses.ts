@@ -80,7 +80,7 @@ for (const theme of THEMES) {
       const out = juts(`wall:${i}`, [made.wall, made.roof], 1.42), base = lib.foot(`wall:${i}`, 0, 1.42)!;
       jut = Math.max(jut, out);
       assert(out <= SKIN.wall, `${at}: a forma da rua passa ${out.toFixed(3)} da pegada do mapa, e a folga do passeio é ${SKIN.wall}`);
-const { w, d } = BODY[k.body], block = Math.max(w * FOOT_HALF + Math.max(base[0], -base[1]), d * FOOT_HALF + Math.max(base[2], -base[3]));
+      const { w, d } = BODY[k.body], block = Math.max(w * FOOT_HALF + Math.max(base[0], -base[1]), d * FOOT_HALF + Math.max(base[2], -base[3]));
       assert(block <= SKIN.wall + EYE_CLEAR / 2, `${at}: o bloco da encosta passa ${block.toFixed(3)} da pegada do mapa, e quem passeia entra nele`);
       // Na encosta a casa pisa num bloco mais alto que os olhos: onde ela passa da beira dele, não se vê o lado de dentro.
       const hw = BODY[k.body].w * FOOT_HALF, hd = BODY[k.body].d * FOOT_HALF, shut = fechaPorBaixo(made.wall, hw, hd), box = made.wall.boundingBox!;

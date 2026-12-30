@@ -12,7 +12,7 @@ import { Lib, instGeometry } from '../src/render/lib';
 import { Life } from '../src/render/life';
 import { FOV_STREET, NEAR, STREET, StreetView } from '../src/render/street';
 import { buildTile, waterReach } from '../src/render/tileBuilder';
-import { EYE_CLEAR, WalkGrid, groundOf, type WalkGround } from '../src/render/walkGrid';
+import { EYE_CLEAR, SKIN, WalkGrid, groundOf, type WalkGround } from '../src/render/walkGrid';
 import { THEMES } from '../src/themes/themes';
 
 const DT = 1 / 60, FOV = 32;
@@ -143,14 +143,30 @@ for (const [theme, warp] of [...THEMES.map((t) => [t, null] as const), ...[0, 4]
     }
     return null;
   };
+  // A casa de perto passa da pegada do mapa (`SKIN`, medida em `tests/street-houses.ts`): por fora do jogo, a caixa dela com a porta e a moldura.
+  const enters = (x: number, z: number) => {
+    for (const [p, g] of grids) {
+      const o = hexToWorld(p.q, p.r), a = (p.rot * Math.PI) / 3, dx = x - o.x, dz = z - o.z;
+      if (Math.hypot(dx, dz) > 1.6) continue;
+      const lx = dx * Math.cos(a) + dz * Math.sin(a), lz = dz * Math.cos(a) - dx * Math.sin(a);
+      for (const b of g['boxes'](true)) {
+        // Nenhuma casa é menor que 1,4 na escala dela (`tests/escala-casas.ts`).
+        const out = b.key.startsWith('wall:') ? SKIN.wall * 1.4 : ['shed', 'barn', 'mill', 'landmark'].includes(b.key) ? SKIN.other : 0;
+        if (!out) continue;
+        const u = Math.abs((lx - b.bx) * b.c - (lz - b.bz) * b.s), v = Math.abs((lx - b.bx) * b.s + (lz - b.bz) * b.c);
+        if (u < b.hx + out + EYE_CLEAR / 2 && v < b.hz + out + EYE_CLEAR / 2) return b.key;
+      }
+    }
+    return null;
+  };
   const tileAt = (x: number, z: number) => board.get(...worldToHex(...(warp ? warp.inverse(x, z) : [x, z] as const)));
   const open = (x: number, z: number) => town.stroll(x, z);
   // Chão que se alcança a partir de um ponto, em área do mundo (a peça tem 2,6); para de contar em 1.
   const C = 0.025, area = (from: readonly [number, number]) => {
-    const seen = new Set<string>(), todo = [[Math.round(from[0] / C), Math.round(from[1] / C)]];
+    const seen = new Set<string>(), todo = [[0, 0]];
     for (let cell = todo.pop(); cell && seen.size * C * C < 1; cell = todo.pop()) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const i = cell[0] + a, k = cell[1] + b, id = `${i},${k}`;
-      if (seen.has(id) || !open(i * C, k * C)) continue;
+      if (seen.has(id) || !open(from[0] + i * C, from[1] + k * C)) continue;
       seen.add(id);
       todo.push([i, k]);
     }
@@ -162,12 +178,14 @@ for (const [theme, warp] of [...THEMES.map((t) => [t, null] as const), ...[0, 4]
     while (d < 1 && !touches(x - Math.sin(yaw) * d, z - Math.cos(yaw) * d, 0.004)) d += 0.01;
     return d;
   };
-  let arrivals = 0, nose = 0, blind = 0, kept = 0;
+  let arrivals = 0, nose = 0, blind = 0, kept = 0, shut = 0;
   for (const p of board.list) for (let n = 0; n < 4; n++) {
-    const c = hexToWorld(p.q, p.r), yaw = rnd() * 6.28, got = town.arrive(c.x + rnd() - 0.5, c.z + rnd() - 0.5, yaw);
+    const c = hexToWorld(p.q, p.r), yaw = rnd() * 6.28, x = c.x + rnd() - 0.5, z = c.z + rnd() - 0.5, got = town.arrive(x, z, yaw);
     if (!got) continue;
     arrivals++;
     assert(open(...got.at), `${theme.id}: a chegada caiu onde não se pisa`);
+    // Num vão só se a peça não tem lugar aberto.
+    if (area(got.at) < 0.25) shut += +(area(town.foothold(x, z)!) >= 0.25);
     const see = ahead(...got.at, got.yaw);
     nose += +(see < 0.15);
     blind += +(see < 0.4);
@@ -177,6 +195,7 @@ for (const [theme, warp] of [...THEMES.map((t) => [t, null] as const), ...[0, 4]
   assert(arrivals > board.list.length * 3, `${theme.id}: só ${arrivals} chegadas`);
   // Antes: 18% a 28% com o nariz na parede e 35% a 48% sem ver 0,4 à frente.
   assert(nose <= arrivals * 0.03 && blind <= arrivals * 0.1, `${theme.id}: das ${arrivals} chegadas, ${nose} dão com o nariz numa parede e ${blind} mal veem a rua`);
+  assert.equal(shut, 0, `${theme.id}: ${shut} chegadas num vão, com lugar aberto na mesma peça`);
   assert(kept > arrivals * 0.4, `${theme.id}: só ${kept} de ${arrivals} chegadas ficam perto do rumo do mapa`);
   let entries = 0, far = 0;
   for (const p of board.list) {
@@ -195,6 +214,8 @@ for (const [theme, warp] of [...THEMES.map((t) => [t, null] as const), ...[0, 4]
       assert(open(s.x, s.z), `${theme.id}: o passeio entrou onde não se pisa`);
       const hit = touches(s.x, s.z);
       assert(!hit, `${theme.id}: o olho encostou em ${hit}, que a câmera cortaria`);
+      const frame = enters(s.x, s.z);
+      assert(!frame, `${theme.id}: a câmera entrou na porta ou na moldura de ${frame}`);
     }
     far += +(area(at) > 0.25);
   }
@@ -219,6 +240,17 @@ for (const warp of [null, new Warp(0x2a)]) {
   for (const p of board.list) life.setGround(p.key, groundOf({ decos: [], streets: [] } as never, { edges: [0, 0, 0, 0, 0, 0], seed: 1 }, p.rot, () => null, false, () => null));
   life.sync(board);
   const town = life.town!, inIsle = (x: number, z: number) => !!board.get(...worldToHex(...(warp ? warp.inverse(x, z) : [x, z] as const)));
+  // A vista acaba na beira da ilha e no morro: a chegada não escolhe olhar para um barranco.
+  for (let n = 0; n < 200; n++) {
+    const p = board.list[n % board.list.length], c = hexToWorld(p.q, p.r), yaw = rnd() * 6.28, far = town.sight(c.x, c.z, yaw, 6), end = (d: number) => inIsle(c.x - Math.sin(yaw) * d, c.z - Math.cos(yaw) * d);
+    assert(far < 6 ? !end(far) : end(5.9), `a vista vai a ${far.toFixed(2)} e a ilha ${far < 6 ? 'segue' : 'acabou antes'}`);
+    for (let d = 0; d < far; d += 0.1) assert(end(d), `a vista passou da beira da ilha a ${d.toFixed(1)}`);
+  }
+  const { lift } = town['h'], o = hexToWorld(board.list[0].q, board.list[0].r);
+  town['h'].lift = (x) => (x > o.x + 0.45 ? 0.3 : 0);
+  const hill = town.sight(o.x, o.z, -Math.PI / 2, 1.4);
+  assert(hill > 0.4 && hill < 0.6, `a vista atravessa o morro a 0,45: ${hill.toFixed(2)}`);
+  town['h'].lift = lift;
   let walks = 0;
   for (let n = 0; n < 200; n++) {
     const p = board.list[n % board.list.length], c = hexToWorld(p.q, p.r), at = town.foothold(c.x, c.z)!;
