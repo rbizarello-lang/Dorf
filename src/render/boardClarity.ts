@@ -83,6 +83,8 @@ export const streetShaders = on('passeio', '0');
  * entra nos shaders. `?casas=base` ou `#casas=base` deixa todas na forma do mapa, e `?passeio=0` também.
  */
 export const boardHouses = streetShaders && (desktop || typeof window === 'undefined') && on('casas');
+/** No mapa, a sombra das casas, das construções e das figuras desenha só os triângulos que ela enxerga (`KitMesh`). `?sombra=base` desenha todos. */
+export const thinShade = on('sombra');
 
 /**
  * Obras no tempo (`works.ts`): o que a jogada traz é construído e plantado em até 30 s. `?obra=base` ou `#obra=base` volta à peça que

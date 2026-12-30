@@ -28,7 +28,7 @@ import { StreetThings } from './streetThings';
 import { createRenderer, type Backend } from './gpu';
 import { sweepRetired } from './retire';
 import { dropWarm, warmMeshes } from './warmKits';
-import { KitMesh } from './kitMesh';
+import { KitMesh, SHADE } from './kitMesh';
 import { Lib, instGeometry, postStampGeometry, setInstColor, stampGeometry } from './lib';
 import { BEAM_SPEED, makeBeam } from './beam';
 import { WonderLayer, type WonderHost } from './wonderLayer';
@@ -39,7 +39,7 @@ import { CLOUD_TOP, PADDY_PITCH, U, setVillageGround, makeVoidMaterial, slotAlph
 import { dustAt, dustColor, looseRoad } from './looseRoad';
 import { soilAt, TrackLayer } from './trackLayer';
 import { seasonAt } from '../core/seasons';
-import { boardHouses, easyGait, fieldLots, figures, greenLots, livingSoil, sites, sitesLong, sitesVia, soilDust, tracks, warmZoom } from './boardClarity';
+import { boardHouses, easyGait, fieldLots, figures, greenLots, livingSoil, sites, sitesLong, sitesVia, soilDust, thinShade, tracks, warmZoom } from './boardClarity';
 import { meadowRegion, plantLot, tulipRegion } from './tulipRegion';
 import { A, fogNode } from './atmosphere';
 import { CL, CloudSky } from './clouds';
@@ -4446,6 +4446,7 @@ export class World {
     }
     // Com peça ainda por refazer as casas ficam no lote do mapa: a onda do tabuleiro que cresce lê a forma de lá.
     const strolling = walk > 0 && !this.growth.grows.length && !this.livingQueue.length && !this.hillQueue.length;
+    SHADE.thin = thinShade && !(walk > 0);
     if (walk > 0) this.streetHouses.step(this.theme, strolling, this.street!.x, this.street!.z, boardHouses ? realDt : 0);
     if (walk > 0 && !strolling) this.streetThings.restore();
     else this.streetThings.step(this.theme, strolling, this.street?.x ?? 0, this.street?.z ?? 0);

@@ -229,7 +229,7 @@ O corte na sombra vai num PR próprio, com imagens antes e depois, e o merge esp
 | Árvores e arbustos de perto | 220 | 220 |
 | Tudo | 2.349 | 1.652 |
 
-Uma parede da rua tem de 5.900 a 9.000 triângulos e a mesma parede no mapa, menos de 200. Se a sombra delas saísse da forma do mapa, o quadro cairia uns 356 mil triângulos (−9%), sem tirar nada da tela. O que muda na imagem é o contorno da sombra (beiral, chaminé, cordões), por isso as imagens. Na placa o ganho deve ser pequeno, porque com a câmera parada a sombra só se refaz a cada 0,25 s: o corte serve ao orçamento, não aos 16,7 ms. Ele vem primeiro para abrir folga nos tetos congelados.
+Uma parede da rua tem de 5.900 a 9.000 triângulos e a mesma parede no mapa, menos de 200. A primeira ideia, tirar a sombra da forma do mapa, foi medida e recusada: ela passa à frente da parede detalhada em 9% a 76% dos pixels do mapa de sombra e a escureceria por engano, e o contorno muda de 3% a 11%. No lugar dela, a casa desenha na sombra só os seus triângulos grandes (94% da área): o contorno muda no máximo 0,9% e nada passa à frente. Com as figuras da vista de jogo usando na sombra o nível de longe, o quadro cai de 4,361 para 4,010 milhões de triângulos (−351 mil, −8%), com as mesmas draw calls. O mesmo corte nas casas, construções e marcos do lote do mapa tira 116 mil do quadro da sombra com o mapa inteiro (1,748 → 1,632 milhão, −7%). Na placa o ganho deve ser pequeno, porque com a câmera parada a sombra só se refaz a cada 0,25 s: o corte serve ao orçamento, não aos 16,7 ms. Ele vem primeiro para abrir folga nos tetos congelados.
 
 **Passeio carregado à parte.** Medido montando o jogo com os módulos vazios (`gzip` do JavaScript):
 

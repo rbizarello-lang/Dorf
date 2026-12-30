@@ -6,7 +6,7 @@ import { ACABAMENTOS } from './kits/acabamentosDaRua';
 import { STREET_HOUSES } from './kits/casasDaRua';
 import { fechaPorBaixo } from './kits/fachada';
 import { pasDaRua } from './kits/pasDaRua';
-import { KitMesh } from './kitMesh';
+import { KitMesh, shadeFirst } from './kitMesh';
 import { BODY, type Lib, instGeometry, packKit, packed, roofSignal, setInstColor } from './lib';
 import { Pool, poolKey } from './pool';
 import { retire } from './retire';
@@ -220,6 +220,7 @@ export class StreetHouses {
     if (kind && kind !== 'wall' && kind !== 'roof') {
       const scale = kind === 'mark' ? markScale(theme) : kind === 'center' ? (theme.centerScale ?? 1) : kind === 'farm' && key !== 'shed' ? (key === 'barn' ? barnSize(theme.barn.style) : FARM_SIZE) : 1;
       const { body, cloth } = yield* acabamentoJob(lib.geo(kind === 'center' ? `center:${lib.eraOf(key)}` : key)!, ACABAMENTOS[theme.streetHouses!], scale, GRAIN[kind]);
+      yield* shadeFirst(body);
       yield* packKit(body);
       if (cloth) yield* packKit(cloth);
       this.keep(id, body);
@@ -238,6 +239,8 @@ export class StreetHouses {
     yield;
     const top = roofSignal(k, made.roof, made.ridge);
     yield;
+    yield* shadeFirst(shut);
+    yield* shadeFirst(top);
     yield* packKit(shut);
     yield* packKit(top);
     this.keep(wall, shut);

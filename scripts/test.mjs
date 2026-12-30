@@ -81,6 +81,7 @@ const ALL = [
   ['ronda'],
   ['street'],
   ['street-houses'],
+  ['sombra-contorno'],
   ['street-figures'],
   ['andar'],
   ['street-things'],
