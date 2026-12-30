@@ -218,26 +218,18 @@ export function terraceWallParts(win: THREE.ColorRepresentation, door: THREE.Col
 }
 
 /**
- * Telhado do terraço (`awning`): laje do cubo, laje da sala do andar de cima e o toldo de cana listrado em lapis-lazúli,
- * marfim e ocre sobre a frente do terraço, com dois esteios. Laje com `tint = 1`; toldo e esteios têm cor fixa.
+ * Telhado do terraço: laje do cubo, laje da sala do andar de cima e a esteira de junco em dois tons de palha sobre a frente do
+ * terraço, com dois esteios. Laje com `tint = 1`; toldo e esteios têm cor fixa.
  */
-export function awningRoofParts(plain = false): { parts: Part[]; top: number } {
+export function awningRoofParts(): { parts: Part[]; top: number } {
   const { w, h, d } = TERRACE;
   const y0 = h + SLAB;
   const parts: Part[] = [
     { geo: box(w + 0.01, SLAB, d + 0.01, 0, h), color: '#fff', tint: 1 },
     { geo: box(ROOM.w + 0.008, 0.012, ROOM.d + 0.008, ROOM.x, y0 + ROOM.h), color: '#fff', tint: 1 },
   ];
-  // Mureta baixa no lado da escada e no fundo (no terraço egípcio o parapeito vem com a parede).
-  if (!plain) {
-    parts.push(
-      { geo: box(0.008, 0.01, d + 0.01, -w / 2 - 0.001, h + SLAB), color: '#fff', tint: 1 },
-      { geo: box(w + 0.01, 0.01, 0.008, 0, h + SLAB, -d / 2), color: '#fff', tint: 1 },
-    );
-  }
-  // Toldo: sobre a metade da frente do terraço, caindo para a frente, com listras no sentido do declive. Liso (`plain`), é a
-  // esteira de junco, em dois tons de palha.
-  const colors = plain ? ['#b89a5c', '#c4a868', '#b89a5c', '#ad9054'] : ['#2a4b8d', '#efe6cf', '#b5533a', '#efe6cf'];
+  // Esteira: sobre a metade da frente do terraço, caindo para a frente, com as faixas no sentido do declive (o parapeito vem com a parede).
+  const colors = ['#b89a5c', '#c4a868', '#b89a5c', '#ad9054'];
   const z0 = d / 2 + 0.012, z1 = 0.012, yHi = y0 + 0.052, yLo = y0 + 0.034;
   const len = Math.hypot(z0 - z1, yHi - yLo), tilt = Math.atan2(yHi - yLo, z0 - z1);
   const sw = 0.02;

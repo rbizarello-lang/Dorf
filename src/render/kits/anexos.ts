@@ -33,7 +33,6 @@ interface Look {
   snow?: true;
 }
 const LOOK: Record<Shed, Look> = {
-  schuur: { roof: 'empena', rise: 0.05, over: 0.008, wall: 'tabua', door: '#2f4a38', base: ['#9a5236', 0.012], by: 'lenha' },
   stolp: { roof: 'empena', rise: 0.05, over: 0.008, wall: 'tabua', door: '#2f4a38', base: ['#9a5236', 0.012], by: 'lenha' },
   silos: { roof: 'laje', rise: 0.012, over: 0.002, wall: 'massa', door: '#734332', by: 'talhas' },
   kura: { roof: 'beiral', rise: 0.04, over: 0.014, wall: 'esteio', door: '#5f4e3f', base: ['#8f8a80', 0.01], by: 'feno' },

@@ -8,23 +8,7 @@ import type { HouseKind, Theme } from './types';
 // as jazidas, o trigo e a amoreira como lavoura. Os motivos estão em docs/TEMAS.md.
 // Estudo da arquitetura (04/12/2026, decisão D3 do Roger): a vila, os marcos e o Centro passam a ser só do Japão de Edo (a
 // machiya de cedro e cal sob telha de forno, o pagode de cinco andares, o santuário, a cidade de castelo); da China fica a
-// maravilha. A paisagem de antes volta com `?arquitetura=base` (`archBefore`).
-
-// As casas de antes do estudo da arquitetura (`?arquitetura=base`): a mistura de machiya de Edo com a casa de pátio Song.
-  // Telhado de uma cor só: a telha cinza-azulada (ibushi) domina, e o cinabre fica na casa de pátio e na casa de chá.
-const HOUSES_BEFORE: HouseKind[] = [
-    // Machiya (Edo): sobrado de madeira escura com reboco claro nas frestas.
-    { weight: 0.35, body: 'tall', roof: 'hip', walls: ['#5b4535', '#4e3c2e', '#6a5240', '#53402f', '#8a6a50', '#a88a68'], roofs: ['#4a5468', '#3e4a5c', '#55607a', '#5e6678', '#46536a', '#2f3848'], trim: '#e2d8c2', trimStyle: 'koshi' },
-    // Casa de pátio (Song): gesso claro, beiral curvo e viga cinabre.
-    { weight: 0.3, body: 'cottage', roof: 'pagoda', walls: ['#f1ead8', '#e6ddc6', '#efe6d2', '#6e5640', '#8a6a50', '#f6f0e2'], roofs: ['#3e4a5c', '#2f3d4f', '#3e4c64', '#46536a', '#4a5468', '#a85a4a'], trim: '#6b4530', trimStyle: 'koshi' },
-    // Nagaya: fileira comprida de madeira.
-    { weight: 0.15, body: 'long', roof: 'hip', walls: ['#6a5240', '#5b4535', '#7a6048', '#a88a68', '#e0d4ba'], roofs: ['#4a5468', '#55607a', '#3e4a5c', '#46536a', '#2f3848'], trim: '#d8ceb6', trimStyle: 'koshi' },
-    // Casa de chá: sobrado claro de beiral curvo e moldura vermelha.
-    { weight: 0.1, body: 'tall', roof: 'pagoda', walls: ['#efe4cc', '#fbf6ea', '#b89a74', '#f6f0e2'], roofs: ['#46536a', '#3e4a5c', '#8a4a3a', '#2f3848'], trim: '#a8482f', trimStyle: 'koshi' },
-    // Kura (depósito caiado) e a cumeeira cruzada.
-    { weight: 0.08, body: 'annex', roof: 'pagoda', walls: ['#f3ede2', '#e6dccb', '#efe4d3', '#7a5a40', '#8a6a4a'], roofs: ['#3e4a5c', '#2f3d4f', '#46536a', '#3e4c64', '#2f3848'], trim: '#5a3a2e', trimStyle: 'koshi', minor: true },
-    { weight: 0.06, body: 'cottage', roof: 'cross', walls: ['#5b4535', '#4e3c2e', '#6a5240', '#8a6a50', '#a88a68'], roofs: ['#4a5468', '#3e4a5c', '#55607a', '#46536a', '#2f3848'], trim: '#e2d8c2', trimStyle: 'koshi', minor: true },
-];
+// maravilha.
 
 // Cedro (envelhecido pelo sol) das fachadas e a telha cinza de forno (`ibushi-gawara`), de brilho prateado: vista de longe,
 // a telha quase preta fazia da vila uma mancha.
@@ -80,7 +64,6 @@ export const oriental: Theme = {
   // (masa-do, saibro de granito): a mancha mais clara da ilha, com o telhado escuro por cima, como tinta
   // sobre papel (item 2.1 da rodada 2 do visual; era '#8f8474', L* 56, a mais escura de todas).
   ground: ['#8fae78', '#4f7a5c', '#7aa88a', '#cdc2a8', '#9fb8a8', '#c4b48e'],
-  groundBefore: ['#8fae78', '#4f7a5c', '#7aa88a', '#8f8474', '#9fb8a8', '#c4b48e'],
   side: '#6f5d4c',
   sideDark: '#3c2f27',
   water: '#5aa5ad',
@@ -111,18 +94,6 @@ export const oriental: Theme = {
     { geo: 'momiji', weight: 0.13, colors: ['#c8583c', '#d9703f', '#86a860', '#7a9e58'] },
     { geo: 'willow', weight: 0.1, colors: ['#8fb86a', '#a0c477', '#7fa85e'], near: 'agua' },
   ],
-  // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
-  floraBefore: {
-    forest: [
-      { geo: 'bamboo', weight: 0.3, colors: ['#6f9f4f', '#82b05c', '#5f9048'] },
-      { geo: 'niwaki', weight: 0.2, colors: ['#2f5340', '#284836', '#3a6049'] },
-      { geo: 'conifer', weight: 0.2, colors: ['#30594a', '#3a6757', '#294d3f'] },
-      { geo: 'blossom', weight: 0.15, colors: ['#f7b7cf', '#f4a3c0', '#fbd0de', '#f3c9d2'] },
-      { geo: 'willow', weight: 0.08, colors: ['#8fb86a', '#a0c477', '#7fa85e'] },
-      { geo: 'round', weight: 0.07, colors: ['#c8583c', '#d9703f', '#b84a34'] },
-    ],
-    slopeTrees: ['conifer', 'niwaki'],
-  },
   trunk: '#4e3a30',
   treesPerSector: [4, 7],
   // Japão de Edo (decisão D3 do estudo da arquitetura): a rua de casas de comerciante. Madeira escura de cedro, reboco de terra
@@ -131,25 +102,8 @@ export const oriental: Theme = {
   houses: housesWith(SUGI, KAWARA, BACK_STREET, NAGAYA),
   // Antes do acerto de tom: a telha cinza-azulada em todas as casas e o véu claro fechado no pé das montanhas.
   tomBefore: { houses: housesWith(SUGI, KAWARA_GRAY), relief: { ...RELIEF, range: { ...RELIEF.range!, shore: false } } },
-  paletteBefore: {
-    markTints: undefined,
-    houses: housesWith(['#5b4535', '#4e3c2e', '#6a5240', '#463527', '#53402f', '#ece4d0'], ['#4a5468', '#3e4a5c', '#55607a', '#46536a', '#5e6678', '#2f3848']),
-    landmarkColors: ['#b8402c', '#3f4650', '#d9b45a'],
-    landmarks: [{ kind: 'jinja', weight: 0.35, colors: ['#b8402c', '#5b4a3c', '#d9b45a'] }],
-  },
   // A aldeia da primeira era: parede de terra e colmo, sem treliça nem telha.
   early: { tone: '#e6d8bc', roof: 'kayabuki', scale: 0.9 },
-  archBefore: {
-    era: 'Leste Asiático · paisagem de rolo, da China Song ao Japão Edo',
-    houses: HOUSES_BEFORE, early: undefined,
-    landmark: 'pagoda', landmarks: undefined, landmarkScale: undefined, landmarkColors: ['#9a4a34', '#3f4650', '#d9b45a'],
-    gates: [
-      { style: 'torii', colors: ['#c8402e', '#2a2624'] },
-      { style: 'paifang', colors: ['#a8362a', '#3f6b5a'] },
-    ],
-    center: 'pagoda', centerScale: undefined,
-    wonder: { name: 'Grande Pagode', core: 'pagoda', colors: ['#9a4a34', '#3f4650', '#d9b45a'], stories: 9 },
-  },
   // O pagode de cinco andares do templo domina a vila; em parte delas, o santuário xintoísta com o grande torii.
   jardim: 'oriente',
   landmark: 'gojunoto',
@@ -162,7 +116,7 @@ export const oriental: Theme = {
   markTints: { '39445a': '677689' },
   window: '#ffdf9a',
   mill: 'stilt',
-  // O portal da vila é o torii (o paifang chinês ficou com `?arquitetura=base`).
+  // O portal da vila é o torii (o paifang chinês saiu).
   gates: [{ style: 'torii', colors: ['#c8402e', '#2a2624'] }],
   bridge: { style: 'wood', colors: ['#8a6a4a', '#c8402e'] },
   barn: { style: 'kura', colors: ['#ece1cb', '#3a4850', '#77423a'] },
@@ -183,25 +137,6 @@ export const oriental: Theme = {
   // Bichos e marcos que sumiam no chão na vista de jogo (leva 4); `?bichos=base` repõe estas cores de antes.
   coresBefore: {
     animals: ['#6d6f6f', '#5c5e5e', '#7d7f7c'], fauna: { buffalo: ['#5c5e5e', '#6d6f6f'] }, racks: ['#8a6a48', '#d6b45a'],
-  },
-  // Os patamares em curva de nível de antes, para `?arrozal=base` (o de antes do polimento) e `?arrozal=patamar` (o polido).
-  arrozalBefore: {
-    paddyFields: undefined,
-    // O chão verde-água do arroz de lâmina (no campo grande alagado ele é um tom mais fundo, para a beira não clarear).
-    crops: [
-      { style: 'rice', weight: 0.5, colors: ['#8fc07a', '#a3ce86', '#7fb26e'], soil: '#7fb0ab' },
-      // Arroz maduro num campo drenado: dourado sobre lama, em vez de lâmina d'água.
-      { style: 'rice', weight: 0.1, colors: ['#d9b84a', '#e6c860', '#cfa93e'], soil: '#9a8a5e', dry: true },
-      { style: 'tea', weight: 0.4, colors: ['#4f8f4a', '#5f9f55', '#437f44'], soil: '#8a7856' },
-    ],
-    // Arrozais em curvas de nível do Sudeste Asiático: a parcela inteira vira 2 ou 3 patamares largos, com mureta fina de terra
-    // na frente de cada um e uma lâmina d'água rasa que reflete o céu (o chá sobe os mesmos degraus, sem água).
-    // Vida no arrozal: quem planta curvado na lâmina, a garça-branca parada nela e, no arroz maduro, o talhão colhido com o varal
-    // de bambu (hazakake) onde os feixes secam.
-    terraces: {
-      levels: 3, rise: 1.3, contour: true, flooded: true,
-      paddy: { planter: 0.4, heron: { chance: 0.3, colors: ['#f4f6f2', '#eef2ee'] }, racks: ['#8a6a48', '#d6b45a'] },
-    },
   },
   // Onde dois arrozais se encontram em platôs diferentes, a taipa de cima abre uma comporta e a água desce ao de baixo.
   sluice: { colors: ['#5a4232', '#8a6a4a'] },
@@ -277,7 +212,6 @@ export const oriental: Theme = {
   // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
   migration: { kit: 'tancho', colors: ['#f4f2ec', '#1a1816', '#c8282c'], n: [5, 9], every: 60 },
   skyBirds: { kit: 'milhafre', colors: ['#5a4434', '#2e241c', '#9a8470'] },
-  birdsAdded: ['migration', 'skyBirds'],
   fauna: [
     { kind: 'heron', weight: 1, colors: ['#f4f6f2', '#e8eeea', '#b4bec8'], time: 'dia', where: 'margem', chance: 0.45 },
     { kind: 'deer', weight: 1, colors: ['#a8764a', '#9a6a44', '#b58656'], where: 'floresta', chance: 0.3 },
@@ -371,7 +305,7 @@ export const oriental: Theme = {
   music: { scale: [0, 1, 5, 7, 8], timbre: 'pluck' },
   // Da China fica só a maravilha (D3): a Torre de Porcelana de Nanquim, o pagode Ming de nove andares. Com ela nasce a Muralha (pedido
   // do Roger em 04/12/2026), em outro ponto do mapa: a passagem fortificada num vale e os braços pelos altos, de tijolo cinza Ming.
-  wonder: { name: 'Torre de Porcelana', core: 'porcelana', colors: ['#f3f0e8', '#4f8a64', '#d9b45a'], stories: 9, span: 'muralha', spanColors: ['#8e8a82', '#4b5056', '#9b3326'] },
+  wonder: { name: 'Torre de Porcelana', core: 'porcelana', colors: ['#f3f0e8', '#4f8a64', '#d9b45a'], span: 'muralha', spanColors: ['#8e8a82', '#4b5056', '#9b3326'] },
   levels: ['Mura', 'Aldeia dos arrozais', 'Vila de mercado', 'Vila dos artesãos', 'Vila de posta', 'Vila do templo', 'Cidade de castelo', 'Cidade das pontes', 'Cidade das lanternas', 'Grande Edo'],
   // Da aldeia de colmo à torre do castelo; o prédio da praça passa das casas.
   center: 'joka',

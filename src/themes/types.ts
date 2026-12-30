@@ -23,7 +23,6 @@ export type TreeGeo =
   | 'cypress' // cipreste estreito e alto (quina marcada)
   | 'puff' // copa gorda e baixa em um bloco só (o contraste da mata contra o cipreste e o abeto)
   | 'spire' // abeto estreito e alto, de ponta
-  | 'olive' // oliveira: copa larga e baixa, tronco retorcido
   | 'oak' // carvalho: copa grande em vários blocos
   | 'birch' // bétula: tronco branco, copa pequena
   | 'cactus' // cacto saguaro
@@ -31,8 +30,6 @@ export type TreeGeo =
   | 'araucaria' // araucária em "candelabro"
   | 'willow' // salgueiro-chorão: ramos pendentes
   | 'umbrella' // pinheiro-manso: tronco alto e copa chata em guarda-sol
-  | 'waxpalm' // palmeira-de-cera: tronco muito alto e claro, copa pequena
-  | 'poplar' // álamo: coluna estreita e alta de três blocos (alamedas e cortinados de pôlder)
   | 'niwaki' // pinheiro podado de jardim: tronco torcido e nuvens de agulhas achatadas (perene)
   | FloraGeo; // árvores-assinatura do estudo da vegetação, cada uma comentada em render/kits/flora.ts
 
@@ -82,10 +79,7 @@ export type BodyStyle =
 
 export type RoofStyle =
   | 'gable' // duas águas
-  | 'hip' // quatro águas
   | 'flat' // laje com mureta
-  | 'dome' // cúpula
-  | 'pagoda' // beirais curvos em camadas
   | 'thatch' // palha grossa e arredondada
   | 'turf' // grama sobre o telhado (use cor verde)
   | 'stepgable' // empena escalonada holandesa
@@ -96,9 +90,7 @@ export type RoofStyle =
   | 'chalet' // chalé alpino: duas águas de pouca inclinação, cumeeira para o fundo, beiral largo dos quatro lados, empena de madeira para a rua e pedras segurando a cobertura
   | 'lajes' // lajes de pedra (piode, lose): duas águas baixas em fiadas grossas, cumeeira para o fundo, beiral curto; a empena é de alvenaria, na cor da parede (casa de pedra e casa engadina dos Alpes)
   | 'reed' // duas águas de junco, íngremes, com a empena de tábua voltada para a rua (a casa de madeira de antes do tijolo)
-  | 'cross' // cumeeira cruzada: dois telhados de duas águas em cruz
   | 'cone' // cônico (cabanas redondas)
-  | 'awning' // laje com toldo de cana listrado sobre o terraço (use com `terrace`)
   | 'terraco' // terraço egípcio: piso de barro batido rebaixado, com o parapeito da própria parede nos quatro lados (desenhado com a parede, na cor dela) e um abrigo de esteira num canto; no corpo `terrace`, o toldo liso de esteira no lugar do listrado
   | 'berco' // abóbadas de berço de tijolo de barro, duas lado a lado ao comprido (os armazéns do Ramesseum); use com `long`
   | 'canal' // telha-canal provençal: duas águas baixas (~22°), fiadas de telha em sulcos e a génoise clara sob o beiral
@@ -116,7 +108,7 @@ export type RoofStyle =
   | 'chamine' // cela escavada numa chaminé de fada, com o chapéu de basalto no lugar do telhado (use com `round`)
   | 'colonial'; // colonial brasileiro: quatro águas de cumeeira comprida, tacaniças curtas, contrafeito baixo, beiral curto e cachorrada
 
-export type TrimStyle = 'laft' | 'enxaimel' | 'caiado' | 'faixa' | 'tabuado' | 'koshi' | 'tijolo' | 'chale' | 'esgrafito' | 'pedra' | 'batente' | 'rotula' | 'machiya' | 'persiana' | 'ianque' | 'troncos';
+export type TrimStyle = 'laft' | 'enxaimel' | 'faixa' | 'tabuado' | 'tijolo' | 'chale' | 'esgrafito' | 'pedra' | 'batente' | 'rotula' | 'machiya' | 'persiana' | 'ianque' | 'troncos';
 
 /** Famílias de casas de perto do passeio (`Theme.streetHouses`). */
 export type StreetHousesStyle = 'holandesas' | 'egipcias' | 'japonesas' | 'mineiras' | 'nordicas' | 'alpinas' | 'provencais' | 'ianques' | 'escavadas';
@@ -126,7 +118,7 @@ export interface HouseKind {
   body: BodyStyle;
   roof: RoofStyle;
   /** Silhueta e acabamento do estudo de aldeias. Conserva o corpo e as dimensões usadas na implantação. */
-  architecture?: 'saltbox' | 'frontgable' | 'federal' | 'ashlar' | 'stepped' | 'drum';
+  architecture?: 'ashlar';
   /** Cores de parede (sorteadas por casa). */
   walls: string[];
   /** Cores de telhado (sorteadas por casa). */
@@ -134,11 +126,8 @@ export interface HouseKind {
   /** Madeira aparente/enxaimel, molduras ou faixas. Omitir = sem detalhe. */
   trim?: string;
   /**
-   * Como o `trim` é desenhado: 'enxaimel' (padrão) = vigas e escoras aparentes nos painéis; 'caiado' = parede lisa
-   * de cal com cunhais, cinta entre os andares e molduras de janela e porta na cor do `trim` (casario mineiro);
-   * 'faixa' = friso pintado sob a laje e verga sobre a porta, sem madeira (adobe do Egito); 'tabuado' = tábuas
-   * verticais na cor da parede, cunhais e testeira de madeira na cor do `trim` (casa nórdica); 'koshi' = esteios e
-   * vigas sem escoras e a treliça de ripas no térreo da frente (machiya); 'chale' = balcão de madeira corrido na fachada, com a
+   * Como o `trim` é desenhado: 'enxaimel' (padrão) = vigas e escoras aparentes nos painéis; 'faixa' = friso pintado sob a laje e verga sobre a porta, sem madeira (adobe do Egito); 'tabuado' = tábuas
+   * verticais na cor da parede, cunhais e testeira de madeira na cor do `trim` (casa nórdica); 'chale' = balcão de madeira corrido na fachada, com a
    * floreira de gerânios (o chalé alpino; use com `base`); 'esgrafito' = parede de cal riscada na cor do `trim`: cunhais de blocos
    * alternados, friso de losangos, portão em arco e, no sobrado, o balcão fechado (a casa engadina); 'pedra' = pedra aparente,
    * com verga clara e o balcão de madeira aberto com o milho a secar (a casa do Vale de Aosta e do Ticino). 'batente' = a casa caiada de
@@ -200,21 +189,16 @@ type MusicTimbre =
 /** Forma da maravilha do tema (geometria paramétrica em lib.ts). */
 type WonderCore =
   | 'castle' // torre de menagem e 4 torres de conto
-  | 'civic' // paço municipal: bloco com frontão e lanterna
   | 'stadhuis' // prefeitura clássica de arenito (Van Campen): corpo largo com avanço central, frontão, telhado de ardósia e cúpula
-  | 'church' // igreja colonial de duas torres
   | 'ice' // palácio de blocos de gelo que brilham
   | 'tree' // árvore milenar com torii
   | 'elevator' // elevador espacial: cabo alto com anéis de luz
   | 'pylon' // pilone, obeliscos e avenida de esfinges
-  | 'pagoda' // pagode octogonal de `stories` andares
   | 'porcelana' // Torre de Porcelana de Nanquim: pagode octogonal de nove andares, de porcelana branca e beirais vidrados, esculpido
   | 'hall' // grande salão com cumeeiras de dragão
   | 'dome' // cúpula de gomos com lanterna e campanário
-  | 'trestle' // ponte ferroviária de cavalete
   | 'landwasser' // viaduto ferroviário de seis arcos de pedra, em curva, com a boca do túnel no paredão
   | 'rings' // terraços circulares em degraus
-  | 'stave' // grande stavkirke: nave, três torres escalonadas, galeria e cabeças de dragão
   | 'heddal' // stavkirke de Heddal, esculpida: nave e coro em cascata de telhados de ripas, três torres de agulha, galeria de arcadas em volta e as cabeças de dragão nas empenas
   | 'roundbarn' // celeiro redondo de pedra dos Shakers: tambor, telhado cônico, lanternim e rampa
   | 'papas' // Palácio dos Papas de Avignon: fachada de arcos ogivais, portal entre torrinhas, torres de ameias e a catedral com a Virgem dourada
@@ -232,36 +216,25 @@ export type HatStyle =
   | 'helmet' // capacete de vidro
   | 'none';
 
-export type CenterCrown =
-  | 'spire' // torre quadrada com flecha
-  | 'dome' // tambor e cúpula
-  | 'pagoda' // três beirais empilhados
-  | 'pyramid' // pirâmide com piramídio dourado
-  | 'stepped' // plataforma em degraus com disco do sol
-  | 'hall' // salão de telhado íngreme com tábuas cruzadas
+type CenterCrown =
   | 'joka' // a sequência do Japão de Edo: aldeia de colmo em volta do poço, santuário com torii e casa de chá, estalagem oficial murada com a torre de vigia de incêndio e a torre do castelo sobre a base de pedra
   | 'camara' // a sequência das Minas: rancho de tropeiros, capela do arraial com o pouso, Casa de Câmara com o pelourinho e a Casa de Câmara e Cadeia de torre do relógio, escadaria e chafariz
   | 'templo' // a sequência do Nilo: santuário de junco com os mastros, capela de tijolo no pátio murado, templo de pórtico de colunas e o templo de pilone com obeliscos
   | 'alpe' // a sequência dos Alpes: cabanas de tronco em volta do bebedouro, capela de tabuinhas, casa comunal de arcada e esgrafito e o grande hotel de mansarda
-  | 'tufo' // a sequência da Capadócia: as chaminés de fada com as celas de eremitas, a casa de cantaria encostada na rocha com o forno e a parreira, o pombal pintado com o sobrado de arcos e a fonte, e a igreja escavada com o casarão de balcão fechado
-  | 'patio' // a mesma sequência pelo rigor da época (séculos X e XI, docs/propostas/arquitetura/): o pombal sem a pintura de cal, o lagar escavado e a cisterna, e o mosteiro de pátio talhado na rocha, de fachada em arcadas de ferradura, no lugar do casarão otomano
+  | 'patio' // a sequência da Capadócia dos séculos X e XI (docs/propostas/arquitetura/): as casas na rocha, o pombal sem a pintura de cal, o lagar escavado e a cisterna, e o mosteiro de pátio talhado na rocha, de fachada em arcadas de ferradura
   | 'green' // a sequência da Nova Inglaterra: a cabana de troncos com o poço de vara, o armazém de tábua vermelha, a casa da câmara de colunas no gramado cercado e a cidade do moinho, com o coreto e a fiação de tijolo
   | 'praca' // a sequência da Provença: a fonte entre cabanons sob os plátanos, o mercado coberto, a prefeitura de aldeia com o campanário de ferro e a prefeitura grande com a torre do relógio, a fonte de quatro bicas e o café
   | 'tun' // a sequência do Norte: o sítio de casas longas de turfa em volta do fogo, o salão do chefe em forma de barco com as cabeças de dragão, o entreposto de armazéns de tábua sobre o cais com o guindaste e a fileira de casas de empena de Bryggen com a igreja branca
   | 'waag'; // a sequência das cidades de canal: casas de tábua em volta do poço, casa da balança, prefeitura de empena e a Waag de torreões
 
 export type Landmark =
-  | 'church' // igreja com torre e agulha
-  | 'baroque' // igreja barroca de duas torres (colonial)
   | 'matriz' // igreja do rococó mineiro, esculpida: nave caiada, frontão sinuoso, duas torres cilíndricas recuadas de coruchéu em bulbo e o adro murado com o cruzeiro
   | 'gojunoto' // pagode budista japonês de cinco andares, esculpido: planta quadrada, beirais fundos de cantos arrebitados e a agulha de bronze dos nove anéis
   | 'jinja' // santuário xintoísta, esculpido: salão de vermelhão sobre a plataforma de pedra, telhado de casca com as tesouras na cumeeira, o grande torii, lanternas de pedra e flâmulas
   | 'ermida' // capela de arraial, esculpida: nave pequena de esquadria pintada, uma torre quadrada de coruchéu de telha e o cruzeiro de madeira
   | 'tower' // torre de pedra alta (Toscana, castelo)
-  | 'pagoda' // pagode de 3 andares
   | 'pyramid' // pirâmide
   | 'obelisk' // obelisco
-  | 'windmill' // moinho de vento como marco
   | 'stellingmolen' // moinho de torre com galeria (o da cidade, mais alto que as casas), esculpido
   | 'bulbo' // igreja alpina de torre de bulbo (Saboia, Tirol): nave caiada e torre com sineira, relógio e bulbo de cobre, esculpida
   | 'campanile' // campanário românico de pedra (Aosta, Ticino): torre esguia de vãos em arco e pirâmide de lajes, ao lado da igreja baixa com abside, esculpido
@@ -271,7 +244,6 @@ export type Landmark =
   | 'dome' // cúpula grande (Marte)
   | 'watertower' // caixa d'água de ferrovia sobre cavalete de madeira
   | 'hall' // salão comprido nórdico com cabeças de dragão nas cumeeiras
-  | 'pylon' // templo egípcio: pilone trapezoidal com dois obeliscos
   | 'pilone' // templo de pilone em escala, esculpido: duas torres em talude com cornija de gola, mastros com flâmulas, o portal com o disco alado, o par de obeliscos e o pátio murado atrás
   | 'capela' // capela de túmulo de Deir el-Medina, esculpida: pátio murado com portal e a capela caiada com a pirâmide de tijolo por cima
   | 'romanica' // igreja românica da Provença em escala, esculpida: nave baixa de pedra com abside, telha-canal e o campanário de parede de dois sinos, com dois ciprestes
@@ -292,7 +264,6 @@ export type CropStyle =
   | 'tulip' // tulipas em faixas de cor
   | 'lavender' // lavanda em fileiras de tufos
   | 'sunflower' // girassol
-  | 'vineyard' // vinha em espaldeira
   | 'gobelet' // vinha em taça: cepa baixa sem estaca nem arame, em grade (Provença, Capadócia)
   | 'cassava' // mandioca: hastes finas com estrelas de folhas palmadas (a roça mineira)
   | 'sugarcane' // cana-de-açúcar alta
@@ -318,14 +289,8 @@ export interface CropKind {
   colors: string[];
   /** Cor da terra da parcela (em arroz, a lâmina d'água). */
   soil: string;
-  /** Plantação drenada: nos terraços alagados (`Theme.terraces.flooded`) fica sem lâmina d'água (o arroz maduro, dourado sobre lama). */
+  /** Plantação drenada: no arrozal (`Theme.paddyFields`) fica sem lâmina d'água (o arroz maduro, dourado sobre lama). */
   dry?: boolean;
-  /** Margem dura da parcela: o bisel acaba nesta cor (e com o peso cheio da plantação, sem a neve do `fieldSnow`) em vez de se fundir ao chão. */
-  rim?: string;
-  /** Lâmina rasa e espelhada sobre a parcela inteira (o gelo do lago congelado), no material da água; esta é a cor do leito. As parcelas ficam na mesma altura, para se emendarem numa mancha só. */
-  glaze?: string;
-  /** Coluna d'água da lâmina (padrão 0,014): menos fica mais branco (a água rasa congela no inverno), mais fica mais azul e escura. */
-  glazeDepth?: number;
 }
 
 /**
@@ -611,7 +576,6 @@ export interface PlatformLook {
 /** Portal sobre a estrada na entrada da vila. */
 export type GateStyle =
   | 'torii' // dois pilares e duas travessas, a de cima recurvada
-  | 'paifang' // três vãos com telhadinhos
   | 'inca' // portal trapezoidal de pedra
   | 'brick' // portão de cidade de tijolo (stadspoort): arco entre duas torres, empena de degraus e torrezinha com relógio
   | 'pylon' // pilone egípcio: duas torres de paredes inclinadas, cornija e travessa
@@ -813,16 +777,6 @@ export interface Theme {
   /** Cor do chão de cada terreno (índice = T). */
   ground: [string, string, string, string, string, string];
   /**
-   * A vegetação de antes do estudo da vegetação (docs/propostas/vegetacao/): os campos que a onda mudou, como eram (a mata, o
-   * capim, as flores e, onde as decisões D3 e D4 mexeram, a lavoura).
-   * `?vegetacao=base` os devolve ao tema, para capturas antes e depois com o mesmo build. Do relevo só vale `slopeTrees`
-   * (as árvores que sobem a encosta), posto por cima do `relief` de agora: uma cópia da linha inteira desfaria, na chave, o que
-   * outra frente mudasse no relevo depois.
-   */
-  floraBefore?: Partial<Pick<Theme, 'forest' | 'treesPerSector' | 'forestRows' | 'grass' | 'bush' | 'flowers' | 'berry' | 'crops' | 'terraces'>> & { slopeTrees?: TreeGeo[] };
-  /** O `ground` de antes da onda 2 do visual (vila como foco de valor): `?chao=base` o devolve, para capturas antes e depois. */
-  groundBefore?: [string, string, string, string, string, string];
-  /**
    * Cores do entorno seco (`surround` 'areia' ou 'chapada'): [areia ou capim, terra das manchas]. Sem o campo elas saem do chão do
    * tema (`ground[0]` e `ground[2]`), e a ilha se confunde com o plano em volta.
    */
@@ -836,8 +790,6 @@ export interface Theme {
    * variação do quintal; `tread`, quanto a neve sai dos lugares pisados (só no inverno); `beds: false` tira as hortas.
    */
   villageGround?: { base?: string; yard?: string; path?: string; pave?: string; litter?: [string, string]; leaves?: boolean; cover?: number; tuft?: number; tread?: number; beds?: boolean };
-  /** Os valores de antes da separação de cor da vista de jogo; `?paleta=base` os repõe (`main.ts`). */
-  paletteBefore?: Partial<Pick<Theme, 'ground' | 'grass' | 'floodplain' | 'relief' | 'atmos' | 'houses' | 'landmarkColors' | 'landmarks' | 'surroundColors' | 'markTints'>>;
   /**
    * As cores de bichos, marcos e soltos do chão de antes de se separarem do terreno na vista de jogo; `?bichos=base` as repõe
    * (`restoreColors`). `fauna` é por espécie, `ground` por kit de `groundKits`, `racks` são as do varal do arroz, e `markTints: null`
@@ -1005,7 +957,7 @@ export interface Theme {
    * nem lâminas soltas): a peça cuja lavoura é de arroz de lâmina (`rice` sem `dry`) leva a água no PRÓPRIO chão, desenhada pelo
    * material (`U.paddyField`): o chão do campo vira `water` (fosco de longe, com o brilho do céu pela rugosidade baixa) e as
    * taipas são fios de `bund` numa grade do mundo, a `pitch` (padrão 0,34) por talhão, que atravessam as emendas. Sem geometria.
-   * `life` é a vida do arrozal, como em `terraces.paddy`: quem planta e a garça no alagado, o varal de secagem no maduro.
+   * `life` é a vida do arrozal: quem planta e a garça no alagado, o varal de secagem no maduro.
    * `steps` (pedido do Roger em 25/12/2026): na encosta o arrozal vira patamares em curva de nível; no plano, segue o campo alagado.
    */
   paddyFields?: {
@@ -1017,12 +969,12 @@ export interface Theme {
     steps?: { bank: string; grass: string; bund: string };
   };
   /**
-   * Lago congelado no campo grande (pedido do Roger em 05/12/2026: a lâmina plana do `glaze` aparecia em lóbulos azuis de piscina
+   * Lago congelado no campo grande (pedido do Roger em 05/12/2026: a lâmina d'água plana de antes aparecia em lóbulos azuis de piscina
    * onde o chão curvo descia, e os buracos de pesca carimbavam o lago inteiro): a peça cuja lavoura é `icefield` leva o gelo no
    * PRÓPRIO chão, desenhado pelo material (`U.iceField`): gelo limpo e escuro (`deep`) e leitoso (`milk`) em manchas largas do
    * mundo, rachaduras finas e línguas de neve soprada (`snow`) no rumo do vento, tudo contínuo de peça em peça e sem lâmina. Os
    * buracos de pesca são poucos (`holes` é a chance de um talhão sem tenda ganhar um, com o pescador ao lado) e ficam em volta das
-   * tendas. Sem o campo, o lago de antes (`glaze`, `rim` e o buraco em cada planta).
+   * tendas.
    */
   iceFields?: { deep: string; milk: string; snow: string; shore?: string; holes?: number };
   /** As cores do gelo de antes da segunda rodada (`?lago=base`). */
@@ -1032,7 +984,7 @@ export interface Theme {
    * `gambrel` o celeiro vermelho de telhado de duas inclinações da Nova Inglaterra e `ahir` o depósito escavado num morrote de
    * tufo da Capadócia (paleta [tufo, madeira, pedra escura]).
    */
-  barn: { style: 'schuur' | 'silos' | 'kura' | 'paiol' | 'stabbur' | 'stolp' | 'fenil' | 'bergerie' | 'gambrel' | 'ahir'; colors: [string, string, string] };
+  barn: { style: 'silos' | 'kura' | 'paiol' | 'stabbur' | 'stolp' | 'fenil' | 'bergerie' | 'gambrel' | 'ahir'; colors: [string, string, string] };
   /**
    * Sítios de lavoura (opcional, só paisagem): a peça com 2 ou mais bordas de plantação ganha, com chance `chance`, uma construção de
    * fazenda dentro da plantação, escolhida pelo que a peça toca: caixa-d'água com rio, curral com bichos com prado, carroça com estrada,
@@ -1075,8 +1027,6 @@ export interface Theme {
    * araras voam em pares, 2 a 4). As aves do lugar se recolhem à noite.
    */
   skyBirds?: { kit: SkyBirdKit; colors: [string, string, string]; n?: [number, number] };
-  /** O que o estudo das aves (dezembro de 2026) acrescentou ao tema: `?aves=base` tira esses campos, para capturas antes e depois. */
-  birdsAdded?: ('migration' | 'skyBirds')[];
   /**
    * Balões de ar quente à deriva sobre o tabuleiro (kit `balloon`, `kits/capadocia.ts`): de dia e na hora dourada, todos
    * no mesmo vento, devagar, e somem à noite. `colors` são as cores dos gomos (uma por balão, em rodízio); `n` é quantos
@@ -1090,35 +1040,6 @@ export interface Theme {
    * (padrão 7 a 11). Só aparência: anda pelo `dt` do mundo, com sorteio passageiro, fora do save e do replay.
    */
   migration?: { kit: MigrantKit; colors: [string, string, string]; n?: [number, number]; every?: number };
-  /**
-   * Degraus nas parcelas de plantação: cada parcela vira 2 ou 3 patamares concêntricos baixos, com mureta, e as plantas
-   * sobem com eles. A borda da peça fica na altura 0 (a emenda com a vizinha não muda). `styles` limita às culturas
-   * listadas (omitir = todas). A parcela cresce em altura até `levels` × 0,012.
-   */
-  terraces?: {
-    levels: number;
-    styles?: CropStyle[];
-    /** Multiplica a altura de cada patamar e do beiral (padrão 1 = 12 mm por degrau; o arrozal oriental sobe mais para o degrau ler de longe). */
-    rise?: number;
-    /**
-     * Curvas de nível: em vez de anéis concêntricos, a parcela vira 2 ou 3 faixas largas e contínuas, paralelas a uma
-     * direção sorteada pela peça (e levemente curvas), cada uma com uma mureta fina de terra na frente e as fileiras
-     * seguindo a curva. A faixa sobe de frente para o fundo; o miolo fica longe da borda da peça. Padrão: desligado.
-     */
-    contour?: boolean;
-    /**
-     * Só com `contour`: lâmina d'água rasa sobre cada patamar das culturas `rice` (menos as `dry`), no material da água
-     * (reflexo do céu, brilho do sol, cáusticas), com o arroz saindo dela. Padrão: desligado.
-     */
-    flooded?: boolean;
-    /**
-     * Vida no arrozal em curvas de nível (só aparência, gerador à parte): `planter` é a chance de uma parcela alagada ganhar alguém
-     * plantando, curvado na lâmina (`folk:plant`); `heron` põe uma garça parada na água (`wade:heron`, que vira a cabeça devagar);
-     * `racks` ([madeira, palha]) faz das culturas `dry` uma colheita: um patamar já cortado, em restolho, com o varal de secagem
-     * (`hazakake`) e quem colhe ao lado. `?arrozal=base` desliga tudo isto (e o resto do polimento do arrozal); `?arrozal=patamar` o mantém. No campo grande alagado, a vida vem de `paddyFields.life`.
-     */
-    paddy?: PaddyLife;
-  };
   /**
    * Comporta entre arrozais (Terraços do Oriente): onde uma borda de plantação encaixa noutra de plantação e as duas casas estão
    * em platôs de níveis diferentes (`relief.levels`), a peça de cima abre uma comporta na taipa da aba da emenda e um fio de água
@@ -1379,16 +1300,6 @@ export interface Theme {
   /** `false` = sem a flâmula no telhado dos sobrados da última era (bandeira em casa não é de todo lugar). */
   pennants?: false;
   /**
-   * A arquitetura do tema de antes do estudo de dezembro de 2026 (docs/propostas/arquitetura/): o que `?arquitetura=base`
-   * põe de volta, para capturas antes e depois com o mesmo build. Só os campos que o estudo mudou (no tema redesenhado por
-   * inteiro, como os Alpes, também o nome, a paleta e as eras).
-   */
-  archBefore?: Partial<Omit<Theme, 'id' | 'archBefore'>>;
-  /** O arrozal em patamares de antes do campo grande alagado (`paddyFields`): `?arrozal=base` e `?arrozal=patamar` o põem de volta. */
-  arrozalBefore?: Partial<Pick<Theme, 'terraces' | 'paddyFields' | 'crops'>>;
-  /** O lago congelado de antes do gelo no chão (`iceFields`) e a moita de antes: `?gelo=base` os põe de volta. */
-  iceBefore?: Partial<Pick<Theme, 'iceFields' | 'bush' | 'undergrowth'>>;
-  /**
    * A primeira era do tema, no lugar da taipa e palha de todos: o tom que multiplica a parede, o telhado que toma o lugar dos
    * telhados trabalhados, o acabamento (e a cor dele) e a escala. Omitir = taipa clara e palha em meio cilindro, sem acabamento.
    */
@@ -1399,8 +1310,8 @@ export interface Theme {
    * [mínimo, máximo] e `extra`, quantas a mais por rua. Omitir = casas soltas, como sempre. Só implantação (`tileBuilder`).
    */
   rows?: { scale: [number, number]; extra?: number };
-  /** Remate do Centro da vila na última era (padrão: 'spire'); 'waag' troca as quatro eras do Centro. */
-  center?: CenterCrown;
+  /** O Centro da vila: a sequência das quatro eras. */
+  center: CenterCrown;
   /**
    * Tamanho do Centro da vila sobre o padrão (1): o prédio da praça passa das casas em volta. A praça, a reserva de chão da peça
    * inicial e o anel dos monumentos crescem junto. Só aparência.
@@ -1413,9 +1324,9 @@ export interface Theme {
    * rocha da ponta, onde a via entra num túnel, com a estação no canteiro e o trem indo e vindo (Alpes). `'muralha'`: o kit `core`
    * fica no canteiro e, ao lado dele, nasce uma segunda obra em outro ponto do mapa, a muralha com a passagem fortificada num vale e
    * os braços pelos altos das peças mais velhas, que continua crescendo pelas peças postas depois junto das pontas (Oriente; cores
-   * em `spanColors`: [tijolo, telha, laca]). Sem o campo, o kit `core` no canteiro, como sempre (`?maravilha=base` o devolve).
+   * em `spanColors`: [tijolo, telha, laca]). Sem o campo, o kit `core` no canteiro, como sempre.
    */
-  wonder?: { name: string; core: WonderCore; colors: [string, string, string]; stories?: number; span?: 'viaduto' | 'muralha'; spanColors?: [string, string, string] };
+  wonder?: { name: string; core: WonderCore; colors: [string, string, string]; span?: 'viaduto' | 'muralha'; spanColors?: [string, string, string] };
   /** Escala da música (semitons a partir da tônica, em ordem) e timbre da melodia; a fanfarra de era também usa. */
   music?: { scale: number[]; timbre: MusicTimbre };
   /** Aldeões: cor da pele, chapéu e cor do chapéu (padrão: sem chapéu). A camisa usa as cores dos telhados. */

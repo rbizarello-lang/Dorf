@@ -1598,6 +1598,8 @@ export function makeDecoMaterials(): Record<MatKey, THREE.Material> {
     // Lago congelado (rachaduras, buracos e pesqueiro): quase sem neve por cima, para o gelo e a água escura lerem.
     ice: decoMaterial({ roughness: 0.55, side: THREE.DoubleSide, snow: 0.03 }),
     crystal: decoMaterial({ sway: 'tree', roughness: 0.25, metalness: 0.1, emissive: '#3a2a66', emissiveIntensity: 0.6 }),
+    // `glass` está sem uso desde que o telhado de cúpula saiu. Fica por ora: tirá-lo desloca o `Math.random` semeado de `tests/town-parade.ts`
+    // (cada material gera um UUID) e, nessa outra sequência, um carregador do cortejo sai do mapa (defeito a consertar em `parade.ts`).
     glass: decoMaterial({ melts: true, roughness: 0.2, metalness: 0.2 }),
     fire: flameMaterial(FIRE_H, true),
     flame: flameMaterial(),
@@ -1893,7 +1895,7 @@ export function makeGroundMaterial(land = false) {
   // Fileiras da lavoura (`Theme.fieldRows`) no lugar das pinceladas, que giravam com o ruído e liam como veio de madeira. O alfa traz a
   // distância através das fileiras da peça: leira clara, sulco escuro e, a cada quatro, um eito de outro tom, que ainda se lê quando a
   // fileira não cabe mais em pixels.
-  // Alfa cheio = peça sem fileiras (sem lavoura, ou `?lavoura=base`).
+  // Alfa cheio = peça sem fileiras (sem lavoura).
   const rowsOn = step(0.001, U.fieldRows.x).mul(step(vertexColor().a, 0.97)).mul(rowsIn);
   const tilled = Fn(() => {
     const tone = field.toVar();

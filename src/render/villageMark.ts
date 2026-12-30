@@ -13,7 +13,7 @@ import { marcoSails } from './kits/marcos';
  * Cubo das pás dos marcos que as têm, no espaço do kit: [altura, avanço à frente, escala das pás sobre a do marco]. O de galeria vem do
  * ateliê (A7, `marcoSails`): eixo mais à frente, para a galeria caber, e pás maiores, que levam o moinho a 1,72 vez a casa com a pá em pé.
  */
-export const SAIL_HUB: Partial<Record<Landmark, [number, number, number]>> = { windmill: [0.255, 0.078, 1], stellingmolen: marcoSails('stellingmolen')! };
+export const SAIL_HUB: Partial<Record<Landmark, [number, number, number]>> = { stellingmolen: marcoSails('stellingmolen')! };
 
 /**
  * Raio de chão que o marco pede em volta do centro, na escala 1: o canto mais afastado do kit (os marcos do ateliê chegam a 0,412 no

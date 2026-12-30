@@ -247,11 +247,11 @@ const BUDGET = {
   // E para 3440 e 1187: a construção de borda que sai da água (`seat`, `tendPen` e companhia, no `tileBuilder.ts`) soma 3,7 e 1,4, já enxugada.
   // E para 3444 e 1188: a poeira na cor do solo (`dustAt`, o grão de terra na partícula e o gancho `__poeira`) soma uns 4 e 1,4; a de antes fica em
   // `?po=base`.
-  // E para 3452 e 1192: o andar da gente (`render/gait.ts`: joelho, pé que planta, braço, tronco e saia, uma conta só para o shader e o teste) e a
-  // moça de cesta no braço somam 7,6 e 3,6. O joelho antigo da rua saiu; nenhum kit de fora, textura ou atributo novo.
+  // Desce para 3400 e 1177: treze chaves de volta de antes de 26/12 (arquitetura, vegetação, lavoura, chão e outras) e os kits que só elas
+  // alcançavam saem, 68 e 20 a menos. A folga que sobra é da fila já aberta (leva 35, andar das pessoas, passeio).
   pacote: {
-    'pacote (KB)': [3449, 3452],
-    'pacote comprimido (KB)': [1189, 1192],
+    'pacote (KB)': [3373, 3400],
+    'pacote comprimido (KB)': [1166, 1177],
   },
 };
 // Zoom da câmera de perto nos orçamentos de 300 peças (o de jogo fica entre 9 e 12; 7 já põe árvores e enfeites no anel de perto).

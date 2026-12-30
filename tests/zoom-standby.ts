@@ -142,7 +142,7 @@ for (const key of ['grass','reed','flower','crop:tulip','crop:wheat']) {
   check(plantLot(key+'~', 1) === 'bounds', 'Metade fina perdeu o índice');
 }
 check(plantLot('crop:wheat', 5) === 'strip' && plantLot('crop:tulip', 5) === 'field', 'Custo dos cultivos mistos');
-check(plantLot('bush', 1) === 'bounds' && !plantLot('crop:icefield', 1) && !plantLot('tree:oak', 1) && !plantLot('wall:0', 1), 'Kit indevido nos talhões');
+check(plantLot('bush', 1) === 'bounds' && !plantLot('tree:oak', 1) && !plantLot('wall:0', 1), 'Kit indevido nos talhões');
 const lots = new Map<number, Pool>();
 for (let q = 0; q < 17; q++) {
   const id = tulipRegion(q);

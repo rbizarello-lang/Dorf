@@ -89,18 +89,6 @@ export const capadocia: Theme = {
     { geo: 'oldolive', weight: 0.2, colors: ['#a8b094', '#b4ba9c', '#9aa486'] },
     { geo: 'round', weight: 0.16, colors: ['#8a9a5a', '#9aa86a'] },
   ],
-  // A vegetação de antes do estudo (docs/propostas/vegetacao/): `?vegetacao=base` a devolve.
-  floraBefore: {
-    forest: [
-      { geo: 'poplar', weight: 0.5, colors: ['#7f9150', '#8a9a5a', '#6f8a48'] },
-      { geo: 'round', weight: 0.3, colors: ['#8a9a5a', '#9aa86a'] },
-      { geo: 'willow', weight: 0.2, colors: ['#8aa060', '#7a9050'] },
-    ],
-    crops: [
-      { style: 'vineyard', weight: 0.6, colors: ['#6e8a3c', '#7a9444', '#647e38'], soil: '#a8805e' },
-      { style: 'wheat', weight: 0.4, colors: ['#d3b063', '#c8a050'], soil: '#c4a880' },
-    ],
-  },
   trunk: '#584936',
   treesPerSector: [5, 8],
   // Casas escavadas (estudo da arquitetura, docs/propostas/arquitetura/): nos séculos X e XI a vila mora na rocha. O morrote de
@@ -115,15 +103,6 @@ export const capadocia: Theme = {
     { weight: 0.14, body: 'round', roof: 'chamine', walls: ['#f2debc', '#f4e4c6', '#ebd2aa'], roofs: ['#4e3c34', '#5a463c', '#44342e'], trim: '#a83a24', door: '#84382a', minor: true },
     { weight: 0.22, body: 'cube', roof: 'flat', architecture: 'ashlar', walls: ['#f4e4c4', '#efd8b8', '#f2e0c2'], roofs: ['#b4664a', '#a65a42'], trim: '#9a4a32', trimStyle: 'faixa' },
   ],
-  // As casas e o Centro de antes do estudo da arquitetura: `?arquitetura=base` os devolve.
-  archBefore: {
-    center: 'tufo',
-    houses: [
-      { weight: 0.5, body: 'cube', roof: 'flat', architecture: 'ashlar', walls: ['#e8c4a4', '#e2b896', '#e6bc98', '#dcb08e'], roofs: ['#d2ae8c', '#c8a080'], trim: '#8a5a44', trimStyle: 'faixa' },
-      { weight: 0.32, body: 'terrace', roof: 'flat', architecture: 'stepped', walls: ['#e2b896', '#e8c4a4', '#d8aa88'], roofs: ['#c8a080'], trim: '#8a5a44', trimStyle: 'faixa' },
-      { weight: 0.18, body: 'cube', roof: 'dome', architecture: 'drum', walls: ['#e6bc98', '#e2b896'], roofs: ['#d2ae8c', '#c8a080'], trim: '#5e4c42', trimStyle: 'faixa', minor: true },
-    ],
-  },
   // Marco: a igreja bizantina de cruz inscrita, de cantaria de tufo com tambor e cúpula (Karagedik, Çanlı Kilise), em escala e esculpida.
   jardim: 'capadocia',
   landmark: 'bizantina',
@@ -225,7 +204,6 @@ export const capadocia: Theme = {
   balloons: { colors: ['#d23a2a', '#e8a62b', '#2f6fb8', '#3f9a5a', '#9a4ea8', '#e46a2a'], n: [4, 6] },
   // Aves do lugar no céu (estudo das aves, dezembro de 2026): ver `SkyBirdKit` e `MigrantKit` em types.ts.
   skyBirds: { kit: 'pombo', colors: ['#8e939c', '#3c3e44', '#5d7c6c'] },
-  birdsAdded: ['skyBirds'],
   fauna: [
     { kind: 'donkey', weight: 1, colors: ['#4c4036', '#3a3028', '#5e5248'], time: 'dia', where: 'prado', chance: 0.18 },
     { kind: 'camel', weight: 0.4, colors: ['#b8946a', '#a8845a'], where: 'prado', chance: 0.1 },
