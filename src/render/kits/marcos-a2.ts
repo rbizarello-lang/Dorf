@@ -217,6 +217,10 @@ function kilise(o: Oficina) {
       }
     }
     for (let i = 0; i < 3; i++) rect(0, -2.59, 0.078 * i, 1.78 - 0.15 * i, 1.1 - 0.27 * i, 0.092, stone, 0.07);
+    // Os fundos: celas escavadas e o pombal, com os furos dos ninhos num painel caiado.
+    for (const [x, y, z] of [[0.1, 3.06, 1.3], [-2.38, 2.36, 1.75], [1.92, 3, 2]]) window(x, y, z, 0.38, 0.9, wood, pi, ink);
+    arch(0, 2.5, 3.42, 0.66, 1.52, 'ecd0ab', pi, 0.4);
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 3; j++) rect((j - 1) * 0.37, 2.91, 3.62 + 0.58 * i, 0.18, 0.04, 0.3, ink);
   }
   arch(0, -2.15, 3.54, 0.49, 1.12, blue);
   cross(0, -2.3, 3.59, 0.82, cream);
