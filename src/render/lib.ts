@@ -47,7 +47,7 @@ import { camaraCenterParts, matosinhosParts } from './kits/minas';
 import * as edo from './kits/edo';
 import { ianqueChimney, ianqueGables, ianqueRoof, ianqueTrim, isIanqueRoof, troncosTrim, type Chimney } from './kits/ianque';
 import { loft, sculpt, type V3 } from './kits/escultura';
-import { dairyHerd, epochPieces, figures, gardenStudy, ironRoads, sites } from './boardClarity';
+import { dairyHerd, epochPieces, figures, gardenStudy, ironRoads, sites, sitesLong } from './boardClarity';
 import { EPOCH_ALT, EPOCH_KEY, epochFlame, epochGeometry } from './kits/epoca';
 import { jardimGeometry, jardimVerde, JARDIM_KEY, VERDE_KEY } from './kits/jardins';
 import { platformGeometry } from './kits/epoca/plataforma';
@@ -3338,6 +3338,18 @@ function pennantGeometry(theme: Theme) {
   ]);
 }
 
+/** Três feixes de cereal em pé, encostados e atados (a colheita, `works.ts`); a cor é a da instância. */
+function sheaves() {
+  return kit([0, 2.1, 4.2].flatMap((a, i): Part[] => {
+    const at = (g: THREE.BufferGeometry) => g.rotateZ(0.2).translate(0.017, 0, 0).rotateY(a);
+    return [
+      { geo: at(cyl(0.006, 0.014, 0.028, 6)), color: '#ffffff', tint: 1, grad: [0.72, 0.95, 0, 0.03] },
+      { geo: at(cyl(0.015 + i * 0.001, 0.006, 0.02, 6).translate(0, 0.028, 0)), color: '#fff4d0', tint: 1 },
+      { geo: at(cyl(0.0075, 0.0075, 0.005, 6).translate(0, 0.026, 0)), color: '#8a6234' },
+    ];
+  }));
+}
+
 /** Andaime das obras (`works.ts`): caixa de lado 1, esticada à planta da casa; varas finas de madeira clara e dois passadiços. */
 function worksScaffold() {
   const wood = '#b98d58', plank = '#d2ab74', h = 0.5, parts: Part[] = [];
@@ -4288,6 +4300,7 @@ export class Lib {
     set('lantern', lanternGeometry());
     set('scaffold', scaffoldGeometry(theme.trunk));
     if (sites) set('andaime', worksScaffold());
+    if (sitesLong) set('feixe', sheaves());
     const wonder = wonderGeometry(theme);
     set('wonder:base', wonder.base);
     set('wonder:body', wonder.body);

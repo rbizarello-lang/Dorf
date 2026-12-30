@@ -125,6 +125,18 @@ export class Growth {
     // A onda acabou: o anel das árvores de perto se refaz com as formas finais.
     if (!still.length) this.h.closeDirty = true;
   }
+  /** Estas instâncias chegam já à forma final: a obra que vai reescrevê-las (`World.standing`) parte dela, e a onda não mexe mais nelas. */
+  settle(slots: readonly { pool: Pool; i: number }[]) {
+    if (!this.grows.length) return;
+    const mine = new Map<Pool, Set<number>>();
+    for (const { pool, i } of slots) (mine.get(pool) ?? mine.set(pool, new Set()).get(pool)!).add(i);
+    this.grows = this.grows.filter((g) => {
+      if (g.out || !mine.get(g.pool)?.has(g.i)) return true;
+      this.growSet(g.pool, g.i, tmpM2.fromArray(g.to), g.color);
+      return false;
+    });
+    if (!this.grows.length) this.h.closeDirty = true;
+  }
   /** Leva a onda ao fim já (desfazer): cada instância na forma final, as que saíam soltam a vaga. */
   finishGrow() {
     for (const g of this.grows) {
