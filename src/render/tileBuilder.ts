@@ -942,7 +942,7 @@ function besideGate(x: number, z: number, paths: Path[], gate: V2, away: number,
     const p: V2 = [ax + ((bx - ax) * u) / 4, az + ((bz - az) * u) / 4], t: V2 = [(bx - ax) / l, (bz - az) / l], d = Math.hypot(p[0] - n.p[0], p[1] - n.p[1]);
     if (d >= bd || Math.hypot(p[0] - gate[0], p[1] - gate[1]) < away) continue;
     const s = Math.sign(side(p, t)) || 1, q: V2 = [p[0] - t[1] * s * (path.hw + out), p[1] + t[0] * s * (path.hw + out)];
-    // Na curva fechada e no cruzamento, a beira de um trecho cai em cima do outro: confere o meio e as duas pontas.
+    // Na curva fechada e no cruzamento, a beira de um trecho cai em cima do outro: confere o meio e as duas pontas do eixo dela (a quina da frente ainda pode passar uns 0,04 da beira).
     if ([-0.15, 0, 0.15].some((k) => nearestOnPaths(q[0] + t[0] * k, q[1] + t[1] * k, paths).d < (k ? 0.015 : out * 0.8))) continue;
     bd = d;
     best = { d: n.d, p, t, hw: path.hw };
