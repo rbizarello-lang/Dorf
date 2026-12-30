@@ -1,14 +1,13 @@
 // O contorno da sombra leve (`shadeFirst`, kitMesh.ts): a área que sobra não diz nada sobre a forma, e 6% de uma torre já foram a cúpula inteira.
 // Desenha a silhueta de cada construção de três lados, com o sol baixo, inteira e só com o trecho da sombra, e mede o maior quadrado que sumiu.
 import type * as THREE from 'three/webgpu';
-import { shadeFirst, type Shade } from '../src/render/kitMesh';
-import { acabamentoJob } from '../src/render/kits/acabamento';
-import { ACABAMENTOS } from '../src/render/kits/acabamentosDaRua';
-import { STREET_HOUSES } from '../src/render/kits/casasDaRua';
+import type { Shade } from '../src/render/kitMesh';
 import { Lib } from '../src/render/lib';
 import { finish } from '../src/render/slices';
+import { StreetHouses } from '../src/render/streetHouses';
 import { housesAtEra } from '../src/themes/progress';
 import { THEMES } from '../src/themes/themes';
+import type { Theme } from '../src/themes/types';
 
 /** Lado do ponto da silhueta e o maior quadrado que pode faltar, na unidade do kit (uma casa tem uns 0,2 de largura). */
 const CELL = 0.006, MOST = 0.03, LOW = 0.45;
@@ -28,7 +27,8 @@ function missing(g: THREE.BufferGeometry): number {
     const w = Math.ceil(x1 - x0) + 2, h = Math.ceil(y1 - y0) + 2, seen = new Uint8Array(w * h);
     for (let i = 0; i < n; i += 3) {
       const ax = x[i] - x0, ay = y[i] - y0, bx = x[i + 1] - x0, by = y[i + 1] - y0, cx = x[i + 2] - x0, cy = y[i + 2] - y0, area = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
-      if (!area) continue;
+      // Só as costas: é a face que o three desenha na sombra de um material de um lado só. A da frente taparia o buraco aqui, e não no jogo.
+      if (area >= 0) continue;
       const bit = i < count ? 1 : 2, right = Math.max(ax, bx, cx), top = Math.max(ay, by, cy);
       for (let v = Math.floor(Math.min(ay, by, cy)); v <= top; v++) for (let u = Math.floor(Math.min(ax, bx, cx)); u <= right; u++) {
         const q = u + 0.5, r = v + 0.5;
@@ -57,15 +57,16 @@ for (const theme of THEMES) {
     lib.setEra(era);
     for (const key of lib.geos.keys()) for (const g of [lib.geo(key), lib.farGeo(key)]) check(`${theme.id}, era ${era}: ${key}`, g);
   }
-  for (const k of housesAtEra(theme, 3)) {
-    const made = finish(STREET_HOUSES[theme.streetHouses!](k, theme.window));
-    for (const g of made ? [made.wall, made.roof] : []) finish(shadeFirst(g)), check(`${theme.id}: casa da rua`, g);
-  }
-  // As formas de perto da igreja, do moinho, dos celeiros e do Centro (`StreetHouses.raise`).
-  for (const key of [...lib.geos.keys()].filter((k) => /^(landmark|mill|barn|shed|silo|granary|center:3)/.test(k))) {
-    const { body } = finish(acabamentoJob(lib.geo(key)!, ACABAMENTOS[theme.streetHouses!], 1, 1));
-    finish(shadeFirst(body));
-    check(`${theme.id}: ${key} da rua`, body);
+}
+// As formas da rua, montadas pelo próprio jogo (`StreetHouses.raise`): as casas de cada era, o Centro, as igrejas, o moinho e os celeiros.
+for (const theme of THEMES) {
+  lib.applyTheme(theme);
+  for (let era = 0; era < 4; era++) {
+    lib.setEra(era);
+    const street = new StreetHouses({ lib } as never) as unknown as { raise(t: Theme, key: string): Generator<void, true>; forms: Map<string, THREE.BufferGeometry | null> };
+    const keys = [...housesAtEra(theme, era).map((_, i) => `wall:${i}`), 'center', ...(era === 3 ? [...lib.geos.keys()].filter((k) => /^(landmark|mill(:water)?$|barn|shed|farm:)/.test(k)) : [])];
+    for (const key of keys) finish(street.raise(theme, key));
+    for (const [id, g] of street.forms) check(`${theme.id}, na rua, ${id}`, g);
   }
 }
 if (done.size < 500) fails++, console.error(`FALHOU: só ${done.size} formas com sombra leve`);
