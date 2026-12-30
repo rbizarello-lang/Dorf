@@ -4,10 +4,10 @@
 // das copas ninguém vê as lanternas, então entre os caminhos bons vence o que anda mais tempo fora da mata. É só aparência, fora do save e
 // das regras. Sem three: o `Life` desenha.
 import type { Board, Placed } from '../core/board';
-import { DIRS, hexToWorld, hkey, opposite, worldToHex } from '../core/hex';
+import { DIRS, hexToWorld, hkey, opposite } from '../core/hex';
 import { T } from '../core/tiles';
 import type { Leg, Node } from './town';
-import { gatePoint, sectorOf, type WalkGrid } from './walkGrid';
+import { gatePoint, type WalkGrid } from './walkGrid';
 
 type V2 = [number, number];
 type V3 = [number, number, number];
@@ -26,6 +26,7 @@ interface RondaHost {
   world(p: Placed, at: V2): V3;
   explore(p: Placed, region: number, depth: number): Node[];
   legsTo(nodes: Node[], i: number): Leg[];
+  landAt(x: number, z: number): T | null;
 }
 
 export interface Trail {
@@ -76,8 +77,7 @@ export class RondaSearch {
   /** Debaixo da mata, ou atrás dela para quem olha. */
   private wood([px, , pz]: V3): boolean {
     return COVER.some((d) => {
-      const x = px + this.eye[0] * d, z = pz + this.eye[1] * d, [q, r] = worldToHex(x, z), o = hexToWorld(q, r);
-      return this.board.tiles.get(hkey(q, r))?.edges[sectorOf(x - o.x, z - o.z)] === T.Forest;
+      return this.h.landAt(px + this.eye[0] * d, pz + this.eye[1] * d) === T.Forest;
     });
   }
 

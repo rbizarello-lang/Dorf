@@ -220,6 +220,18 @@ for (let seed = 1; seed <= 8; seed++) {
     }
   }
 }
+// Praça do Centro: ela e a rua levam o peso 0,99 (sem ele o desenho dos quintais passa por cima), sem falha da borda de vila até o meio.
+for (const theme of THEMES) {
+  lib.applyTheme(theme);
+  const { pos, splat } = buildTile([T.Grass, T.Grass, T.Forest, T.Forest, T.Field, T.Village], 1346631033, theme, { detail: 1, houses: lib.houseMeta, continuous: true, center: true });
+  const spans: [number, number][] = [];
+  for (let v = 0; v < pos.length / 3; v += 3) {
+    if ([0, 1, 2].some((k) => Math.abs(splat[(v + k) * 4 + 3] - 0.99) > 1e-6)) continue;
+    const r = [0, 1, 2].map((k) => Math.hypot(pos[(v + k) * 3], pos[(v + k) * 3 + 2]));
+    spans.push([Math.min(...r), Math.max(...r)]);
+  }
+  for (let r = 0.02; r < 0.85; r += 0.02) assert.ok(spans.some(([a, b]) => a <= r && b >= r), `${theme.id}: a rua não chega à praça do Centro (falha a ${r.toFixed(2)} do meio)`);
+}
 assert.ok(withCore > 0, 'nenhuma jogada pôs o marco do miolo');
 console.log(`Peças do miolo montadas com o marco: ${shown}`);
 console.log(`Marco do miolo: ${THEMES.length} temas × 4 eras × ${N} peças; fantasma = pousada em ${moves} jogadas (${withCore} levaram o marco)`);

@@ -5230,11 +5230,15 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     if (n >= 3 && top === T.Forest && free(0, 0, 0.09)) addTree((rng() - 0.5) * 0.05, (rng() - 0.5) * 0.05);
   }
 
+  // Na neve a rua leva a cor azulada do caminho pisado; num largo inteiro ela lia como poça, à noite sobretudo: a praça fica mais clara e menos azul.
+  const plazaColor = () => {
+    const c = tc(theme.ground[T.Village]).clone().lerp(tc(theme.roadBed), 0.35).multiplyScalar(0.92), k = theme.villageGround?.tread ?? 0;
+    return k ? c.multiply(new THREE.Color(1 + 0.5 * k, 1 + 0.36 * k, 1 + 0.16 * k)) : c;
+  };
   // Praça de terra batida sob o Centro da vila, com o peso das ruas (0,99): sem ele o quintal verde do chão da vila passava por cima dela,
   // e a rua que chega à praça acabava num corte reto.
   if (opts.center) {
-    const vg = tc(theme.ground[T.Village]);
-    const c = vg.clone().lerp(tc(theme.roadBed), 0.35).multiplyScalar(0.92);
+    const c = plazaColor();
     // Beira pisada, sem compasso: o raio oscila só para dentro, então nada do que se apoia em `plazaR` fica de fora.
     const rim = (k: number): V3 => {
       const a = (k / 30) * Math.PI * 2, r = plazaR * (0.975 + 0.017 * Math.sin(3 * a + seed) + 0.008 * Math.sin(7 * a - seed));
@@ -5269,10 +5273,10 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const worn = trail.clone().lerp(tc(theme.roadBed), 0.4).multiplyScalar(0.62);
     const verge = vg.clone().lerp(worn, 0.025);
     const phase = mulberry32(seed ^ 0x52554153)() * Math.PI * 2;
-    const lane = (pts: V2[], hw: number, mouth = false, doorstep = false, courtEnd?: 'front' | 'side') => {
+    const lane = (pts: V2[], hw: number, mouth = false, doorstep = false, courtEnd?: 'front' | 'side', into?: THREE.Color) => {
       const n = pts.length - 1;
       let prev: V3[] | undefined;
-      let lastTone = worn;
+      let lastTone = worn, lastSide = verge;
       // Onde a rua encontra uma barreira, a faixa de terra se desfaz aos poucos.
       const pass = pts.map(([x, z]) => open(x, z) && (!field || field.e(x, z) >= hw * 1.7 + (shape.lake ? BANK_EXTRA : 0)));
       for (let k = 0; k <= n; k++) {
@@ -5294,17 +5298,22 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const fade = courtEnd === 'side' ? t ** 3 : courtEnd === 'front' ? t ** 5 : 0;
         const width = hw * (1.28 + (mouth ? 0.62 * t ** 3 : 0) + fan + 0.15 * wear) * (broken ? 0.6 : courtEnd === 'side' ? 1 - fade * 0.6 : 1);
         const tone = broken ? verge : worn.clone().lerp(verge, Math.max(fade, (doorstep ? 0.28 + 0.5 * t ** 3 : 0.09) + 0.08 * wear));
+        // Na praça do Centro a rua toma aos poucos a cor dela, sem ponta à vista.
+        const melt = into ? smooth(0.55, 1, t) : 0;
+        const side0 = melt ? verge.clone().lerp(into!, melt) : verge;
+        if (melt) tone.lerp(into!, melt);
         const side = (d: number): V3 => {
           const px = x - v * d / len, pz = z + u * d / len;
           return [px, rampY(px, pz) + 0.0045, pz];
         };
         const next = [side(width * (1 + 0.18 * shoulder)), side(0), side(-width * (1 - 0.18 * shoulder))];
         if (prev) {
-          g.quad(prev[0], prev[1], next[1], next[0], verge, lastTone, tone, verge, UP, LANE);
-          g.quad(prev[1], prev[2], next[2], next[1], lastTone, verge, verge, tone, UP, LANE);
+          g.quad(prev[0], prev[1], next[1], next[0], lastSide, lastTone, tone, side0, UP, LANE);
+          g.quad(prev[1], prev[2], next[2], next[1], lastTone, lastSide, side0, tone, UP, LANE);
         }
         prev = next;
         lastTone = tone;
+        lastSide = side0;
       }
       if (hill && !hasSec) {
         for (let k = 0; k < n; k += 5) accessLanes.push({ from: pts[k], to: pts[Math.min(n, k + 5)], halfWidth: hw * 0.8 });
@@ -5340,7 +5349,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       if (streets[i]) continue;
       const [mx, mz] = edgeMid(i);
       const l = Math.hypot(mx, mz) || 1;
-      const end = plaza ? 0.14 : junction ? 0.075 : opts.center ? plazaR * 0.93 : vSectors.length >= 2 || houses.some((h) => h.sector === i) ? 0 : 0.25;
+      const end = plaza ? 0.14 : junction ? 0.075 : opts.center ? plazaR * 0.8 : vSectors.length >= 2 || houses.some((h) => h.sector === i) ? 0 : 0.25;
       const lateral = court && i !== entrySide && markR + 0.14 < l;
       const stop = lateral ? markR + 0.065 : i === entrySide ? markR + 0.01 : end;
       let axis = line([mx, mz], [(mx / l) * stop, (mz / l) * stop], 10);
@@ -5357,7 +5366,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         }
       }
       streets[i] = route(axis, lateral ? 0.038 : 0.105);
-      lane(streets[i], rowBase ? 0.036 : ROW_LANE, plaza || i === entrySide, false, i === entrySide ? 'front' : lateral ? 'side' : undefined);
+      lane(streets[i], rowBase ? 0.036 : ROW_LANE, plaza || i === entrySide, false, i === entrySide ? 'front' : lateral ? 'side' : undefined, opts.center ? plazaColor() : undefined);
     }
     // Largo: duas ou mais ruas de vila se encontram no meio da peça sem pracinha (a pracinha pede 3 bordas).
     if (junction) disc(g, 0, 0, 0.1, 0.0046, trail, 12, VILLAGE);

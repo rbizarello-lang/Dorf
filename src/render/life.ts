@@ -1077,6 +1077,7 @@ export class Life {
     for (const p of this.pools.values()) p.commit(0);
     this.festEnd = 0;
     this.passages = [];
+    this.lamps.length = 0;
     this.ronda = null;
     this.passageKeys.clear();
     this.ropes = [];
@@ -3108,7 +3109,8 @@ export class Life {
   private stepRonda() {
     const trail = this.ronda!.search.step();
     if (trail === undefined) return;
-    if (trail) this.passages.push({ key: 'egg:folk', n: 5, x0: 0, z0: 0, dx: 1, dz: 0, len: trail.cum[trail.cum.length - 1], speed: 0.07, spacing: 0.085, y: 0, t: 0, color: this.ronda!.color, bob: 0.004, rise: 0, puff: 0, trail });
+    // Conferida ao sair: uma casa pode ter nascido no caminho enquanto a busca corria.
+    if (trail) this.passages.push({ key: 'egg:folk', n: 5, x0: 0, z0: 0, dx: 1, dz: 0, len: trail.cum[trail.cum.length - 1], speed: 0.07, spacing: 0.085, y: 0, t: 0, color: this.ronda!.color, bob: 0.004, rise: 0, puff: 0, trail, check: true });
     this.ronda = null;
   }
 
