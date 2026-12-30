@@ -40,7 +40,7 @@ No zoom, a Holanda foi de 42,7 a 50,2 quadros por segundo e a Nova Inglaterra, d
 | Holanda, 1.000 peças | 18,35 ms, ~50 FPS | 21,88 ms, ~43 FPS | 33,5 / 100 a 117 ms |
 | Perfil de celular, 300 peças, de perto | 4,71 ms | 12,84 ms, 59,4 FPS | 17,6 / 67 a 83 ms |
 
-A pausa do WebGL2 se repete nas seis rodadas. Por software, na mesma cena e com a câmera chegando do mesmo jeito, nenhum programa é compilado e nenhuma textura sobe depois da chegada. A suspeita que resta é o próprio medidor (`?gpu` abre uma consulta por passe e as relê), que o SwiftShader não tem: só a placa responde, medindo sem `&gpu`. A memória dedicada variou de 339 a 1.832 MiB entre rodadas iguais e não prova nada.
+A pausa do WebGL2 se repete nas seis rodadas. Por software, na mesma cena e com a câmera chegando do mesmo jeito, nenhum programa é compilado e nenhuma textura sobe depois da chegada. A suspeita que resta é o próprio medidor (`?gpu` abre uma consulta por passe e as relê), que o SwiftShader não tem: só a placa responde, medindo sem `&gpu`. A memória dedicada varia demais entre rodadas iguais (385 a 1.028 MiB no celular com WebGPU, 1.268 a 1.832 na Holanda) para provar qualquer coisa.
 
 **Sombra do Ultra e CPU da vida (#362)**, `?bench=grande`, Holanda, 1.000 peças, `3e9ba349` → `34dee877`:
 
@@ -49,9 +49,9 @@ A pausa do WebGL2 se repete nas seis rodadas. Por software, na mesma cena e com 
 | Alta | 9,3 → 6,4 | 14,9 → 15,3 (16,9 → 16,8) | 14,5 → 16,9 (16,3 → 19,2) |
 | Ultra | 11,4 → 8,6 | 24,6 → 25,1 | 22,7 → 26,8 (28,9 → 34,2) |
 
-A CPU caiu os 3 ms esperados. A GPU de perto subiu 2,4 ms na Alta e 4,1 no Ultra, onde a vista de perto passou de 59 a 30 quadros por segundo, e isso não é do #362: entre os dois commits há 44 entregas. O caminho na Alta: 14,5 (26/12), 14,9 (`3e5fbba`), 15,7 (`90d58b2c`, com as casas da rua) e 16,9 agora.
+A CPU caiu uns 3 ms, para o valor esperado do #362 (~7,7 e ~8,7) ou menos, mas a conta soma tudo o que entrou no meio. A GPU de perto subiu 2,4 ms na Alta e 4,1 no Ultra, onde a vista de perto passou de 59 a 30 quadros por segundo, e isso não é do #362: entre os dois commits há 44 entregas. O caminho na Alta: 14,5 (`3e9ba349`, medida agora), 14,9 (`3e5fbba`), 15,7 (`90d58b2c`, com as casas da rua) e 16,9 agora.
 
-**Borda da lavoura na encosta (#385)**, Provença, 300 peças, de perto, `ccc8d643` → `63436bd1`: Relevo 12,93 → 13,00 (Alta) e 23,31 → 22,90 (Ultra); Terra contínua 12,66 → 12,38 e 22,02 → 21,36. Sem custo. O quadro de 216,7 ms no Relevo do Ultra saiu uma vez só, no commit antigo, anterior ao preparo dos estandartes (#387).
+**Borda da lavoura na encosta (#385)**, Provença, 300 peças, de perto, `63436bd1` (antes) → `ccc8d643` (com o #385): Relevo 13,00 → 12,93 na Alta e 22,90 → 23,31 no Ultra; Terra contínua 12,38 → 12,66 e 21,36 → 22,02. Custa até 0,3 ms na Alta, que segue a 60 quadros por segundo, e de 0,4 a 0,7 no Ultra. Um quadro de 216,7 ms saiu no Relevo do Ultra, com o #385, numa rodada só; as duas versões são de antes do preparo dos estandartes (#387), que tirou uma pausa desse tamanho. Falta repetir na versão de hoje.
 
 **Maquete, `7848ddbf` → `34dee877`**, Holanda, 300 peças, semente 42:
 
@@ -63,8 +63,8 @@ A CPU caiu os 3 ms esperados. A GPU de perto subiu 2,4 ms na Alta e 4,1 no Ultra
 O relatório pôs o aumento na conta das levas 31 e 32 e do #396, mas ele não se separa assim:
 
 - entre os dois commits há 15 PRs, onze deles de imagem, e não três (também as estradas, o tamanho das casas, as folhas, os rastros, as tempestades e as obras);
-- **as duas versões foram medidas em estações diferentes.** Desde o #398 a estação muda aos poucos: com 300 peças a versão nova está em 2,3 (outono com a neve começando, em manchas) e a antiga em 2,0 (outono puro). Com 1.000 peças é 1,3 contra 1,0, e isso vale também para a tabela do #362. Por software, a passagem custa uns 3% a mais que o outono, num aumento de 9 a 13%; o resto continua com a estação fixa, mas perto demais do ruído (3 a 4%) para dizer de que PR é.
-- As 244 draw calls do mapa inteiro na Alta, contra 156, são o quadro que refaz a sombra (um em cada seis): na rodada das obras a mesma cena dá 142 e 234. Não houve aumento.
+- **as duas versões foram medidas em estações diferentes.** Desde o #398 a estação muda aos poucos: com 300 peças a versão nova está em 2,3 (outono com a neve começando, em manchas) e a antiga em 2,0 (outono puro). Com 1.000 peças é 1,3 contra 1,0, e isso vale também para a tabela do #362. Por software, a passagem custa uns 3% a mais que o outono, num aumento de 7 a 12%; o resto continua com a estação fixa, mas perto demais do ruído (3 a 4%) para dizer de que PR é.
+- As 244 draw calls do mapa inteiro na Alta, contra 156, são o quadro que refaz a sombra (a cada 0,25 s com a câmera parada, mais vezes com ela andando), e o retrato pega um ou outro. Na rodada das obras, com 61 peças, a mesma cena deu 142 e 234 em duas rodadas.
 
 Por isso o roteiro agora pede `&estacao=1` em toda comparação entre versões.
 

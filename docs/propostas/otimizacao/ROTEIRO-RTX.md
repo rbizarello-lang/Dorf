@@ -8,20 +8,29 @@ Mudança que espera a placa entra aqui **no mesmo PR dela**, com a chave de volt
 
 **Feito em 26/12/2026** (pelo Gemini, no computador do Roger, [medidas](BENCH.md)): a fluidez ao pôr peça com a janela à mostra, a Nova Inglaterra de perto (12,4 ms, com folga), o entorno de perto e a vila com fumaça.
 
-**Feito em 29 e 30/12/2026** (pelo Gemini, na `34dee877`, [medidas](BENCH.md)): obras no tempo (sem custo), zoom até a vila (sem pausa), plantas fora da tela (até 3,4 ms a menos), sombra do Ultra e CPU da vida (3 ms de CPU a menos), borda da lavoura na encosta (sem custo) e WebGL2 contra WebGPU. As levas 31 e 32 foram medidas em estações diferentes e voltam na lista.
+**Feito em 29 e 30/12/2026** (pelo Gemini, na `34dee877`, [medidas](BENCH.md)): obras no tempo (sem custo), zoom até a vila (sem pausa), plantas fora da tela (até 3,4 ms a menos), sombra do Ultra e CPU da vida (3 ms de CPU a menos), borda da lavoura na encosta (até 0,3 ms na Alta e 0,7 no Ultra) e WebGL2 contra WebGPU. As levas 31 e 32 foram medidas em estações diferentes e voltam na lista.
 
-## Próxima sessão: um pedido só, uns 45 minutos
+## Próxima sessão: um pedido só
 
-**Em todo caso:** o commit publicado do dia (anote qual), 4K (2560×1440 com densidade 1,5), WebGPU, placa livre, `&estacao=1&time=day` (senão a estação e a hora mudam com o número de peças e com o relógio) e a primeira combinação repetida no fim. Se as duas diferirem em mais de 2%, refaça. Pontos de câmera: `__goto(0, 0, 18)`, `10.5` e `6.5`, 8 s parada em cada um, com GPU mediana, p95, FPS e o pior quadro.
+São uns 65 casos, cerca de uma hora e meia sem ninguém por perto. Os itens estão na ordem de importância: parar no meio já serve.
 
-1. **O que pesa de perto** (o ponto 1 da auditoria de 30/12). Holanda e Nova Inglaterra, `seed=42&stress=300`, Alta e Ultra, cada um com: nada, `&casas=base`, `&jardim=base`, `&passeio=0`, `&solo=base&rastros=base`, nada de novo. São 24 casos, uns 20 minutos. Critério: 16,7 ms na Alta. A diferença de `casas=base` para `passeio=0` é o custo do código da rua nos shaders do mapa.
-2. **De onde veio o aumento com a Maquete.** Holanda, `seed=42&stress=300&quality=ultra&miniatura&obra=base`, câmera em 18 e 6,5, nos commits `7848ddbf`, `05df075e`, `a4ed94ef`, `052d1c7a`, `ee045f9e`, `34dee877` e o do dia, em ordem, com o primeiro repetido. Depois os dois extremos com `&estacao=2`. O degrau diz de que PR é o custo; sem degrau, ele é a soma de todos.
-3. **O passeio na rua**, o roteiro de 27/12 (descida, caminhada e saída): Holanda na Alta à noite e no Ultra de dia, e o Brasil na Alta de dia. Entraram depois daquela medida a feira, os troncos, as pontes e os poços.
-4. **Pausa do WebGL2:** Holanda com 1.000 peças e o perfil de celular (`?celular=1`, 300 peças, de perto), `&webgl`, com e sem `&gpu`, duas rodadas alternadas. Sem `&gpu` só há o tempo entre quadros, e basta. Se a pausa sumir, era o medidor.
-5. **Relevo no Ultra**, Provença, 300 peças, de perto sobre a lavoura, três rodadas: o quadro de 216,7 ms de 30/12 saiu uma vez, num commit antigo.
-6. **Levas 33 e 34 do visual e a segunda leva das obras** (#410, #412, #409): Provença (lavanda), Alpes (trigo) e Capadócia, 300 peças, Alta e Ultra com a Maquete, `34dee877` contra o commit do dia, câmera em 18 e 6,5. E a Holanda com três a cinco obras abertas, com nada, `&obra=leva1` e `&obra=base`: a estrada e a água em obra reenviam vértices à placa a cada quadro.
+**Como medir cada caso:**
 
-Se sobrar tempo: noite (`time=night`), Egito e Relevo na Alta com 300 peças; a Nova Inglaterra em `90ddee30` contra a versão do dia; e três rodadas alternadas de um caso só, para o 1% low.
+- **Versão.** "O commit do dia" é a ponta da `main` publicada: anote qual. Para um commit antigo, `git worktree add ../<commit> <commit>`, `npm ci && npm run build` nele, e sirva o `dist/` por `http://127.0.0.1`.
+- **Tela.** 3840×2160 internos (janela de 2560×1440 com densidade 1,5), WebGPU, painel à mostra, placa livre.
+- **Endereço.** `?gpu&theme=…&seed=42&stress=300&quality=high|ultra&estacao=1&time=day` mais as chaves do item. Sem `estacao` e `time`, a estação muda com o número de peças e a hora com o relógio, e duas versões deixam de ser comparáveis.
+- **Leitura.** Espere `__warming().mapa` ficar falso. Em cada distância, `__goto(0, 0, d)`, 4 s para assentar, `__gpu()` para zerar o acúmulo, 8 s parada e `__gpu()` de novo: `frames` traz a GPU de cada quadro em ms. Anote a mediana, o p95, os quadros por segundo e o pior intervalo entre quadros.
+- **Régua.** O primeiro caso de cada item se repete no fim. Se os dois diferirem em mais de 2%, refaça o item.
+
+1. **O que pesa de perto** (o ponto 1 da auditoria de 30/12). Commit do dia, Holanda e Nova Inglaterra, Alta e Ultra, `d` = 10,5 e 6,5, cada um com: nada, `&casas=base`, `&jardim=base`, `&passeio=0`, `&solo=base&rastros=base`, nada de novo. São 24 casos. Critério: 16,7 ms na Alta. A diferença de `casas=base` para `passeio=0` é o custo do código da rua nos shaders do mapa.
+2. **O passeio na rua.** Commit do dia, Holanda na Alta à noite (`time=night`) e no Ultra de dia, e o Brasil na Alta de dia: tecla G com a câmera sobre a vila, 4 s de descida, 6 s andando para a frente e a saída. É o mesmo percurso das medidas de 26 e 27/12. Entraram depois delas a feira, os troncos, as pontes e os poços.
+3. **De onde veio o aumento com a Maquete.** Holanda, Ultra, `&miniatura&obra=base`, `d` = 18 e 6,5, nos commits `7848ddbf`, `05df075e`, `a4ed94ef`, `052d1c7a`, `ee045f9e`, `34dee877` e o do dia, em ordem, com o primeiro repetido. Depois `7848ddbf` e o do dia com `estacao=2`. O degrau diz de que PR é o custo; sem degrau, ele é a soma de todos.
+4. **Pausa do WebGL2.** Commit do dia, `&webgl`, Holanda com `stress=1000` (`d` = 18) e o perfil de celular (`&celular=1`, `d` = 7), com e sem `&gpu` no endereço, duas rodadas alternadas. Sem `&gpu` só há o intervalo entre quadros, e basta. Conte desde a chegada da câmera, porque a pausa sai nos primeiros segundos. Se ela sumir, era o medidor.
+5. **Relevo no Ultra.** Commit do dia, Provença, `&mode=relevo`, `d` = 6,5 sobre uma lavoura de encosta, três rodadas: o quadro de 216,7 ms de 30/12 saiu uma vez, numa versão antiga.
+6. **Leva 33 do visual** (#410), e a 34 (#412) quando estiver na `main`. Provença (lavanda) e Alpes (trigo), Alta e Ultra com `&miniatura`, `d` = 18 e 6,5, `34dee877` contra o commit do dia; com a 34, também a Holanda e a Capadócia.
+7. **Segunda leva das obras** (#409). Commit do dia, Holanda, Alta e Ultra, `d` = 6,5 e a vista de jogo, com nada, `&obra=leva1` e `&obra=base`. Três `__placeBest()` com 5 s entre um e outro deixam até três obras abertas (`__obra()` diz quantas): a estrada e a água em obra reenviam vértices à placa a cada quadro.
+
+Se sobrar tempo: noite, Egito e Relevo na Alta com 300 peças, mapa inteiro e de perto; a Nova Inglaterra em `90ddee30` contra a versão do dia; três rodadas alternadas de um caso só, para o 1% low. Quando houver um celular à mão, o zoom de 22 a 4,5 com e sem `?plantas=base`: a lista de plantas refeita custa envio de memória.
 
 O resto da lista vem depois, na ordem que sobrar tempo.
 
