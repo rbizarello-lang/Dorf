@@ -30,7 +30,7 @@ for (const theme of THEMES) {
     const lot = (key: string) => { let l = lots.get(key); if (!l) lots.set(key, (l = new Lot(key))); return l as unknown as Pool; };
     const works = new Works({
       get time() { return time; }, matrix: (p, i) => (p as unknown as Lot).a[i], put: (p, i, m, c) => p.set(i, m, c), pool: lot, shape: (k) => lib.geo(k) ?? undefined,
-      ground: () => 0, wet: () => false, dust: () => {}, redrawShadow: () => {}, finished: () => {}, opened: () => {}, noise: () => beats++,
+      ground: () => 0, wet: () => false, dust: () => {}, redrawShadow: () => {}, standing: () => [], eye: { x: 0, z: 0 }, finished: () => {}, opened: () => {}, noise: () => beats++,
     });
     const run = (s: number) => { for (let f = 0; f < s * 20; f++) { time += 0.05; works.tick(); hands = Math.max(hands, works.hands.length); } };
     for (let n = 0; n < 30; n++) {
@@ -80,7 +80,7 @@ for (const theme of THEMES) {
       const lot = new Lot('');
       const works = new Works({
         time: 0, matrix: (p, i) => (p as unknown as Lot).a[i], put: () => {}, pool: () => null, shape: (k) => lib.geo(k) ?? undefined,
-        ground: () => 0, wet: () => false, dust: () => {}, redrawShadow: () => {}, finished: () => {}, opened: () => {}, noise: () => {},
+        ground: () => 0, wet: () => false, dust: () => {}, redrawShadow: () => {}, standing: () => [], eye: { x: 0, z: 0 }, finished: () => {}, opened: () => {}, noise: () => {},
       });
       works.begin(1, b.decos, b.decos.map((d) => (d.transient || d.anim || !lib.geo(d.key) ? null : { pool: lot as unknown as Pool, i: lot.add(decoMatrix(d)) })), 0);
       for (const d of spins) {
@@ -114,7 +114,7 @@ for (const theme of THEMES) {
         const lot = new Lot('');
         const works = new Works({
           get time() { return time; }, matrix: (p, i) => (p as unknown as Lot).a[i], put: () => {}, pool: () => null, shape: (key) => lib.geo(key) ?? undefined,
-          ground: () => 0, wet: () => false, dust: () => {}, redrawShadow: () => {}, finished: () => {}, opened: () => {}, noise: () => {},
+          ground: () => 0, wet: () => false, dust: () => {}, redrawShadow: () => {}, standing: () => [], eye: { x: 0, z: 0 }, finished: () => {}, opened: () => {}, noise: () => {},
         });
         time = 0;
         works.begin(1, b.decos, b.decos.map((d) => (d.transient || d.anim || !lib.geo(d.key) ? null : { pool: lot as unknown as Pool, i: lot.add(decoMatrix(d)) })), 0);
@@ -154,7 +154,7 @@ for (const theme of THEMES) {
   };
   const works = new Works({
     get time() { return time; }, matrix: (p, i) => (p as unknown as Lot).a[i], put: (p, i, m, c) => p.set(i, m, c), pool: lot, shape: (k) => lib.geo(k) ?? undefined,
-    ground: () => 0, wet: () => false, dust: () => {}, redrawShadow: () => {}, finished: () => done++, opened: () => {}, noise: () => {},
+    ground: () => 0, wet: () => false, dust: () => {}, redrawShadow: () => {}, standing: () => [], eye: { x: 0, z: 0 }, finished: () => done++, opened: () => {}, noise: () => {},
   });
   const V = T.Village, b = buildTile([V, V, V, V, V, V], 11, theme, { detail: 1, houses: lib.houseMeta });
   const lay = () => b.decos.map((d) => (d.transient || d.anim || !lib.geo(d.key) ? null : { pool: lot(d.key), i: lot(d.key).add(decoMatrix(d).clone(), d.color) }));

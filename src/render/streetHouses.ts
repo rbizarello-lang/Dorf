@@ -88,6 +88,16 @@ export class StreetHouses {
   loans(p: Pool): ReadonlyMap<number, Loan> | undefined {
     return this.lent.get(p);
   }
+  /** A era vai virar: `reset`, e quem estava de perto com a forma de cada chave. A reforma segura essas casas assim até a vez delas (`Works.renew`). */
+  turnEra() {
+    const who = new Map<Pool, Set<number>>(), forms = new Map<string, THREE.BufferGeometry>();
+    for (const [p, of] of this.lent) {
+      const form = /^(wall|roof):/.test(p.tag) && this.lots.get(p.tag)?.shape, ids = [...of].filter(([, l]) => l.up).map(([i]) => i);
+      if (form && ids.length) who.set(p, new Set(ids)), forms.set(p.tag, form);
+    }
+    this.reset();
+    return { who, forms };
+  }
   private readonly guard = (p: Pool, i: number) => {
     const loan = this.lent.get(p)?.get(i);
     if (loan?.up) this.kept.add(this.spot(p, loan.m));
