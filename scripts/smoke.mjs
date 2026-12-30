@@ -187,7 +187,10 @@ const BUDGET = {
     // pedido do Roger: de perto, 3,05 → 3,83 milhões (+25%) na mesma cena, e o mapa inteiro 1,40 → 1,54 milhão (+10%, dentro do teto de
     // antes). Em 23/12/2026 já eram 3,96 milhões, e a lavoura, o capim e as flores passaram a ir à placa só com as plantas do quadro
     // (`viewLots.ts`): 3,05 milhões. O teto desceu junto, de 4,1 para 3,5, para o ganho não se gastar sem ninguém ver.
-    'triângulos de perto': [4082212, 4690000],
+    // Em 30/12/2026 a `main` já dava 4,66 milhões na CI (em 26/12, 4,08) e a folga tinha acabado. A medida oscila entre rodadas (de 4,52 a 4,70
+    // milhões no mesmo dia), e no contêiner já se viu um quadro de 4,71. A poeira do #413, onde estourou, não pesa: são no máximo 840 triângulos,
+    // e no mesmo build os quadros com e sem `?po=base` empatam. O teto fica 1% acima do maior quadro visto.
+    'triângulos de perto': [4664189, 4760000],
   },
   baixa300: {
     'programas de shader': [29, 34],
