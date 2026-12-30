@@ -139,7 +139,7 @@ for (const near of [6, 22]) {
   // Cinco partidas dão só umas dez marchas, e a parte com a fila inteira varia muito com a semente: na Provença, de longe, de 45% a 85% em
   // cinco grupos de cinco sementes (média 65%), já antes de as peças de vila perderem a serra. Com semente
   // fixa o teste não oscila, mas mudança em peça ou em kit troca a amostra: antes de culpar a mudança, meça outras sementes nas duas versões.
-  // Em 30/12, com o andar novo, a semente trocou: nove grupos antes e nove depois deram 71% e 72% de perto, 52% e 53% de longe.
+  // Em 30/12, com o andar novo, a semente trocou de 11 para 15: dos nove sorteios ímpares de 11 a 27, dois ficam abaixo do piso antes e dois depois.
   assert(marching / walked > 0.4, `fila completa só em ${((100 * marching) / walked).toFixed(0)}% da marcha`);
   console.log(`  quem fecha a fila dentro da carga em ${((100 * rear) / marching).toFixed(1)}%, fora do rastro em ${adrift} medidas, descanso em fila ${(halts * 0.05 / 60).toFixed(1)} min`);
   assert(rear / marching < 0.03, `quem fecha a fila anda dentro da carga em ${((100 * rear) / marching).toFixed(1)}% da marcha`);
