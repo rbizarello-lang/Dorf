@@ -3832,12 +3832,12 @@ export class Lib {
     const top = (g: THREE.BufferGeometry) => (g.computeBoundingBox(), g.boundingBox!.max.y);
     // O tamanho das plantas na rua (`streetDetail.ts`); a matéria das paredes vai com a casa, acima.
     for (const geos of [this.geos, this.farGeos]) for (const [k, g] of geos) if (plantNear(k) !== undefined) g.userData.near = plantNear(k);
-    // Triângulos grandes na frente, para a sombra (`shadeFirst`), em toda construção. Planta, bicho e morro ficam como estão. A maravilha, o
+    // Triângulos grandes na frente, para a sombra (`shadeFirst`), em toda construção. Planta, bicho, morro e serra ficam como estão. A maravilha, o
     // Centro e os monumentos dos segredos também: há um de cada, e 6% da área deles já é uma cúpula, uma bandeira ou três fiadas da
     // pirâmide. Marco e jardim guardam um pouco mais, pela forma leve do zoom aberto. Quem mede é `tests/sombra-contorno.ts`.
     for (const [k, g] of [...this.geos, ...this.farGeos]) {
       const m = this.material(k);
-      if ((m === this.mats.deco || m === this.mats.reliefSoft || k === VERDE_KEY) && !/^(hill|wonder:|center:|egg:)/.test(k) && !g.userData.lods && !g.userData.herd) finish(shadeFirst(g, /^(landmark|jardim)/.test(k) ? 0.985 : undefined));
+      if ((m === this.mats.deco || m === this.mats.reliefSoft || k === VERDE_KEY) && !/^(hill|peak|wonder:|center:|egg:)/.test(k) && !g.userData.lods && !g.userData.herd) finish(shadeFirst(g, /^(landmark|jardim)/.test(k) ? 0.985 : undefined));
     }
     for (const { wall, roof, farWall, farRoof } of this.eraGeos.flat()) {
       for (const g of [wall, farWall]) finish(shadeFirst(g));
