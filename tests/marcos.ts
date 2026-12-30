@@ -22,10 +22,11 @@ const ok = (cond: boolean, msg: string) => {
 /** Triângulos [perto, longe] que o ateliê exportou (medidas.json dos dois scripts, Blender 5.2.2). */
 const TRIS: Record<MarcoId, [number, number]> = {
   stave: [2954, 298],
-  kerk: [3442, 454],
+  // Janelas na parede de trás em 30/12/2026 (leva 35, conferido contra o Blender); os do ateliê original eram [3442, 454] e, em `meetinghouse`, [2774, 432].
+  kerk: [3570, 454],
   stellingmolen: [1976, 424],
   romanica: [2794, 470],
-  meetinghouse: [2774, 432],
+  meetinghouse: [3030, 432],
   kilise: [2324, 386],
   bizantina: [3074, 472],
   pilone: [2884, 460],
