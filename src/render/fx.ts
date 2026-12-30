@@ -249,15 +249,23 @@ const WHITE = new THREE.Color(1, 1, 1);
 export type Soil = (x: number, z: number) => THREE.Color | null;
 const SPLASH = new THREE.Color(0.95, 0.97, 1);
 
+/** Partículas macias (poeira e vapor de quem trabalha) vivas ao mesmo tempo; o que passa disso não nasce. */
+const SOFT = 420;
+
 /** Poeira, brilhos aditivos e fumaça das chaminés. */
 export class Sprites {
   readonly group = new THREE.Group();
-  private soft = new SpriteLayer(420, false);
+  private soft = new SpriteLayer(SOFT, false);
   private glow = new SpriteLayer(420, true);
   private plumes = new SpriteLayer(240, false, true);
 
   constructor() {
     this.group.add(this.soft.mesh, this.glow.mesh, this.plumes.mesh);
+  }
+
+  /** Quanto do lote de poeira está em uso, de 0 a 1. */
+  get dustLoad() {
+    return this.soft.count / SOFT;
   }
 
   get count() {

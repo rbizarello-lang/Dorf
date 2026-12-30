@@ -29,6 +29,7 @@ const ALL = [
   ['living', '12'],
   ['obras'],
   ['obras-via'],
+  ['obras-longas'],
   ['railway'],
   ['bandeiras'],
   ['arrozal-steps'],

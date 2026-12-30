@@ -111,6 +111,13 @@ interface Grain { x: number; y: number; z: number; color: THREE.Color }
   for (let i = 0; i < 48; i++) fx.burst(i, 0, 'dust', 5, 0, 0, 0.2);
   fx.burst(0, 0, 'dust', 34);
   ok(list().length === 48 * 5 + 34, `virada de nível: ${list().length} partículas de ${48 * 5 + 34}`);
+  // A reforma de uma vila grande solta pó por todo lado: o pouso e o Centro continuam inteiros.
+  sprites.clear();
+  for (let i = 0; i < 400; i++) fx.workDust(i % 20, 0, 2, 0.2);
+  const works = list().length;
+  fx.burst(0, 0, 'dust', 34);
+  fx.burst(3, 0, 'dust', 30);
+  ok(works > 100 && list().length === works + 64, `reforma: ${works} partículas nas obras e ${list().length - works} de 64 no pouso e no Centro`);
 }
 
 // A peça que toca o chão ainda não está entre as assentadas: a altura dela vem da encosta que ela traz, e a das outras, das assentadas.
