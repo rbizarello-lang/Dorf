@@ -102,7 +102,7 @@ for (let pz = 503; pz <= 521; pz++) {
     const h = tile.hill!.at(x, z), base = tile.hill!.at(x, z, true);
     if (Math.abs(h - base) < 0.015) continue;
     const index = pz * GROUND_SIZE + px;
-    assert.equal(map.cover[index], 255, 'fresta na cobertura onde subiu um arrimo');
+    assert.equal(map.cover[index * 2], 255, 'fresta na cobertura onde subiu um arrimo');
     assert.ok(Math.abs(DataUtils.fromHalfFloat(map.relief[index]) - h) < 0.001, 'mapa de alturas ignora o arrimo');
     texels++;
   }

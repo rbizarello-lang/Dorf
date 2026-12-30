@@ -7,9 +7,9 @@ import type { TileBuild } from './tileBuilder';
 // Mapa do chão visto de cima, para a luz que não vem do sol nem do céu:
 //   RGB = cor do chão (terreno e água), que o chão iluminado rebate nas paredes e nas copas;
 //   A = luz dos lampiões em volta das casas com janela, que acende à noite.
-// Ao lado vai a cobertura (R8): 255 onde alguma peça já pintou. Os mipmaps do RGB, que tem 0 no
+// Ao lado vai a cobertura (RG8): em R, 255 onde alguma peça já pintou; em G, o peso da plantação ali. Os mipmaps do RGB, que tem 0 no
 // vazio, saem multiplicados pela cobertura; dividir um pelo outro dá a cor média só das peças
-// (a costura de cor entre peças, em makeGroundMaterial).
+// (a costura de cor entre peças, em makeGroundMaterial), e G por R dá a parte dela que é lavoura (onde a pintura das fileiras acaba).
 // A altura do chão (R8, `HEIGHT_RANGE` = 255) fica numa terceira textura: em platô de nível 1 ou 2 os materiais medem o
 // ponto a partir do chão da casa (poças de lampião e luz rebatida), não do y absoluto.
 // A altura do chão (`relief`, meio ponto flutuante) de cada texel vai numa quarta textura: o material do chão tira dela a normal
@@ -26,6 +26,10 @@ const TEXEL = (GROUND_EXTENT * 2) / GROUND_SIZE;
 const GROUND_PIXELS = GROUND_SIZE * GROUND_SIZE;
 const PAINT_HEIGHT = GROUND_PIXELS;
 const PAINT_LAND = GROUND_PIXELS * 2;
+/** A peça escreveu o peso da plantação no texel (o decalque não escreve, e guardar o valor da vizinha o traria de volta depois de ela sair). */
+const PAINT_SOIL = GROUND_PIXELS * 4;
+/** O peso da plantação vai nos 8 bits de cima do endereço do carimbo. */
+const PAINT_CROP = 2 ** 24;
 /** Altura do chão que o byte 255 da textura de alturas representa (o platô mais alto, nível 2, tem 0,6). */
 export const HEIGHT_RANGE = 1;
 /** Raio da poça de luz de um lampião (desvio da gaussiana, em unidades do mundo). */
@@ -46,7 +50,8 @@ export class GroundMap {
   steep = false;
   readonly data = new Uint8Array(GROUND_SIZE * GROUND_SIZE * 4);
   readonly texture: THREE.DataTexture;
-  readonly cover = new Uint8Array(GROUND_SIZE * GROUND_SIZE);
+  /** Dois bytes por texel: a cobertura e o peso da plantação. */
+  readonly cover = new Uint8Array(GROUND_SIZE * GROUND_SIZE * 2);
   readonly coverTexture: THREE.DataTexture;
   /** Altura do chão da casa (peça) em cada texel, em fração de `HEIGHT_RANGE`; 0 onde não há peça. */
   readonly height = new Uint8Array(GROUND_SIZE * GROUND_SIZE);
@@ -79,7 +84,7 @@ export class GroundMap {
     t.colorSpace = THREE.NoColorSpace;
     t.needsUpdate = true;
     this.texture = t;
-    const c = new THREE.DataTexture(this.cover, GROUND_SIZE, GROUND_SIZE, THREE.RedFormat, THREE.UnsignedByteType);
+    const c = new THREE.DataTexture(this.cover, GROUND_SIZE, GROUND_SIZE, THREE.RGFormat, THREE.UnsignedByteType);
     c.wrapS = c.wrapT = THREE.ClampToEdgeWrapping;
     c.magFilter = THREE.LinearFilter;
     c.minFilter = THREE.LinearMipmapLinearFilter;
@@ -151,7 +156,7 @@ export class GroundMap {
       if (cq !== q || cr !== r) continue;
       const p = row * GROUND_SIZE + col;
       this.data.fill(0, p * 4, p * 4 + 3);
-      this.cover[p] = this.height[p] = 0;
+      this.cover[p * 2] = this.cover[p * 2 + 1] = this.height[p] = 0;
       this.land.fill(0, p * 4, p * 4 + 4);
       this.relief[p] = RELIEF_VOID;
     }
@@ -182,12 +187,12 @@ export class GroundMap {
     const y0 = Math.max(0, Math.floor(v0) - 1), y1 = Math.min(GROUND_SIZE - 1, Math.ceil(v1) + 1);
     if (x1 < x0 || y1 < y0) return;
     const w = x1 - x0 + 1, h = y1 - y0 + 1;
-    const keep: Preview = { x0, y0, w, h, data: new Uint8Array(w * h * 4), cover: new Uint8Array(w * h), height: new Uint8Array(w * h), land: this.land.length ? new Uint8Array(w * h * 4) : null, relief: new Uint16Array(w * h) };
+    const keep: Preview = { x0, y0, w, h, data: new Uint8Array(w * h * 4), cover: new Uint8Array(w * h * 2), height: new Uint8Array(w * h), land: this.land.length ? new Uint8Array(w * h * 4) : null, relief: new Uint16Array(w * h) };
     for (let y = 0; y < h; y++) {
       const i = (y0 + y) * GROUND_SIZE + x0;
       keep.data.set(this.data.subarray(i * 4, (i + w) * 4), y * w * 4);
       keep.land?.set(this.land.subarray(i * 4, (i + w) * 4), y * w * 4);
-      keep.cover.set(this.cover.subarray(i, i + w), y * w);
+      keep.cover.set(this.cover.subarray(i * 2, (i + w) * 2), y * w * 2);
       keep.height.set(this.height.subarray(i, i + w), y * w);
       keep.relief.set(this.relief.subarray(i, i + w), y * w);
     }
@@ -203,7 +208,7 @@ export class GroundMap {
         const i = (p.y0 + y) * GROUND_SIZE + p.x0;
         this.data.set(p.data.subarray(y * p.w * 4, (y + 1) * p.w * 4), i * 4);
         if (p.land) this.land.set(p.land.subarray(y * p.w * 4, (y + 1) * p.w * 4), i * 4);
-        this.cover.set(p.cover.subarray(y * p.w, (y + 1) * p.w), i);
+        this.cover.set(p.cover.subarray(y * p.w * 2, (y + 1) * p.w * 2), i * 2);
         this.height.set(p.height.subarray(y * p.w, (y + 1) * p.w), i);
         this.relief.set(p.relief.subarray(y * p.w, (y + 1) * p.w), i);
       }
@@ -215,7 +220,7 @@ export class GroundMap {
   /** Pinta o chão e a água de uma peça já posta no mundo pela matriz `m`. */
   add(b: TileBuild, m: THREE.Matrix4, water: THREE.Color, capture = false): Uint32Array | undefined {
     const flags = capture ? (this.paintFlags ??= new Uint8Array(GROUND_PIXELS)) : null;
-    this.raster(b.pos, m, (i, out) => out.setRGB(b.col[i * 3], b.col[i * 3 + 1], b.col[i * 3 + 2]), this.land.length ? b.splat : undefined, b.groundEnd, b.terraceStart, flags, b.mound);
+    this.raster(b.pos, m, (i, out) => out.setRGB(b.col[i * 3], b.col[i * 3 + 1], b.col[i * 3 + 2]), b.splat, b.groundEnd, b.terraceStart, flags, b.mound);
     // A água vista de cima: a cor do tema, mais escura que o leito (ela absorve).
     const w = water.clone().multiplyScalar(0.55);
     this.raster(b.water, m, (_, out) => out.copy(w), undefined, 0, 0, flags);
@@ -225,7 +230,7 @@ export class GroundMap {
     let k = 0;
     for (const p of this.painted) {
       const i = p * 4;
-      stamp[k++] = p + (flags[p] & 2 ? PAINT_HEIGHT : 0) + (flags[p] & 4 ? PAINT_LAND : 0);
+      stamp[k++] = p + (flags[p] & 2 ? PAINT_HEIGHT : 0) + (flags[p] & 4 ? PAINT_LAND : 0) + (flags[p] & 8 ? PAINT_SOIL + this.cover[p * 2 + 1] * PAINT_CROP : 0);
       stamp[k++] = this.data[i] | (this.data[i + 1] << 8) | (this.data[i + 2] << 16) | (this.height[p] << 24);
       stamp[k++] = this.land.length ? this.land[i] | (this.land[i + 1] << 8) | (this.land[i + 2] << 16) | (this.land[i + 3] << 24) : 0;
       stamp[k++] = this.relief[p];
@@ -243,7 +248,8 @@ export class GroundMap {
       this.data[i + 1] = (rgb >>> 8) & 255;
       this.data[i + 2] = (rgb >>> 16) & 255;
       this.height[p] = rgb >>> 24;
-      this.cover[p] = 255;
+      this.cover[p * 2] = 255;
+      if (at & PAINT_SOIL) this.cover[p * 2 + 1] = at >>> 24;
       if (at & PAINT_HEIGHT) this.relief[p] = paint[k + 3];
       if (at & PAINT_LAND) {
         const land = paint[k + 2];
@@ -344,7 +350,8 @@ export class GroundMap {
       if (Math.abs(area) < 1e-9) continue;
       const vi = t / 3;
       // A parede de falésia (prado e vila cheios, `tileBuilder`) não é terreno: os pesos dela marcam a parede; mata e plantação cheias são o piso de tijolo (`laid`).
-      const hasLand = !!splat && splat[vi * 4] + splat[vi * 4 + 3] < 1.5 && splat[vi * 4 + 1] + splat[vi * 4 + 2] < 1.5 && splat[vi * 4] + splat[vi * 4 + 1] + splat[vi * 4 + 2] + splat[vi * 4 + 3] + splat[vi * 4 + 4] + splat[vi * 4 + 5] + splat[vi * 4 + 6] + splat[vi * 4 + 7] + splat[vi * 4 + 8] + splat[vi * 4 + 9] + splat[vi * 4 + 10] + splat[vi * 4 + 11] > 0.05;
+      const soil = !!splat && splat[vi * 4] + splat[vi * 4 + 3] < 1.5 && splat[vi * 4 + 1] + splat[vi * 4 + 2] < 1.5 && splat[vi * 4] + splat[vi * 4 + 1] + splat[vi * 4 + 2] + splat[vi * 4 + 3] + splat[vi * 4 + 4] + splat[vi * 4 + 5] + splat[vi * 4 + 6] + splat[vi * 4 + 7] + splat[vi * 4 + 8] + splat[vi * 4 + 9] + splat[vi * 4 + 10] + splat[vi * 4 + 11] > 0.05;
+      const hasLand = soil && this.land.length > 0;
       colorAt(vi, c0);
       colorAt(vi + 1, c1);
       colorAt(vi + 2, c2);
@@ -365,12 +372,14 @@ export class GroundMap {
           const i = p * 4;
           if (paint) {
             if (!paint[p]) this.painted.push(p);
-            paint[p] |= 1 | (hasRelief ? 2 : 0) | (hasLand ? 4 : 0);
+            paint[p] |= 1 | (hasRelief ? 2 : 0) | (hasLand ? 4 : 0) | (soil || !splat ? 8 : 0);
           }
           this.data[i] = to8(c0.r * w0 + c1.r * w1 + c2.r * w2);
           this.data[i + 1] = to8(c0.g * w0 + c1.g * w1 + c2.g * w2);
           this.data[i + 2] = to8(c0.b * w0 + c1.b * w1 + c2.b * w2);
-          this.cover[py * GROUND_SIZE + px] = 255;
+          this.cover[p * 2] = 255;
+          if (soil) this.cover[p * 2 + 1] = to8(splat![vi * 4 + 2] * w0 + splat![vi * 4 + 6] * w1 + splat![vi * 4 + 10] * w2);
+          else if (!splat) this.cover[p * 2 + 1] = 0;
           this.height[py * GROUND_SIZE + px] = level;
           if (hasRelief) this.relief[py * GROUND_SIZE + px] = THREE.DataUtils.toHalfFloat(wy[0] * w0 + wy[1] * w1 + wy[2] * w2);
           // Triângulo sem terreno (estrada, trilho: pesos 0 ou só a marca do piso, 0,001) deixa o campo como estava: o terreno por baixo continua valendo.

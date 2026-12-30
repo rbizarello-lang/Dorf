@@ -149,7 +149,7 @@ ok(without >= 2 * (total - within), `sem deslocar o barco sai da água bem mais 
   flat.enableLand();
   ok(bytes === flat.land && bytes === flat.landTexture.image.data && bytes.length === g.land.length && same(flat, base), 'ativar o encaixe fluido pinta como o mapa completo e reutiliza a textura');
   g.preview(B.b, B.m, color);
-  const covered = g.cover.reduce((n, v) => n + (v ? 1 : 0), 0);
+  const covered = g.cover.reduce((n, v, i) => n + (v && i % 2 === 0 ? 1 : 0), 0);
   ok(covered > base[1].reduce((n, v) => n + (v ? 1 : 0), 0), 'a pré-visualização cobre texels novos');
   // O resultado da pré-visualização é o do `add` de verdade.
   const ref = new GroundMap();
@@ -178,6 +178,15 @@ ok(without >= 2 * (total - within), `sem deslocar o barco sai da água bem mais 
     m.add(wall, new THREE.Matrix4(), color);
     return m.cover.some((v) => v > 0);
   };
+  // O peso da plantação vai ao lado da cobertura, com ou sem os pesos de terreno do fluido: é por ele que a pintura das fileiras acaba gasta.
+  for (const [w, want] of [[1, 255], [0.25, 64], [0, 0]]) {
+    const m = new GroundMap(false), splat = new Float32Array(A.b.pos.length / 3 * 4);
+    for (let i = 2; i < splat.length; i += 4) splat[i] = w;
+    m.add({ ...A.b, splat, water: new Float32Array(0) }, A.m, color);
+    let n = 0, off = 0;
+    for (let i = 0; i < m.cover.length; i += 2) if (m.cover[i]) n++, off += Math.abs(m.cover[i + 1] - want) > 1 ? 1 : 0;
+    ok(n > 100 && off === 0 && !m.land.length, `peso ${w} de plantação no mapa do chão`);
+  }
   ok(slope(70, true) && !slope(70, false), 'a encosta de 70 graus só entra no mapa com o encaixe fluido');
   ok(!slope(80, true) && slope(50, false), 'a parede de 80 graus fica fora e a encosta de 50 entra sempre');
 

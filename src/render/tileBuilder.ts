@@ -2943,7 +2943,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         alongPath(p.pts, lane < 0 ? 0.03 : 0.065, 0.07, (cx, cz, tx, tz, k) => {
           const o = lane * p.hw * 0.32 + (k % 2 ? 0.01 : -0.01) + (pr() - 0.5) * 0.012, x = cx - tz * o, z = cz + tx * o;
           const deep = 0.35 + pr() * 0.3;
-          if (trod(cx, cz) > 0.6) mark(x, z, tx, tz, 0.014, 0.008, BED_Y + 0.0075, bed.clone().lerp(det, deep));
+          if (trod(cx, cz) > 0.6 && inHex(x, z, 0.03)) mark(x, z, tx, tz, 0.014, 0.008, BED_Y + 0.0075, bed.clone().lerp(det, deep));
         });
       }
       alongPath(p.pts, 0.08, 0.17, (cx, cz, tx, tz) => {
@@ -3162,6 +3162,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       } else if (via === 'sand') {
         // Os seixos redondos de antes gastavam um sorteio da peça cada: gasta igual, para o resto dela não mudar.
         alongPath(p.pts, 0.02, 0.028, () => void rng());
+        // Com `roadLook`, a via de areia tem também os sulcos da terra batida.
+        if (earth) earthMarks(p);
         sandPrints(p);
         lay('mark', mark);
       } else if (earth) earthMarks(p), lay('mark', mark);
@@ -4088,7 +4090,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           if (isLush && !rowCol) c = c.lerp(LUSH, 0.22);
           if (stepped[i] && paddyStrength(i, x, z) > 0.4 && onPaddyBank(hill!.at(x, z, true))) continue; // nada se planta no barranco
           if (!iceCell) {
-            if (hedgeRow) D(`row:${crop.style}`, x, h, z, yaw, [(step * TEA_ROW_OVER) / rice.TEA_ROW_LEN, s, s], c);
+            // Sebe: a cor e a medida da parcela; só afina na ponta (trechos diferentes liam como gomos soltos).
+            const hs = (isLush ? 1.12 : 1) * (0.55 + 0.45 * edgeT) * CAMPO_GROW;
+            if (hedgeRow) D(`row:${crop.style}`, x, h, z, yaw, [(step * TEA_ROW_OVER) / rice.TEA_ROW_LEN, hs, hs], isLush ? base.clone().lerp(LUSH, 0.22) : base);
             else D(`crop:${crop.style}`, x, h, z, yaw, s, c);
           }
         }
@@ -6927,7 +6931,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         if (Math.abs(dx * cs - dz * sn) <= hw && Math.abs(dx * sn + dz * cs) <= hd) g.pos.a[i + 1] = Math.min(g.pos.a[i + 1], floor - FOOT_SINK / 2);
       }
       blocks.push({ x: d.x, z: d.z, cs, sn, hw, hd, floor });
-      const stone = tc(theme.rock).clone().lerp(d.color, 0.32);
+      // Pedra do lugar, com pouco da cor da casa: com muito, a casa de tijolo parecia assentar num caixote marrom. O pé escurece na terra.
+      const stone = tc(theme.rock).clone().lerp(d.color, 0.1), foot = stone.clone().multiplyScalar(0.72);
       const top = corners4.map(([a, b]): V3 => {
         const [x, , z] = local(a, b);
         return [x, floor, z];
@@ -6938,7 +6943,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         if (floor - sideLow[k] < FOOT_MIN) continue;
         const j = (k + 1) % 4, a = top[k], b = top[j], base = sideLow[k] - FOOT_SINK;
         const n: V3 = [(a[0] + b[0]) * 0.5 - d.x, 0, (a[2] + b[2]) * 0.5 - d.z];
-        g.quad([a[0], base, a[2]], [b[0], base, b[2]], b, a, stone, stone, stone, stone, n);
+        g.quad([a[0], base, a[2]], [b[0], base, b[2]], b, a, foot, foot, stone, stone, n);
       }
     }
     // Sobre a pedra não nasce nada: o capim, as flores, as plantas e as árvores cujo pé cai dentro de uma fundação furariam o topo em
