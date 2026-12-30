@@ -223,7 +223,7 @@ export class AnimPool {
   }
 
   /** Pose da instância i: `graze` abaixa a cabeça (rad); o passo sai do que ela andou desde o quadro anterior. */
-  private pose(i: number, e: number[], graze: number, c?: THREE.Color) {
+  private pose(i: number, e: number[], graze: number, c?: THREE.Color, id?: number) {
     const a = this.mesh.instanceMatrix.array as Float32Array, o = i * 16;
     const toils = !!this.gait && 'toils' in this.gait;
     let step = 0;
@@ -266,8 +266,9 @@ export class AnimPool {
       }
     }
     const pose = this.mesh.geometry.getAttribute('iPose').array as Float32Array, k = i * 4;
-    // Quem é: a vaga, que não muda; nos ofícios ela muda quando uma turma entra ou sai, e quem diz é a cor da camisa.
-    const who = 1 + (toils && c ? Math.floor((c.r * 5 + c.g * 11 + c.b * 23) * 37) : i * 7) % 15;
+    // Quem é: `id`, no elenco (a cor da camisa dele muda com o zoom); fora dele a vaga e, nos ofícios, onde ela muda quando uma turma entra ou
+    // sai, a cor da camisa.
+    const who = 1 + Math.floor(id ?? (toils && c ? (c.r * 5 + c.g * 11 + c.b * 23) * 37 : i * 7)) % 15;
     const now = this.afoot ? packWalk((this.walked[i] ?? 0) / this.cycle, this.stride[i] ?? 0, who) : packPose(graze, step), was = pose[k + 2] || now;
     if (pose[k] === Math.fround(e[0]) && pose[k + 1] === Math.fround(e[2]) && pose[k + 2] === Math.fround(now) && pose[k + 3] === Math.fround(was)) return;
     pose[k] = e[0];
@@ -278,9 +279,10 @@ export class AnimPool {
     if (i > this.pHi) this.pHi = i;
   }
 
-  set(i: number, m: THREE.Matrix4, c?: THREE.Color, graze = 0) {
+  /** `id` = um número fixo de quem está na vaga (a cor da calça e a hora dos gestos saem dele). */
+  set(i: number, m: THREE.Matrix4, c?: THREE.Color, graze = 0, id?: number) {
     this.ensure(i);
-    if (this.figure) this.pose(i, m.elements, graze, c);
+    if (this.figure) this.pose(i, m.elements, graze, c, id);
     // Bicho parado, moinho sem vento, gente na fila: a mesma matriz do quadro anterior não marca nada.
     const a = this.mesh.instanceMatrix.array as Float32Array;
     const e = m.elements;
@@ -2241,7 +2243,7 @@ export class Life {
           const cyc = beat % 3.9;
           if (cyc < 2.86) m4.multiply(m4b.makeRotationZ(-0.7 * Math.sin(Math.PI * ((cyc * 1.4) % 1)) ** 2));
         }
-        p.set(base + k, m4, bright ? shirtTint.copy(this.shirts[w.shirt]).lerp(this.vivid[w.shirt], bright) : this.shirts[w.shirt]);
+        p.set(base + k, m4, bright ? shirtTint.copy(this.shirts[w.shirt]).lerp(this.vivid[w.shirt], bright) : this.shirts[w.shirt], 0, w.beat * 7);
         if (w.cargo && kit === 'folk:barrow') for (let i = 0; i < w.cargo.n; i++) {
           const [px, py, pz, ry] = pile(w.cargo.good, i);
           put(w.cargo.good, m4, TRAY[0] + px * 0.5, TRAY[1] + py, TRAY[2] + pz * 0.62, ry, 0.62);
@@ -3216,21 +3218,21 @@ export class Life {
       if (!pool) continue;
       this.passageKeys.add(p.key);
       const heading = Math.atan2(p.dz, p.dx);
-      const grow = p.trail ? this.grow(FOLK_GROW) : 1;
+      const grow = p.trail ? this.grow(FOLK_GROW) : 1, hop = pool.figure ? 0 : p.bob;
       for (let k = 0; k < p.n; k++) {
         const d = p.t * p.speed - k * p.spacing * grow;
         if (d < 0 || d > p.len) continue;
         const i = idx.get(p.key) ?? 0;
         idx.set(p.key, i + 1);
         if (p.trail) {
-          const at = roundAt(p.trail, d), bob = Math.abs(Math.sin(this.time * 6 + k)) * p.bob;
+          const at = roundAt(p.trail, d), bob = Math.abs(Math.sin(this.time * 6 + k)) * hop;
           q4.setFromAxisAngle(UP, -at.heading);
           // Surge e some aos poucos nas pontas da trilha; a altura é a do chão de agora, que a encosta pode ter refeito.
           pool.set(i, m4.compose(v3.set(at.x, (this.town?.footY(at.x, at.z) ?? at.y) + bob, at.z), q4, s3.setScalar(grow * (p.fade ?? 1) * smooth01(0, 0.12, Math.min(d, p.len - d)))), p.color);
           continue;
         }
         q4.setFromAxisAngle(UP, -heading);
-        m4.compose(v3.set(p.x0 + p.dx * d, p.y + p.rise * d + Math.abs(Math.sin(this.time * 6 + k)) * p.bob, p.z0 + p.dz * d), q4, s3.setScalar(1));
+        m4.compose(v3.set(p.x0 + p.dx * d, p.y + p.rise * d + Math.abs(Math.sin(this.time * 6 + k)) * hop, p.z0 + p.dz * d), q4, s3.setScalar(1));
         pool.set(i, m4, p.color);
         // A frente da fila (k = 0) solta fumaça pela chaminé, à frente do kit.
         if (k === 0 && p.smokeY !== undefined) {
