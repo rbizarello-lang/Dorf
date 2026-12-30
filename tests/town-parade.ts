@@ -179,7 +179,9 @@ for (const why of ['noite', 'chuva']) {
   life.sync(board);
   assert(!o.leaving && o.path.every(({ p }) => board.tiles.get(p.key) === p), 'desfazer uma jogada longe apagou o cortejo');
   // Algo novo ao lado do caminho: a fila afina ali, aos poucos. No meio dele (virada de era, que só avisa que tudo mudou): o cortejo some.
-  const ahead = o.path.find((m, i) => o.cum[i] > 2 && m.fit > 0.95 && Math.hypot(...m.at) < 0.6)!, g = grounds.get(ahead.p.key)!, k = o.path.indexOf(ahead);
+  // Num trecho largo: onde a fila já vai apertada entre outras coisas, a pedra quase não muda a medida.
+  const wide = (i: number) => o.path.slice(Math.max(0, i - 4), i + 5).every((m) => m.fit > 0.95);
+  const ahead = o.path.find((m, i) => o.cum[i] > 2 && wide(i) && Math.hypot(...m.at) < 0.6)!, g = grounds.get(ahead.p.key)!, k = o.path.indexOf(ahead);
   const next = o.path[k + 1], l = Math.hypot(next.at[0] - ahead.at[0], next.at[1] - ahead.at[1]), put = (side: number) => {
     const x = ahead.at[0] - ((next.at[1] - ahead.at[1]) / l) * side, z = ahead.at[1] + ((next.at[0] - ahead.at[0]) / l) * side;
     return { key: 'rock', x, z, ry: 0, sx: 1, sz: 1 };
