@@ -1,12 +1,14 @@
 // Figuras esculpidas (`kits/figura.ts`, gente, bichos, veículos e barcos): cada uma existe nos três níveis, é a mesma figura nos três
 // (altura, comprimento e pé), pesa menos de longe e cabe no teto; o focinho do bicho que pasta chega ao chão sem afundar; as juntas ficam dentro do corpo e quem tem perna anda; o vagão não
 // encosta em quem o puxa; a bitola do trilho é a da roda; e a pose cabe num número só sem perder o ângulo.
+import * as THREE from 'three/webgpu';
 import { BOAT_KINDS, boatFigure } from '../src/render/kits/barcos';
 import { BEASTS, beastFigure, hasFigure } from '../src/render/kits/bichos';
 import { selectDetail, still, withLods, type Detail, type Figure } from '../src/render/kits/figura';
 import { folkFigure, type Folk, type Tool } from '../src/render/kits/gente';
 import { TRAIN, vehicleFigure, vehicleScale, type VehiclePart } from '../src/render/kits/veiculos';
 import { HUMAN } from '../src/render/gait';
+import { KitMesh, SHADE } from '../src/render/kitMesh';
 import { packPose, packWalk } from '../src/render/materials';
 import { THEMES } from '../src/themes/themes';
 
@@ -121,6 +123,19 @@ const lods = withLods((d) => beastFigure('cow', d)), parts = lods.userData.lods 
 ok(parts.reduce((s, r) => s + r.count, 0) === lods.attributes.position.count && parts.every((r, i) => !i || r.start === parts[i - 1].start + parts[i - 1].count), 'os trechos dos níveis não cobrem a geometria');
 const pick = (d: number) => (selectDetail(lods, d), parts.findIndex((r) => r.start === lods.drawRange.start));
 ok(pick(3) === 2 && pick(5.2) === 2 && pick(5.5) === 1 && pick(5.2) === 1 && pick(16.3) === 1 && pick(17) === 0 && pick(16.3) === 0, 'a troca de nível pela distância não tem folga');
+// A sombra: na vista de jogo (nível 1) sai da forma de longe e a cena volta ao trecho dela; de perto (nível 2) e de longe (nível 0) fica como está.
+{
+  const mesh = new KitMesh(lods, new THREE.MeshBasicMaterial(), 1), range = () => parts.findIndex((r) => r.start === mesh.geometry.drawRange.start && r.count === mesh.geometry.drawRange.count);
+  const cast = () => { mesh.onBeforeShadow(); const seen = range(); mesh.onAfterShadow(); return seen; };
+  for (const [d, level, shade] of [[3, 2, 2], [10, 1, 0], [20, 0, 0]]) {
+    selectDetail(mesh.geometry, d);
+    ok(range() === level && cast() === shade && range() === level, `a ${d} de distância a sombra não sai do nível ${shade}`);
+  }
+  selectDetail(mesh.geometry, 10);
+  SHADE.thin = false;
+  ok(cast() === 1, 'no passeio a sombra da figura não sai inteira');
+  SHADE.thin = true;
+}
 ok(!still(beastFigure('cow', 1)).attributes.joint, 'a figura parada ainda leva a junta');
 
 // A pose vai num número só: o pasto na parte inteira, o passo na fração (precisão do float de 32 bits do atributo).

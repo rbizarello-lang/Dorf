@@ -120,7 +120,7 @@ A regra de cada uma; por extenso, com o porquê e as armadilhas, em `docs/INVARI
 
 - **Os tetos que valem são os do smoke** (`BUDGET` em `scripts/smoke.mjs`, grupo `orcamento`): 61 peças na Alta, 300 peças na Alta (mapa inteiro e de perto) e na Baixa, e o tamanho do pacote. Cada rodada imprime a medida e a porcentagem do teto; mudança que justifique o custo sobe o teto no mesmo commit, com o porquê. No pacote, antes de subir, procure o que tirar (`node scripts/tamanho.mjs`).
 - **Regra prática:** uma mudança visual não sobe triângulos ou draw calls em mais de ~10% sem justificativa escrita no commit.
-- Referência (22/12/2026, WebGL2 por software, Holanda, Zen com a Paisagem viva): 300 peças na Alta, mapa inteiro, 179 draw calls, 1,54 milhão de triângulos, 119 MB de memória JS e 60 programas; de perto, 4,08 milhões de triângulos no quadro que refaz a sombra (26/12, com as casas da rua nas 40 mais próximas, `?casas=base` volta); em 30/12, 4,66 milhões. Pacote de 3,44 MB (1,19 MB comprimido), 30/12.
+- Referência (22/12/2026, WebGL2 por software, Holanda, Zen com a Paisagem viva): 300 peças na Alta, mapa inteiro, 179 draw calls, 1,54 milhão de triângulos (1,63 em 30/12), 119 MB de memória JS e 60 programas; de perto, 4,08 milhões de triângulos no quadro que refaz a sombra (26/12, com as casas da rua nas 40 mais próximas, `?casas=base` volta); em 30/12, 4,05 milhões com a sombra mais leve (`?sombra=base` volta). Pacote de 3,38 MB (1,17 MB comprimido), 30/12.
 - GPU real: a RTX 3060 do Roger (`docs/propostas/otimizacao/BENCH.md`, D5 abaixo). Níveis de qualidade, Auto, resolução dinâmica, economia de quadros, sombra guardada e aquecimento de shaders em `docs/DESEMPENHO.md`; a receita de uma medida é a skill `medir-desempenho`.
 
 ## Temas, kits e regras

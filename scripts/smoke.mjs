@@ -174,7 +174,8 @@ const BUDGET = {
   alta300: {
     'programas de shader': [63, 72],
     'draw calls': [185, 213],
-    'triângulos desenhados': [1557574, 1791000],
+    // Desceu de 1.791 mil em 30/12/2026: a sombra das casas, construções e marcos desenha só os triângulos grandes (`shadeFirst`), 1,75 → 1,63 milhão.
+    'triângulos desenhados': [1629834, 1690000],
     'instâncias': [31973, 36800],
     'memória JS (MB)': [132, 146],
     cortes: [0, 0],
@@ -190,7 +191,9 @@ const BUDGET = {
     // Em 30/12/2026 a `main` já dava 4,66 milhões na CI (em 26/12, 4,08) e a folga tinha acabado. A medida oscila entre rodadas (de 4,52 a 4,70
     // milhões no mesmo dia), e no contêiner já se viu um quadro de 4,71. A poeira do #413, onde estourou, não pesa: são no máximo 840 triângulos,
     // e no mesmo build os quadros com e sem `?po=base` empatam. O teto fica 1% acima do maior quadro visto.
-    'triângulos de perto': [4664189, 4760000],
+    // No mesmo dia a sombra das casas da rua e das figuras ficou mais leve (`?sombra=base`): 4,05 milhões no contêiner, 350 mil a menos no
+    // quadro que a refaz. O teto desce 350 mil junto e guarda a mesma folga para a oscilação.
+    'triângulos de perto': [4049558, 4410000],
   },
   baixa300: {
     'programas de shader': [29, 34],
