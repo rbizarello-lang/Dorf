@@ -90,7 +90,7 @@ export const ACABAMENTOS: Record<StreetHousesStyle, Acabamento> = {
       ['f0e3c6 eac18a d6ba8e ccc0a5 e2d4b7 a8946e f5dba4', a],
       ['edd4aa dbc39c dac39c cdc1a6 e0d3b5 d3c6aa', b],
       ['617c3e 5d783c', copa],
-      ['285048 345e37 273f31', copa],
+      ['285048 345e37 273f31 38553a', copa],
       ['734332 4a3326', porta],
     ],
   },

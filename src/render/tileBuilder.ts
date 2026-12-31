@@ -1111,7 +1111,11 @@ const DIKE_TALL = 0.28;
  *  e sem o corte a peça de plantação ganhava ~20% de triângulos. As plantas crescem um pouco para o campo não ralear. */
 const CAMPO_SPREAD = 1.3, CAMPO_GROW = 1.12;
 /** O mesmo afastamento na seara (`CropLayout.dense`): o trigal se vê fechado, de cima e de lado. */
-const SEARA_SPREAD = 1.12;
+const SEARA_SPREAD = 1.2;
+/** Chão livre de trigo em volta do que nasce depois dele: dentro do campo e na faixa da divisa. */
+const SEARA_ROOM: [RegExp, number, number][] = [
+  [/^wall:/, 0.07, 0.17], [/^(shed|well|barn|silo|station|terminus|depot|site:|special:)/, 0.07, 0.13], [/^(mureta|fence)/, 0.03, 0.06], [/^(flower|bush|tree:)/, 0, 0.045],
+];
 const LAV_SEED = 0x1a7c01;
 /** `sharp`: o mesmo contorno com os cantos de dentro da lavoura vivos (só os que dão para fora arredondados), para os talhões
  * de arrozal se encostarem sem o buraco que o arredondado abre onde três células se encontram. */
@@ -3880,6 +3884,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const rowAcross: readonly [number, number] | undefined = theme.fieldRows && lavCells ? [-Math.sin(lavDir), Math.cos(lavDir)] : undefined;
   // Um varal de secagem por peça de arroz maduro no campo grande (`paddyFields.life`): mais que isso lia como cerca entre canteiros.
   let racksLeft = 1;
+  /** Seara: os pés da faixa entre a célula e a divisa, que dão lugar a quintal, poço e casa (ver o fim da montagem). */
+  const fringe = new Set<Deco>();
   // A peça que tomou outra cultura planta com um gerador à parte e depois segue do ponto em que a sua deixaria o da peça (`ownCrops`): cada
   // cultura gasta outro tanto dos sorteios, e as casas, as árvores e as flores têm de ficar onde estavam na mão.
   const plantRng = ownCrops ? mulberry32((seed ^ 0x3c6ef3) >>> 0) : rng;
@@ -4112,7 +4118,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const cr = mulberry32((seed ^ 0x5ea2a) + i * 131 + k * 17), last = cell === cells[cells.length - 1];
         const far = last ? Math.hypot(cx, cz) + 1 : Math.max(...cell.sharp.map(([x, z]) => Math.hypot(x - cx, z - cz)));
         const rest = (x: number, z: number) => {
-          if (!inHex(x, z, 0.006) || sectorAt(x, z) !== i || lavCells!.some((cs) => cs.some((c) => insidePoly(x, z, c.sharp)))) return false;
+          // Em volta do Centro a faixa é da praça (`plaza.ts`), que cresce com o nível da vila; nas outras vilas, o largo onde as ruas se juntam.
+          if (Math.hypot(x, z) < (opts.center ? 0.72 : edges.includes(T.Village) ? 0.22 : 0) || !inHex(x, z, 0.006) || sectorAt(x, z) !== i || lavCells!.some((cs) => cs.some((c) => insidePoly(x, z, c.sharp)))) return false;
           for (const [e, j] of [[i, (i + 5) % 6], [(i + 1) % 6, (i + 1) % 6]]) {
             const [ax, az] = corner(e);
             if (edges[j] !== T.Field && Math.abs(x * az - z * ax) < 0.06 + 0.05 * bNoise(seed ^ 0x5ea2a, x * 5, z * 5)) return false;
@@ -4123,11 +4130,13 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         for (let o = -far, n = 0; o <= far; o += across, n++) for (let t = -far + ((n % 2) * along) / 2; t <= far; t += along) {
           const jt = (cr() - 0.5) * 0.4, jo = (cr() - 0.5) * 0.4, tone = cr(), turn = cr() * Math.PI * 2, size = randRange(cr, L.scale[0], L.scale[1]);
           const x = cx + ux * (t + jt * along) - uz * (o + jo * across), z = cz + uz * (t + jt * along) + ux * (o + jo * across);
-          if (!(insidePoly(x, z, cell.sharp) || (last && rest(x, z))) || !free(x, z, 0) || clear(x, z) < 0.02) continue;
+          const own = insidePoly(x, z, cell.sharp);
+          if (!(own || (last && rest(x, z))) || !free(x, z, 0) || clear(x, z) < (own ? 0.02 : 0.12)) continue;
           if (stepped[i] && paddyStrength(i, x, z) > 0.4) continue;
           const edgeT = smooth(0, 0.06, polyEdgeDistOut(x, z, pts, cell.out));
           const c = vary(cr, tone < 0.7 ? base : tc(pick(cr, crop.colors)), 0.06);
           D(`crop:${crop.style}`, x, h, z, turn, size * (isLush ? 1.12 : 1) * CAMPO_GROW * (0.75 + 0.25 * edgeT), isLush ? c.lerp(LUSH, 0.22) : c);
+          if (!own) fringe.add(decos[decos.length - 1]);
         }
       }
       // Lago congelado: um pesqueiro (tenda, buraco, varal) perto do meio de algumas parcelas, por um gerador à parte.
@@ -6447,6 +6456,19 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       figures ? (x, z) => homeRoom(x, z) >= 0.088 && inHex(x, z, 0.085) : undefined, from);
   };
   settleHerd();
+
+  // Seara: o que veio depois das plantas (quintal, poço, galpão) abre a roda dele no trigo; a faixa da divisa recua
+  // mais. Antes dos detalhes vivos, que só podem acrescentar.
+  if (lavCells?.some((cs) => cs.some((c) => CROP_LAYOUT[c.crop.style].dense))) {
+    const solid = decos.flatMap((d): [number, number, number, number][] => {
+      const m = SEARA_ROOM.find(([re]) => re.test(d.key));
+      return m ? [[d.x, d.z, m[1] ** 2, m[2] ** 2]] : [];
+    });
+    for (let k = decos.length - 1; k >= 0; k--) {
+      const d = decos[k], edge = fringe.has(d);
+      if ((edge || d.key.startsWith('crop:')) && solid.some(([x, z, near, wide]) => (d.x - x) ** 2 + (d.z - z) ** 2 < (edge ? wide : near))) decos.splice(k, 1);
+    }
+  }
 
   // --- Detalhes vivos (Theme.details, onda V do plano visual): enfeites ao lado das casas e bancas na pracinha, lavrador e espantalho
   // na lavoura, rebanho com pastor no prado e lavadeira na margem. Gerador à parte e depois de tudo o mais: o resto da peça não muda,

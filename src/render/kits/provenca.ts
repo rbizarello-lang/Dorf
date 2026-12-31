@@ -579,7 +579,7 @@ export function bergerieGeometry(P: Prims, [wall, roof, det]: [Col, Col, Col], f
   // Cocho de pedra e o cipreste atrás.
   parts.push({ geo: P.box(0.028, 0.008, 0.01, 0.026, 0, fz + 0.012), color: det });
   parts.push({ geo: P.box(0.024, 0.002, 0.006, 0.026, 0.0065, fz + 0.012), color: '#5f8aa0' });
-  parts.push(...plantada('cypress', far ? 2 : 1, [0.04, 0, -fz - 0.02], 0.092, CYPRESS, '#5a4030'));
+  parts.push(...plantada('cypress', far ? 2 : 0, [0.04, 0, -fz - 0.02], 0.098, CYPRESS, '#5a4030', 0, 1.5));
   return P.kit(parts);
 }
 

@@ -108,6 +108,9 @@ assert(jut > SKIN.wall * 0.8, `a folga do passeio (${SKIN.wall}) sobra: a forma 
 // --- igreja, moinho, Centro e as construções do campo: a forma do mapa, coberta
 let marks = 0;
 const FARM = ['barn', 'shed', 'farm:house', 'farm:silo', 'farm:tank', 'farm:cart'];
+// Paradas, estações e segredos construídos, com a escala no mapa: até 31/12/2026 ficavam lisos ao lado das casas detalhadas.
+const PLACES: Record<string, number> = { terminus: 1.25, 'terminus:epoca': 1.25, depot: 1.25, 'special:station': 1.25, 'egg:abadia': 2.6, 'egg:lavoir': 0, 'egg:acucar': 0, 'egg:pouso': 0, 'egg:pombal': 0 };
+for (const theme of THEMES) for (const egg of theme.eggs ?? []) for (const x of egg.effect) if (x.kind === 'kit' && `egg:${x.kit}` in PLACES) PLACES[`egg:${x.kit}`] = x.scale ?? 1;
 {
   const TRIS = 80_000, ray = new THREE.Raycaster(), skin = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
   for (const theme of THEMES) {
@@ -115,13 +118,13 @@ const FARM = ['barn', 'shed', 'farm:house', 'farm:silo', 'farm:tank', 'farm:cart
     const seen = new Set<THREE.BufferGeometry>();
     for (const era of [0, 1, 2, 3]) {
       lib.setEra(era);
-      for (const key of ['landmark', 'landmark:0', 'mill', 'mill:water', `center:${era}`, ...FARM]) {
+      for (const key of ['landmark', 'landmark:0', 'mill', 'mill:water', `center:${era}`, ...FARM, ...Object.keys(PLACES)]) {
         const map = lib.geo(key);
         if (!map || seen.has(map)) continue;
         seen.add(map);
         marks++;
-        const at = `${theme.id}, era ${era}, ${key}`, center = key.startsWith('center'), scale = center ? (theme.centerScale ?? 1) : key.startsWith('landmark') ? markScale(theme) : FARM.includes(key) && key !== 'shed' ? 1.7 : 1;
-        const { body, cloth } = acabamento(map, ACABAMENTOS[theme.streetHouses!], scale, center ? 1.3 : key.startsWith('mill') ? 1.1 : FARM.includes(key) ? 1 : 1.5);
+        const at = `${theme.id}, era ${era}, ${key}`, center = key.startsWith('center'), scale = center ? (theme.centerScale ?? 1) : key.startsWith('landmark') ? markScale(theme) : PLACES[key] ?? (FARM.includes(key) && key !== 'shed' ? 1.7 : 1);
+        const { body, cloth } = acabamento(map, ACABAMENTOS[theme.streetHouses!], scale, center ? 1.3 : key.startsWith('mill') ? 1.1 : FARM.includes(key) || key in PLACES ? 1 : 1.5);
         const tris = body.attributes.position.count / 3, before = (map.index?.count ?? map.attributes.position.count) / 3;
         assert(tris > before * 1.2 && tris <= TRIS, `${at}: ${tris} triângulos (no mapa, ${before})`);
         const sway = (g: THREE.BufferGeometry) => [Math.min(...valores(g.attributes.tint)), Math.max(...valores(g.attributes.tint))];
@@ -138,7 +141,8 @@ const FARM = ['barn', 'shed', 'farm:house', 'farm:silo', 'farm:tank', 'farm:cart
         // A tinta só marca a parede: a cor da instância é branca e não pode sobrar tinta pela metade.
         assert(body.attributes.tint.array.every((t) => t === 0 || t === 1 || Math.abs(t - SECOND_LOOK) < 1e-6), `${at}: tinta fora das três marcas`);
         const s = key === 'barn' ? barnSize(theme.barn.style) : key.startsWith('farm:') ? FARM_SIZE : scale, out = juts(key, cloth ? [body, cloth] : [body], s) * s;
-        assert(out <= SKIN.other, `${at}: a forma da rua passa ${out.toFixed(3)} da pegada do mapa, e a folga do passeio é ${SKIN.other}`);
+        const room = key in PLACES ? SKIN.place : SKIN.other;
+        assert(out <= room, `${at}: a forma da rua passa ${out.toFixed(3)} da pegada do mapa, e a folga do passeio é ${room}`);
         // Nada sai do lugar: a caixa é a do mapa, com a folga da telha e da moldura.
         map.computeBoundingBox();
         body.computeBoundingBox();

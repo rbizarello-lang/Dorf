@@ -17,8 +17,10 @@ const CLEAR = 0.024;
 /** Folga de quem passeia na rua, medida no ponto e não na célula. Menor que `CLEAR`: o meio de toda célula livre serve. */
 export const EYE_CLEAR = 0.02;
 /** Quanto a forma de perto passa da pegada do mapa, na altura dos olhos: a porta, a moldura e o degrau da casa (na escala dela), e nas outras construções
- * a tábua e o rodapé (a árvore e o que está na feira ficam na pegada). É medida, não gosto: `tests/street-houses.ts` compara com cada forma da rua. */
-export const SKIN = { wall: 0.026, other: 0.016 };
+ * a tábua e o rodapé (a árvore e o que está na feira ficam na pegada); `place` é a das paradas e dos segredos construídos, de beirais baixos. É medida, não gosto: `tests/street-houses.ts` compara com cada forma da rua. */
+export const SKIN = { wall: 0.026, other: 0.016, place: 0.032 };
+/** Paradas, estações e segredos que são prédio: de perto ganham o acabamento das casas (`StreetHouses`). */
+export const PLACE = /^(terminus|depot$|special:station$|egg:(abadia|lavoir|acucar|pouso|pombal)$)/;
 /** Meia-largura da via onde se pisa na estrada; até aqui a ponte e a estrada passam sobre a água. */
 const ROAD_FOOT = 0.075;
 /** Células livres e ligadas que fazem de um trecho um lugar para passear (100 = um décimo da peça). */
@@ -295,7 +297,7 @@ export class WalkGrid {
   /** As pegadas como quem passeia as vê: onde a coisa está desenhada e com o que a forma de perto põe para fora. */
   private walls() {
     return (this.solid ??= [...this.boxes(true)].map((b) => {
-      const out = b.key.startsWith('wall:') ? SKIN.wall * b.k : /^(shed|barn|farm:|mill|landmark|center:|terminus|depot|special:station|egg:)/.test(b.key) ? SKIN.other : 0;
+      const out = b.key.startsWith('wall:') ? SKIN.wall * b.k : /^(shed|barn|farm:|mill|landmark|center:)/.test(b.key) ? SKIN.other : PLACE.test(b.key) ? SKIN.place : 0;
       return { ...b, hx: b.hx + out, hz: b.hz + out };
     }));
   }

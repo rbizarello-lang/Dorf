@@ -308,7 +308,7 @@ function chalet(P: Prims, c: TerminusColors): KPart[] {
 /** Provença: o relais de poste, de pedra dourada, com o portal da carruagem, venezianas, a fonte e os ciprestes. */
 function relais(c: TerminusColors): KPart[] {
   const stone = c.rock, pale = '#efe4c8', shut = c.trim, roof = c.roof, B = 0.004;
-  const cypress = (x: number, z: number, h: number, turn: number) => plantada('cypress', 1, [x, 0.003, z], h, '#38553a', '#5a4030', turn);
+  const cypress = (x: number, z: number, h: number, turn: number) => plantada('cypress', 0, [x, 0.003, z], h, '#38553a', '#5a4030', turn, 1.4);
   return [
     yard('#d8c79f'),
     // Corpo da frente com o vão da carruagem; o corpo baixo da estrebaria ao lado.

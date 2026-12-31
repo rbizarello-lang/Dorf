@@ -95,6 +95,7 @@ const ALL = [
   ['town-drove', 'inverno'],
   ['kit-keys'],
   ['crop-far'],
+  ['seara'],
   ['chao-lavoura'],
   ['pe-de-arvore'],
   ['camera-rest'],

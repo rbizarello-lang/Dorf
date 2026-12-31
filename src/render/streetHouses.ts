@@ -16,6 +16,7 @@ import { NEAR_LOT, wallCode } from './streetDetail';
 import { barnSize, FARM_SIZE } from './livingBuild';
 import { FOOT_HALF } from './tileBuilder';
 import { markScale } from './villageMark';
+import { PLACE } from './walkGrid';
 
 // As casas do passeio na rua (`Theme.streetHouses`): as mais próximas de quem anda saem do lote do mapa, emprestadas, para um lote com a
 // casa inteira (porta, caixilho, cordões, telha por telha), como as árvores de perto em `closeTrees.ts`.
@@ -36,16 +37,16 @@ const tmpVP = new THREE.Matrix4();
 const GRAIN = { mark: 1.5, mill: 1.1, center: 1.3, farm: 1 };
 const tmpM = new THREE.Matrix4(), tmpColor = new THREE.Color(), white = new THREE.Color('#ffffff');
 
-/** Construções soltas da peça: as do campo, a do fim de linha, a estação e os segredos que são prédio. */
-export const BUILT = /^(barn$|shed$|farm:|terminus|depot$|special:station$|egg:(abadia|lavoir|acucar|pouso|pombal)$)/;
+/** Construções soltas da peça: as do campo e as de `PLACE`. */
+const built = (key: string) => key === 'barn' || key === 'shed' || key.startsWith('farm:') || PLACE.test(key);
 /** A escala dela no mapa: a telha e o caixilho saem no tamanho dos das casas. */
-export function builtScale(theme: Theme, key: string) {
+function builtScale(theme: Theme, key: string) {
   if (key === 'barn') return barnSize(theme.barn.style);
   if (key.startsWith('farm:')) return FARM_SIZE;
   if (key.startsWith('egg:')) for (const e of theme.eggs ?? []) for (const x of e.effect) if (x.kind === 'kit' && key === `egg:${x.kit}`) return x.scale ?? 1;
   return key === 'shed' ? 1 : TERMINUS_SCALE;
 }
-const kindOf = (key: string): Kind | null => (BUILT.test(key) ? 'farm' : key.startsWith('wall:') ? 'wall' : key.startsWith('roof:') ? 'roof' : key === 'landmark' || key.startsWith('landmark:') ? 'mark' : key === 'mill' || key === 'mill:water' ? 'mill' : null);
+const kindOf = (key: string): Kind | null => (built(key) ? 'farm' : key.startsWith('wall:') ? 'wall' : key.startsWith('roof:') ? 'roof' : key === 'landmark' || key.startsWith('landmark:') ? 'mark' : key === 'mill' || key === 'mill:water' ? 'mill' : null);
 /** `k` = quanto da forma de perto já entrou (1 = a do mapa está escondida); `up` = entrando. */
 interface Loan { to: Pool; ci: number; m: Float32Array; k: number; up: boolean }
 
