@@ -1,5 +1,6 @@
 import type { V3 } from './escultura';
 import { birdNear, fourLegsNear } from './bichosDeRua';
+import { BREEDS, dogFigure } from './cao';
 import { Figure, type Detail, type Paint } from './figura';
 
 // Bichos do mapa. Os de quatro patas saem de um molde só: tronco em anéis, pescoço e cabeça num corpo contínuo, patas com joelho e
@@ -424,19 +425,7 @@ function marmot(f: Figure) {
   if (f.near) for (const s of [0.7, -0.7]) f.box(0.5, 2.2, 1.1, 14, 28.6, s, '#f4ead6');
 }
 
-function dog(f: Figure) {
-  // Cão de pastor: malha branca no peito, no focinho e nas patas, orelha dobrada e cauda em pluma.
-  const W = '#f4ecdf';
-  fourLegs(f, {
-    trunk: [[-16, 15, 25, 4.2], [-13, 11, 27, 6.8], [-4, 10, 27, 7.6], [6, 10, 28, 7.4], [13, 14, 27, 4.8]],
-    neck: [[7, 22, 0, 5.4, 6.4], [13, 28, 0, 5.4, 6], [18, 32.6, 0, 6.4, 6], [23.6, 30.4, 0, 4, 3.8], [28.6, 28.6, 0, 3, 2.7]],
-    foot: 'dedos', legs: [9, -11, 15.4, 4.4], leg: [3.1, 1.9, 1.8], hoof: W, legPaint: (_x, y) => (y < 7 ? W : COAT), reach: 4,
-    coat: (x, y, z) => ((x > 9 && x < 16 && y < 31) || (x > 19 && Math.abs(z) < 1.9) ? W : COAT), muzzle: (x) => (x > 29.4 ? '#1d1714' : W),
-    ear: [[17.4, 37, 3.8], [15.4, 31.6, 9], 2.6], eye: [22, 33, 4.9], tail: [[-15, 24, 0, 2, 2], [-21, 27, 0, 2.8, 2.8], [-25, 33, 0, 2.4, 2.4], [-25, 38, 0, 0.6, 0.6]], tailPaint: (_x, y) => (y > 33 ? W : COAT),
-  });
-}
-
-const OTHERS: Record<string, (f: Figure) => void> = { crocodile, anteater, marmot, dog };
+const OTHERS: Record<string, (f: Figure) => void> = { crocodile, anteater, marmot, ...Object.fromEntries(BREEDS.map((b) => [`dog:${b}`, (f: Figure) => dogFigure(f, b)])) };
 
 /** O bicho existe nesta oficina? (rover, escriba e caranguejo têm kit próprio.) */
 export const hasFigure = (kind: string) => Object.hasOwn(FOUR, kind) || Object.hasOwn(BIRDS, kind) || Object.hasOwn(OTHERS, kind);

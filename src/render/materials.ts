@@ -86,6 +86,7 @@ import { RIVER_DMAX, riverMap } from './riverMap';
 import { SEA_DMAX, seaMap, wellMap } from './seaMap';
 import { ARTE, arteBuild } from './arte';
 import { BARE, GOWN, HUMAN, heave, human, type Ops, PART, SWING } from './gait';
+import { DOG, dog } from './paws';
 import { melt, packMelt, STREET_CUT, STREET_LENT, STREET_REAL, barkNear, figureNear, groundNear, plantScale, wallNear } from './streetDetail';
 import { CAUSTIC_FRAMES, CAUSTIC_SIZE, makeBrushTexture, makeCausticTexture, makeNoiseTexture, makeWaterTexture } from './noise';
 import { TULIP_AXIS_X, TULIP_AXIS_Z, TULIP_CLUSTER_PITCH, TULIP_PALETTE_SIZE, TULIP_PITCH, TULIP_ROW_PITCH, TULIP_ROWS } from './tulipFields';
@@ -1133,6 +1134,14 @@ const POSE_FOOT = 2048, POSE_GO = 31;
  * dele (`go`, 0 a 1) e quem é a pessoa (`who`, 0 a 15), que dá os gestos e a cor da roupa de baixo.
  */
 export const packWalk = (phase: number, go: number, who: number) => POSE_FOOT + who * (POSE_GO + 1) + Math.round(go * POSE_GO) + Math.min(0.9997, Math.max(0.0003, phase - Math.floor(phase)));
+/** Doses do rabo que abana e do focinho que desce, e o maior giro da cabeça (rad) para cada lado. */
+const WAGS = 32, DIPS = 64, YAWS = 4;
+/**
+ * O cachorro (`paws.ts`) leva o resto da pose nos dois `w` livres da matriz da instância, que valem zero em quem não os usa: no primeiro,
+ * o quanto está sentado (na fração) e o rabo que abana; no segundo, o focinho (−1 a 1) e a cabeça virada (rad, na fração em volta do zero).
+ */
+export const packBody = (sit: number, wag: number) => Math.round(Math.min(1, Math.max(0, wag)) * WAGS) + Math.min(1, Math.max(0, sit)) * 0.996;
+export const packHead = (yaw: number, dip: number) => Math.round(Math.min(1, Math.max(-1, dip)) * DIPS) + Math.min(0.48, Math.max(-0.48, yaw / YAWS));
 /** A força do passo que a pose leva, ou −1 se ela não é de gente a pé. */
 export const strideOf = (pose: number) => (pose < POSE_FOOT ? -1 : (Math.floor(pose - POSE_FOOT) % (POSE_GO + 1)) / POSE_GO);
 
@@ -1267,13 +1276,23 @@ function decoMaterial(o: DecoOpts) {
         const d = positionGeometry.xy.sub(joint.xy), c = cos(angle).sub(1), s = sin(angle);
         forward.assign(d.x.mul(c).add(d.y.mul(s)));
         up.assign(d.y.mul(c).sub(d.x.mul(s)));
-      }).Else(() => {
+      }).ElseIf(code.lessThan(DOG.body - 1), () => {
         // Gente (`gait.ts`). Ao lado das rodas, dois ciclos por volta delas, sempre a passo inteiro.
         const phase = mix(turn.mul(2), turn, afoot).toVar(), force = mix(step(code, PART.head - 0.5), go, afoot).toVar();
         const to = human(NODES, positionGeometry as unknown as { x: N; y: N; z: N }, joint as unknown as { x: N; y: N; z: N; w: N }, { phase, go: force, low: heave(NODES, phase, force).mul(afoot), who: floor(info.div(POSE_GO + 1)).max(0), time: t });
         forward.assign(to.x);
         up.assign(to.y);
         aside.assign(to.z);
+      }).Else(() => {
+        const torso = attribute('im0', 'vec4').w, head = attribute('im1', 'vec4').w, dip = floor(head.add(0.5)).toVar();
+        const to = dog(NODES, positionGeometry as unknown as { x: N; y: N; z: N }, joint as unknown as { y: N; z: N; w: N }, { phase: turn, go, who: floor(info.div(POSE_GO + 1)).max(0), time: t, sit: fract(torso).div(0.996), wag: floor(torso).div(WAGS), dip: dip.div(DIPS), yaw: head.sub(dip).mul(YAWS) });
+        forward.assign(to.x);
+        up.assign(to.y);
+        aside.assign(to.z);
+        if (!now) return;
+        // A garupa que baixa e a coxa que dobra viram para outra luz.
+        const ahead = vec3(pose.x, 0, pose.y).div(max(length(pose.xy), 1e-4)), a = dot(normalLocal, ahead).toVar(), b = normalLocal.y.toVar(), c = cos(to.turn).toVar(), s = sin(to.turn).toVar();
+        normalLocal.addAssign(ahead.mul(a.mul(c.sub(1)).sub(b.mul(s))).add(vec3(0, a.mul(s).add(b.mul(c.sub(1))), 0)));
       });
       // No passeio, a figura que o lote de perto já desenha se recolhe ao pé neste lote (`STREET_CUT`).
       const origin = attribute('im3', 'vec4').xyz;

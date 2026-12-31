@@ -375,6 +375,9 @@ export interface DetailSpec {
   scale?: number;
 }
 
+/** O cachorro do lugar (`kits/cao.ts`): orelha, cauda, pelo, porte e marcas. */
+export type DogBreed = 'pastor' | 'boiadeiro' | 'mastim' | 'spitz' | 'galgo' | 'caramelo';
+
 /** Mercadoria de banca de feira (`ThemeDetails.wares`). `seco` = peixe seco. */
 export type Ware = 'queijo' | 'tulipa' | 'peixe' | 'seco' | 'pao' | 'repolho' | 'maca' | 'laranja' | 'roma' | 'caqui' | 'damasco' | 'cebola' | 'tamara' | 'especiaria' | 'banana' | 'manga' | 'abacaxi' | 'milho' | 'abobora' | 'melao' | 'uva' | 'nabo' | 'louca' | 'lavanda' | 'azeite' | 'mel' | 'la';
 
@@ -407,8 +410,8 @@ interface ThemeDetails {
   washer?: number;
   /** Galinhas ciscando ao lado de uma casa (camada 1): chance por peça com vila e as cores da plumagem. */
   hens?: { chance: number; colors: string[] };
-  /** Cão sentado à porta (camada 2): chance por peça com vila e as cores do pelo. */
-  dog?: { chance: number; colors: string[] };
+  /** Cão de quintal (camada 2), sentado à porta entre um passeio e outro: chance por peça com vila, as cores do pelo e a raça (sem ela, o vira-lata). */
+  dog?: { chance: number; colors: string[]; breed?: DogBreed };
   /** Pescador de vara na margem (camada 2): chance por peça com água. */
   fisher?: number;
   /** Lenhador na orla da mata (camada 2): chance por peça com floresta. */

@@ -1840,6 +1840,11 @@ export class Town {
     return !!g.free(s.at[0] * 0.96, s.at[1] * 0.96, 0, 0.09);
   }
 
+  /** A peça debaixo do ponto do mundo (o cão não sai da dele: noutra o chão pode ter outra altura). */
+  keyAt(x: number, z: number) {
+    return this.spot(x, z)?.p.key;
+  }
+
   onMap(x: number, z: number) {
     return !!this.spot(x, z);
   }

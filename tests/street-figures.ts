@@ -8,6 +8,7 @@ import { BARE, GOWN, HUMAN, PART } from '../src/render/gait';
 import { Figure } from '../src/render/kits/figura';
 import { setInstColor, Lib } from '../src/render/lib';
 import { AnimPool } from '../src/render/life';
+import { DOG } from '../src/render/paws';
 import { finish } from '../src/render/slices';
 import { STREET_CUT } from '../src/render/streetDetail';
 import { StreetFigures } from '../src/render/streetFigures';
@@ -50,6 +51,8 @@ for (const theme of THEMES) {
       let left = 0, right = 0, knee = 0, odd = 0, neck = false, dip = Infinity;
       for (let i = 0; i < p.count; i++) {
         const w = j.getW(i);
+        // O cachorro tem esqueleto próprio, conferido em `cachorro.ts`.
+        if (Math.abs(w) >= DOG.body) continue;
         if (isLeg(w) && w > 0) left++;
         if (isLeg(w) && w < 0) right++;
         if (Math.abs(w) >= HUMAN) {

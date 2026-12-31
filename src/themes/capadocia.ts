@@ -181,7 +181,7 @@ export const capadocia: Theme = {
     herd: { chance: 0.4, size: [3, 5], shepherd: 0.6 },
     washer: 0.45,
     hens: { chance: 0.35, colors: ['#f4efe4', '#c8743a', '#3a3430'] },
-    dog: { chance: 0.35, colors: ['#e8dcc8', '#a8843a'] },
+    dog: { chance: 0.35, colors: ['#e0cfae', '#c4a271'], breed: 'mastim' },
     fisher: 0.3,
     woodcutter: 0.35,
     campfire: 0.5,
