@@ -666,3 +666,23 @@ As duas sobras que faltavam (levas 32 e 35), com o sinal do coordenador, e o que
 Custo: até 36 triângulos a mais na peça do Centro, nenhuma draw call nova, uma busca espalhada em mais quadros. Pacote em 3.392,9 KB (teto 3.400).
 
 **Sobras:** visto do alto, o desenho dos quintais ainda muda de tom na divisa entre algumas peças de vila.
+
+# Leva 38: o que a medida na RTX 3060 apontou (31/12/2026)
+
+A medida de 30/12 na RTX 3060 do Roger (4K, WebGPU, Chrome 159, driver 621.01, 300 peças) mostrou o Oriente mais pesado com a sebe de chá da leva 35 (de 15,38 para 17,15 ms na Alta e de 26,01 para 29,75 ms no Ultra, com a Maquete, a 6,5 de distância) e a Provença e a Capadócia mais pesadas com as levas 33 e 34. As duas causas são de lavoura:
+
+- **Chá no mapa inteiro.** A sebe tem chave própria (`row:tea`) e não entrava na lista das plantas recortadas pelo quadro (`viewLots.ts`): os 134 triângulos de cada trecho iam à placa em todas as peças, mesmo fora da tela. Agora entra. A cor da pincelada, que o material sorteia pela vaga, vai com a planta, para não trocar com a câmera andando.
+- **Trigo e lavanda.** Contando lote por lote as versões `34dee877` e a atual, quase todo o aumento vem dos cereais (15 para 63 triângulos por pé) e da lavanda (60 para 187). A mais de 13 de distância eles passam para uma forma do meio (28 e 83), com as mesmas espigas, a mesma cobertura e a mesma cor. De perto fica a forma cheia.
+
+Triângulos do quadro, 300 peças, Alta, Maquete, semente 42, detalhe até longe (`nativa=1`), por software:
+
+| Tema | Distância | Antes | Depois |
+|---|---|---|---|
+| Oriente | 18 | 4,31 mi | 3,02 mi (−30%) |
+| Oriente | 6,5 | 4,37 mi | 2,71 mi (−38%) |
+| Provença | 18 | 2,83 mi | 2,33 mi (−18%) |
+| Capadócia | 18 | 2,30 mi | 2,08 mi (−10%) |
+
+Na Provença e na Capadócia, a 6,5 nada muda: ali a placa tinha medido +1,2 e +1,3 ms na Alta, e de perto a forma cheia aparece. Conferido em 4K, a 13,6 (logo depois da troca), lado a lado com a versão publicada, em recortes a 100% (`leva-38.jpg`, publicada à esquerda): sem diferença visível. O tempo na placa ainda precisa ser medido.
+
+**Tentado e desfeito:** as plantas do fundo do quadro na forma de longe, em todos os temas, poupavam mais uns 20% a 30%, mas em 4K a sebe do chá afinava e o capim engrossava.

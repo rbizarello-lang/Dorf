@@ -1555,14 +1555,16 @@ function tuft(n: number, h: number, w: number, spread: number, earAt: number, dr
  * pende um pouco e acaba nas aristas (a barba da cevada é a mais comprida). A espiga leva a normal puxada para o céu e o degradê acima da
  * cor da instância: recebe a luz como o chão e lê como seara dourada; em lâmina de pé ela saía escura. Altura da cintura ao peito de
  * quem colhe: até 29/12/2026 o trigo e a cevada tinham de 0,11 a 0,14, até o dobro do aldeão (0,068). 54 a 63 triângulos por planta
- * (a lâmina tinha 15). De longe sobram quatro espigas compridas, até o pé.
+ * (a lâmina tinha 15). De longe sobram quatro espigas compridas, até o pé. `mid` é a forma da vista de jogo (24 a 28 triângulos): as mesmas
+ * espigas, no mesmo lugar e na mesma cor, com a barriga no pé (a área vista de lado é a mesma) e a barba somada à ponta. A 13 de distância em
+ * 4K a espiga tem 2 por 5 pixels. `pale` é o pé do degradê nela: a barba, mais escura, entrou na espiga.
  */
 const EARS = {
-  spelt: { seed: 29, n: 6, top: 0.05, ear: 0.024, w: 0.0044, lean: 0.006, out: 0.0135, awn: 0.004 },
-  wheat: { seed: 3, n: 7, top: 0.037, ear: 0.018, w: 0.0042, lean: 0.005, out: 0.0165, awn: 0.005 },
-  barley: { seed: 5, n: 7, top: 0.032, ear: 0.016, w: 0.0036, lean: 0.009, out: 0.0155, awn: 0.013 },
+  spelt: { seed: 29, n: 6, top: 0.05, ear: 0.024, w: 0.0044, lean: 0.006, out: 0.0135, awn: 0.004, pale: 1.74 },
+  wheat: { seed: 3, n: 7, top: 0.037, ear: 0.018, w: 0.0042, lean: 0.005, out: 0.0165, awn: 0.005, pale: 1.76 },
+  barley: { seed: 5, n: 7, top: 0.032, ear: 0.016, w: 0.0036, lean: 0.009, out: 0.0155, awn: 0.013, pale: 1.58 },
 } as const;
-function earGeometry(style: keyof typeof EARS): THREE.BufferGeometry {
+function earGeometry(style: keyof typeof EARS, mid = false): THREE.BufferGeometry {
   const E = EARS[style], stems: Part[] = [], ears: Part[] = [];
   let s: number = E.seed;
   const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -1572,17 +1574,17 @@ function earGeometry(style: keyof typeof EARS): THREE.BufferGeometry {
     const x = c * out, z = k * out, top = E.top + r() * 0.014 + (farCrop ? E.awn * 0.85 : 0), lean = E.lean + r() * 0.007;
     // Ponto do eixo da planta na altura `t` (0 no chão, 1 na ponta da espiga), `u` para fora e `e` de lado.
     const at = (t: number, u = 0, e = 0) => [x + c * (lean * 1.6 * t * t + u) - k * e, top * t, z + k * (lean * 1.6 * t * t + u) + c * e];
-    const foot = farCrop ? 0 : 1 - E.ear / top, belly = farCrop ? 0 : foot + (1 - foot) * 0.36, w = farCrop ? E.w * 0.98 + E.awn * 0.11 : E.w;
-    const ring = [0, 1, 2].map((j) => at(belly, Math.cos(j * 2.0944) * w, Math.sin(j * 2.0944) * w)), tip = at(1), neck = at(foot);
-    const tone = 0.93 + r() * 0.16, grad: Part['grad'] = farCrop ? [1.45, 2.5, 0, top] : [tone * 1.6, tone * 2.9, top * foot, top];
+    const foot = farCrop ? 0 : 1 - E.ear / top, belly = farCrop ? 0 : mid ? foot : foot + (1 - foot) * 0.36, w = farCrop ? E.w * 0.98 + E.awn * 0.11 : E.w;
+    const ring = [0, 1, 2].map((j) => at(belly, Math.cos(j * 2.0944) * w, Math.sin(j * 2.0944) * w)), tip = at(mid ? 1 + ((E.awn - 0.003) * 0.75) / top : 1), neck = at(foot);
+    const tone = 0.93 + r() * 0.16, grad: Part['grad'] = farCrop ? [1.45, 2.5, 0, top] : [tone * (mid ? E.pale : 1.6), tone * 2.9, top * foot, top];
     for (let j = 0; j < 3; j++) {
       ears.push({ geo: tri(ring[j], tip, ring[(j + 1) % 3]), color: '#fff', tint: 1, grad });
-      if (!farCrop) ears.push({ geo: tri(neck, ring[j], ring[(j + 1) % 3]), color: '#fff', tint: 1, grad });
+      if (!farCrop && !mid) ears.push({ geo: tri(neck, ring[j], ring[(j + 1) % 3]), color: '#fff', tint: 1, grad });
     }
     if (farCrop) continue;
     // Aristas: duas farpas que abrem da ponta.
     const long = E.awn / top;
-    for (const e of [-1, 1]) stems.push({ geo: tri(at(0.93, 0, e * -0.0006), at(0.93, 0, e * 0.0014), at(1 + long, 0.002, e * E.awn * 0.42)), color: '#fff', tint: 1, grad: [1.5, 2.2, top * 0.9, top + E.awn] });
+    if (!mid) for (const e of [-1, 1]) stems.push({ geo: tri(at(0.93, 0, e * -0.0006), at(0.93, 0, e * 0.0014), at(1 + long, 0.002, e * E.awn * 0.42)), color: '#fff', tint: 1, grad: [1.5, 2.2, top * 0.9, top + E.awn] });
     stems.push({ geo: tri(at(0, 0, -0.0019), at(0, 0, 0.0019), at(foot + 0.08)), color: '#fff', tint: 1, grad: [0.72, 1.5, 0, top] });
   }
   const g = kit([...ears, ...stems]);
@@ -3455,6 +3457,8 @@ export class Lib {
 
     for (const g of this.farGeos.values()) g.dispose();
     this.farGeos.clear();
+    for (const g of this.midGeos.values()) g.dispose();
+    this.midGeos.clear();
     for (const g of this.closeGeos.values()) g.dispose();
     this.closeGeos.clear();
     // As árvores da mata, mais as que só aparecem em fileira, na praça ou no pomar (`hedgerows`, `squareTree`, `orchard`).
@@ -3569,6 +3573,13 @@ export class Lib {
       const far = cropFarGeometry(c.style, band?.style === 'lavender' && c.style === 'lavender' ? () => prov.lavenderRowGeometry(PRIMS, false, true) : undefined);
       if (far && far.attributes.position.count <= full.attributes.position.count * 0.75) this.farGeos.set(key, far);
       else far?.dispose();
+    }
+    // Os cereais e a lavanda em faixas têm também a forma do meio, para a vista de jogo (`ViewLots`): são muitos pés, com muitas partes finas.
+    for (const c of theme.crops) {
+      const key = `crop:${c.style}`;
+      if (!this.geos.has(key) || this.midGeos.has(key)) continue;
+      if (c.style === 'wheat' || c.style === 'barley' || c.style === 'spelt') this.midGeos.set(key, earGeometry(c.style, true));
+      else if (c.style === 'lavender' && band?.style === 'lavender') this.midGeos.set(key, prov.lavenderRowGeometry(PRIMS, false, false, true));
     }
     // Cultura em sebe contínua (`CropLayout.row`, o chá): o trecho esculpido que o `tileBuilder` estica até o passo da fileira.
     // Normais suaves e sem vento (`row:` vai para o `reliefSoft`), e a versão leve de longe troca no lote inteiro, como as moitas.
@@ -3831,7 +3842,7 @@ export class Lib {
     // Marco do miolo da vila (A6): o mais alto do tema, acima de 1,6 vez a casa mais alta de todas as eras. Medido por último.
     const top = (g: THREE.BufferGeometry) => (g.computeBoundingBox(), g.boundingBox!.max.y);
     // O tamanho das plantas na rua (`streetDetail.ts`); a matéria das paredes vai com a casa, acima.
-    for (const geos of [this.geos, this.farGeos]) for (const [k, g] of geos) if (plantNear(k) !== undefined) g.userData.near = plantNear(k);
+    for (const geos of [this.geos, this.farGeos, this.midGeos]) for (const [k, g] of geos) if (plantNear(k) !== undefined) g.userData.near = plantNear(k);
     // Triângulos grandes na frente, para a sombra (`shadeFirst`), em toda construção. Bicho, morro, serra e planta (menos o chá) ficam como estão. A maravilha, o
     // Centro e os monumentos dos segredos também: há um de cada, e 6% da área deles já é uma cúpula, uma bandeira ou três fiadas da
     // pirâmide. Marco e jardim guardam um pouco mais, pela forma leve do zoom aberto. Quem mede é `tests/sombra-contorno.ts`.
@@ -3847,7 +3858,7 @@ export class Lib {
     this.coreMark = measureCoreMark(theme, this.geos, this.eraGeos.map((era) => era.map((g) => Math.max(top(g.wall), top(g.roof)))));
     // Cada forma fica só com o array intercalado, o mesmo que os lotes mandam à GPU: com os soltos ao lado, a que está em uso ocupava a memória duas vezes.
     // Daqui em diante os vértices se leem por `getX`, nunca por `.array`, que devolve o array intercalado inteiro.
-    for (const g of [...this.geos.values(), ...this.farGeos.values(), ...this.closeGeos.values(), ...this.eraGeos.flat().flatMap((e) => [e.wall, e.roof, e.farWall, e.farRoof])]) finish(packKit(g));
+    for (const g of [...this.geos.values(), ...this.farGeos.values(), ...this.midGeos.values(), ...this.closeGeos.values(), ...this.eraGeos.flat().flatMap((e) => [e.wall, e.roof, e.farWall, e.farRoof])]) finish(packKit(g));
   }
 
   geo(key: string) {
@@ -3902,6 +3913,11 @@ export class Lib {
     return this.houseFar.get(key) ?? this.farGeos.get(key) ?? null;
   }
   private farGeos = new Map<string, THREE.BufferGeometry>();
+  /** A lavoura na vista de jogo: as mesmas partes da forma cheia, com menos faces em cada uma. Nulo = a cheia serve. */
+  midGeo(key: string) {
+    return this.midGeos.get(key) ?? null;
+  }
+  private midGeos = new Map<string, THREE.BufferGeometry>();
   /** O `peak` do tema é o maciço esculpido (material `crag`). */
   private crag = false;
   /** A moita do tema com a folha no tamanho certo para quem anda na rua, em fatias (`CloseTrees.bushes`). */

@@ -40,9 +40,10 @@ export class ViewLots {
 
   /**
    * Troca a malha dos lotes `pools` (já com a visibilidade do quadro decidida) pela das plantas na tela. Com `on` falso, devolve
-   * os lotes inteiros. Chamado a cada quadro, depois de a câmera andar.
+   * os lotes inteiros. Chamado a cada quadro, depois de a câmera andar. `shape` dá a forma em que as plantas do lote são desenhadas
+   * nesta vista (`Lib.midGeo`), quando não é a do próprio lote.
    */
-  sync(pools: Iterable<Pool>, on: boolean, camera: THREE.PerspectiveCamera) {
+  sync(pools: Iterable<Pool>, on: boolean, camera: THREE.PerspectiveCamera, shape?: (p: Pool) => THREE.BufferGeometry | null) {
     if (!on) {
       for (const lot of this.lots.values()) if (lot.mesh) lot.mesh.visible = false;
       return;
@@ -63,13 +64,14 @@ export class ViewLots {
         if (lot?.mesh) lot.mesh.visible = false;
         continue;
       }
-      if (!lot || lot.geo !== p.shape || lot.rev !== p.rev || lot.round !== this.round) lot = this.fill(p, lot);
+      const geo = shape?.(p) ?? p.shape;
+      if (!lot || lot.geo !== geo || lot.rev !== p.rev || lot.round !== this.round) lot = this.fill(p, lot, geo);
       p.mesh.visible = lot.whole;
       if (lot.mesh) lot.mesh.visible = !lot.whole && lot.mesh.count > 0;
     }
   }
 
-  private fill(p: Pool, lot: ReturnType<typeof this.lots.get>) {
+  private fill(p: Pool, lot: ReturnType<typeof this.lots.get>, geo: THREE.BufferGeometry) {
     const from = p.mesh.instanceMatrix.array as Float32Array, tone = p.mesh.geometry.getAttribute('iColor').array as Float32Array;
     const e = vp.elements;
     // Um passo de `SLACK` no mundo muda a coordenada de recorte até isto (e `w` até `SLACK`).
@@ -96,21 +98,21 @@ export class ViewLots {
       const w = e3 * x + e7 * y + e11 * z + e15;
       if (w >= -SLACK && Math.abs(e0 * x + e4 * y + e8 * z + e12) <= w * kx + sx && Math.abs(e1 * x + e5 * y + e9 * z + e13) <= w * ky + sy) seen.push(i);
     }
-    if (!lot) this.lots.set(p, (lot = { whole: false, geo: p.shape, cap: 0, rev: 0, round: 0, at }));
+    if (!lot) this.lots.set(p, (lot = { whole: false, geo, cap: 0, rev: 0, round: 0, at }));
     lot.at = at;
     lot.rev = p.rev;
     lot.round = this.round;
     lot.whole = seen.length > p.live * MOST;
-    if (lot.geo !== p.shape || (!lot.whole && lot.cap < seen.length)) {
+    if (lot.geo !== geo || (!lot.whole && lot.cap < seen.length)) {
       if (lot.mesh) this.drop(lot.mesh);
       lot.mesh = undefined;
-      lot.geo = p.shape;
+      lot.geo = geo;
       lot.cap = 0;
     }
     if (lot.whole) return lot;
     if (!lot.mesh) {
       const cap = Math.max(1024, Math.ceil(seen.length * 1.5));
-      const mesh = new KitMesh(instGeometry(p.shape, cap), p.mesh.material as THREE.Material, cap);
+      const mesh = new KitMesh(instGeometry(geo, cap), p.mesh.material as THREE.Material, cap);
       mesh.receiveShadow = true;
       // Já é o recorte do quadro.
       mesh.frustumCulled = false;
@@ -120,10 +122,14 @@ export class ViewLots {
     }
     const im = lot.mesh.instanceMatrix, ic = lot.mesh.geometry.getAttribute('iColor') as THREE.InstancedBufferAttribute;
     const to = im.array as Float32Array, dye = ic.array as Float32Array;
+    // A sebe do chá usa o material dos esculpidos, que sorteia a pincelada pela vaga: a planta leva a que tem no lote (como as casas em
+    // `StreetHouses`), senão a tinta dela trocaria a cada lista nova.
+    const own = !!(p.mesh.material as THREE.Material).userData.melts;
     for (let n = 0; n < seen.length; n++) {
       const a = seen[n] * 16, b = n * 16, c = seen[n] * 3, d = n * 3;
       // Na mão: `subarray` por planta custaria mais que a cópia.
       for (let k = 0; k < 16; k++) to[b + k] = from[a + k];
+      if (own) to[b + 7] = (seen[n] + 1) / 65536;
       dye[d] = tone[c];
       dye[d + 1] = tone[c + 1];
       dye[d + 2] = tone[c + 2];
