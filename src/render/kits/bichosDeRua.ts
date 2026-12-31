@@ -9,13 +9,13 @@ import { type Malha, Pele, ramp } from './pele';
 
 const COAT: [string, number] = ['#ffffff', 1], DARK = '#2c2522', HOOF = '#3b3029';
 const ask = (p: Paint | undefined, x: number, y: number, z: number) => (p === undefined ? COAT : typeof p === 'string' ? p : p(x, y, z));
-const darker = (c: string | [string, number], k: number): [string, number] => {
+export const darker = (c: string | [string, number], k: number): [string, number] => {
   const [hex, tint] = typeof c === 'string' ? [c, 0] : c;
   return [`#${new THREE.Color(hex).multiplyScalar(k).getHexString()}`, tint];
 };
 
 /** Até onde a pele chega, para o lado, na altura e no comprimento do olho: ele assenta nela, e não onde a miniatura o pintava. */
-function skinAt(geo: THREE.BufferGeometry, [x, y, z]: V3, cell: number) {
+export function skinAt(geo: THREE.BufferGeometry, [x, y, z]: V3, cell: number) {
   const p = geo.attributes.position.array;
   let best = 0, sum = 0;
   for (let i = 0; i < p.length; i += 3) {
@@ -28,11 +28,11 @@ function skinAt(geo: THREE.BufferGeometry, [x, y, z]: V3, cell: number) {
 }
 
 /** Olho redondo na pele: a esfera escura, o brilho e a pálpebra de cima. */
-function eye(f: Figure, [x, y, z]: V3, r: number, lid: Paint) {
+export function eye(f: Figure, [x, y, z]: V3, r: number, lid: Paint, droop = 0.4) {
   for (const s of [1, -1]) {
     f.add(new THREE.SphereGeometry(r, 9, 7).scale(1, 0.95, 0.75).translate(x, y, z * s), '#1c120c', { soft: 80, of: 'couro' });
     f.add(new THREE.SphereGeometry(r * 0.24, 5, 4).translate(x + r * 0.3, y + r * 0.42, (z + r * 0.62) * s), '#ffffff', {}, 'face');
-    f.add(new THREE.SphereGeometry(r * 1.14, 9, 4, 0, Math.PI * 2, 0, Math.PI * 0.4).scale(1.08, 1, 0.78).rotateX(s * 0.35).translate(x, y + r * 0.02, z * s), lid, { soft: 80, tint: 1 });
+    f.add(new THREE.SphereGeometry(r * 1.14, 9, 4, 0, Math.PI * 2, 0, Math.PI * droop).scale(1.08, 1, 0.78).rotateX(s * 0.35).translate(x, y + r * 0.02, z * s), lid, { soft: 80, tint: 1 });
   }
 }
 

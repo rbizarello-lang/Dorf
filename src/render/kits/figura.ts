@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { FlagStyle } from '../../themes/types';
 import { clothParts } from './bandeiras';
 import { GOWN, HUMAN, PART } from '../gait';
+import { DOG, PACE } from '../paws';
 import { finish } from '../slices';
 import type { Malha } from './pele';
 import { loft, normalsJob, RUN, secX, secY, softenJob, sweep, type V3 } from './escultura';
@@ -219,6 +220,11 @@ export class Figure {
     return this.later(() => change(from));
   }
 
+  /** Partes com a junta tirada do lugar de cada vértice (o cachorro, `rig` em paws.ts). */
+  rigged(j: (x: number, y: number, z: number) => Joint, fn: () => void) {
+    return this.moving(j, fn);
+  }
+
   private moving(j: (x: number, y: number, z: number) => Joint, fn: () => void) {
     const was = this.joint;
     this.joint = j;
@@ -271,7 +277,7 @@ export class Figure {
   }
 
   /** Pele contínua (`kits/pele.ts`): cor, matéria e junta saem de cada vértice e do gomo dele. */
-  skin(mesh: () => Malha, paint: (x: number, y: number, z: number, group: number) => string | [string, number], joint: (x: number, y: number, group: number) => Joint, of: (group: number) => Stuff, shade: (y: number) => number) {
+  skin(mesh: () => Malha, paint: (x: number, y: number, z: number, group: number) => string | [string, number], joint: (x: number, y: number, group: number, z: number) => Joint, of: (group: number) => Stuff, shade: (y: number, x: number, z: number) => number) {
     const self = this;
     return this.later(function* () {
       const { geo, group } = mesh(), p = geo.attributes.position.array, from = self.tin.length;
@@ -291,11 +297,11 @@ export class Figure {
         ink(c);
         const { r, g, b } = tmp, stuff = -STUFF[of(three[0].g)];
         for (const v of three) {
-          const f = shade(v.y);
+          const f = shade(v.y, v.x, v.z);
           self.pos.push(v.x, v.y, v.z);
           self.col.push(r * f, g * f, b * f);
           self.tin.push(t);
-          const j = joint(v.x, v.y, v.g);
+          const j = joint(v.x, v.y, v.g, v.z);
           self.joi.push(j[0], j[1], j[2], j[3]);
           // A matéria é uma por triângulo: interpolada, daria a de outra coisa na divisa.
           self.glo.push(stuff);
@@ -475,12 +481,13 @@ export class Figure {
     }
     yield;
     const joint = new Float32Array(this.joi);
-    let afoot = false, gown = false;
+    let afoot = false, gown = false, paws = false;
     for (let i = 0; i < joint.length; i += 4) {
       joint[i] *= k, joint[i + 1] *= k;
       const part = Math.abs(joint[i + 3]);
       afoot ||= part >= PART.leg && part < PART.arm;
       gown ||= part >= PART.skirt + GOWN && part < PART.head;
+      paws ||= part >= DOG.body;
     }
     const part = (a: Float32Array, i: number) => new THREE.BufferAttribute(a.subarray(i, i + RUN * 3), 3);
     const size = new THREE.Matrix4().makeScale(k, k, k), turn = new THREE.Matrix3().getNormalMatrix(size);
@@ -496,8 +503,10 @@ export class Figure {
     g.setAttribute('glow', new THREE.Float32BufferAttribute(this.glo, 1));
     g.setAttribute('joint', new THREE.BufferAttribute(joint, 4));
     // Leva gente que anda: a pose do lote diz a hora do passo, e não o ângulo da perna (`packWalk`).
-    g.userData.afoot = afoot;
+    g.userData.afoot = afoot || paws;
     g.userData.gown = gown;
+    // O cachorro (`paws.ts`): quanto ele anda num ciclo das quatro patas.
+    if (paws) g.userData.pace = PACE * k;
     return g;
   }
 }
@@ -505,19 +514,21 @@ export class Figure {
 /** Os três níveis da mesma figura numa geometria só; o lote desenha um trecho (`selectDetail`). Nasce na vista de jogo. */
 export function withLods(make: (d: Detail) => Figure, scale = 1): THREE.BufferGeometry {
   const lods: Range[] = [];
-  let start = 0, afoot = false, gown = false;
+  let start = 0, afoot = false, gown = false, pace: number | undefined;
   const g = mergeGeometries(([0, 1, 2] as const).map((d) => {
     const part = make(d).build(scale), count = part.attributes.position.count;
     lods.push({ start, count });
     start += count;
     afoot ||= part.userData.afoot;
     gown ||= part.userData.gown;
+    pace ??= part.userData.pace;
     return part;
   }))!;
   g.computeBoundingSphere();
   g.userData.lods = lods;
   g.userData.afoot = afoot;
   g.userData.gown = gown;
+  g.userData.pace = pace;
   g.userData.street = function* (variant: number): Generator<void, THREE.BufferGeometry> {
     Figure.variant = variant;
     const form = yield* make(3).steps(scale);

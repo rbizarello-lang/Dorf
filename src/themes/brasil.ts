@@ -202,7 +202,7 @@ export const brasil: Theme = {
     herd: { chance: 0.35, size: [3, 5], shepherd: 0.6 },
     washer: 0.6,
     hens: { chance: 0.45, colors: ['#f4efe4', '#c8743a', '#3a3430', '#d8b070'] },
-    dog: { chance: 0.35, colors: ['#d8b070', '#f0e8d8', '#5a4636'] },
+    dog: { chance: 0.35, colors: ['#cf9a5c', '#e6d3b0', '#5a4636'], breed: 'caramelo' },
     fisher: 0.5,
     woodcutter: 0.3,
     campfire: 0.5,

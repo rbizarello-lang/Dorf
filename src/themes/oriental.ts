@@ -197,7 +197,7 @@ export const oriental: Theme = {
     herd: { chance: 0.25, size: [2, 3], shepherd: 0.5 },
     washer: 0.5,
     hens: { chance: 0.4, colors: ['#f4efe4', '#c8743a', '#3a3430'] },
-    dog: { chance: 0.3, colors: ['#e8dcc0', '#c89a5a'] },
+    dog: { chance: 0.3, colors: ['#e8dcc0', '#d49a5a'], breed: 'spitz' },
     fisher: 0.5,
     woodcutter: 0.35,
     campfire: 0.4,

@@ -43,7 +43,7 @@ const DETAILS_BASE: NonNullable<Theme['details']> = {
   herd: { chance: 0.45, size: [3, 5], shepherd: 0.6 },
   washer: 0.45,
   hens: { chance: 0.35, colors: ['#f4efe4', '#c8743a', '#3a3430'] },
-  dog: { chance: 0.35, colors: ['#e8dcc8', '#a8643a', '#3a3430'] },
+  dog: { chance: 0.35, colors: ['#d9c7a6', '#94623f', '#3a3430'], breed: 'pastor' },
   fisher: 0.35,
   woodcutter: 0.25,
   campfire: 0.45,

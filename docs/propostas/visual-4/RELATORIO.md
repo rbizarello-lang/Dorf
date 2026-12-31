@@ -706,7 +706,7 @@ Três pedidos do Roger, com imagem, na Provença: "pinheiro bastante pobre em de
 | Egito | 2,10 mi | 2,24 mi (+7%) | 2,96 mi | 3,23 mi (+9%) |
 | Alpes | 2,53 mi | 2,75 mi (+9%) | 3,49 mi | 4,00 mi (+15%) |
 
-Só os Alpes de perto passam dos 10% (o campo de espelta domina o quadro); é o preço do campo cheio que o Roger pediu, já com a forma do meio mais leve (de 28 para 25) e as linhas 20% mais abertas. Smoke: 61 peças em 391 mil triângulos (teto 432 mil), 300 na Alta em 1,63 milhão (teto 1,69), nenhum programa de shader novo. O pacote foi a 3.401,6 KB (1.177,8 comprimido) e o teto, de 3.400 para 3.410 (1.181).
+Só os Alpes de perto passam dos 10% (o campo de espelta domina o quadro); é o preço do campo cheio que o Roger pediu, já com a forma do meio mais leve (de 28 para 25) e as linhas 20% mais abertas. Smoke: 61 peças em 391 mil triângulos (teto 432 mil), 300 na Alta em 1,63 milhão (teto 1,69), nenhum programa de shader novo. O pacote cresce uns 7 KB (2,6 comprimido); com o cachorro do #427 vai a 3.418,7 (1.184,7) e o teto, a 3.425 (1.187).
 
 CPU: montar uma peça dos Alpes com cinco bordas de lavoura foi de cerca de 2 para 8 ms (Node, por software); a primeira versão da seara levava de 11 a 12, porque o último talhão conferia a peça inteira ponto a ponto.
 

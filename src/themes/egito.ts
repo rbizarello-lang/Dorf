@@ -162,7 +162,7 @@ export const egito: Theme = {
     herd: { chance: 0.3, size: [3, 4], shepherd: 0.6 },
     washer: 0.55,
     hens: { chance: 0.4, colors: ['#f0e6d0', '#b8743a', '#5a4638'] },
-    dog: { chance: 0.3, colors: ['#d8b070', '#a8845a', '#e8dcc0'] },
+    dog: { chance: 0.3, colors: ['#d8b070', '#b98a55', '#e8dcc0'], breed: 'galgo' },
     fisher: 0.45,
     campfire: 0.5,
     bonfire: 0.5,

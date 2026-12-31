@@ -152,7 +152,7 @@ export const holanda: Theme = {
     herd: { chance: 0.2, size: [2, 3], shepherd: 0.45 },
     washer: 0.5,
     hens: { chance: 0.25, colors: ['#eae2cf', '#9a6746', '#393a34'] },
-    dog: { chance: 0.25, colors: ['#d6c5a4', '#6e5742', '#383a35'] },
+    dog: { chance: 0.25, colors: ['#d6c5a4', '#6e5742', '#383a35'], breed: 'pastor' },
     fisher: 0.5,
     woodcutter: 0.2,
     campfire: 0.25,

@@ -7,7 +7,7 @@ import { flagField } from './kits/bandeiras';
 import { TOW_MAST } from './kits/barcos';
 import { balloonInWay } from './balloonClear';
 import { GOWN_STEP, heave, NUMBERS, STRIDE, SWING } from './gait';
-import { packPose, packWalk } from './materials';
+import { packBody, packHead, packPose, packWalk } from './materials';
 import { clearLife, easyGait, figures, ironRoads, livelyBoard, townDay, townTrade } from './boardClarity';
 import { folkDyes } from './dyes';
 import { AR } from './front';
@@ -31,7 +31,9 @@ import { HALO_R, makeHalo } from './beam';
 import { SHOULDER, TRAY } from './kits/carga';
 import { pile, TRADES } from './trade';
 import { CAST_MAX, type Convoy, Town, TOWN_KITS } from './town';
-import { spinTo, steer } from './turning';
+import { type Dog, live, type Manner, pup, tend, type Yard } from './kennel';
+import { STREET_CUT } from './streetDetail';
+import { spinTo, steer, turn } from './turning';
 import type { TowChain } from '../core/towpath';
 import { TowPath } from './tow';
 import { FETES } from './fete';
@@ -163,7 +165,7 @@ export class AnimPool {
   ) {
     this.figure = !!geo.userData.lods;
     this.afoot = !!geo.userData.afoot && !!gait && 'stride' in gait;
-    this.cycle = STRIDE * (geo.userData.gown ? GOWN_STEP : 1);
+    this.cycle = geo.userData.pace ?? STRIDE * (geo.userData.gown ? GOWN_STEP : 1);
     this.cap = cap;
     this.mesh = this.make(cap);
   }
@@ -263,7 +265,8 @@ export class AnimPool {
           this.stride[i] = nextStride;
           step = Math.sin((walked / this.gait.stride) * Math.PI * 2) * this.gait.swing * nextStride;
         }
-        if (this.afoot) this.sway(i, e, walked / this.cycle, this.stride[i]);
+        // O corpo do cachorro se move inteiro no shader (`paws.ts`).
+        if (this.afoot && !this.geo.userData.pace) this.sway(i, e, walked / this.cycle, this.stride[i]);
       }
     }
     const pose = this.mesh.geometry.getAttribute('iPose').array as Float32Array, k = i * 4;
@@ -467,6 +470,8 @@ interface Idler {
   phase: number;
   rise?: number;
   riseGen?: number;
+  /** O cão de quintal, que sai do lugar (`kennel.ts`). */
+  dog?: Dog;
 }
 
 interface Fish {
@@ -893,6 +898,10 @@ export class Life {
   /** Quem trabalha nas obras (`works.ts`), já na pose do quadro. */
   hands: { key: 'folk:axe' | 'folk:hoe' | 'folk:sack'; m: THREE.Matrix4; color: THREE.Color }[] = [];
   private idlers: Idler[] = [];
+  /** Os cães de quintal por peça: a peça refeita com o jogo aberto reencontra o dela onde ele estava. */
+  private dogs = new Map<number, Dog>();
+  /** O cão de cada rebanho: há quanto tempo está parado, e o jeito do corpo. */
+  private drovers = new WeakMap<object, Manner & { still: number }>();
   private villagers: Villager[] = [];
   /** Moradores com destino e rebanhos em marcha; null = o passeio de antes (`?vida=base`). */
   readonly town: Town | null;
@@ -1061,6 +1070,7 @@ export class Life {
     this.animalCount.clear();
     this.workers = [];
     this.idlers = [];
+    this.dogs.clear();
     this.fish = [];
     this.bobbers = [];
     this.bridges = [];
@@ -1182,7 +1192,15 @@ export class Life {
   addIdler(key: string, world: THREE.Matrix4, color: THREE.Color, anim: 'watch' | 'scrub' | 'cast' | 'plant') {
     if (!(IDLER_KEYS as readonly string[]).includes(key)) return;
     if (this.idlers.length >= IDLER_MAX || !this.pool(key)) return;
-    this.idlers.push({ key: key as IdlerKey, anim, base: world.clone(), color: color.clone(), phase: Math.random() * 20, owner: this.owner });
+    const w: Idler = { key: key as IdlerKey, anim, base: world.clone(), color: color.clone(), phase: Math.random() * 20, owner: this.owner };
+    if (key === 'yard:dog' && this.pool(key)!.afoot) {
+      // Um passo à frente do lugar dado pela peça, rente à parede: em pé, a garupa entrava no degrau da porta.
+      const e = world.elements, face = Math.atan2(e[2], e[0]), x = e[12] + Math.cos(face) * 0.022, z = e[14] + Math.sin(face) * 0.022, was = this.owner === undefined ? undefined : this.dogs.get(this.owner);
+      w.dog = was && Math.hypot(was.home.x - x, was.home.z - z) < 0.02 ? was : pup(x, e[13], z, face, (x + 97) * 7919 + (z + 97) * 104729);
+      w.dog.y = e[13];
+      if (this.owner !== undefined) this.dogs.set(this.owner, w.dog);
+    }
+    this.idlers.push(w);
   }
 
   /** Peixe de cardume: a matriz dá a posição e a direção; `orbit` é o raio (negativo = horário). */
@@ -2352,6 +2370,14 @@ export class Life {
     for (const w of this.idlers) {
       const p = this.pools.get(w.key);
       if (!p) continue;
+      if (w.dog) {
+        const d = w.dog, key = this.town?.keyAt(d.home.x, d.home.z);
+        this.yard.open = (x, z) => (this.town && this.town.keyAt(x, z) === key ? this.town.openAt(x, z) : false);
+        if (gaitDt > 0) live(d, gaitDt, this.yard);
+        this.seat(d, s);
+        this.putDog(p, n[w.key]++, d, w.color);
+        continue;
+      }
       if (w.anim === 'watch') {
         // Olha para um lado e para o outro, devagar, e balança de leve o peso do corpo.
         m4.copy(w.base).multiply(m4b.makeRotationY(Math.sin((t + w.phase) * 0.31) * 0.7 + Math.sin((t + w.phase) * 0.13) * 0.4));
@@ -2379,7 +2405,7 @@ export class Life {
         w.riseGen = this.groundGen;
       }
       m4.elements[13] += w.rise!;
-      // A garça pesca de vez em quando; o cão fareja o chão.
+      // A garça pesca de vez em quando; o cão antigo (`?figuras=base`) fareja o chão.
       const peck = w.key === 'wade:heron' ? 1.1 * Math.max(0, Math.sin((t + w.phase) * 0.5) - 0.8) * 5 : w.key === 'yard:dog' ? 0.5 * Math.max(0, Math.sin((t + w.phase) * 0.7)) : 0;
       p.set(n[w.key]++, m4, w.color, peck);
     }
@@ -2392,16 +2418,34 @@ export class Life {
       const d = o.dog;
       q4.setFromAxisAngle(UP, -d.heading);
       m4.compose(v3.set(d.x, d.y + this.footing(d), d.z), q4, s3.setScalar(s * o.vis));
-      dog?.set(n['yard:dog']++, m4, DOG);
+      if (!dog) continue;
+      let m = this.drovers.get(d);
+      if (!m) this.drovers.set(d, (m = { sit: 0, dip: 0, yaw: 0, wag: 0, still: 0 }));
+      if (gaitDt > 0) tend(m, gaitDt, d.speed, o.wait, turn(d.heading, Math.atan2(o.z - d.z, o.x - d.x)));
+      this.putDog(dog, n['yard:dog']++, m, DOG);
     }
     for (const k of IDLER_KEYS) this.pools.get(k)?.commit(n[k]);
+  }
+  /** O chão e a vizinhança do cão que se move agora: quem anda pela vila e, no passeio, quem joga. */
+  private yard: Yard = {
+    open: () => false,
+    near: (x, z) => {
+      const eye = STREET_CUT.value;
+      if (eye.z > 0 && Math.hypot(eye.x - x, eye.y - z) < 0.4) return { x: eye.x, z: eye.y };
+      return this.town?.passing(x, z, 0.16) ?? null;
+    },
+  };
+  /** Um cão em `m4`, com o corpo no jeito `d`: os dois `w` livres da matriz (`packBody`) levam o que não cabe na pose. */
+  private putDog(p: AnimPool, i: number, d: Manner, c: THREE.Color) {
+    if (p.afoot) (m4.elements[3] = packBody(d.sit, d.wag)), (m4.elements[7] = packHead(d.yaw, d.dip));
+    p.set(i, m4, c);
   }
   private idlerCount: Record<IdlerKey, number> = { 'folk:staff': 0, 'folk:wash': 0, 'folk:plain': 0, 'folk:rod': 0, 'yard:dog': 0, 'folk:plant': 0, 'wade:heron': 0 };
 
   /** Posição do i-ésimo pastor ou lavadeira (`Idler`) do kit, ou null (capturas). */
   idlerPos(key: string, i: number): { x: number; z: number } | null {
     const w = this.idlers.filter((x) => x.key === key)[i];
-    return w ? { x: w.base.elements[12], z: w.base.elements[14] } : null;
+    return w ? { x: w.dog?.x ?? w.base.elements[12], z: w.dog?.z ?? w.base.elements[14] } : null;
   }
 
   /** Monta o traçado de borda a borda na peça atual. A via de trem refaz a curva do

@@ -2164,8 +2164,8 @@ const FETE_FIGURE = { desalpe: desalpeFigure, transumancia: transumanciaFigure, 
  * cavalo com 0,09 de altura, para o aldeão de 0,07. De longe o `Life` ainda as aumenta (`Life.grow`).
  */
 export const FIGURE = { beast: 1.15, small: 1.3, folk: 1.4, boat: 1.1, towboat: 1.4 };
-const SMALL = new Set(['duck', 'hen', 'fox', 'marmot', 'dog', 'ibis', 'heron']);
-const beastFig = (kind: string, pied = false) => withLods((d) => beastFigure(kind, d, pied), SMALL.has(kind) ? FIGURE.small : FIGURE.beast);
+const SMALL = new Set(['duck', 'hen', 'fox', 'marmot', 'ibis', 'heron']);
+const beastFig = (kind: string, pied = false) => withLods((d) => beastFigure(kind, d, pied), SMALL.has(kind) || kind.startsWith('dog:') ? FIGURE.small : FIGURE.beast);
 
 function beastGeometry(kind: AnimalKind, pied = false): THREE.BufferGeometry {
   if (figures && hasFigure(kind)) return beastFig(kind, pied);
@@ -3811,7 +3811,7 @@ export class Lib {
     if (det?.stalls?.length) set('folk:plain', folkGeometry('plain', folk, theme.trunk));
     if (det?.fisher || theme.iceFields) set('folk:rod', folkGeometry('rod', folk, theme.trunk));
     if (det?.hens) set('yard:hen', figures ? beastFig('hen') : henGeometry());
-    if (det?.dog) set('yard:dog', figures ? beastFig('dog') : dogGeometry());
+    if (det?.dog) set('yard:dog', figures ? beastFig(`dog:${det.dog.breed ?? 'caramelo'}`) : dogGeometry());
     // Vida no arrozal (Theme.paddyFields.life): quem planta na lâmina, a garça parada nela e o varal de secagem do talhão colhido.
     const paddy = theme.paddyFields?.life;
     if (paddy?.planter) set('folk:plant', folkGeometry('plant', folk, theme.trunk));

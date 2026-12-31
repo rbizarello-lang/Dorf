@@ -164,7 +164,7 @@ export const inverno: Theme = {
     wares: ['seco', 'la', 'pao', 'queijo', 'mel'],
     herd: { chance: 0.3, size: [3, 5], shepherd: 0.5 },
     hens: { chance: 0.3, colors: ['#f4efe4', '#8a5a3a', '#4a4038'] },
-    dog: { chance: 0.4, colors: ['#e8e8e8', '#8a8f96', '#5a5048'] },
+    dog: { chance: 0.4, colors: ['#e8e8e8', '#8a8f96', '#5a5048'], breed: 'spitz' },
     fisher: 0.5,
     woodcutter: 0.45,
     campfire: 0.6,
