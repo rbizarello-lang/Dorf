@@ -32,6 +32,7 @@ import { bulbParts, drawbridgeParts, duckParts, dutchGableParts, goldenTulipPart
 import * as inv from './kits/inverno';
 import { tunCenterParts } from './kits/nordico';
 import { heddalParts } from './kits/heddal';
+import { abadiaGeometry } from './kits/abadia';
 import { terminusGeometry } from './kits/terminus';
 import * as seg from './kits/segredos';
 import * as ach from './kits/achados';
@@ -1500,12 +1501,17 @@ interface CropLayout {
    * o passo da fileira (não rareia: a sebe não pode abrir buracos).
    */
   row?: boolean;
+  /**
+   * Seara (trigo, cevada, espelta; pedido do Roger em 31/12/2026): o campo fecha. As fileiras se juntam (`SEARA_SPREAD`), a beira quase não
+   * rareia e o canto onde três talhões se encontram também leva plantas.
+   */
+  dense?: boolean;
 }
 
 export const CROP_LAYOUT: Record<CropStyle, CropLayout> = {
-  wheat: { rowGap: 0.05, step: 0.04, scale: [0.95, 1.2], rowColor: false },
-  barley: { rowGap: 0.05, step: 0.04, scale: [0.95, 1.15], rowColor: false },
-  spelt: { rowGap: 0.05, step: 0.04, scale: [0.95, 1.15], rowColor: false },
+  wheat: { rowGap: 0.05, step: 0.04, scale: [0.95, 1.2], rowColor: false, dense: true },
+  barley: { rowGap: 0.05, step: 0.04, scale: [0.95, 1.15], rowColor: false, dense: true },
+  spelt: { rowGap: 0.05, step: 0.04, scale: [0.95, 1.15], rowColor: false, dense: true },
   rice: { rowGap: 0.044, step: 0.036, scale: [0.9, 1.1], rowColor: false },
   corn: { rowGap: 0.06, step: 0.05, scale: [0.85, 1.1], rowColor: false },
   sugarcane: { rowGap: 0.065, step: 0.05, scale: [0.9, 1.15], rowColor: false },
@@ -1554,16 +1560,18 @@ function tuft(n: number, h: number, w: number, spread: number, earAt: number, dr
  * Espelta, trigo e cevada (`EARS`): colmos finos, cada um com a sua espiga, que engorda no terço de baixo e afina para as duas pontas,
  * pende um pouco e acaba nas aristas (a barba da cevada é a mais comprida). A espiga leva a normal puxada para o céu e o degradê acima da
  * cor da instância: recebe a luz como o chão e lê como seara dourada; em lâmina de pé ela saía escura. Altura da cintura ao peito de
- * quem colhe: até 29/12/2026 o trigo e a cevada tinham de 0,11 a 0,14, até o dobro do aldeão (0,068). 54 a 63 triângulos por planta
- * (a lâmina tinha 15). De longe sobram quatro espigas compridas, até o pé. `mid` é a forma da vista de jogo (24 a 28 triângulos): as mesmas
+ * quem colhe: até 29/12/2026 o trigo e a cevada tinham de 0,11 a 0,14, até o dobro do aldeão (0,068). 60 a 69 triângulos por planta
+ * (a lâmina tinha 15), com seis folhas largas embaixo (`SAIA`), que fecham o campo visto de cima. De longe sobram quatro espigas compridas, até o pé. `mid` é a forma da vista de jogo (22 a 25 triângulos): as mesmas
  * espigas, no mesmo lugar e na mesma cor, com a barriga no pé (a área vista de lado é a mesma) e a barba somada à ponta. A 13 de distância em
  * 4K a espiga tem 2 por 5 pixels. `pale` é o pé do degradê nela: a barba, mais escura, entrou na espiga.
  */
 const EARS = {
-  spelt: { seed: 29, n: 6, top: 0.05, ear: 0.024, w: 0.0044, lean: 0.006, out: 0.0135, awn: 0.004, pale: 1.74 },
-  wheat: { seed: 3, n: 7, top: 0.037, ear: 0.018, w: 0.0042, lean: 0.005, out: 0.0165, awn: 0.005, pale: 1.76 },
-  barley: { seed: 5, n: 7, top: 0.032, ear: 0.016, w: 0.0036, lean: 0.009, out: 0.0155, awn: 0.013, pale: 1.58 },
+  spelt: { seed: 29, n: 6, top: 0.05, ear: 0.024, w: 0.0044, lean: 0.006, out: 0.0135, awn: 0.004, pale: 1.62 },
+  wheat: { seed: 3, n: 7, top: 0.037, ear: 0.018, w: 0.0042, lean: 0.005, out: 0.0165, awn: 0.005, pale: 1.68 },
+  barley: { seed: 5, n: 7, top: 0.032, ear: 0.016, w: 0.0036, lean: 0.009, out: 0.0155, awn: 0.013, pale: 1.56 },
 } as const;
+/** Folhas de baixo de cada pé da seara. */
+const SAIA = 6;
 function earGeometry(style: keyof typeof EARS, mid = false): THREE.BufferGeometry {
   const E = EARS[style], stems: Part[] = [], ears: Part[] = [];
   let s: number = E.seed;
@@ -1575,8 +1583,8 @@ function earGeometry(style: keyof typeof EARS, mid = false): THREE.BufferGeometr
     // Ponto do eixo da planta na altura `t` (0 no chão, 1 na ponta da espiga), `u` para fora e `e` de lado.
     const at = (t: number, u = 0, e = 0) => [x + c * (lean * 1.6 * t * t + u) - k * e, top * t, z + k * (lean * 1.6 * t * t + u) + c * e];
     const foot = farCrop ? 0 : 1 - E.ear / top, belly = farCrop ? 0 : mid ? foot : foot + (1 - foot) * 0.36, w = farCrop ? E.w * 0.98 + E.awn * 0.11 : E.w;
-    const ring = [0, 1, 2].map((j) => at(belly, Math.cos(j * 2.0944) * w, Math.sin(j * 2.0944) * w)), tip = at(mid ? 1 + ((E.awn - 0.003) * 0.75) / top : 1), neck = at(foot);
-    const tone = 0.93 + r() * 0.16, grad: Part['grad'] = farCrop ? [1.45, 2.5, 0, top] : [tone * (mid ? E.pale : 1.6), tone * 2.9, top * foot, top];
+    const ring = [0, 1, 2].map((j) => at(belly, Math.cos(j * 2.0944) * w, Math.sin(j * 2.0944) * w)), tip = at(mid ? 1 + ((E.awn - 0.003) * 0.8) / top : 1), neck = at(foot);
+    const tone = 0.93 + r() * 0.16, grad: Part['grad'] = farCrop ? [1.32, 2.2, 0, top] : [tone * (mid ? E.pale : 1.6), tone * 2.5, top * foot, top];
     for (let j = 0; j < 3; j++) {
       ears.push({ geo: tri(ring[j], tip, ring[(j + 1) % 3]), color: '#fff', tint: 1, grad });
       if (!farCrop && !mid) ears.push({ geo: tri(neck, ring[j], ring[(j + 1) % 3]), color: '#fff', tint: 1, grad });
@@ -1585,7 +1593,15 @@ function earGeometry(style: keyof typeof EARS, mid = false): THREE.BufferGeometr
     // Aristas: duas farpas que abrem da ponta.
     const long = E.awn / top;
     if (!mid) for (const e of [-1, 1]) stems.push({ geo: tri(at(0.93, 0, e * -0.0006), at(0.93, 0, e * 0.0014), at(1 + long, 0.002, e * E.awn * 0.42)), color: '#fff', tint: 1, grad: [1.5, 2.2, top * 0.9, top + E.awn] });
-    stems.push({ geo: tri(at(0, 0, -0.0019), at(0, 0, 0.0019), at(foot + 0.08)), color: '#fff', tint: 1, grad: [0.72, 1.5, 0, top] });
+    // Na forma do meio o colmo não se vê: as folhas de baixo saem do chão no lugar dele.
+    if (!mid) stems.push({ geo: tri(at(0, 0, -0.0019), at(0, 0, 0.0019), at(foot + 0.08)), color: '#fff', tint: 1, grad: [0.72, 1.5, 0, top] });
+  }
+  // As folhas de baixo, compridas e abertas para os lados: de cima, é o que se vê entre as espigas no lugar da terra.
+  const leaves = mid || farCrop ? 4 : SAIA, low = E.top * (mid ? 0.04 : 0.24);
+  for (let i = 0; i < leaves; i++) {
+    const a = (i / leaves) * Math.PI * 2 + 0.4 + r() * 0.6, c = Math.cos(a), k = Math.sin(a), out = E.out * (1.8 + r() * 0.7), w = E.out * (farCrop ? 0.42 : mid ? 0.47 : 0.27), y = E.top * (0.5 + r() * 0.3);
+    const p = (u: number, e: number, h: number) => [c * out * u - k * w * e, h, k * out * u + c * w * e];
+    ears.push({ geo: tri(p(0.15, 1, low), p(1, 0, y), p(0.15, -1, low)), color: '#fff', tint: 1, grad: farCrop ? [0.95, 1.9, E.top * 0.24, E.top * 0.8] : [0.75, 1.7, E.top * 0.24, E.top * 0.8] });
   }
   const g = kit([...ears, ...stems]);
   const nor = g.attributes.normal as THREE.BufferAttribute, v = new THREE.Vector3();
@@ -2119,7 +2135,7 @@ function barnGeometry({ style, colors: [wall, roof, detail] }: Theme['barn'], fa
     case 'fenil':
       return fenilGeometry(PRIMS, [wall, roof, detail]).scale(1, 1.36, 1);
     case 'bergerie':
-      return prov.bergerieGeometry(PRIMS, [wall, roof, detail]).scale(1, 1.36, 1);
+      return prov.bergerieGeometry(PRIMS, [wall, roof, detail], far).scale(1, 1.36, 1);
     case 'gambrel':
       return ni.gambrelGeometry(PRIMS, [wall, roof, detail]).scale(1.2, 1.32, 1.2);
     case 'ahir':
@@ -2435,7 +2451,7 @@ function eggGeometry(kit_: EggKit): THREE.BufferGeometry {
     case 'tulipa-dourada':
       return kit(goldenTulipParts());
     case 'abadia':
-      return prov.abadiaGeometry(PRIMS);
+      return abadiaGeometry(PRIMS);
     case 'lavoir':
       return prov.lavoirGeometry(PRIMS);
     case 'acucar':
@@ -3660,7 +3676,7 @@ export class Lib {
     if (theme.irrigation) set('shaduf', shadufGeometry());
     // A geometria segue o tema. A chave continua única em qualquer estágio.
     set('barn', barnGeometry(theme.barn));
-    if (theme.barn.style === 'stolp' || theme.barn.style === 'silos' || theme.barn.style === 'paiol') this.farGeos.set('barn', barnGeometry(theme.barn, true));
+    if (theme.barn.style === 'stolp' || theme.barn.style === 'silos' || theme.barn.style === 'paiol' || theme.barn.style === 'bergerie') this.farGeos.set('barn', barnGeometry(theme.barn, true));
     set('shed', shedGeometry(PRIMS, theme.barn));
     this.farGeos.set('shed', shedGeometry(PRIMS, theme.barn, true));
     // Sítios de lavoura (`Theme.farmstead`): o celeiro e o curral são os kits de sempre; estes são os que só a fazenda usa.

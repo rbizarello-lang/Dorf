@@ -256,9 +256,12 @@ const BUDGET = {
   // alcançavam saem, 68 e 20 a menos. A folga que sobra é da fila já aberta (leva 35, andar das pessoas, passeio).
   // E para 3413 e 1183: o cachorro (`render/paws.ts`, `render/kennel.ts`, `kits/cao.ts`) soma 16,4 e 6,7: esqueleto com pata presa ao chão, as poses,
   // o dia dele e seis raças de uma receita só. Sem textura, material ou programa novo.
+  // E para 3425 e 1187: a leva 39 do estudo visual (a abadia da Provença com arcos, contrafortes e claustro, o trigal fechado, as árvores da
+  // mata dentro das construções) soma 7,1 e 2,6; a abadia, o cipreste e a lavanda antigos saíram. Com o
+  // cachorro dá 3.418,7 e 1.184,7.
   pacote: {
-    'pacote (KB)': [3373, 3413],
-    'pacote comprimido (KB)': [1166, 1183],
+    'pacote (KB)': [3419, 3425],
+    'pacote comprimido (KB)': [1185, 1187],
   },
 };
 // Zoom da câmera de perto nos orçamentos de 300 peças (o de jogo fica entre 9 e 12; 7 já põe árvores e enfeites no anel de perto).

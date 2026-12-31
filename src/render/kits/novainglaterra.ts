@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { KPart, Prims } from './inverno';
 import { block, lathe, loft, sculpt, type SPart, type V3 } from './escultura';
 import { onFace, prism } from './cidade';
-import { tuft } from './arvore';
+import { plantada, tuft } from './arvore';
 
 // Kits da Nova Inglaterra no outono (Vermont e New Hampshire, 1820 a 1860): a ponte coberta de treliça, as medas de
 // milho e a abóbora do campo de colheita, o celeiro redondo de pedra dos Shakers (maravilha), o redil das merinos e a cabana de açúcar de
@@ -209,9 +209,8 @@ export function sugarShackGeometry(P: Prims): THREE.BufferGeometry {
   parts.push({ geo: lathe([[0.007, 0], [0.0085, 0.008], [0.007, 0.016]], 10, 0.06, -0.012).translate(0, 0.007, 0), color: '#8a6a48', soft: 40 });
   // Bordos de casca cinza com o balde pendurado na bica.
   for (const [x, z] of [[-0.06, 0.03], [0.045, 0.055], [-0.05, -0.05]] as const) {
-    parts.push({ geo: P.cyl(0.0045, 0.006, 0.05, 6, x, 0, z), color: '#6a645c' });
     parts.push({ geo: P.cyl(0.0042, 0.0034, 0.008, 6, x + 0.007, 0.02, z), color: '#a8aaa8' });
-    parts.push({ geo: P.jitter(P.ico(0.024, 1), 0.004, Math.round(x * 1000)).scale(1, 0.85, 1).translate(x, 0.066, z), color: x < 0 ? (z > 0 ? '#b3321f' : '#e0b02b') : '#d9741e', soft: 50 });
+    parts.push(...plantada('sugarmaple', 0, [x, 0, z], 0.105, x < 0 ? (z > 0 ? '#c8521f' : '#e0b02b') : '#d9741e', '#6a645c', x * 40));
   }
   return sculpt(P, parts);
 }

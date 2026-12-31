@@ -1,3 +1,4 @@
+import { tuft } from './arvore';
 import * as THREE from 'three/webgpu';
 import type { KPart, Prims } from './inverno';
 import { arch as archCurve, box, cut, foot, gateway, leaf, pane, rect, roofZ, XY, type P2 } from './recorte';
@@ -92,7 +93,7 @@ export function arborGeometry(P: Prims, [main, top]: [string, string]): THREE.Bu
   }
   // Hera-americana: tufos de folhas vermelhas no pé, subindo por um poste e espalhados no alto do arco.
   const leaf: [number, number, number, number][] = [[-X, 0.02, Z + 0.006, 0.012], [-X - 0.004, 0.06, Z + 0.004, 0.01], [-X + 0.01, 0.12, Z, 0.012], [-0.03, rise(-0.03) + 0.012, 0.006, 0.014], [0.02, rise(0.02) + 0.014, -0.008, 0.012], [X, 0.016, -Z - 0.006, 0.011], [0.055, rise(0.055) + 0.01, 0.01, 0.01]];
-  leaf.forEach(([x, y, z, r], i) => parts.push({ geo: P.jitter(P.ico(r, 0).scale(1, 0.8, 1).translate(x, y, z), r * 0.3, 0xa4b + i), color: top, grad: [0.8, 1.08, y - r, y + r] }));
+  leaf.forEach(([x, y, z, r], i) => parts.push(tuft(r * 1.15, [x, y, z], 0xa4b + i, 0, { color: top, s: [1, 0.8, 1], light: [0.78, 1.1] })));
   return P.kit(parts);
 }
 

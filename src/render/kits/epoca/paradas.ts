@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { Prims } from '../inverno';
 import { bench, tone, IRON, type OficioColors } from '../oficios';
 import { lathe, loft, tube, type V3 } from '../escultura';
+import { tuft } from '../arvore';
 import { arch, box, cut, gateway, post, rect, XY, ZY, type P2 } from '../recorte';
 
 type Col = THREE.ColorRepresentation;
@@ -278,7 +279,7 @@ function abrigo(P: Prims, c: OficioColors) {
 
 /** Provença: o abreuvoir de calcário com a bica no pilar, o marco de estrada, o banco e o plátano podado. */
 function abreuvoir(P: Prims) {
-  const { add, done } = bench(P), B = 0.004, lime = '#ddd0b2';
+  const { parts, add, done } = bench(P), B = 0.004, lime = '#ddd0b2';
   ground(add, '#c2ae84');
   const X = -0.022, Z = 0.004;
   // O tanque comprido: fundo recuado, quatro lados, a borda de lajes e a água.
@@ -313,7 +314,7 @@ function abreuvoir(P: Prims) {
   for (const [y, a, k] of [[0.012, 0.4, 1], [0.026, 1.9, 0.8], [0.036, -0.4, 0.9]]) add(new THREE.OctahedronGeometry(0.0042, 0).scale(1, 1.6, 0.5).translate(0, 0, 0.0052).rotateY(a).translate(TX, y, TZ), tone('#dcd6bd', k));
   for (const [i, [dx, dy, dz]] of ([[-0.022, 0.064, 0], [0.002, 0.07, -0.002], [0.025, 0.062, 0.002]] as const).entries()) {
     add(tube([[TX, 0.042, TZ], [TX + dx * 0.55, 0.05, TZ + dz], [TX + dx, dy, TZ + dz]], 0.0042, 0.0032, 4), bark);
-    add(P.jitter(P.ico(0.0105, 0), 0.0035, 20 + i).scale(1.15, 0.8, 0.9).translate(TX + dx, dy + 0.0075, TZ + dz), tone('#8ea04c', 0.9 + i * 0.1));
+    parts.push(tuft(0.0165, [TX + dx * 0.9, dy + 0.009, TZ + dz], 20 + i, 0, { color: '#8aa552', s: [1.1, 0.72, 1], light: [0.72 + i * 0.05, 1.1] }));
   }
   jar(add, '#c3704a', -0.107, B, 0.018, 0.85);
   return done();

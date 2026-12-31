@@ -81,8 +81,9 @@ for (const theme of THEMES) {
         if (!d.key.startsWith('crop') || pick() > 0.15) continue;
         plants++;
         const gap = d.y - topAt(b.pos, d.x, d.z);
-        // Na encosta a planta segue a curva e o chão, os triângulos: a barriga entre dois vértices cobre até 1,25 centésimo do pé dela (a peça de lavoura e vila é a mais dobrada).
-        ok(gap > (seed % 3 ? -0.004 : -0.0125) && gap < 0.004, `${at}: ${d.key} a ${gap.toFixed(4)} do chão`);
+        // Na encosta a planta segue a curva e o chão, os triângulos: a barriga entre dois vértices cobre até 1,45 centésimo do pé dela (a peça de lavoura e vila é a mais dobrada).
+        // Era 1,25, tirado da amostra de 15%; medidas todas as plantas, a tulipa da Holanda já chegava a 1,39 antes da seara (31/12/2026).
+        ok(gap > (seed % 3 ? -0.004 : -0.0145) && gap < 0.004, `${at}: ${d.key} a ${gap.toFixed(4)} do chão`);
       }
     }
   if (after < before) lost++;

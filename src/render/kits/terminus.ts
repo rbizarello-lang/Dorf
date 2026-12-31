@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { plantada } from './arvore';
 import type { KPart, Prims } from './inverno';
 import { lathe, loft, secY, sweep, tube, type V3 } from './escultura';
 import { arch, box, covered, crest, cut, foot, gateway, houseX, houseZ, leaf, merlons, pane, post, rect, roofX, roofZ, XY, XZ, ZY, type P2, type Side } from './recorte';
@@ -307,7 +308,7 @@ function chalet(P: Prims, c: TerminusColors): KPart[] {
 /** Provença: o relais de poste, de pedra dourada, com o portal da carruagem, venezianas, a fonte e os ciprestes. */
 function relais(c: TerminusColors): KPart[] {
   const stone = c.rock, pale = '#efe4c8', shut = c.trim, roof = c.roof, B = 0.004;
-  const cypress = (x: number, z: number, h: number): KPart => ({ geo: loft([[0.004, 0], [0.0135, h * 0.22], [0.011, h * 0.6], [0, h]].map(([r, y]) => secY(y, r, r, 6, 2, x, z)), [false, false]), color: '#4a6a3e', grad: [0.72, 1.18, 0, h] });
+  const cypress = (x: number, z: number, h: number, turn: number) => plantada('cypress', 0, [x, 0.003, z], h, '#38553a', '#5a4030', turn, 1.4);
   return [
     yard('#d8c79f'),
     // Corpo da frente com o vão da carruagem; o corpo baixo da estrebaria ao lado.
@@ -338,7 +339,7 @@ function relais(c: TerminusColors): KPart[] {
     { geo: lathe([[0.0055, 0.015], [0.004, 0.034], [0.007, 0.037], [0, 0.044]], 6, 0.05, -0.066), color: pale },
     // Pilares de amarrar, ciprestes e os potes de alfazema.
     ...[-0.095, -0.066].map((x) => ({ geo: lathe([[0.0062, 0], [0.005, 0.024], [0, 0.03]], 6, x, -0.076), color: pale })),
-    cypress(-0.092, 0.03, 0.105), cypress(-0.088, 0.0, 0.08),
+    ...cypress(-0.092, 0.03, 0.105, 0), ...cypress(-0.088, 0.0, 0.08, 2),
     ...[-0.0635, -0.0165].map((x) => ({ geo: new THREE.OctahedronGeometry(0.0065, 0).scale(1, 1.1, 1).translate(x, 0.0155, -0.014), color: '#8d78b8' })),
     ...[-0.0635, -0.0165].map((x) => ({ geo: post(0.0035, 0.009, x, B, -0.014, 5, 0.0052), color: '#b5643c' })),
     ...lantern(c, -0.016, 0.036, -0.0095, 0.85),
