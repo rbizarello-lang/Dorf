@@ -132,6 +132,7 @@ const ALL = [
   ['terminus'],
   ['paiois'],
   ['epoca'],
+  ['sitios'],
   ['aves'],
   ['ritmo'],
   ['passagem'],

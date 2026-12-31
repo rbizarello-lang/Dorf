@@ -715,3 +715,18 @@ Efeito colateral, só de aparência: o celeiro da Paisagem viva procura onde há
 `tests/seara.ts` mede o maior vão do campo, as construções livres do trigo e o canteiro da abadia. `tests/chao-lavoura.ts` teve a folga na encosta de 1,25 para 1,45 centésimo: medindo todas as plantas, e não 15% delas, a tulipa da Holanda já chegava a 1,39 na versão publicada.
 
 **Sobras da varredura**, lisas e não refeitas: mirante, relíquia e tesouro (`site:lookout`, `site:relic`, `site:treasure`), chaminés da Capadócia, e plantas miúdas do vaso do poço e das ruínas. Alguns feixes e cestos dos detalhes vivos ficam encostados no trigo.
+
+# Leva 40: o que a varredura achou liso (31/12/2026)
+
+As sobras da leva 39, que vêm do pedido do Roger de 29/12 ("Identificar outros pontos visuais como esse"). Prancha: `leva-40.jpg` (publicado à esquerda).
+
+- **Chaminés e mosteiro da Capadócia** (`kits/capadocia.ts`). Saíam cinza ao lado de casas de tufo claro por causa do material: o `relief` não tem a luz de volta das paredes (`facade`) que as casas têm, e o lado da sombra perdia a cor. Passaram ao material dos esculpidos. A forma também mudou: flanco côncavo, sulcos da chuva, chapéu de basalto torto e as camadas de tufo (rosa, creme, cinza vulcânica) pintadas por fiada (`strata`). O mosteiro ganhou celas escavadas nos fundos, que eram lisos. O talude do pé tem contorno em lóbulos e entra no chão, em vez de acabar em disco. As chaminezinhas do prado (`ground:chamine`) seguem o mesmo desenho, com o tufo mais claro.
+- **Mirante** (`site:lookout`, `kits/epoca/sitios.ts`): era uma mesa de quatro pernas com um cone em cima. Agora tem sapatas de pedra, travas em X em três andares, escada de mão, piso de tábuas, guarda-corpo, telhado com a barriga do beiral e lanterna. Subiu de 0,34 para 0,40, porque sumia entre as casas dos Alpes.
+- **Relicário** (`site:relic`): a arca dourada em forma de casa, com pedras engastadas, sobre um pedestal torneado, dois degraus gastos e quatro lamparinas.
+- **Baú** (`site:treasure`) dos seis temas que não têm tesouro próprio: o cofre de cintas de ferro da Capadócia (`cofre`, agora partilhado), com a terra revolvida, a pá, o saco de moedas e a taça.
+- **Em volta do sítio**: o achado na mata ficava escondido sob as copas; agora há uma clareira de 0,3 em volta (`SITE_GLADE`). A terra batida tem contorno gasto e chega à cor do chão de baixo, em vez de um disco claro que lia como prato.
+- As colunas gregas de reserva saíram do código: a ruína é sempre a do lugar.
+
+`tests/sitios.ts` confere, nos nove temas, tamanho, pé, teto de triângulos e material dos quatro sítios, e, na Capadócia, a silhueta de longe contra a de perto e as camadas sem corte na diagonal.
+
+**Custo.** Triângulos por kit, antes e depois: chaminés 1.026 para 1.642 de perto e 498 para 630 de longe; mirante 1.496, relicário 1.980 e baú por volta de 1.100, cada um no máximo uma ou duas vezes por partida. Nenhum material ou programa de shader novo. O pacote cresce 5,7 KB (2,5 comprimido).

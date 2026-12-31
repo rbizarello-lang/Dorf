@@ -15,7 +15,8 @@ type Col = THREE.ColorRepresentation;
 /** Kits esculpidos daqui (material de normais suaves, `reliefSoft`, escolhido em `Lib.material`). */
 export const CAP_SCULPTED: ReadonlySet<string> = new Set(['egg:pombal', 'egg:cidade-subterranea', 'balloon']);
 
-const CAP = '#5e4c42'; // chapéu de basalto
+const Q = Math.PI / 2;
+const CAP = '#6b574b'; // chapéu de basalto
 const HOLE = '#3a2a24'; // vão escavado
 
 /** As chaminés do conjunto: [x, z, raio da base, altura (fração de PEAK.h)], dentro da pegada da serra (PEAK_REACH). */
@@ -27,74 +28,106 @@ const CHIMNEYS: readonly [number, number, number, number][] = [
   [0.24, -0.2, 0.085, 0.5],
 ];
 
-/**
- * Chaminés soltas do prado (`ground:chamine`, `Theme.groundKits`): três agulhas de tufo pequenas sobre um talude baixo, cada
- * uma com o seu chapéu de basalto. Leem como as chaminés de fada de longe, mas cabem num canto de prado, fora do relevo da peça,
- * e espalham a paisagem do tema pelo tabuleiro. Poucos lados (~330 triângulos; o lib a aumenta 1,9×, do porte de uma casa); a cor da instância é o tufo.
- */
-export function pinnacleGeometry(P: Prims): THREE.BufferGeometry {
-  const parts: KPart[] = [];
-  parts.push({ geo: lathe([[0.085, 0], [0.06, 0.012], [0.03, 0.02], [0, 0.022]], 8), color: '#fff', tint: 1, grad: [0.82, 0.94, 0, 0.022] });
-  const spires: readonly [number, number, number, number][] = [
-    [0, 0, 0.028, 0.17],
-    [0.036, 0.022, 0.02, 0.12],
-    [-0.03, 0.026, 0.017, 0.095],
-  ];
-  spires.forEach(([x, z, r, H], k) => {
-    const neck = 0.86;
-    const g = lathe([[r, 0], [r * 0.9, H * 0.2], [r * 0.66, H * 0.52], [r * 0.44, H * 0.76], [r * 0.38, H * neck], [0, H * neck]], 7);
-    parts.push({ geo: P.jitter(g, r * 0.05, 70 + k).translate(x, 0, z), color: '#fff', tint: 1, grad: [1.08, 0.86, 0, H] });
-    const cap = lathe([[r * 0.64, 0], [r * 0.58, r * 0.24], [r * 0.28, r * 0.5], [0, r * 0.6]], 6);
-    parts.push({ geo: cap.rotateZ((k - 1) * 0.08).translate(x, H * neck - r * 0.05, z), color: CAP });
-  });
-  return P.kit(parts);
+/** Camadas do tufo, do pé ao alto: [até que altura (em medidas do kit), tom]. Rosa embaixo, creme no meio, faixas finas de cinza vulcânica. */
+type Strata = readonly (readonly [number, string])[];
+const TUFF: Strata = [[0.05, '#efd3bf'], [0.13, '#f6e0ce'], [0.155, '#e2c6b2'], [0.27, '#fbeee0'], [0.3, '#ecd6c4'], [0.43, '#fff8ec'], [0.455, '#ead5c3'], [9, '#fffaf0']];
+
+/** Pinta as camadas no que leva a cor da instância: a cor é da fiada inteira, pela altura do meio dela, e a divisa sai nítida. */
+function strata(g: THREE.BufferGeometry, layers: Strata, k = 1): THREE.BufferGeometry {
+  const pos = g.attributes.position, col = g.attributes.color as THREE.BufferAttribute, tint = g.attributes.tint, c = new THREE.Color();
+  for (let i = 0; i < pos.count; i += 3) {
+    if (tint.getX(i) < 0.9) continue;
+    // O meio entre o ponto mais baixo e o mais alto: os dois triângulos do mesmo quadro caem na mesma camada.
+    const ys = [pos.getY(i), pos.getY(i + 1), pos.getY(i + 2)], y = (Math.min(...ys) + Math.max(...ys)) / 2 / k;
+    c.set(layers.find(([top]) => y < top)![1]);
+    for (let j = i; j < i + 3; j++) col.setXYZ(j, col.getX(j) * c.r, col.getY(j) * c.g, col.getZ(j) * c.b);
+  }
+  return g;
 }
 
 /**
- * Chaminés de fada (peribacaları): um grupo de cones de tufo claro sobre um talude comum, cada um afinando até o pescoço
- * e coberto por um chapéu de basalto escuro, mais largo que o pescoço. A erosão deixa sulcos verticais e o tufo mais
- * claro embaixo; nas duas maiores há portas e janelas escavadas (celas de eremita). A cor da instância é o tufo; o
- * chapéu e os vãos têm cor fixa. `far` = a versão leve de longe (menos lados, sem vãos), com a mesma silhueta.
+ * Talude de areia e cascalho que junta os cones: contorno em lóbulos, que entra no chão pela borda em vez de acabar em
+ * disco, e cor própria com só um pouco da cor da instância, para se perder no prado.
+ */
+function talus(r: number, h: number, seg: number, long = 1): SPart {
+  const rows = ([[1.06, -0.12], [0.8, 0.3], [0.46, 0.84], [0, 1]] as const).map(([m, y], j) => Array.from({ length: seg }, (_, i) => {
+    const a = (i / seg) * Math.PI * 2, w = r * m * (1 + (j < 2 ? 1 : 0.5) * (0.1 * Math.cos(a * 3 + 1) + 0.075 * Math.cos(a * 5 + 2.4)));
+    return [Math.cos(a) * w, h * y, Math.sin(a) * w * long] as [number, number, number];
+  }));
+  return { geo: loft(rows, [false, false]), color: '#d3bd98', tint: 0.35, soft: 60, grad: [0.86, 1.02, 0, h] };
+}
+
+/** Perfil do fuste: [altura, raio], em frações. Pé que alarga, flanco côncavo e o pescoço que a chuva comeu sob o chapéu. */
+const SHAFT: readonly [number, number][] = [[0, 1.08], [0.07, 0.93], [0.2, 0.83], [0.36, 0.73], [0.52, 0.61], [0.68, 0.51], [0.8, 0.43], [0.87, 0.4]];
+const NECK = 0.87;
+/** Um fuste erodido de altura `H` e raio `r`: `at(t, a)` é o ponto da face na fração `t` da altura e no ângulo `a`. */
+function shaft(r: number, H: number, k: number, x = 0, z = 0) {
+  const lean = 0.16 * r, la = k * 2.1;
+  const at = (t: number, a: number): [number, number, number] => {
+    let i = 1;
+    while (i < SHAFT.length - 1 && SHAFT[i][0] < t) i++;
+    const [t0, r0] = SHAFT[i - 1], [t1, r1] = SHAFT[i], body = Math.sin(Math.PI * Math.min(1, t / NECK) ** 0.8);
+    const furrow = 1 + (0.085 * Math.cos(a * 5 + k * 1.7) + 0.05 * Math.cos(a * 3 - k)) * (0.35 + 0.65 * body), m = r * (r0 + ((r1 - r0) * (t - t0)) / (t1 - t0)) * furrow;
+    return [x + Math.cos(a) * m + Math.cos(la) * lean * t * t, H * t, z + Math.sin(a) * m + Math.sin(la) * lean * t * t];
+  };
+  const body = (rows: readonly number[], seg: number) => loft(rows.map((t) => Array.from({ length: seg }, (_, i) => at(t, (i / seg) * Math.PI * 2))), [false, true]);
+  /** O chapéu: uma laje de basalto gasta, de contorno torto, que sobra em volta do pescoço e pende para um lado. */
+  const cap = (seg: number, rows: readonly [number, number][]) => {
+    const [cx, , cz] = at(NECK, 0), [ox, , oz] = at(NECK, Math.PI), mx = (cx + ox) / 2, mz = (cz + oz) / 2;
+    return loft(rows.map(([w, y]) => Array.from({ length: seg }, (_, i) => {
+      const a = (i / seg) * Math.PI * 2 + 0.3, m = r * w * (1 + 0.13 * Math.cos(a * 2 + k * 2.3) + 0.07 * Math.cos(a * 3 + k)), px = Math.cos(a) * m, pz = Math.sin(a) * m;
+      return [mx + px, H * NECK + r * y + (px * Math.cos(k * 1.9) + pz * Math.sin(k * 1.9)) * 0.16, mz + pz] as [number, number, number];
+    })), [true, true]);
+  };
+  return { at, body, cap };
+}
+const CAP_ROWS: readonly [number, number][] = [[0.36, -0.06], [0.66, 0.02], [0.7, 0.16], [0.56, 0.36], [0.3, 0.5], [0.08, 0.55]];
+const CAP_FAR: readonly [number, number][] = [[0.64, 0], [0.68, 0.16], [0.42, 0.44], [0.08, 0.55]];
+
+/**
+ * Chaminés soltas do prado (`ground:chamine`, `Theme.groundKits`): três agulhas de tufo pequenas sobre um talude baixo, cada
+ * uma com o seu chapéu de basalto. Leem como as chaminés de fada de longe, mas cabem num canto de prado, fora do relevo da peça,
+ * e espalham a paisagem do tema pelo tabuleiro. O lib a aumenta 1,9×, do porte de uma casa; a cor da instância é o tufo.
+ */
+export function pinnacleGeometry(P: Prims): THREE.BufferGeometry {
+  const parts: SPart[] = [talus(0.066, 0.02, 12)];
+  const spires: readonly [number, number, number, number][] = [[0, 0, 0.028, 0.17], [0.036, 0.022, 0.02, 0.12], [-0.03, 0.026, 0.017, 0.095]];
+  spires.forEach(([x, z, r, H], k) => {
+    const s = shaft(r, H, k + 1, x, z);
+    parts.push({ geo: s.body([0, 0.2, 0.42, 0.66, NECK], 9), color: '#fff', tint: 1, soft: 55, grad: [0.86, 1.06, 0, H * 0.5] });
+    parts.push({ geo: s.cap(7, CAP_FAR), color: CAP, soft: 45, grad: [0.8, 1.2, H * NECK, H * NECK + r * 0.55] });
+  });
+  return strata(sculpt(P, parts), TUFF, 0.33);
+}
+
+/**
+ * Chaminés de fada (peribacaları): um grupo de cones de tufo claro sobre um talude comum, cada um de flanco côncavo e
+ * sulcado pela chuva, em camadas de rosa e creme, com um chapéu de basalto torto que sobra em volta do pescoço. Nas duas
+ * maiores há porta, janelas e a escadinha escavadas (celas de eremita). A cor da instância é o tufo; o chapéu e os vãos têm
+ * cor fixa. `far` = a versão leve de longe (menos lados, sem vãos), com a mesma silhueta.
  */
 export function fairyChimneyGeometry(P: Prims, o: { far?: boolean } = {}): THREE.BufferGeometry {
-  const seg = o.far ? 6 : 12;
-  const parts: KPart[] = [];
-  // Talude comum: o pé de areia e cascalho de tufo que junta as chaminés.
-  parts.push({ geo: lathe([[0.55, 0], [0.42, 0.05], [0.22, 0.1], [0, 0.11]], seg + 2), color: '#fff', tint: 1, grad: [0.8, 0.92, 0, 0.11] });
+  const far = !!o.far, parts: SPart[] = [];
+  parts.push(talus(0.46, 0.1, far ? 12 : 22));
   CHIMNEYS.forEach(([x, z, r, hf], k) => {
-    const H = PEAK.h * hf, neck = 0.84;
-    const prof: [number, number][] = [[r, 0], [r * 0.92, H * 0.18], [r * 0.7, H * 0.5], [r * 0.48, H * 0.74], [r * 0.4, H * neck], [0, H * neck]];
-    const g = lathe(prof, seg);
-    // Sulcos de erosão: o raio ondula com o ângulo (mais fundo no meio do fuste).
-    const pos = g.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < pos.count; i++) {
-      const px = pos.getX(i) - 0, pz = pos.getZ(i), y = pos.getY(i);
-      const a = Math.atan2(pz, px);
-      const kk = 1 + 0.07 * Math.sin(a * 5 + k) * Math.sin((Math.PI * y) / H);
-      pos.setX(i, px * kk);
-      pos.setZ(i, pz * kk);
-    }
-    parts.push({ geo: (o.far ? g : P.jitter(g, r * 0.04, 50 + k)).translate(x, 0, z), color: '#fff', tint: 1, grad: [1.08, 0.86, 0, H] });
-    // Chapéu de basalto: um cone baixo e largo, um pouco torto.
-    const cap = lathe([[r * 0.62, 0], [r * 0.58, r * 0.22], [r * 0.3, r * 0.5], [0, r * 0.62]], o.far ? 5 : 9);
-    parts.push({ geo: cap.rotateZ((k - 2) * 0.06).translate(x, H * neck - r * 0.04, z), color: CAP, grad: [0.85, 1.1, 0, r * 0.6] });
-    if (o.far || k > 1) return;
-    // Vãos escavados na face +x: a porta embaixo e duas janelas em cima (a luz da lamparina acende à noite).
-    // Raio do fuste na fração t da altura, pelo perfil e pelo sulco em +x (o vão fica rente à face, sem saltar dela).
-    const rAt = (t: number) => {
-      for (let i = 1; i < prof.length; i++) {
-        const [r0, y0] = prof[i - 1], [r1, y1] = prof[i];
-        if (H * t <= y1) return r0 + ((r1 - r0) * (H * t - y0)) / (y1 - y0);
-      }
-      return 0;
+    const H = PEAK.h * hf, s = shaft(r, H, k, x, z);
+    parts.push({ geo: s.body(far ? [0, 0.05 / H, 0.13 / H, 0.27 / H, 0.62, NECK] : k === 0 || k === 3 ? [0, ...TUFF.slice(0, -1).map(([y]) => y / H), 0.74, NECK] : [0, 0.05 / H, 0.13 / H, 0.27 / H, 0.3 / H, NECK], far ? 6 : 12), color: '#fff', tint: 1, soft: 55, grad: [0.88, 1.05, 0, H * 0.4] });
+    parts.push({ geo: s.cap(far ? 6 : 10, far ? CAP_FAR : CAP_ROWS), color: CAP, soft: 45, grad: [0.8, 1.22, H * NECK, H * NECK + r * 0.55] });
+    if (far || (k !== 0 && k !== 3)) return;
+    // Vãos escavados na face +x, rentes a ela: a porta de arco e duas janelas em cima (a luz da lamparina acende à noite).
+    const hole = (t: number, a: number, w: number, h: number, glow = 0) => {
+      const [px, py, pz] = s.at(t, a), [qx, qy, qz] = s.at(t + h / H, a), tip = Math.atan2(Math.hypot(px - x, pz - z) - Math.hypot(qx - x, qz - z), qy - py);
+      const put = (g: THREE.BufferGeometry, out: number) => g.translate(0, 0, out).rotateX(-tip).rotateY(Q - a).translate(px, py, pz);
+      const niche = (m: number, rise: number) => new THREE.ShapeGeometry(new THREE.Shape([[-w / 2 - m, 0], [w / 2 + m, 0], [w / 2 + m, h * 0.62], [w * 0.36 + m * 0.7, h * 0.88 + m * 0.6], [0, h + rise], [-w * 0.36 - m * 0.7, h * 0.88 + m * 0.6], [-w / 2 - m, h * 0.62]].map(([u, v]) => new THREE.Vector2(u, v))));
+      parts.push({ geo: put(niche(r * 0.05, r * 0.06), r * 0.035), color: '#efe0cc' });
+      parts.push({ geo: put(niche(0, 0), r * 0.045), color: glow ? '#ffcf8a' : HOLE, glow });
     };
-    const hole = (t: number, w: number, h: number, dz: number, glow = 0) =>
-      parts.push({ geo: P.box(r * 0.08, h, w, x + rAt(t) * (1 + 0.07 * Math.sin(k) * Math.sin(Math.PI * t)) * 0.94, H * t, z + dz), color: glow ? '#ffcf8a' : HOLE, glow });
-    hole(0.05, r * 0.36, H * 0.16, 0);
-    hole(0.38, r * 0.2, H * 0.08, -r * 0.18, 0.8);
-    hole(0.42, r * 0.2, H * 0.08, r * 0.2);
+    hole(0.06, 0, r * 0.36, H * 0.16);
+    hole(0.38, 0.3, r * 0.2, H * 0.08, 0.8);
+    hole(0.42, -0.34, r * 0.2, H * 0.08);
+    hole(0.62, 0.05, r * 0.15, H * 0.06);
   });
-  return P.kit(parts);
+  return strata(sculpt(P, parts), TUFF);
 }
 
 /**
@@ -269,7 +302,7 @@ const MON_LONG = 1.15;
  */
 export function rockMonasteryGeometry(P: Prims, o: { far?: boolean } = {}): THREE.BufferGeometry {
   const far = !!o.far;
-  const parts: KPart[] = [];
+  const parts: SPart[] = [];
   // Raio do perfil na altura y e x da face da frente nessa altura (a parede tem um leve talude no pé).
   const rAt = (y: number) => {
     for (let i = 1; i < MON_PROF.length; i++) {
@@ -286,31 +319,26 @@ export function rockMonasteryGeometry(P: Prims, o: { far?: boolean } = {}): THRE
     return MON_PROF[MON_PROF.length - 1][1];
   };
   const faceX = (y: number) => MON_FACE + Math.max(0, rAt(y) - MON_FACE) * 0.12;
-  // O maciço: torno alongado em z, com a frente aplainada em parede, em faixas de tufo de tons diferentes (os estratos de
-  // cinza vulcânica, brancos, rosados e ocres). As faixas são tornos separados com os mesmos ângulos e o mesmo desvio, que é
-  // função só da posição: as emendas casam sem fresta.
+  // O maciço: torno alongado em z, com a frente aplainada em parede. As camadas de tufo (cinza vulcânica, brancos, rosados e
+  // ocres) são cor de face, postas no fim (`strata`), sobre uma forma só e de normais suaves.
+  // Sulcos de erosão verticais nos flancos (como nas chaminés), mais fundos a meia altura, e um roído miúdo; a frente fica
+  // lisa para a fachada.
+  const furrow = (x: number, y: number, z: number) => {
+    const a = Math.atan2(z / MON_LONG, x), side = 1 - Math.max(0, Math.cos(a)) ** 2;
+    const flute = (0.11 * Math.sin(a * 11 + 1.3) + 0.05 * Math.sin(a * 5 + 0.4)) * Math.sin((Math.PI * Math.min(y, 0.66)) / 0.66) * side;
+    return 1 + flute + (far ? 0 : 0.035 * Math.sin(x * 41 + z * 29) * Math.sin(y * 37 + x * 13) * side);
+  };
   const roughen = (g: THREE.BufferGeometry) => {
     const pos = g.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-      // Sulcos de erosão verticais nos flancos (como nas chaminés), mais fundos a meia altura, e um roído miúdo; a frente fica
-      // lisa para a fachada.
-      const a = Math.atan2(z / MON_LONG, x), side = 1 - Math.max(0, Math.cos(a)) ** 2;
-      const flute = (0.11 * Math.sin(a * 11 + 1.3) + 0.05 * Math.sin(a * 5 + 0.4)) * Math.sin((Math.PI * Math.min(y, 0.66)) / 0.66) * side;
-      const k = 1 + flute + (far ? 0 : 0.035 * Math.sin(x * 41 + z * 29) * Math.sin(y * 37 + x * 13) * side);
-      const nx = x * k;
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), k = furrow(x, y, z), nx = x * k;
       pos.setXYZ(i, nx > MON_FACE ? MON_FACE + (nx - MON_FACE) * 0.12 : nx, y, z * k);
     }
-    g.computeVertexNormals();
     return g;
   };
-  const band = (ya: number, yb: number) => {
-    const pts: [number, number][] = [[rAt(ya), ya], ...MON_PROF.filter(([, y]) => y > ya && y < yb), [rAt(yb), yb]];
-    return lathe(pts, far ? 8 : 24).scale(1, 1, MON_LONG);
-  };
   const top = MON_PROF[MON_PROF.length - 1][1];
-  const bands: [number, number, string][] = far ? [[0, top, '#fff']] : [[0, 0.16, '#f2e2d6'], [0.16, 0.3, '#fff'], [0.3, 0.42, '#f4d2c2'], [0.42, 0.54, '#fff6ea'], [0.54, top, '#ecd8c6']];
-  for (const [ya, yb, c] of bands) parts.push({ geo: roughen(band(ya, yb)), color: c, tint: 1, grad: [0.86, 1.06, 0, top] });
+  const rows: [number, number][] = far ? [...MON_PROF] : [...MON_PROF, ...[0.05, 0.13, 0.155, 0.27, 0.3, 0.43, 0.455].filter((y) => MON_PROF.every(([, v]) => Math.abs(v - y) > 0.008)).map((y): [number, number] => [rAt(y), y])].sort((p, q) => p[1] - q[1]);
+  parts.push({ geo: roughen(lathe(rows, far ? 8 : 26).scale(1, 1, MON_LONG)), color: '#fff', tint: 1, soft: 48, grad: [0.88, 1.06, 0, top] });
   // Dois ombros mais baixos fundidos ao maciço, dos lados e atrás: o conjunto lê como um penhasco roído, não como uma cúpula.
   for (const [x, z, r, H, k] of [[-0.1, 0.27, 0.18, 0.4, 0], [-0.06, -0.28, 0.16, 0.32, 1]] as const) {
     const g = lathe([[r, 0], [r * 0.9, H * 0.3], [r * 0.66, H * 0.65], [r * 0.34, H * 0.92], [0, H]], far ? 6 : 13);
@@ -322,17 +350,15 @@ export function rockMonasteryGeometry(P: Prims, o: { far?: boolean } = {}): THRE
         gp.setZ(i, gp.getZ(i) * f);
       }
     }
-    parts.push({ geo: (far ? g : P.jitter(g, 0.006, 84 + k)).translate(x, 0, z), color: '#fff', tint: 1, grad: [0.86, 1.06, 0, H] });
+    parts.push({ geo: (far ? g : P.jitter(g, 0.006, 84 + k)).translate(x, 0, z), color: '#fff', tint: 1, soft: 50, grad: [0.86, 1.06, 0, H] });
   }
-  // Talude de cascalho de tufo em volta do pé.
-  parts.push({ geo: lathe([[0.46, 0], [0.36, 0.025], [0.26, 0.04], [0, 0.045]], far ? 8 : 16).scale(1, 1, MON_LONG), color: '#fff', tint: 1, grad: [0.8, 0.92, 0, 0.045] });
+  parts.push(talus(0.42, 0.045, far ? 12 : 22, MON_LONG));
   // Três chaminés de fada brotando do alto do maciço, atrás da fachada.
   for (const [x, z, r, H, k] of [[-0.05, 0.04, 0.07, 0.24, 0], [-0.03, -0.16, 0.055, 0.18, 1], [-0.1, 0.27, 0.06, 0.2, 2]] as const) {
     const y0 = k === 2 ? 0.36 : hAt(Math.hypot(x, z / MON_LONG)) - 0.03;
-    const prof: [number, number][] = [[r, 0], [r * 0.9, H * 0.25], [r * 0.62, H * 0.6], [r * 0.42, H * 0.84], [0, H * 0.84]];
-    const g = lathe(prof, far ? 6 : 11);
-    parts.push({ geo: (far ? g : P.jitter(g, r * 0.04, 90 + k)).translate(x, y0, z), color: '#fff', tint: 1, grad: [1.06, 0.88, 0, H] });
-    parts.push({ geo: lathe([[r * 0.62, 0], [r * 0.56, r * 0.22], [r * 0.28, r * 0.5], [0, r * 0.6]], far ? 5 : 9).rotateZ(0.08 - k * 0.14).translate(x, y0 + H * 0.84 - r * 0.04, z), color: CAP });
+    const s = shaft(r, H, k, x, z);
+    parts.push({ geo: s.body(far ? [0, 0.36, NECK] : [0, 0.2, 0.42, 0.68, NECK], far ? 6 : 11).translate(0, y0, 0), color: '#fff', tint: 1, soft: 55, grad: [1.0, 1.06, y0, y0 + H] });
+    parts.push({ geo: s.cap(far ? 5 : 9, CAP_FAR).translate(0, y0, 0), color: CAP, soft: 45, grad: [0.8, 1.2, y0 + H * NECK, y0 + H * NECK + r * 0.55] });
   }
   const g0 = 0.045; // chão da fachada (o alto do talude junto à parede)
   // Vão escavado na face: a caixa escura e, por cima, o arco (um disco de eixo em x, metade dentro da caixa).
@@ -346,7 +372,7 @@ export function rockMonasteryGeometry(P: Prims, o: { far?: boolean } = {}): THRE
   if (far) {
     opening(g0, 0, 0.06, 0.075, HOLE);
     for (const z of [-0.1, 0.1]) opening(g0 + 0.14, z, 0.03, 0.035, HOLE);
-    return P.kit(parts);
+    return strata(sculpt(P, parts), TUFF);
   }
   // Andar de baixo: o portal de arco em ferradura e a arcada cega, dois nichos de cada lado entre pilastras.
   opening(g0, 0, 0.052, 0.07, HOLE);
@@ -370,13 +396,14 @@ export function rockMonasteryGeometry(P: Prims, o: { far?: boolean } = {}): THRE
   // Escada cortada na rocha subindo pelo flanco direito até uma porta alta.
   for (let i = 0; i < 6; i++) relief(g0 + i * 0.022, 0.236 - i * 0.011, 0.026, 0.008, 0.022);
   opening(g0 + 0.135, 0.17, 0.026, 0.04, HOLE);
-  // Celas soltas nos flancos e atrás (a luz de uma ou outra acende à noite).
-  for (const [a, y, lit] of [[1.7, 0.16, 0], [2.3, 0.24, 0.8], [2.9, 0.12, 0], [3.5, 0.28, 0], [4.1, 0.18, 0.8], [4.7, 0.1, 0]] as const) {
-    const r = rAt(y) * 0.97, x = Math.cos(a) * r, z = Math.sin(a) * r * MON_LONG;
-    const n = Math.atan2(Math.sin(a) / MON_LONG, Math.cos(a));
-    parts.push({ geo: P.box(0.012, 0.03, 0.02).rotateY(-n).translate(x, y, z), color: lit ? '#ffcf8a' : HOLE, glow: lit });
+  // Celas soltas nos flancos e atrás, rentes à rocha já sulcada (a luz de uma ou outra acende à noite).
+  for (const [a, y, lit] of [[1.5, 0.3, 0], [2.45, 0.34, 0.8], [2.7, 0.14, 0], [2.95, 0.42, 0], [3.05, 0.24, 0.8], [3.3, 0.36, 0], [3.5, 0.13, 0], [3.7, 0.28, 0.8], [3.95, 0.42, 0], [4.05, 0.17, 0], [4.85, 0.3, 0]] as const) {
+    const bx = Math.cos(a) * rAt(y), bz = Math.sin(a) * rAt(y) * MON_LONG, k = furrow(bx, y, bz), n = Math.atan2(Math.sin(a) / MON_LONG, Math.cos(a));
+    const put = (g: THREE.BufferGeometry, color: Col, glow = 0) => parts.push({ geo: g.translate(-0.006, 0, 0).rotateY(-n).translate(bx * k, y, bz * k), color, glow });
+    put(P.box(0.018, 0.026, 0.02), lit ? '#ffcf8a' : HOLE, lit);
+    put(P.cyl(0.01, 0.01, 0.018, 8).translate(0, -0.009, 0).rotateZ(Q).translate(0, 0.026, 0), lit ? '#ffcf8a' : HOLE, lit);
   }
-  return P.kit(parts);
+  return strata(sculpt(P, parts), TUFF);
 }
 
 /**

@@ -161,6 +161,8 @@ const STEEP_MAX = 0.3;
  */
 const EGG_OPEN = 0.3;
 const EGG_GLADE = 0.17;
+/** O raio sem árvores em volta de um sítio: a copa da mata passa de 0,15 do tronco. */
+const SITE_GLADE = 0.3;
 /** Até onde a clareira do kit da beira da mata (`where: 'beira'`) segue aberta na frente dele. */
 const EGG_VIEW = 0.5;
 const EGG_FOOT = 0.1;
@@ -3597,6 +3599,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
 
   if (opts.wonder) reserved.push([0, 0, 0.6]);
 
+  let siteAt: V2 | undefined;
   // --- Sítio descoberto: no meio da peça ou no meio de um setor sem rio nem estrada (sem sorteio).
   if (opts.site) {
     const spots: [number, number][] = [[0, 0]];
@@ -3608,9 +3611,21 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const spot = spots.find(([x, z]) => clear(x, z) > 0.17 && free(x, z, 0.16)) ?? spots[spots.length - 1];
     const [x, z] = spot;
     const ry = x === 0 && z === 0 ? 0.4 : yawTo(-x, -z);
-    disc(g, x, z, 0.15, 0.004, shade(tc(theme.ground[T.Village]), 0.9), 14);
+    // Terra batida em volta: o contorno gasto e uma faixa de fora que chega à cor do chão de baixo, para não ler como um prato.
+    const soil = shade(tc(theme.ground[T.Village]), 0.9), rim = (m: number, y: number) => Array.from({ length: 14 }, (_, k): V3 => {
+      const a = (k / 14) * Math.PI * 2, r = m * (1 + 0.09 * Math.cos(a * 3 + 1) + 0.06 * Math.cos(a * 5 + seed % 7));
+      return [x + Math.cos(a) * r, y, z + Math.sin(a) * r];
+    });
+    const worn: Splat = [0, 0, 0, 1], inn = rim(0.108, 0.004), out = rim(0.15, 0.0032).map((p) => ({ p, ...groundAt(p[0], p[2]) }));
+    for (let k = 0; k < 14; k++) {
+      const j = (k + 1) % 14, A = inn[k], B = inn[j], a = out[k], b = out[j];
+      g.tri([x, 0.004, z], A, B, soil, soil, soil, UP, worn);
+      g.tri(A, a.p, b.p, soil, a.c, b.c, UP, worn, a.s, b.s);
+      g.tri(A, b.p, B, soil, b.c, soil, UP, worn, b.s, worn);
+    }
     D(`site:${opts.site}`, x, 0.004, z, ry, 1, opts.site === 'treasure' ? tc(theme.animals.colors[0]) : WHITE);
     reserved.push([x, z, 0.17]);
+    siteAt = spot;
   }
 
   // --- Construções internas (sem pontos): moinho d'água, estação, silo, irrigação.
@@ -5559,6 +5574,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // Quem decide é a partida (core/eggs.ts), nunca o relógio; a posição sai da semente da peça.
   /** A vista aberta na frente do segredo da beira da mata: as fileiras (`hedgerows`), plantadas depois, também a respeitam. */
   let eggView: ((x: number, z: number) => boolean) | null = null;
+  // Clareira do sítio: o relicário achado no meio da mata sumia sob as copas.
+  if (siteAt) for (let i = decos.length - 1; i >= 0; i--) if (decos[i].key.startsWith('tree:') && Math.hypot(decos[i].x - siteAt[0], decos[i].z - siteAt[1]) < SITE_GLADE) decos.splice(i, 1);
   if (opts.eggs?.length) {
     const er = mulberry32((seed ^ 0xe66e66) >>> 0);
     /**

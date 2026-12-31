@@ -436,6 +436,26 @@ const tesouroOriental: Kit = (P) => {
   return done();
 };
 
+/** Cofre de madeira com cintas de ferro, a tampa abaulada aberta para trás e as moedas à mostra. Centro da caixa em (`X`, `Z`). Devolve quem põe mais moedas. */
+function cofre(add: Add, P: Prims, X: number, Z: number, madeira: Col, chapa: Col) {
+  // Cofre: pés, caixa, cintas de ferro com cravos, fecho e a tampa de meia-volta aberta.
+  const W = 0.04, D = 0.025, H = 0.018;
+  add(P.box(W, H, D, X, 0.003, Z), madeira, { grad: [0.82, 1.1, 0, H] });
+  for (const s of [-1, 1]) for (const t of [-1, 1]) add(P.box(0.005, 0.005, 0.005, X + s * (W / 2 - 0.002), 0, Z + t * (D / 2 - 0.002)), chapa);
+  for (const u of [-0.0165, -0.006, 0.006, 0.0165]) add(P.box(0.0034, H + 0.0006, D + 0.0012, X + u, 0.003, Z), chapa);
+  for (const u of [-0.0165, -0.006, 0.006, 0.0165]) for (const y of [0.007, 0.0145]) add(new THREE.PlaneGeometry(0.0018, 0.0018).translate(X + u, y + 0.0008, Z + D / 2 + 0.0015), '#e0cf9a');
+  add(P.box(0.007, 0.008, 0.0014, X, 0.012, Z + D / 2 + 0.0012), '#c9a24a');
+  add(P.box(W - 0.005, 0.0012, D - 0.005, X, 0.021, Z), '#b8892c', { glow: 0.15 });
+  const moeda = (x: number, y: number, z: number, tx = 0, tz = 0) => add(new THREE.CircleGeometry(0.0046, 6).rotateX(-Q + tx).rotateZ(tz).translate(x, y, z), GOLD, { glow: 0.3 });
+  for (const [u, v, tx, tz] of [[-0.012, -0.003, 0.3, 0.1], [-0.005, 0.004, -0.2, -0.3], [0.002, -0.004, 0.15, 0.25], [0.009, 0.003, -0.25, 0.1], [0.013, -0.004, 0.2, -0.2], [-0.001, 0.001, 0.4, 0]] as const) moeda(X + u, 0.024, Z + v, tx, tz);
+  // Tampa abaulada: meio cilindro deitado, girado na dobradiça de trás.
+  const lid = (g: THREE.BufferGeometry) => g.rotateX(-1.85).translate(X, 0.021, Z - D / 2);
+  const bow: [number, number][] = Array.from({ length: 7 }, (_, i) => { const a = (i / 6) * Math.PI; return [Math.cos(a) * D / 2, Math.sin(a) * 0.008] as [number, number]; });
+  add(lid(slab(bow, -W / 2, W).rotateY(Q).translate(0, 0, D / 2)), tone(madeira, 1.1));
+  for (const u of [-0.0165, 0.0165]) add(lid(slab(bow.map(([a, b]) => [a * 1.06, b * 1.14] as [number, number]), u - 0.0017, 0.0034).rotateY(Q).translate(0, -0.0002, D / 2)), chapa);
+  return moeda;
+}
+
 /** Capadócia: pithoi meio enterrados e o cofre bizantino de chapas, aberto, com moedas finas de ouro. */
 const tesouroCapadocia: Kit = (P) => {
   const { add, done } = bench(P), barro = '#b8714a', chapa = '#6a6460', madeira = '#704630';
@@ -454,26 +474,34 @@ const tesouroCapadocia: Kit = (P) => {
   };
   pithos(-0.003, -0.02, 0.0175, 0.05, true);
   pithos(0.052, -0.01, 0.0148, 0.04, false);
-  // Cofre: pés, caixa, cintas de ferro com cravos, fecho e a tampa de meia-volta aberta.
-  const X = 0.018, Z = 0.017, W = 0.04, D = 0.025, H = 0.018;
-  add(P.box(W, H, D, X, 0.003, Z), madeira, { grad: [0.82, 1.1, 0, H] });
-  for (const s of [-1, 1]) for (const t of [-1, 1]) add(P.box(0.005, 0.005, 0.005, X + s * (W / 2 - 0.002), 0, Z + t * (D / 2 - 0.002)), chapa);
-  for (const u of [-0.0165, -0.006, 0.006, 0.0165]) add(P.box(0.0034, H + 0.0006, D + 0.0012, X + u, 0.003, Z), chapa);
-  for (const u of [-0.0165, -0.006, 0.006, 0.0165]) for (const y of [0.007, 0.0145]) add(new THREE.PlaneGeometry(0.0018, 0.0018).translate(X + u, y + 0.0008, Z + D / 2 + 0.0015), '#e0cf9a');
-  add(P.box(0.007, 0.008, 0.0014, X, 0.012, Z + D / 2 + 0.0012), '#c9a24a');
-  add(P.box(W - 0.005, 0.0012, D - 0.005, X, 0.021, Z), '#b8892c', { glow: 0.15 });
-  const moeda = (x: number, y: number, z: number, tx = 0, tz = 0) => add(new THREE.CircleGeometry(0.0046, 6).rotateX(-Q + tx).rotateZ(tz).translate(x, y, z), GOLD, { glow: 0.3 });
-  for (const [u, v, tx, tz] of [[-0.012, -0.003, 0.3, 0.1], [-0.005, 0.004, -0.2, -0.3], [0.002, -0.004, 0.15, 0.25], [0.009, 0.003, -0.25, 0.1], [0.013, -0.004, 0.2, -0.2], [-0.001, 0.001, 0.4, 0]] as const) moeda(X + u, 0.024, Z + v, tx, tz);
-  // Tampa abaulada: meio cilindro deitado, girado na dobradiça de trás.
-  const lid = (g: THREE.BufferGeometry) => g.rotateX(-1.85).translate(X, 0.021, Z - D / 2);
-  const bow: [number, number][] = Array.from({ length: 7 }, (_, i) => { const a = (i / 6) * Math.PI; return [Math.cos(a) * D / 2, Math.sin(a) * 0.008] as [number, number]; });
-  add(lid(slab(bow, -W / 2, W).rotateY(Q).translate(0, 0, D / 2)), tone(madeira, 1.1));
-  for (const u of [-0.0165, 0.0165]) add(lid(slab(bow.map(([a, b]) => [a * 1.06, b * 1.14] as [number, number]), u - 0.0017, 0.0034).rotateY(Q).translate(0, -0.0002, D / 2)), chapa);
+  const moeda = cofre(add, P, 0.018, 0.017, madeira, chapa);
   // Moedas caídas na frente.
   for (const [x, z] of [[-0.004, 0.038], [0.008, 0.042], [0.019, 0.037], [0.042, 0.032], [0.052, 0.012]] as const) moeda(x, 0.0012, z);
   add(P.cyl(0.0044, 0.0046, 0.0055, 6, 0.049, 0, 0.022), tone(GOLD, 0.92), { glow: 0.3 });
   return done();
 };
+
+/**
+ * O baú dos temas sem tesouro próprio: o cofre desenterrado, com a terra revolvida em volta, a pá fincada, o saco de couro
+ * tombado que derrama moedas e a taça. A cor da madeira é a do tema.
+ */
+const bauEnterrado: Kit = (P, c) => {
+  const { add, done } = bench(P, 1.32), terra = '#7d5f42', couro = '#9c7348';
+  add(P.jitter(lathe([[0.05, 0], [0.043, 0.004], [0.03, 0.0062], [0, 0.007]], 11, 0.004, 0.002), 0.0022, 3).scale(1, 1, 0.8), terra, { soft: 40 });
+  for (const [x, z, r] of [[-0.031, -0.022, 0.013], [-0.018, -0.03, 0.01], [0.033, -0.025, 0.012], [0.04, 0.004, 0.007]] as const) add(P.jitter(P.ico(r, 0), r * 0.25, x * 900).scale(1.2, 0.62, 1).translate(x, 0.003, z), tone(terra, 0.86 + r * 14), { soft: 30 });
+  const moeda = cofre(add, P, 0.004, 0, new THREE.Color('#7a4a28').lerp(new THREE.Color(c.wood), 0.3), '#4e4a48');
+  // O saco: bojo mole, o gargalo amarrado e a boca virada para as moedas.
+  add(lathe([[0.004, 0], [0.0105, 0.003], [0.0125, 0.009], [0.009, 0.016], [0.004, 0.0195], [0.0072, 0.0245]], 8).rotateZ(-1.15).rotateY(-0.5).translate(0.03, 0.0105, 0.021), couro, { soft: 60 });
+  add(band(0.0042, 0.0182, 0.0026, 7).rotateZ(-1.15).rotateY(-0.5).translate(0.03, 0.0105, 0.021), ROPE);
+  for (const [x, y, z, t] of [[0.05, 0.0014, 0.03, 0], [0.055, 0.002, 0.037, 0.3], [0.047, 0.003, 0.036, -0.25], [0.058, 0.0012, 0.029, 0.1], [0.044, 0.0012, 0.041, 0.1], [0.014, 0.0045, 0.024, 0.2], [0.003, 0.0045, 0.028, -0.2], [-0.007, 0.0045, 0.022, 0.1]] as const) moeda(x, y, z, t, t);
+  // A taça de ouro em pé e a pá fincada na terra.
+  add(lathe([[0.0052, 0.004], [0.0016, 0.0062], [0.0014, 0.011], [0.0056, 0.0145], [0.0062, 0.021], [0.0048, 0.021], [0.003, 0.016]], 8, -0.023, 0.018), GOLD, { soft: 45, glow: 0.25 });
+  add(tube([[-0.031, 0.006, -0.012], [-0.04, 0.062, -0.018]], 0.0018, 0.0016, 5), '#a07a4e', { soft: 80 });
+  add(tube([[-0.0405, 0.062, -0.0235], [-0.0405, 0.0625, -0.0125]], 0.0017, 0.0017, 5), '#8a6440', { soft: 80 });
+  add(P.box(0.0016, 0.017, 0.0125, -0.0306, 0.004, -0.0118), '#7d8388');
+  return done();
+};
+export const chestGeometry = (P: Prims, c: OficioColors) => bauEnterrado(P, c);
 
 export const POCOS = {
   'cisterna-adobe': poçoEgito,
