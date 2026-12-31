@@ -213,8 +213,9 @@ export class WalkGrid {
         continue;
       }
       if (d.key === VERDE_KEY) continue;
-      // O portal da estrada barra só nos pilares, um de cada lado (x) do meio: o vão entre eles é o caminho.
-      for (const f of d.key.startsWith('gate:') ? [g.foot(d.key, -1), g.foot(d.key, 1)] : [g.foot(d.key, 0, d.sy)]) {
+      // No portal e no maciço de tufo, medir cada apoio em separado deixa o caminho central livre.
+      const passage = d.key.startsWith('gate:') || d.key.startsWith('tuffArch:');
+      for (const f of passage ? [g.foot(d.key, -1), g.foot(d.key, 1)] : [g.foot(d.key, 0, d.sy)]) {
         if (!f) continue;
         // Giro em y de `ry`: (x, z) local vira (x·cos + z·sen, -x·sen + z·cos). O centro da base nem sempre é a origem do kit.
         const c = Math.cos(d.ry), s = Math.sin(d.ry), mx = ((f[0] + f[1]) / 2) * d.sx, mz = ((f[2] + f[3]) / 2) * d.sz;

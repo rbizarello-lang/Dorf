@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import { parseSync } from 'rolldown/utils';
+import { atalhos } from './matematica-plugin.mjs';
+
+const shrink = code => atalhos(code, parseSync('jogo.js', code).program);
+const source = 'const texto="ação 🌱 Math.max()";export const f=x=>Math.max(Math.sin(x),Math.abs(x))+Math.random()+x.Math.sin(x)+Math.PI*x.Math.PI+Math.PI.toFixed(2)';
+const packed = shrink(source);
+assert.notEqual(packed, source);
+const sep = packed.indexOf(';');
+const entries = packed.slice('const '.length, sep).split(',').map(pair => pair.split('='));
+assert.deepEqual(entries.map(e => e[1]).sort(), ['Math.PI', 'Math.abs', 'Math.max', 'Math.sin']);
+let unpacked = packed.slice(sep + 1);
+for (const [alias, name] of entries) unpacked = unpacked.replaceAll(alias, name);
+assert.equal(unpacked, source);
+
+for (const expr of [
+  'const Math = globalThis.Math',
+  'const f = Math => Math.sin(1)',
+  'const f = ({a: Math}) => Math.sin(1)',
+  'function f(...Math) {}',
+  'try {} catch (Math) {}',
+  'import Math from "local"',
+  'const M$a = 42',
+  'Math.sin = () => 42',
+  'Math.PI = 3',
+  'Math.PI++',
+  'Object.assign(Math, x)',
+  'for (Math of xs) {}',
+]) {
+  const code = expr + ';Math.sin(1)';
+  assert.equal(shrink(code), code, expr);
+}
+console.log('Atalhos matemáticos, reexpansão e conflitos de nomes OK');
