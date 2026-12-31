@@ -111,7 +111,7 @@ export function fairyChimneyGeometry(P: Prims, o: { far?: boolean } = {}): THREE
   parts.push(talus(0.46, 0.1, far ? 12 : 22));
   CHIMNEYS.forEach(([x, z, r, hf], k) => {
     const H = PEAK.h * hf, s = shaft(r, H, k, x, z);
-    parts.push({ geo: s.body(far ? [0, 0.05 / H, 0.13 / H, 0.27 / H, 0.62, NECK] : k === 0 || k === 3 ? [0, ...TUFF.slice(0, -1).map(([y]) => y / H), 0.74, NECK] : [0, 0.05 / H, 0.13 / H, 0.27 / H, 0.3 / H, NECK], far ? 6 : 12), color: '#fff', tint: 1, soft: 55, grad: [0.88, 1.05, 0, H * 0.4] });
+    parts.push({ geo: s.body(far ? [0, 0.05 / H, 0.13 / H, 0.27 / H, Math.max(0.62, 0.3 / H), NECK] : k === 0 || k === 3 ? [0, ...TUFF.slice(0, -1).map(([y]) => y / H), 0.74, NECK] : [0, 0.05 / H, 0.13 / H, 0.27 / H, 0.3 / H, NECK], far ? 6 : 12), color: '#fff', tint: 1, soft: 55, grad: [0.88, 1.05, 0, H * 0.4] });
     parts.push({ geo: s.cap(far ? 6 : 10, far ? CAP_FAR : CAP_ROWS), color: CAP, soft: 45, grad: [0.8, 1.22, H * NECK, H * NECK + r * 0.55] });
     if (far || (k !== 0 && k !== 3)) return;
     // Vãos escavados na face +x, rentes a ela: a porta de arco e duas janelas em cima (a luz da lamparina acende à noite).

@@ -1,6 +1,7 @@
 // Sítios de todo tema (mirante, relicário, baú) e o tufo da Capadócia (chaminés e mosteiro): cabem na área que a peça reserva, têm o pé
 // no chão, usam o material de normais suaves com a luz de volta das paredes, e a versão de longe guarda a silhueta da de perto.
 import type * as THREE from 'three/webgpu';
+import { mulberry32 } from '../src/core/rng';
 import { T } from '../src/core/tiles';
 import { Lib } from '../src/render/lib';
 import { buildTile, WATER_Y } from '../src/render/tileBuilder';
@@ -47,6 +48,17 @@ for (const theme of THEMES) for (let seed = 1; seed <= 12; seed++) {
   ok(decos.some((d) => d.key.startsWith('tree:')), `${theme.id}, semente ${seed}: a mata continua em volta`);
 }
 ok(shaded > 60, `a amostra tem árvore onde a clareira abre (${shaded} de 108)`);
+
+// Peças misturadas: as árvores plantadas depois da mata (fileiras, pomar, quintal) também ficam fora da clareira.
+for (const theme of THEMES) {
+  lib.applyTheme(theme);
+  for (let k = 0; k < 40; k++) {
+    const rnd = mulberry32(k * 7919 + 5), kinds = [T.Grass, T.Forest, T.Field, T.Village, T.Water, T.Rail], some = [0, 1, 2].map(() => kinds[Math.floor(rnd() * 6)]);
+    const edges = Array.from({ length: 6 }, () => some[Math.floor(rnd() * 3)]), { decos } = buildTile(edges, k * 104729 + 1, theme, { site: 'treasure', houses: lib.houseMeta });
+    const at = decos.find((d) => d.key === 'site:treasure')!, close = decos.filter((d) => d.key.startsWith('tree:') && Math.hypot(d.x - at.x, d.z - at.z) < 0.29);
+    ok(!close.length, `${theme.id}, bordas ${edges.join('')}, peça ${k}: ${close.map((d) => d.key).join(', ')} dentro da clareira`);
+  }
+}
 
 // Peça com muita água: o sítio vai para a terra que sobra (com cinco bordas de água, às vezes não sobra nenhuma do tamanho dele). Antes ia ao último setor da lista, e o baú ficava em cima da lagoa.
 const G = T.Grass, V = T.Village, W = T.Water, R = T.Rail;

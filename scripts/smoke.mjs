@@ -259,7 +259,7 @@ const BUDGET = {
   // E para 3425 e 1187: a leva 39 do estudo visual (a abadia da Provença com arcos, contrafortes e claustro, o trigal fechado, as árvores da
   // mata dentro das construções) soma 7,1 e 2,6; a abadia, o cipreste e a lavanda antigos saíram. Com o
   // cachorro dá 3.418,7 e 1.184,7.
-  // E para 3430 e 1190: a leva 40 (mirante, relicário e baú esculpidos, chaminés e mosteiro de tufo em camadas) soma 5,2 e 2,3; os
+  // E para 3430 e 1190: a leva 40 (mirante, relicário e baú esculpidos, chaminés e mosteiro de tufo em camadas) soma 6,0 e 2,6; os
   // kits de caixa que eles trocam e as colunas gregas de reserva saíram.
   pacote: {
     'pacote (KB)': [3424, 3430],
