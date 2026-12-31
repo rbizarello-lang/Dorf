@@ -157,6 +157,8 @@ const TREE_CLOSE = 9.5;
 const HOUSES_NEAR = 12;
 /** Até esta distância da câmera as plantas rasteiras fora da tela não são desenhadas (`viewLots.ts`); além dela o recorte poupa pouco. */
 const PLANTS_NEAR = 30;
+/** Daqui para longe os cereais e a lavanda vão na forma do meio (`Lib.midGeo`): a espiga já tem 2 pixels de largura em 4K. */
+const PLANTS_MID = 13;
 /** Mapa de sombra por nível. No Ultra e no Cinema, cada uma das cascatas tem esse tamanho. */
 // Conta os draw calls dos passes de sombra (um por cascata redesenhada): é o que mostra, em
 // `stats().shadowDraws`, que num quadro parado o mapa guardado não é refeito.
@@ -2587,7 +2589,7 @@ export class World {
       // se a câmera está longe), para o programa dele compilar agora, e não no primeiro zoom (`warmNear`).
       if (fine) this.warmFine.set(p, WARM_FRAMES);
       if (mini) this.trees.adopt(p);
-      else if (base.startsWith('crop:') || base === 'grass' || base === 'flower') this.plantLots.add(p);
+      else if (base.startsWith('crop:') || base.startsWith('row:') || base === 'grass' || base === 'flower') this.plantLots.add(p);
       this.pools.set(id, p);
       if (warmZoom && this.zoomQueue?.length === 0 && !fine && (mini || this.lib.lodGeo(base, 2) !== this.lib.lodGeo(base, 1))) {
         this.zoomQueue = null;
@@ -2596,8 +2598,10 @@ export class World {
     return p;
   }
 
-  /** Lavoura, capim e flores: só as plantas da tela são desenhadas (`viewLots.ts`). */
+  /** Lavoura (com a sebe do chá, `row:`), capim e flores: só as plantas da tela são desenhadas (`viewLots.ts`). */
   private readonly plantLots = new Set<Pool>();
+  private plantsMid = false;
+  private readonly midPlant = (p: Pool) => this.lib.midGeo(p.tag);
   private readonly viewLots = new ViewLots(this.staticRoot);
   private plantsNear = false;
   private housesNear = false;
@@ -4818,7 +4822,8 @@ export class World {
 
     // Lavoura, capim e flores: só as que estão na tela (por último: a visibilidade do lote já foi decidida).
     this.plantsNear = plantsInView && this.rig.dist < PLANTS_NEAR + (this.plantsNear ? 0.4 : -0.4);
-    this.viewLots.sync(this.plantLots, this.plantsNear, this.camera);
+    this.plantsMid = this.rig.dist > PLANTS_MID + (this.plantsMid ? -0.4 : 0.4);
+    this.viewLots.sync(this.plantLots, this.plantsNear, this.camera, this.plantsMid && !this.trees.farTrees ? this.midPlant : undefined);
 
     // Enfeites parados: somem junto com a troca das árvores pela versão leve.
     if (this.propsForced) {

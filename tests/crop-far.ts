@@ -85,7 +85,7 @@ const rgbGap = (x: number[], y: number[]) => Math.max(...x.map((v, i) => Math.ab
 
 const lib = new Lib();
 const seen = new Set<string>();
-let checked = 0;
+let checked = 0, mids = 0;
 for (const theme of THEMES) {
   lib.applyTheme(theme);
   for (const c of theme.crops) {
@@ -130,8 +130,24 @@ for (const theme of THEMES) {
       out.push(`${k} ${(cov * 100).toFixed(0)}% cor ${rgbGap(vl.rgb, vf.rgb).toFixed(2)} tinta ${vf.tint.toFixed(2)}→${vl.tint.toFixed(2)}`);
     }
     if (process.env.VERBOSE) console.log(name.padEnd(34), `${tf} → ${tl}`, out.join(' | '));
+    // A forma do meio (a da vista de jogo): menos faces, mas ninguém pode notar a troca. As folgas são bem mais curtas que as de longe.
+    const mid = lib.midGeo(key);
+    if (!mid) continue;
+    mids++;
+    ok(tris(mid) <= tf * 0.55, `${name}: a forma do meio tem ${tris(mid)} triângulos (a cheia, ${tf}): teto de 55%`);
+    ok(attrs(mid) === attrs(full), `${name}: atributos da forma do meio ${attrs(mid)} ≠ ${attrs(full)}`);
+    const bm = box(mid), hm = (bm.max.y - bm.min.y) / hf;
+    ok(hm >= 0.88 && hm <= 1.08, `${name}: a forma do meio tem ${(hm * 100).toFixed(0)}% da altura`);
+    for (const [k, deg] of Object.entries(VIEWS)) {
+      const vf = view(full, bf, deg), vm = view(mid, bf, deg), cov = vm.cover / vf.cover;
+      if (process.env.VERBOSE) console.log(`  meio ${k}: ${tris(mid)} triângulos, cobre ${(cov * 100).toFixed(0)}%, cor ${rgbGap(vm.rgb, vf.rgb).toFixed(3)}, tinta ${(vm.tint - vf.tint).toFixed(3)}`);
+      ok(cov >= 0.92 && cov <= 1.08, `${name}: a forma do meio cobre ${(cov * 100).toFixed(0)}% do que a cheia cobre (${k})`);
+      ok(rgbGap(vm.rgb, vf.rgb) <= 0.04, `${name}: cor da forma do meio (${k}) ${vm.rgb.map((x) => x.toFixed(2))} contra ${vf.rgb.map((x) => x.toFixed(2))}`);
+      ok(Math.abs(vm.tint - vf.tint) <= 0.05, `${name}: tingido da forma do meio (${k}) ${vm.tint.toFixed(2)} contra ${vf.tint.toFixed(2)}`);
+    }
   }
 }
+ok(mids >= 4, `só ${mids} culturas com a forma do meio (os três cereais e a lavanda)`);
 ok(checked >= 15, `só ${checked} culturas com versão leve (esperado: quase todas)`);
 console.log(fails ? `plantação leve de longe: ${fails} falha(s)` : `plantação leve de longe: ${checked} culturas ok`);
 process.exit(fails ? 1 : 0);
