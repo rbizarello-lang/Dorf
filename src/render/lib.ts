@@ -3831,7 +3831,7 @@ export class Lib {
     // pirâmide. Marco e jardim guardam um pouco mais, pela forma leve do zoom aberto. Quem mede é `tests/sombra-contorno.ts`.
     for (const [k, g] of [...this.geos, ...this.farGeos]) {
       const m = this.material(k);
-      if ((m === this.mats.deco || m === this.mats.reliefSoft || k === VERDE_KEY) && !/^(hill|peak|wonder:|center:|egg:)/.test(k) && !g.userData.lods && !g.userData.herd) finish(shadeFirst(g, /^(landmark|jardim)/.test(k) ? 0.985 : undefined));
+      if ((m === this.mats.deco || m === this.mats.reliefSoft || k === VERDE_KEY) && !/^(hill|peak|mosteiro|wonder:|center:|egg:)/.test(k) && !g.userData.lods && !g.userData.herd) finish(shadeFirst(g, /^(landmark|jardim)/.test(k) ? 0.985 : undefined));
     }
     for (const { wall, roof, farWall, farRoof } of this.eraGeos.flat()) {
       for (const g of [wall, farWall]) finish(shadeFirst(g));
