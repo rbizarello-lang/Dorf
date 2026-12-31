@@ -70,7 +70,7 @@ for (const theme of THEMES) {
   }
   const { board } = game;
   lib.setEra(board.era);
-  const life = new Life(lib, new THREE.Group()), warp = new Warp(42), rails = theme.vehicle === 'steam' || theme.vehicle === 'maglev';
+  const life = new Life(lib, new THREE.Group()), warp = new Warp(42), rails = theme.vehicle === 'steam';
   life.warp = warp;
   life.reset(theme);
   // Quem trabalha parado, tirado da peça e não da lista que o jogo monta: ninguém passa por dentro dele.

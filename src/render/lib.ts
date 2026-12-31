@@ -28,7 +28,7 @@ import type { Foot } from './walkGrid';
 import { FALL, FIRE_H, U, leafTint, makeDecoMaterials, makeFallMaterial, makeGroundMaterial, makeWaterMaterial, type MatKey } from './materials';
 import { plantNear, wallCode } from './streetDetail';
 import type { EggKit } from '../core/eggs';
-import { bulbParts, drawbridgeParts, duckParts, dutchGableParts, goldenTulipParts, tjalkParts, tulipMidParts, tulipParts, windmillParts } from './kits/holanda';
+import { drawbridgeParts, duckParts, dutchGableParts, goldenTulipParts, tjalkParts, tulipMidParts, tulipParts, windmillParts } from './kits/holanda';
 import * as inv from './kits/inverno';
 import { tunCenterParts } from './kits/nordico';
 import { heddalParts } from './kits/heddal';
@@ -402,15 +402,6 @@ function taper(geo: THREE.BufferGeometry, k: number) {
   return g;
 }
 
-/** Inclina para o lado: desloca x proporcionalmente à altura (`dx` no topo). */
-function lean(geo: THREE.BufferGeometry, dx: number) {
-  geo.computeBoundingBox();
-  const { min, max } = geo.boundingBox!;
-  const pos = geo.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < pos.count; i++) pos.setX(i, pos.getX(i) + (dx * (pos.getY(i) - min.y)) / (max.y - min.y || 1));
-  return geo;
-}
-
 /** Pirâmide de base retangular (telhados de quatro águas pequenos). */
 const pyramid = (w: number, h: number, d: number, y: number) => new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4).scale(w, h, d).translate(0, y + h / 2, 0);
 
@@ -421,14 +412,6 @@ function strut(a: [number, number, number], b: [number, number, number], t: numb
   const g = new THREE.BoxGeometry(t, dir.length(), t);
   g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()));
   return g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
-}
-
-/** Trapézio vertical voltado para +z (portas e nichos incas). */
-function trapezoid(wb: number, wt: number, h: number) {
-  const g = new THREE.BufferGeometry();
-  const v = [-wb / 2, 0, 0, wb / 2, 0, 0, wt / 2, h, 0, -wb / 2, 0, 0, wt / 2, h, 0, -wt / 2, h, 0];
-  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3));
-  return g;
 }
 
 /** As primitivas que os kits de tema (src/render/kits/) recebem por injeção, sem import em ciclo. */
@@ -1381,39 +1364,11 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean | 'ped
 
 // ---------------------------------------------------------------- árvores
 
-/** Formas sem árvore de miniatura (`miniTree` cobre as outras): a da Guanabara e três que nenhum tema planta hoje. */
+/** Formas sem árvore de miniatura (`miniTree` cobre as outras): a da Guanabara. */
 function treeGeometry(geo: TreeGeo, trunk: Col): THREE.BufferGeometry {
-  const T = (h: number, r = 0.02) => ({ geo: cyl(r * 0.7, r, h, 5), color: trunk, grad: [0.8, 1.05, 0, h] as [number, number, number, number] });
   switch (geo) {
     case 'atlantic':
       return atlanticGeometry(TOOLS, trunk, farTree);
-    case 'crystal':
-      return kit([
-        { geo: oct(0.06).scale(1, 2.6, 1).translate(0, 0.15, 0), color: '#fff', tint: 1 },
-        { geo: oct(0.04).scale(1, 2.4, 1).rotateZ(0.35).translate(0.06, 0.09, 0.02), color: '#fff', tint: 1 },
-        { geo: oct(0.035).scale(1, 2.2, 1).rotateZ(-0.4).translate(-0.05, 0.08, -0.03), color: '#fff', tint: 1 },
-      ]);
-    case 'cactus':
-      return kit([
-        { geo: cyl(0.022, 0.026, 0.26, 8), color: '#fff', tint: 1, grad: [0.85, 1.05, 0, 0.26] },
-        { geo: new THREE.SphereGeometry(0.022, farTree ? 4 : 8, farTree ? 2 : 4, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0.26, 0), color: '#fff', tint: 1 },
-        { geo: cyl(0.013, 0.013, 0.05, 6).rotateZ(Math.PI / 2).translate(0.04, 0.12, 0), color: '#fff', tint: 1 },
-        { geo: cyl(0.013, 0.014, 0.08, 6, 0.064, 0.12, 0), color: '#fff', tint: 1 },
-        { geo: cyl(0.012, 0.012, 0.04, 6).rotateZ(Math.PI / 2).translate(-0.035, 0.08, 0), color: '#fff', tint: 1 },
-        { geo: cyl(0.012, 0.013, 0.06, 6, -0.055, 0.08, 0), color: '#fff', tint: 1 },
-      ]);
-    case 'araucaria': {
-      const parts: Part[] = [T(0.36, 0.018)];
-      for (const [x, y, z, r] of [
-        [0, 0.36, 0, 0.1],
-        [0.05, 0.3, 0.02, 0.07],
-        [-0.05, 0.31, -0.02, 0.07],
-      ] as const) {
-        parts.push({ geo: cone(r, 0.05, 8, x, y, z).rotateX(Math.PI).translate(0, 2 * y + 0.05, 0), color: '#fff', tint: 1, grad: [0.8, 1.05, y, y + 0.05] });
-        parts.push({ geo: cone(r * 0.95, 0.03, 8, x, y + 0.045, z), color: '#fff', tint: 1 });
-      }
-      return kit(parts);
-    }
     default:
       throw new Error(`árvore sem desenho: ${geo}`);
   }
@@ -1430,10 +1385,10 @@ const SOFT: Partial<Record<TreeGeo, number>> = { cypress: 0.45, spire: 0.5, sugi
  * não são perenes e já trazem a cor de uma estação só (o bordo `momiji`, o ipê em flor, o bordo de outono, o damasqueiro em flor),
  * e a galharia nua da sorveira.
  */
-const EVERGREEN: ReadonlySet<string> = new Set<TreeGeo>(['conifer', 'spire', 'cypress', 'umbrella', 'araucaria', 'bamboo', 'niwaki', 'sugi', 'scots', 'arolla', 'momiji', 'akamatsu', 'aleppo', 'whitepine', 'oldolive', 'mango', 'orange', 'ipe', 'sugarmaple', 'apricot', 'rowan']);
+const EVERGREEN: ReadonlySet<string> = new Set<TreeGeo>(['conifer', 'spire', 'cypress', 'umbrella', 'bamboo', 'niwaki', 'sugi', 'scots', 'arolla', 'momiji', 'akamatsu', 'aleppo', 'whitepine', 'oldolive', 'mango', 'orange', 'ipe', 'sugarmaple', 'apricot', 'rowan']);
 
-/** Formas com ponta, folha ou cristal: a quina é a forma, então ficam facetadas. */
-const FACETED: ReadonlySet<TreeGeo> = new Set<TreeGeo>(['crystal', 'cactus', 'palm', 'bamboo', 'doum', 'buriti', 'birchbare', 'rowan']);
+/** Formas com ponta ou folha: a quina é a forma, então ficam facetadas. */
+const FACETED: ReadonlySet<TreeGeo> = new Set<TreeGeo>(['palm', 'bamboo', 'doum', 'buriti', 'birchbare', 'rowan']);
 
 /**
  * Copa arredondada: a normal das partes tingidas aponta do centro da copa (elipsoide do
@@ -1494,7 +1449,7 @@ interface CropLayout {
   rowGap: number;
   step: number;
   scale: [number, number];
-  /** Cada fileira com uma cor (tulipas, quinoa). */
+  /** Cada fileira com uma cor (tulipas). */
   rowColor: boolean;
   /** Fração das posições da grade que ganham planta (omitido = todas): o gelo tem poucos buracos, não uma lavoura. */
   sparse?: number;
@@ -1524,7 +1479,6 @@ export const CROP_LAYOUT: Record<CropStyle, CropLayout> = {
   sugarcane: { rowGap: 0.065, step: 0.05, scale: [0.9, 1.15], rowColor: false },
   tulip: { rowGap: 0.036, step: 0.028, scale: [1.05, 1.3], rowColor: true },
   lavender: { rowGap: 0.052, step: 0.04, scale: [0.8, 1.0], rowColor: false },
-  sunflower: { rowGap: 0.05, step: 0.036, scale: [1.05, 1.3], rowColor: false },
   gobelet: { rowGap: 0.082, step: 0.078, scale: [0.9, 1.1], rowColor: false },
   cassava: { rowGap: 0.06, step: 0.048, scale: [0.85, 1.15], rowColor: false },
   papyrus: { rowGap: 0.06, step: 0.05, scale: [0.85, 1.15], rowColor: false },
@@ -1532,12 +1486,8 @@ export const CROP_LAYOUT: Record<CropStyle, CropLayout> = {
   coffee: { rowGap: 0.06, step: 0.05, scale: [0.9, 1.1], rowColor: false, lanes: 0.072 },
   coffeebloom: { rowGap: 0.06, step: 0.05, scale: [0.9, 1.1], rowColor: false, lanes: 0.072 },
   cotton: { rowGap: 0.055, step: 0.045, scale: [0.9, 1.1], rowColor: false },
-  quinoa: { rowGap: 0.05, step: 0.042, scale: [0.9, 1.15], rowColor: true },
   potato: { rowGap: 0.058, step: 0.042, scale: [0.9, 1.1], rowColor: false },
   flax: { rowGap: 0.042, step: 0.03, scale: [0.95, 1.2], rowColor: false },
-  bulb: { rowGap: 0.036, step: 0.028, scale: [1.05, 1.3], rowColor: true },
-  mulberry: { rowGap: 0.066, step: 0.05, scale: [0.9, 1.1], rowColor: false },
-  hydro: { rowGap: 0.06, step: 0.05, scale: [0.9, 1.1], rowColor: false },
   icefield: { rowGap: 0.1, step: 0.09, scale: [0.85, 1.25], rowColor: false, sparse: 0.6 },
   shock: { rowGap: 0.11, step: 0.1, scale: [0.9, 1.1], rowColor: false, sparse: 0.85 },
   pumpkin: { rowGap: 0.07, step: 0.06, scale: [0.85, 1.2], rowColor: false, sparse: 0.85 },
@@ -1671,13 +1621,6 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
         ...green(tuft(2, 0.025, 0.006, 0.012, 0.5, 0, 17)),
         { geo: jitter(ico(0.024, 0), 0.004, 12).scale(1.25, 0.8, 0.85).translate(0, 0.034, 0), color: '#fff', tint: 1, grad: [0.72, 1.12, 0.02, 0.06] },
       ]);
-    case 'sunflower':
-      return kit([
-        { geo: cyl(0.003, 0.004, 0.1, 3), color: G },
-        ...green(tuft(2, 0.05, 0.01, 0.02, 0.5, 0.01, 19)),
-        { geo: new THREE.CircleGeometry(0.026, 6).rotateY(Math.PI / 2).rotateZ(-0.3).translate(0.004, 0.1, 0), color: '#fff', tint: 1 },
-        { geo: new THREE.CircleGeometry(0.009, 6).rotateY(Math.PI / 2).rotateZ(-0.3).translate(0.0055, 0.1, 0), color: '#5a3a1a' },
-      ]);
     case 'papyrus': {
       if (!farCrop) return kit(papyrusParts());
       const parts: Part[] = [];
@@ -1704,8 +1647,6 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
         { geo: oct(0.009).translate(-0.014, 0.042, -0.01), color: '#fff', tint: 1 },
         { geo: oct(0.008).translate(0.002, 0.055, -0.004), color: '#fff', tint: 1 },
       ]);
-    case 'quinoa':
-      return kit([...green(tuft(3, 0.05, 0.006, 0.014, 0.5, 0, 21)), { geo: oct(0.012).scale(0.9, 2.2, 0.9).translate(0, 0.07, 0), color: '#fff', tint: 1, grad: [0.8, 1.1, 0.05, 0.1] }]);
     case 'potato':
       // Leira de terra com a touceira por cima; flores brancas e lilases salpicadas.
       return kit([
@@ -1714,8 +1655,6 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
         { geo: oct(0.0055).translate(0.012, 0.042, 0.006), color: '#f4f0f6' },
         { geo: oct(0.0055).translate(-0.01, 0.04, -0.008), color: '#c8b0dc' },
       ]);
-    case 'bulb':
-      return kit(bulbParts());
     case 'shock':
       return ni.cornShockGeometry(PRIMS).scale(0.86, 0.78, 0.86);
     case 'pumpkin':
@@ -1729,13 +1668,6 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
           [0.001, 0.084, -0.006],
         ].map(([x, y, z]) => ({ geo: oct(0.006).scale(1.2, 0.6, 1.2).translate(x, y, z), color: '#fff', tint: 1 })),
       ]).scale(1, 0.58, 1);
-    case 'mulberry':
-      // Amoreira cortada baixa (como nos amoreirais de seda): toco nodoso e copa redonda.
-      return kit([
-        { geo: cyl(0.005, 0.008, 0.04, 4), color: '#6a5040' },
-        { geo: cyl(0.003, 0.004, 0.025, 4).rotateZ(0.6).translate(0.006, 0.03, 0), color: '#6a5040' },
-        { geo: jitter(ico(0.03, 0), 0.006, 36).scale(1.1, 0.85, 1.1).translate(0, 0.058, 0), color: '#fff', tint: 1, grad: [0.75, 1.08, 0.035, 0.085] },
-      ]);
     case 'gobelet': {
       // Vinha em taça (cepa baixa, sem estaca nem arame, Provença e Capadócia): o toco torto se abre em quatro braços curtos e
       // cada braço carrega um tufo de folhas; os quatro tufos fazem uma taça baixa e larga, com os cachos à sombra dela. As cepas ficam
@@ -1784,127 +1716,14 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
     }
     case 'icefield':
       throw new Error('o gelo não tem kit por planta: o material do chão desenha o lago');
-    case 'hydro':
-      return kit([
-        { geo: box(0.05, 0.012, 0.03), color: '#cfd6de' },
-        { geo: jitter(ico(0.022, 0), 0.004, 17).scale(1.3, 0.8, 0.9).translate(0, 0.022, 0), color: '#fff', tint: 1, glow: 1 },
-      ]);
   }
 }
 
 // ---------------------------------------------------------------- marcos
 
-function landmarkGeometry(kind: Landmark, [wall, roof, det]: [string, string, string], win: Col, far = false, tints?: Record<string, string>): THREE.BufferGeometry | null {
-  // Os 17 marcos do ateliê (A7): a geometria do Blender, gerada pelo porte (`kits/marcos.ts`), com as cores dele.
-  if (isMarco(kind)) return marcoGeometry(kind, far, tints);
-  const gable = (w: number, rh: number, d: number, y: number) => new THREE.CylinderGeometry(1, 1, 1, 3, 1).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(w, rh / 1.5, d / 1.732).translate(0, y + rh / 3, 0);
-  const pyr = (w: number, h: number, d: number, y: number) => new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4).scale(w, h, d).translate(0, y + h / 2, 0);
-  switch (kind) {
-    case 'tower':
-      return kit([
-        { geo: box(0.1, 0.42, 0.1), color: wall, grad: [0.85, 1.05, 0, 0.42] },
-        ...[
-          [-0.035, -0.035],
-          [0.035, -0.035],
-          [-0.035, 0.035],
-          [0.035, 0.035],
-        ].map(([x, z]) => ({ geo: box(0.024, 0.03, 0.024, x, 0.42, z), color: wall })),
-        ...[0.12, 0.22, 0.32].map((y) => ({ geo: box(0.018, 0.028, 0.006, 0, y, 0.051), color: win, glow: 1 })),
-        { geo: box(0.16, 0.1, 0.12, 0.1, 0, 0), color: wall },
-        { geo: gable(0.18, 0.06, 0.14, 0.1).translate(0.1, 0, 0), color: roof },
-      ]);
-    case 'pyramid':
-      return kit([
-        { geo: pyr(0.42, 0.34, 0.42, 0), color: wall, grad: [0.85, 1.06, 0, 0.34] },
-        { geo: pyr(0.07, 0.056, 0.07, 0.29), color: det },
-      ]);
-    case 'obelisk':
-      return kit([
-        { geo: box(0.1, 0.03, 0.1), color: roof },
-        { geo: cyl(0.018, 0.028, 0.34, 4, 0, 0.03).rotateY(Math.PI / 4), color: wall },
-        { geo: pyr(0.028, 0.035, 0.028, 0.37), color: det },
-      ]);
-    case 'temple':
-      return kit([
-        { geo: box(0.32, 0.03, 0.24), color: roof },
-        { geo: box(0.28, 0.03, 0.2, 0, 0.03), color: roof },
-        { geo: box(0.24, 0.03, 0.16, 0, 0.06), color: roof },
-        { geo: box(0.18, 0.12, 0.12, 0, 0.09), color: wall },
-        ...[-0.07, -0.023, 0.023, 0.07].map((x) => ({ geo: cyl(0.009, 0.009, 0.12, 6, x, 0.09, 0.075), color: wall })),
-        { geo: box(0.2, 0.02, 0.17, 0, 0.21), color: wall },
-        { geo: gable(0.21, 0.06, 0.18, 0.23), color: det },
-        { geo: box(0.03, 0.06, 0.006, 0, 0.09, 0.061), color: DOOR },
-      ]);
-    case 'watertower': {
-      // Caixa d'água de ferrovia: tonel de madeira com aros de ferro sobre cavalete.
-      const parts: Part[] = [];
-      const legW = '#5a4636';
-      for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) parts.push({ geo: strut([x * 0.065, 0, z * 0.065], [x * 0.05, 0.21, z * 0.05], 0.012), color: legW });
-      for (const s of [1, -1]) {
-        parts.push({ geo: strut([-0.062, 0.02, s * 0.058], [0.055, 0.19, s * 0.052], 0.005), color: legW });
-        parts.push({ geo: strut([0.062, 0.02, s * 0.058], [-0.055, 0.19, s * 0.052], 0.005), color: legW });
-        parts.push({ geo: strut([s * 0.058, 0.02, -0.062], [s * 0.052, 0.19, 0.055], 0.005), color: legW });
-      }
-      parts.push({ geo: box(0.15, 0.01, 0.15, 0, 0.205), color: legW });
-      parts.push({ geo: cyl(0.074, 0.078, 0.1, 12, 0, 0.215), color: wall, grad: [0.85, 1.05, 0.215, 0.315] });
-      for (const y of [0.228, 0.262, 0.296]) parts.push({ geo: cyl(0.08, 0.08, 0.005, 12, 0, y), color: det });
-      parts.push({ geo: cone(0.088, 0.055, 12, 0, 0.315), color: roof });
-      // Bica que desce para encher o tênder da locomotiva.
-      parts.push({ geo: strut([0.07, 0.24, 0], [0.13, 0.17, 0], 0.01), color: det });
-      parts.push({ geo: box(0.04, 0.008, 0.04), color: '#8a7a6a' });
-      return kit(parts);
-    }
-    case 'hall': {
-      // Salão nórdico: telhado íngreme e tábuas cruzadas nas empenas, com cabeças de dragão.
-      const parts: Part[] = [
-        { geo: box(0.36, 0.022, 0.17), color: '#6a5d52' },
-        { geo: box(0.34, 0.075, 0.15), color: wall, grad: [0.85, 1.05, 0, 0.075] },
-        { geo: gable(0.37, 0.14, 0.2, 0.075), color: roof },
-        { geo: box(0.03, 0.05, 0.006, 0.04, 0, 0.076), color: DOOR },
-        { geo: box(0.018, 0.02, 0.006, -0.08, 0.035, 0.076), color: win, glow: 1 },
-        { geo: box(0.018, 0.02, 0.006, -0.08, 0.035, -0.076), color: win, glow: 1 },
-      ];
-      for (const s of [1, -1]) {
-        const x = s * 0.185;
-        parts.push({ geo: new THREE.BoxGeometry(0.008, 0.08, 0.012).rotateX(0.7).translate(x, 0.215, 0.012), color: roof });
-        parts.push({ geo: new THREE.BoxGeometry(0.008, 0.08, 0.012).rotateX(-0.7).translate(x, 0.215, -0.012), color: roof });
-        parts.push({ geo: cone(0.01, 0.04, 4).rotateZ(-s * 1.15).translate(x + s * 0.016, 0.24, 0.026), color: det });
-        parts.push({ geo: cone(0.01, 0.04, 4).rotateZ(-s * 1.15).translate(x + s * 0.016, 0.24, -0.026), color: det });
-      }
-      return kit(parts);
-    }
-    case 'kancha': {
-      // Templo inca: pedra sem colunas, paredes que se inclinam para dentro, nichos e
-      // porta trapezoidais e telhado alto de palha.
-      const stone = (w: number, h: number, d: number, x: number, z: number, ry: number): Part[] => {
-        const parts: Part[] = [
-          { geo: taper(box(w, h, d, 0, 0.02), 0.9).rotateY(ry).translate(x, 0, z), color: wall, grad: [0.85, 1.05, 0.02, 0.02 + h] },
-          { geo: gable(w + 0.03, 0.11, d + 0.04, 0.02 + h).rotateY(ry).translate(x, 0, z), color: roof, grad: [0.85, 1.08, 0.02 + h, 0.13 + h] },
-        ];
-        const fz = d / 2 + 0.0015;
-        const front = (g: THREE.BufferGeometry) => g.rotateY(ry).translate(x, 0, z);
-        parts.push({ geo: front(trapezoid(0.034, 0.024, 0.06).translate(0, 0.02, fz)), color: DOOR });
-        for (const nx of [-w * 0.3, w * 0.3]) parts.push({ geo: front(trapezoid(0.02, 0.014, 0.028).translate(nx, 0.05, fz - 0.001)), color: '#4a443c' });
-        parts.push({ geo: front(trapezoid(0.02, 0.014, 0.02).translate(0, 0.088, fz - 0.002)), color: win, glow: 1 });
-        return parts;
-      };
-      return kit([
-        { geo: box(0.34, 0.02, 0.28), color: det },
-        ...stone(0.22, 0.1, 0.12, 0, -0.06, 0),
-        ...stone(0.12, 0.08, 0.09, 0.1, 0.08, -Math.PI / 2),
-        { geo: box(0.1, 0.035, 0.022, -0.09, 0.02, 0.1), color: wall },
-      ]);
-    }
-    case 'dome':
-      return kit([
-        { geo: cyl(0.22, 0.23, 0.03, 16), color: wall },
-        { geo: new THREE.SphereGeometry(0.21, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0.03, 0), color: roof, glow: 0.3 },
-        { geo: cyl(0.004, 0.004, 0.12, 4, 0.05, 0.2, 0), color: wall },
-        { geo: oct(0.012).translate(0.05, 0.33, 0), color: det, glow: 1 },
-      ]);
-    default:
-      return null;
-  }
+function landmarkGeometry(kind: Landmark, far = false, tints?: Record<string, string>): THREE.BufferGeometry | null {
+  // Os marcos do ateliê (A7): a geometria do Blender, gerada pelo porte (`kits/marcos.ts`), com as cores dele. `none` não tem nenhum.
+  return isMarco(kind) ? marcoGeometry(kind, far, tints) : null;
 }
 
 function windmillBody(wall: Col, roof: Col, det: Col, win: Col) {
@@ -1979,16 +1798,6 @@ function gateGeometry(style: GateStyle, [main, top]: [string, string], win: stri
       return portais.arborGeometry(PRIMS, [main, top]);
     case 'kervansaray':
       return portais.kervansarayGeometry(PRIMS, [main, top]);
-    case 'inca':
-      // Portal de pedra trapezoidal (como o Inti Punku): ombreiras que se inclinam para dentro.
-      return kit([
-        ...[1, -1].flatMap((s) => [
-          { geo: lean(taper(box(0.06, 0.13, 0.07, s * 0.14, 0), 0.82), -s * 0.02), color: main, grad: [0.85, 1.05, 0, 0.13] as [number, number, number, number] },
-          { geo: box(0.05, 0.03, 0.08, s * 0.15), color: top },
-        ]),
-        { geo: box(0.3, 0.035, 0.07, 0, 0.13), color: main },
-        { geo: box(0.32, 0.008, 0.074, 0, 0.165), color: top },
-      ]);
   }
 }
 
@@ -2050,60 +1859,7 @@ function bridgeGeometry(style: BridgeStyle, [main, det]: [string, string]): THRE
       for (const s of [1, -1]) parts.push({ geo: box(0.05, 0.03, 0.1, s * (L - 0.01), -0.02), color: '#7a7066' });
       return kit(parts);
     }
-    case 'rope': {
-      // Ponte pênsil: tabuado que cede no meio, dois cabos de mão e cabeceiras de pedra.
-      const deck = (x: number) => 0.06 - 0.025 * (1 - (x / 0.27) ** 2);
-      for (let i = 0; i <= 18; i++) {
-        const x = -0.27 + (0.54 * i) / 18;
-        parts.push({ geo: box(0.014, 0.005, 0.07, x, deck(x)), color: main });
-      }
-      for (const z of [0.036, -0.036]) {
-        along((x) => deck(x) + 0.004, 8, -0.27, 0.27, 0.004, 0.004, z, det);
-        along((x) => deck(x) + 0.045, 8, -0.27, 0.27, 0.005, 0.005, z, det);
-      }
-      for (const s of [1, -1]) {
-        parts.push({ geo: box(0.05, 0.07, 0.1, s * 0.3, -0.01), color: '#8f897c' });
-        for (const z of [0.036, -0.036]) parts.push({ geo: cyl(0.006, 0.007, 0.075, 5, s * 0.285, 0.04, z), color: main });
-      }
-      return kit(parts);
-    }
   }
-}
-
-/** Moinho-bomba americano (sem o rotor, que gira à parte): torre de treliça e caixa d'água. */
-function windpumpBody(wood: Col) {
-  const parts: Part[] = [];
-  const top = 0.3;
-  const corners = [[1, 1], [1, -1], [-1, -1], [-1, 1]];
-  const at = (k: number, y: number): [number, number, number] => {
-    const r = 0.045 + (0.012 - 0.045) * (y / top);
-    return [corners[k][0] * r, y, corners[k][1] * r];
-  };
-  for (let k = 0; k < 4; k++) {
-    parts.push({ geo: strut(at(k, 0), at(k, top), 0.007), color: wood });
-    for (const y of [0.1, 0.2]) parts.push({ geo: strut(at(k, y), at((k + 1) % 4, y), 0.004), color: wood });
-    parts.push({ geo: strut(at(k, 0.01), at((k + 1) % 4, 0.1), 0.003), color: wood });
-  }
-  parts.push({ geo: box(0.03, 0.012, 0.03, 0, top), color: '#5a5a5e' });
-  // Leme de cauda, para trás (-z), mantendo o rotor de frente para o vento.
-  parts.push({ geo: strut([0, top + 0.012, 0], [0, top + 0.02, -0.1], 0.005), color: '#5a5a5e' });
-  parts.push({ geo: box(0.003, 0.04, 0.05, 0, top - 0.002, -0.1), color: '#c9ccd2' });
-  // Caixa d'água ao pé da torre.
-  parts.push({ geo: cyl(0.045, 0.047, 0.035, 12, 0.07, 0, 0.04), color: wood, grad: [0.8, 1.05, 0, 0.035] });
-  parts.push({ geo: cyl(0.04, 0.04, 0.002, 12, 0.07, 0.031, 0.04), color: '#4a7090' });
-  parts.push({ geo: strut([0, 0.03, 0], [0.04, 0.034, 0.03], 0.004), color: '#5a5a5e' });
-  return kit(parts);
-}
-
-/** Rotor de lâminas de aço do moinho-bomba: gira em torno de z, centro em (0,0,0). */
-function rotorGeometry() {
-  const parts: Part[] = [{ geo: cyl(0.01, 0.01, 0.016, 6).rotateX(Math.PI / 2), color: '#4a4a4e' }];
-  for (let i = 0; i < 14; i++) {
-    const a = (i / 14) * Math.PI * 2;
-    parts.push({ geo: new THREE.BoxGeometry(0.012, 0.05, 0.002).rotateY(0.35).translate(0, 0.04, 0).rotateZ(a), color: '#c9ccd2' });
-  }
-  parts.push({ geo: new THREE.TorusGeometry(0.06, 0.002, 3, 14), color: '#8a8f96' });
-  return kit(parts);
 }
 
 /** Armazém sobre estacas (estabur): pés de madeira com pedras, sótão em balanço, escada. */
@@ -2194,8 +1950,6 @@ function animalGeometry(kind: AnimalKind): THREE.BufferGeometry {
       return kit([{ geo: box(0.04, 0.02, 0.016, 0, 0.026), color: '#fff', tint: 1 }, { geo: box(0.011, 0.024, 0.011, 0.022, 0.038).rotateZ(-0.4), color: '#fff', tint: 1 }, { geo: box(0.018, 0.011, 0.011, 0.036, 0.054), color: '#fff', tint: 1 }, { geo: box(0.008, 0.004, 0.008, 0.045, 0.052), color: '#e8e0d4' }, ...[0.003, -0.003].map((z) => ({ geo: cone(0.003, 0.018, 3, 0.03, 0.06, z).rotateZ(0.3), color: '#4a4038' })), { geo: box(0.004, 0.016, 0.003, -0.022, 0.024), color: '#3a3230' }, ...legs(0.014, 0.006, 0.026, '#4a4038')]);
     case 'buffalo':
       return kit([{ geo: box(0.054, 0.028, 0.026, 0, 0.022), color: '#fff', tint: 1 }, { geo: box(0.018, 0.017, 0.016, 0.034, 0.03), color: '#fff', tint: 1 }, ...[0.012, -0.012].map((z) => ({ geo: cone(0.004, 0.028, 4, 0.034, 0.042, z).rotateX(z > 0 ? 1.4 : -1.4).translate(0, 0.0, 0), color: '#d8ccb8' })), ...legs(0.019, 0.009, 0.022, '#2a2624')]);
-    case 'llama':
-      return kit([{ geo: box(0.036, 0.02, 0.018, 0, 0.03), color: '#fff', tint: 1 }, { geo: box(0.01, 0.04, 0.01, 0.017, 0.045), color: '#fff', tint: 1 }, { geo: box(0.016, 0.01, 0.01, 0.022, 0.084), color: '#fff', tint: 1 }, { geo: cone(0.003, 0.01, 4, 0.016, 0.094, 0.003), color: '#3a2e28' }, ...legs(0.012, 0.006, 0.03, '#6a5040')]);
     case 'camel':
       return kit([{ geo: box(0.05, 0.022, 0.02, 0, 0.042), color: '#fff', tint: 1 }, { geo: new THREE.SphereGeometry(0.016, 6, 4, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0.064, 0), color: '#fff', tint: 1 }, { geo: box(0.01, 0.032, 0.01, 0.03, 0.05).rotateZ(-0.5), color: '#fff', tint: 1 }, { geo: box(0.018, 0.01, 0.01, 0.05, 0.075), color: '#fff', tint: 1 }, ...legs(0.018, 0.007, 0.042, '#8a6a4a')]);
     case 'deer':
@@ -2234,13 +1988,6 @@ function animalGeometry(kind: AnimalKind): THREE.BufferGeometry {
       return ibexGeometry(PRIMS);
     case 'marmot':
       return marmotGeometry(PRIMS);
-    case 'rover':
-      return kit([
-        { geo: box(0.05, 0.016, 0.03, 0, 0.012), color: '#fff', tint: 1 },
-        ...[-0.018, 0, 0.018].flatMap((x) => [0.018, -0.018].map((z) => ({ geo: cyl(0.008, 0.008, 0.006, 8).rotateX(Math.PI / 2).translate(x, 0.008, z), color: '#3a3a44' }))),
-        { geo: cyl(0.002, 0.002, 0.03, 4, -0.012, 0.028, 0), color: '#9aa3b2' },
-        { geo: box(0.014, 0.01, 0.014, 0.018, 0.028), color: '#36d1d1', glow: 1 },
-      ]);
   }
 }
 
@@ -2281,14 +2028,6 @@ function boatBody(kind: BoatKind, [hullC, sailC]: [string, string], part: 'all' 
       return kit([H(0.1, 0.036, 0.016), { geo: box(0.008, 0.004, 0.03, 0.015, 0.014), color: '#6a4a32' }, { geo: box(0.008, 0.004, 0.03, -0.02, 0.014), color: '#6a4a32' }, { geo: box(0.07, 0.003, 0.003, 0, 0.018, 0.03).rotateY(0.3), color: '#6a4a32' }]);
     case 'sailboat':
       return kit([H(0.11, 0.036, 0.018), mast(0.12), { geo: tri([0.004, 0.03, 0], [0.004, 0.13, 0], [0.05, 0.03, 0]), color: sailC }, { geo: tri([0.004, 0.13, 0], [0.004, 0.03, 0], [0.05, 0.03, 0]), color: sailC }]);
-    case 'felucca':
-      return kit([
-        H(0.12, 0.034, 0.016),
-        mast(0.07),
-        { geo: cyl(0.002, 0.002, 0.16, 4).rotateZ(-0.9).translate(0.005, 0.08, 0), color: '#4a3a30' },
-        { geo: tri([-0.058, 0.03, 0], [0.066, 0.135, 0], [0.04, 0.03, 0]), color: sailC },
-        { geo: tri([0.066, 0.135, 0], [-0.058, 0.03, 0], [0.04, 0.03, 0]), color: sailC },
-      ]);
     case 'junk':
       return kit([
         H(0.12, 0.04, 0.018),
@@ -2306,21 +2045,8 @@ function boatBody(kind: BoatKind, [hullC, sailC]: [string, string], part: 'all' 
         ...[0, 1, 2, 3].map((i) => ({ geo: box(0.004, 0.016, 0.07, 0.004, 0.04 + i * 0.016), color: i % 2 ? '#f3ead8' : sailC })),
         ...[-0.05, -0.025, 0, 0.025, 0.05].flatMap((x) => [0.019, -0.019].map((z) => ({ geo: cyl(0.008, 0.008, 0.003, 6).rotateX(Math.PI / 2).translate(x, 0.02, z), color: '#c9a24a' }))),
       ]);
-    case 'barge':
-      return kit([H(0.15, 0.04, 0.014), { geo: box(0.04, 0.02, 0.03, -0.02, 0.014), color: sailC }, { geo: box(0.03, 0.016, 0.03, 0.025, 0.014), color: '#8a6a4a' }]);
     case 'canoe':
       return kit([H(0.11, 0.026, 0.012), { geo: box(0.01, 0.022, 0.01, 0.01, 0.012), color: sailC }, { geo: oct(0.006).translate(0.01, 0.04, 0), color: '#6a4a32' }, { geo: box(0.004, 0.004, 0.05, 0.014, 0.024).rotateX(0.5), color: '#6a4a32' }]);
-    case 'reedboat': {
-      const g = new THREE.CylinderGeometry(0.014, 0.014, 0.11, 6, 4).rotateZ(Math.PI / 2).toNonIndexed();
-      const p = g.attributes.position as THREE.BufferAttribute;
-      for (let i = 0; i < p.count; i++) {
-        const x = p.getX(i);
-        const t = Math.abs(x) / 0.055;
-        p.setY(i, p.getY(i) * (1 - t * 0.6) + t * t * 0.03 + 0.012);
-        p.setZ(i, p.getZ(i) * (1 - t * 0.6));
-      }
-      return kit([{ geo: g, color: hullC, grad: [0.85, 1.05, 0, 0.04] }, { geo: box(0.01, 0.022, 0.01, 0.0, 0.02), color: sailC }]);
-    }
     case 'tjalk':
       return kit(tjalkParts(hullC, sailC, part));
     case 'nile':
@@ -2337,21 +2063,6 @@ function boatBody(kind: BoatKind, [hullC, sailC]: [string, string], part: 'all' 
         { geo: box(0.025, 0.014, 0.024, -0.035, 0.014), color: '#8a6a4a' },
         ...[0.012, -0.012].map((z) => ({ geo: strut([-0.05, 0.03, z], [-0.075, 0.0, z * 1.6], 0.003), color: '#4a3a30' })),
       ]);
-    case 'paddle':
-      // Vapor de roda na popa: casco largo e chato, dois conveses, duas chaminés pretas.
-      return kit([
-        H(0.15, 0.048, 0.012),
-        { geo: box(0.1, 0.022, 0.044, 0.008, 0.014), color: hullC },
-        { geo: box(0.102, 0.008, 0.046, 0.008, 0.036), color: sailC },
-        { geo: box(0.06, 0.018, 0.034, 0.0, 0.044), color: hullC },
-        { geo: box(0.02, 0.014, 0.02, 0.015, 0.062), color: hullC },
-        ...[0.009, -0.009].map((z) => ({ geo: cyl(0.0045, 0.005, 0.07, 6, 0.042, 0.04, z), color: '#2a2622' })),
-        ...[0.0225, -0.0225].map((z) => ({ geo: box(0.08, 0.008, 0.002, 0.008, 0.022, z), color: '#ffe2a8', glow: 1 })),
-        { geo: cyl(0.022, 0.022, 0.04, 8).rotateX(Math.PI / 2).translate(-0.082, 0.022, 0), color: sailC },
-        { geo: box(0.004, 0.046, 0.044, -0.082, 0.0), color: '#3a2a22' },
-      ]);
-    case 'hover':
-      return kit([{ geo: cyl(0.04, 0.05, 0.016, 12, 0, 0.004), color: hullC }, { geo: new THREE.SphereGeometry(0.022, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0.02, 0), color: sailC, glow: 0.6 }, { geo: cyl(0.052, 0.052, 0.004, 12, 0, 0.004), color: sailC, glow: 1 }]);
   }
 }
 
@@ -2389,11 +2100,6 @@ function vehicleGeometry(kind: VehicleKind, [body, det]: [string, string], anima
         ]),
         car: kit([{ geo: box(0.065, 0.034, 0.036, 0, 0.014), color: det }, { geo: box(0.069, 0.005, 0.04, 0, 0.048), color: body }, ...[-0.018, 0.018].map((x) => ({ geo: box(0.014, 0.012, 0.037, x, 0.028), color: '#ffe2a8', glow: 1 })), ...wheels([0.022, -0.022], 0.008, 0.019)]),
       };
-    case 'maglev':
-      return {
-        head: kit([{ geo: box(0.06, 0.026, 0.032, -0.006, 0.01), color: body }, { geo: cone(0.018, 0.04, 4, 0.04, 0.0).rotateZ(-Math.PI / 2).translate(0, 0.023, 0).rotateX(Math.PI / 4), color: body }, { geo: box(0.066, 0.006, 0.034, -0.004, 0.02), color: det, glow: 0.6 }]),
-        car: kit([{ geo: box(0.07, 0.026, 0.032, 0, 0.01), color: body }, { geo: box(0.07, 0.006, 0.034, 0, 0.02), color: det, glow: 0.6 }]),
-      };
     case 'cart':
       return {
         head: animalGeometry('horse'),
@@ -2406,10 +2112,10 @@ function vehicleGeometry(kind: VehicleKind, [body, det]: [string, string], anima
     case 'sled':
       return inv.sledGeometry(PRIMS, [body, det]);
     case 'caravan': {
-      const a = animal === 'camel' || animal === 'llama' || animal === 'horse' || animal === 'donkey' ? animal : 'horse';
+      const a = animal === 'camel' || animal === 'horse' || animal === 'donkey' ? animal : 'horse';
       const pack = (x: number, y: number) => [{ geo: box(0.014, 0.014, 0.03, x, y), color: det }];
       const base = animalGeometry(a);
-      const packY = a === 'camel' ? 0.07 : a === 'llama' ? 0.05 : a === 'donkey' ? 0.046 : 0.052;
+      const packY = a === 'camel' ? 0.07 : a === 'donkey' ? 0.046 : 0.052;
       return { head: mergeGeometries([base, kit(pack(-0.004, packY))])!, car: mergeGeometries([base.clone(), kit([...pack(-0.004, packY), { geo: box(0.018, 0.01, 0.022, -0.004, packY + 0.014), color: body }])])! };
     }
   }
@@ -2439,16 +2145,6 @@ function birdGeometry(color = '#3a3634', glow = 0) {
  */
 function eggGeometry(kit_: EggKit): THREE.BufferGeometry {
   switch (kit_) {
-    case 'bulbo-dourado':
-      // Uma tulipa grande de ouro com folhas: o caule e as pétalas brilham de leve.
-      return kit([
-        { geo: cyl(0.004, 0.005, 0.07, 5), color: '#4f8a3a' },
-        { geo: cone(0.022, 0.05, 5, 0, 0.06), color: '#fff', tint: 1, glow: 0.5, grad: [0.85, 1.1, 0.06, 0.11] },
-        { geo: cone(0.012, 0.04, 4, 0.016, 0.062).rotateZ(-0.35), color: '#fff', tint: 1, glow: 0.4 },
-        { geo: cone(0.012, 0.04, 4, -0.016, 0.062).rotateZ(0.35), color: '#fff', tint: 1, glow: 0.4 },
-        { geo: box(0.05, 0.004, 0.012, 0.022, 0.02).rotateZ(0.5), color: '#4f8a3a' },
-        { geo: box(0.05, 0.004, 0.012, -0.022, 0.016).rotateZ(-0.5), color: '#4f8a3a' },
-      ]);
     case 'tulipa-dourada':
       return kit(goldenTulipParts());
     case 'abadia':
@@ -2491,14 +2187,6 @@ function eggGeometry(kit_: EggKit): THREE.BufferGeometry {
       return seg.pegadaGeometry(PRIMS);
     case 'nilometro':
       return seg.nilometroGeometry(PRIMS);
-    case 'estela':
-      // Pedra erguida com um anel dourado no alto.
-      return kit([
-        { geo: box(0.05, 0.012, 0.04), color: '#8a8478', grad: [0.8, 1, 0, 0.012] },
-        { geo: box(0.032, 0.11, 0.02, 0, 0.012), color: '#a8a296', grad: [0.85, 1.05, 0.012, 0.12] },
-        { geo: cone(0.022, 0.03, 4, 0, 0.122).rotateY(Math.PI / 4), color: '#a8a296' },
-        { geo: cyl(0.014, 0.014, 0.004, 8, 0, 0.08).rotateX(Math.PI / 2).translate(0, 0, 0.011), color: '#fff', tint: 1, glow: 0.7 },
-      ]);
     case 'cerejeira-milenar':
       return ach.cerejeiraGeometry(PRIMS, '#4e3a30');
     case 'lago-carpa':
@@ -2565,7 +2253,6 @@ function folkKit(tool: 'axe' | 'hoe' | 'sack' | 'staff' | 'wash' | 'plain' | 'ro
   else if (hat === 'cap') head.push({ geo: cyl(0.0068, 0.0082, 0.006, 6, 0, 0.0445), color: hatColor });
   else if (hat === 'scarf') head.push({ geo: cyl(0.0078, 0.0085, 0.008, 6, 0, 0.041), color: hatColor }, { geo: box(0.004, 0.012, 0.006, -0.008, 0.03), color: hatColor });
   else if (hat === 'hood') head.push({ geo: cone(0.0095, 0.018, 6, 0, 0.037), color: hatColor });
-  else if (hat === 'helmet') head.push({ geo: ico(0.0105, 1).translate(0, 0.041, 0), color: hatColor });
   for (const h of head) parts.push(hx || hy ? { ...h, geo: h.geo.translate(hx, hy, 0) } : h);
   if (tool === 'axe') {
     // Machado erguido à frente: o golpe é o corpo inteiro inclinando para a frente.
@@ -2697,7 +2384,6 @@ function wonderGeometry(theme: Theme): { base: THREE.BufferGeometry; body: THREE
   const stone = theme.rock, win = theme.window;
   const P: Part[] = [];
   const add = (geo: THREE.BufferGeometry, color: Col, extra: Partial<Part> = {}) => P.push({ geo, color, ...extra });
-  const gable = (wd: number, rh: number, d: number, y: number) => new THREE.CylinderGeometry(1, 1, 1, 3, 1).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(wd, rh / 1.5, d / 1.732).translate(0, y + rh / 3, 0);
   const windows = (x0: number, x1: number, n: number, y: number, z: number, sz = 0.018) => {
     for (let i = 0; i < n; i++) add(box(sz * 0.7, sz, 0.004, x0 + ((x1 - x0) * (i + 0.5)) / n, y, z), win, { glow: 1 });
   };
@@ -2715,37 +2401,6 @@ function wonderGeometry(theme: Theme): { base: THREE.BufferGeometry; body: THREE
       windows(-0.05, 0.05, 2, 0.2, 0.116);
       break;
     }
-    case 'ice': {
-      const blocks: [number, number, number, number, number][] = [[0, 0, 0.2, 0.42, 0.2], [-0.18, -0.06, 0.14, 0.26, 0.14], [0.18, -0.04, 0.14, 0.3, 0.14], [-0.1, 0.17, 0.12, 0.18, 0.12], [0.12, 0.18, 0.11, 0.2, 0.11]];
-      for (const [x, z, wd, h, d] of blocks) {
-        add(box(wd, h, d, x, 0, z), c0, { glow: 0.4, grad: [0.85, 1.1, 0, h] });
-        add(cone(wd * 0.62, h * 0.45, 4, x, h, z).rotateY(0), c1, { glow: 0.4 });
-      }
-      add(cone(0.05, 0.34, 6, 0, 0.6), c2, { glow: 0.5 });
-      add(box(0.06, 0.09, 0.01, 0, 0, 0.101), '#2a4a6a', { glow: 0.6 });
-      break;
-    }
-    case 'tree': {
-      add(cyl(0.05, 0.08, 0.3, 8), theme.trunk, { grad: [0.8, 1.05, 0, 0.3] });
-      for (const [x, z, a] of [[-0.12, 0, 0.6], [0.12, 0.02, -0.6], [0, -0.1, 0.5]]) add(cyl(0.02, 0.03, 0.16, 6).rotateZ(a).translate(x * 0.5, 0.24, z * 0.5), theme.trunk);
-      const blobs: [number, number, number, number][] = [[0, 0.46, 0, 0.2], [-0.2, 0.38, 0.04, 0.15], [0.2, 0.4, -0.02, 0.15], [0.04, 0.38, -0.18, 0.14], [-0.06, 0.4, 0.17, 0.13], [0.14, 0.52, 0.1, 0.12]];
-      for (const [x, y, z, r] of blobs) add(jitter(ico(r, 1), r * 0.12, Math.round(r * 100)).translate(x, y, z), c0, { grad: [0.85, 1.12, y - r, y + r] });
-      // Torii na frente.
-      for (const x of [-0.1, 0.1]) add(cyl(0.012, 0.014, 0.17, 6, x, 0, 0.33), c1);
-      add(box(0.27, 0.018, 0.026, 0, 0.17, 0.33), c1);
-      add(box(0.24, 0.012, 0.018, 0, 0.13, 0.33), c1);
-      add(box(0.29, 0.008, 0.03, 0, 0.188, 0.33), c2);
-      break;
-    }
-    case 'elevator': {
-      add(cyl(0.2, 0.24, 0.08, 6), c0, { grad: [0.8, 1.05, 0, 0.08] });
-      add(cyl(0.12, 0.16, 0.12, 6, 0, 0.08), c0);
-      add(cyl(0.008, 0.012, 1.4, 6, 0, 0.2), c1);
-      for (const y of [0.55, 1.05]) add(new THREE.TorusGeometry(0.07, 0.008, 4, 16).rotateX(Math.PI / 2).translate(0, y, 0), c2, { glow: 1 });
-      add(box(0.05, 0.06, 0.05, 0, 0.8), c1, { glow: 0.3 });
-      for (let i = 0; i < 6; i++) add(box(0.02, 0.02, 0.004, Math.sin((i * Math.PI) / 3) * 0.13, 0.14, Math.cos((i * Math.PI) / 3) * 0.13).rotateY(0), c2, { glow: 1 });
-      break;
-    }
     case 'pylon': {
       for (const x of [-0.15, 0.15]) {
         add(taper(box(0.2, 0.34, 0.12), 0.72).translate(x, 0, -0.08), c0, { grad: [0.88, 1.05, 0, 0.34] });
@@ -2758,31 +2413,6 @@ function wonderGeometry(theme: Theme): { base: THREE.BufferGeometry; body: THREE
         add(cone(0.014, 0.03, 4, x, 0.36, 0.06), GOLD);
       }
       for (let i = 0; i < 4; i++) for (const x of [-0.12, 0.12]) add(box(0.04, 0.03, 0.06, x, 0, 0.1 + i * 0.07), c1, { grad: [0.9, 1.05, 0, 0.03] }), add(box(0.025, 0.03, 0.02, x, 0.02, 0.125 + i * 0.07), c1);
-      break;
-    }
-    case 'hall': {
-      add(box(0.22, 0.12, 0.64), c0, { grad: [0.85, 1.05, 0, 0.12] });
-      add(taper(gable(0.3, 0.22, 0.66, 0.1), 1), c1);
-      for (const z of [-0.33, 0.33]) {
-        add(strut([0, 0.12, z], [0, 0.36, z * 1.12], 0.018), c2);
-        add(cone(0.016, 0.06, 4).rotateX(z > 0 ? 1.1 : -1.1).translate(0, 0.37, z * 1.16), c2);
-      }
-      add(box(0.05, 0.08, 0.01, 0, 0, 0.32), '#3a2e24');
-      for (const x of [-0.1, 0.1]) add(box(0.01, 0.12, 0.6, x, 0, 0), c2);
-      break;
-    }
-    case 'dome': {
-      add(box(0.34, 0.14, 0.4, 0, 0, 0.02), c0, { grad: [0.9, 1.05, 0, 0.14] });
-      add(gable(0.34, 0.06, 0.4, 0.14).translate(0, 0, 0.02), c1);
-      add(cyl(0.12, 0.12, 0.1, 8, 0, 0.14), c0);
-      add(new THREE.SphereGeometry(0.13, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.25, 1).translate(0, 0.24, 0), c1, { grad: [0.85, 1.1, 0.24, 0.4] });
-      for (let i = 0; i < 8; i++) add(box(0.006, 0.15, 0.006).rotateZ(0).translate(Math.cos((i * Math.PI) / 4) * 0.095, 0.25, Math.sin((i * Math.PI) / 4) * 0.095).rotateY(0), c2);
-      add(cyl(0.022, 0.026, 0.05, 8, 0, 0.4), c2);
-      add(cone(0.026, 0.05, 8, 0, 0.45), c1);
-      add(box(0.08, 0.5, 0.08, 0.22, 0, -0.2), c0, { grad: [0.88, 1.05, 0, 0.5] });
-      add(box(0.09, 0.02, 0.09, 0.22, 0.42, -0.2), c2);
-      add(cone(0.06, 0.08, 4, 0.22, 0.5, -0.2).rotateY(0), c1);
-      for (const y of [0.06, 0.2, 0.34]) windows(0.2, 0.24, 1, y, -0.159);
       break;
     }
     case 'heddal':
@@ -2809,16 +2439,6 @@ function wonderGeometry(theme: Theme): { base: THREE.BufferGeometry; body: THREE
     case 'papas':
       P.push(...prov.papasParts(PRIMS, w.colors, win));
       break;
-    case 'rings': {
-      for (let i = 0; i < 6; i++) {
-        const r = 0.34 - i * 0.045, y = i * 0.035;
-        add(cyl(r, r + 0.01, 0.03, 18, 0, y), c0, { grad: [0.85, 1, y, y + 0.03] });
-        add(cyl(r - 0.01, r - 0.01, 0.006, 18, 0, y + 0.03), c1, { grad: [0.9, 1.1, y, y + 0.04] });
-      }
-      add(cyl(0.1, 0.1, 0.012, 12, 0, 0.21), c2);
-      add(box(0.05, 0.22, 0.03, 0, 0, 0.33), stone);
-      break;
-    }
   }
   // Partes com `soft` (a cúpula da prefeitura) pedem as normais suaves do `sculpt`; o resto sai como sempre.
   const body = P.some((p) => 'soft' in p) ? sculpt(PRIMS, P) : kit(P);
@@ -3505,12 +3125,12 @@ export class Lib {
     this.softKeys.clear();
     for (const k of ['special:station', 'special:watermill', 'special:lighthouse', 'logs', 'apiary', 'silo', 'granary', ...(theme.farmstead && theme.store ? ['farm:silo'] : []), ...(theme.mill === 'granary' ? ['mill'] : [])]) this.softKeys.add(k);
     this.crag = false;
-    const marks: [string, Landmark, [string, string, string]][] = [['landmark', theme.landmark, theme.landmarkColors], ...(theme.landmarks ?? []).map((m, i) => [`landmark:${i}`, m.kind, m.colors] as [string, Landmark, [string, string, string]])];
-    for (const [key, kind, colors] of marks) {
-      set(key, landmarkGeometry(kind, colors, theme.window, false, theme.markTints));
+    const marks: [string, Landmark][] = [['landmark', theme.landmark], ...(theme.landmarks ?? []).map((m, i) => [`landmark:${i}`, m.kind] as [string, Landmark])];
+    for (const [key, kind] of marks) {
+      set(key, landmarkGeometry(kind, false, theme.markTints));
       if (!isMarco(kind)) continue;
       this.softKeys.add(key);
-      this.farGeos.set(key, landmarkGeometry(kind, colors, theme.window, true, theme.markTints)!);
+      this.farGeos.set(key, landmarkGeometry(kind, true, theme.markTints)!);
     }
     // As casas escavadas da Capadócia levam as normais suaves da rocha.
     theme.houses.forEach((k, i) => {
@@ -3520,8 +3140,7 @@ export class Lib {
     if (theme.wonder?.core === 'stadhuis' || theme.wonder?.core === 'landwasser' || theme.wonder?.core === 'porcelana' || theme.wonder?.core === 'heddal') this.softKeys.add('wonder:body');
     const [lw, lr, ld] = theme.landmarkColors;
     if (marks.some(([, kind]) => kind === 'stellingmolen') || theme.mill === 'windmill' || theme.mill === 'tower') set('sails', sailsGeometry(ld, '#f3ead8'));
-    set('mill', theme.mill === 'windmill' ? windmillBody(lw, lr, ld, theme.window) : theme.mill === 'tower' ? kit(prov.towerMillParts(lw, lr, ld, theme.window, DOOR)) : theme.mill === 'windpump' ? windpumpBody(theme.trunk) : theme.mill === 'stilt' ? stiltGeometry(theme.houses[0].walls[0], theme.houses[0].roofs[0], theme.trunk) : theme.mill === 'raccard' ? raccardGeometry(PRIMS, theme.houses[0].walls[0], theme.houses[0].roofs[2] ?? theme.houses[0].roofs[0], theme.rock) : theme.mill === 'engenho' ? engenhoGeometry(TOOLS, lw, lr, theme.window) : null);
-    if (theme.mill === 'windpump') set('rotor', rotorGeometry());
+    set('mill', theme.mill === 'windmill' ? windmillBody(lw, lr, ld, theme.window) : theme.mill === 'tower' ? kit(prov.towerMillParts(lw, lr, ld, theme.window, DOOR)) : theme.mill === 'stilt' ? stiltGeometry(theme.houses[0].walls[0], theme.houses[0].roofs[0], theme.trunk) : theme.mill === 'raccard' ? raccardGeometry(PRIMS, theme.houses[0].walls[0], theme.houses[0].roofs[2] ?? theme.houses[0].roofs[0], theme.rock) : theme.mill === 'engenho' ? engenhoGeometry(TOOLS, lw, lr, theme.window) : null);
     // Moinho d'água (`Theme.millByWater`): casa e roda grande; o engenho do Brasil leva só a roda, que gira.
     if (theme.millByWater) {
       set('mill:water', waterMillGeometry(TOOLS, lw, lr, theme.window, theme.trunk, theme.rock));
@@ -3951,7 +3570,6 @@ export class Lib {
     if (this.geos.get(key)?.userData.lods) return this.mats.figure;
     if (key === 'animal' && this.geos.get(key)?.userData.herd) return this.mats.dairy;
     if (key === 'fire' || key === 'flame') return this.mats[key];
-    if (key === 'tree:crystal') return this.mats.crystal;
     if (key.startsWith('tree:')) return EVERGREEN.has(key.slice(5)) ? this.mats.evergreen : this.mats.foliage;
     // A copa das árvores anciãs é a da mata: folhagem pintada, vento nas pontas e a estação (o freixo nu fica com os esculpidos).
     const leaf = key.endsWith('-ancia') ? anc.ANCIA_LEAF[key.slice(4) as keyof typeof anc.ANCIA_LEAF] : undefined;

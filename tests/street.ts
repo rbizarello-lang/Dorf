@@ -128,7 +128,7 @@ for (const [theme, warp, seed, size] of OUTINGS) {
       const [wx, wz] = warp.inverse(o.x + x * c - z * n, o.z + x * n + z * c);
       return [(wx - o.x) * c + (wz - o.z) * n, (wz - o.z) * c - (wx - o.x) * n];
     } : undefined;
-    const ground = (fluid = true) => groundOf(b, p.def, p.rot, (k, side, sy) => lib.foot(k, side, sy), theme.vehicle === 'steam' || theme.vehicle === 'maglev', () => waterReach(p.def.edges, p.def.seed, undefined, p.def.special), fluid ? undo : undefined);
+    const ground = (fluid = true) => groundOf(b, p.def, p.rot, (k, side, sy) => lib.foot(k, side, sy), theme.vehicle === 'steam', () => waterReach(p.def.edges, p.def.seed, undefined, p.def.special), fluid ? undo : undefined);
     life.setGround(p.key, ground());
     grounds.push([p, ground(false)]);
   }

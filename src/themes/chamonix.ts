@@ -77,7 +77,7 @@ export const chamonix: Theme = {
   landmark: 'bulbo',
   cornerHomes: 2,
   // O campanário românico de pedra do lado italiano (Aosta, Ticino) divide as vilas com a torre de bulbo.
-  landmarks: [{ kind: 'campanile', weight: 0.4, colors: ['#a9a59a', '#8a8d8e', '#d6d0c0'] }],
+  landmarks: [{ kind: 'campanile', weight: 0.4 }],
   landmarkScale: 1.5,
   landmarkChance: 0.12,
   landmarkColors: ['#f1ece0', '#7a5a44', '#b9b2a4'],

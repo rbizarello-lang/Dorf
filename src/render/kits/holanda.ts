@@ -159,19 +159,6 @@ export function tulipParts(shoot = false, far = false): Part[] {
   return parts;
 }
 
-/** Jacinto: espiga cônica de florzinhas sobre duas folhas largas (a cor da flor vem da fileira). */
-export function bulbParts(): Part[] {
-  const spike = (r: number, h: number, y: number) => ({ geo: new THREE.ConeGeometry(r, h, 5, 1, true).translate(0, y + h / 2, 0), color: '#fff', tint: 1, grad: [0.8, 1.14, 0.03, 0.08] as [number, number, number, number] });
-  // 13 triângulos: duas folhas, o caule e a espiga em dois cones abertos.
-  return [
-    { geo: tri([-0.005, 0, 0], [0.005, 0, 0], [0.004, 0.034, 0.014]), color: '#4f8a3a' },
-    { geo: tri([0, 0, -0.005], [0, 0, 0.005], [-0.014, 0.03, -0.004]), color: '#4f8a3a' },
-    { geo: tri([-0.002, 0, 0], [0.002, 0, 0], [0, 0.034, 0]), color: '#5f8a3a' },
-    spike(0.0125, 0.034, 0.03),
-    spike(0.008, 0.026, 0.052),
-  ];
-}
-
 // ---------------------------------------------------------------- bichos
 
 /** Pato: corpo gordo e baixo de cor da instância, cabeça verde-escura (ou da instância) e bico laranja. */

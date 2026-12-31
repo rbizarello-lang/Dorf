@@ -35,7 +35,7 @@ const SPOT: Record<string, SpotKind> = {
   logs: 'serraria', mill: 'moinho', 'mill:water': 'moinho',
 };
 /** O que não barra ninguém: rasteiras, o que anda e o que fica na água ou no ar. */
-const SOFT = /^(grass|flower|lily|reed|fish|crop:|row:|roof:|sails|rotor|wheel|bridge|animal|fauna:|folk:|yard:|wade:|moored|mist)/;
+const SOFT = /^(grass|flower|lily|reed|fish|crop:|row:|roof:|sails|wheel|bridge|animal|fauna:|folk:|yard:|wade:|moored|mist)/;
 
 /** Quem trabalha ou espera parado (a lavadeira, o pescador, o lenhador) barra como uma pedra; quem leva sacos vai e volta e não barra. */
 const stands = (d: Deco) => d.key.startsWith('folk:') && d.anim !== 'carry';

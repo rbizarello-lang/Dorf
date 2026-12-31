@@ -129,7 +129,7 @@ export const novainglaterra: Theme = {
   jardim: 'novainglaterra',
   landmark: 'meetinghouse',
   // Em parte das vilas, a escola vermelha de uma sala, com o campanário.
-  landmarks: [{ kind: 'schoolhouse', weight: 0.35, colors: ['#8e2f22', '#857f78', '#ede8dc'] }],
+  landmarks: [{ kind: 'schoolhouse', weight: 0.35 }],
   landmarkScale: 1.5,
   landmarkChance: 0.18,
   landmarkColors: ['#ede8dc', '#858b93', '#2f4a3a'],

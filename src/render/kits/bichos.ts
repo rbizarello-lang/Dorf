@@ -191,12 +191,6 @@ const FOUR: Record<string, Beast> = {
     extra: (f) => { if (!f.street) f.ball(-5, 62, 0, 12.4, 13.4, 7.6, () => ['#e9d9c4', 1], { soft: 80, tint: 1 }); },
     crown: (f) => { if (!f.far) f.limb([[26, 38, 0, 1.8, 2], [33, 45, 0, 2, 2.4], [36, 60, 0, 1.4, 1.8]], 3, '#7a5a3e', { soft: 70 }); },
   },
-  llama: {
-    trunk: [[-19, 31, 43, 5.4], [-16, 25, 47, 9.6], [-6, 23, 48, 11], [5, 24, 47, 10.4], [13, 29, 45, 6]],
-    neck: [[8, 40, 0, 5.4, 7], [14, 52, 0, 4.6, 5.4], [17, 66, 0, 4.2, 4.8], [18.5, 76, 0, 4.4, 5], [27, 74, 0, 2.9, 3]],
-    legs: [9, -12, 29, 5.6], leg: [4, 2.4, 1.8], foot: 'dedos', wool: 0.7, ear: [[17, 80, 2.4], [16, 88, 3.4], 1.5], eye: [22, 77, 3.6], muzzle: '#7a6250',
-    tail: [[-18, 44, 0, 2.4, 2.4], [-22, 40, 0, 2.8, 2.8], [-22, 33, 0, 1, 1]],
-  },
   deer: {
     trunk: [[-22, 33, 43, 4.4], [-19, 28, 47, 7.8], [-9, 27, 46.6, 8.6], [3, 27, 45.6, 8.8], [13, 29, 47, 7.6], [18, 34, 45, 4.4]],
     neck: [[11, 41, 0, 4.6, 6.8], [18, 51, 0, 3.5, 5], [23, 61, 0, 3.6, 4.4], [30, 58, 0, 3, 3.5], [37, 53.6, 0, 2.2, 2.4]],
@@ -427,7 +421,7 @@ function marmot(f: Figure) {
 
 const OTHERS: Record<string, (f: Figure) => void> = { crocodile, anteater, marmot, ...Object.fromEntries(BREEDS.map((b) => [`dog:${b}`, (f: Figure) => dogFigure(f, b)])) };
 
-/** O bicho existe nesta oficina? (rover, escriba e caranguejo têm kit próprio.) */
+/** O bicho existe nesta oficina? (escriba e caranguejo têm kit próprio.) */
 export const hasFigure = (kind: string) => Object.hasOwn(FOUR, kind) || Object.hasOwn(BIRDS, kind) || Object.hasOwn(OTHERS, kind);
 
 /** Desenha o bicho numa figura; `pied` = a frísia, de manchas fixas. */
