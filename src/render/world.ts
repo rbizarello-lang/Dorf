@@ -39,7 +39,7 @@ import { CLOUD_TOP, PADDY_PITCH, U, setVillageGround, makeVoidMaterial, slotAlph
 import { dustAt, dustColor, looseRoad } from './looseRoad';
 import { soilAt, TrackLayer } from './trackLayer';
 import { seasonAt } from '../core/seasons';
-import { boardHouses, easyGait, fieldLots, figures, greenLots, livingSoil, sites, sitesLong, sitesVia, soilDust, thinShade, tracks, warmZoom } from './boardClarity';
+import { boardHouses, easyGait, fieldLots, figures, greenLots, livingSoil, midPlants, sites, sitesLong, sitesVia, soilDust, thinShade, tracks, warmZoom } from './boardClarity';
 import { meadowRegion, plantLot, tulipRegion } from './tulipRegion';
 import { A, fogNode } from './atmosphere';
 import { CL, CloudSky } from './clouds';
@@ -157,8 +157,12 @@ const TREE_CLOSE = 9.5;
 const HOUSES_NEAR = 12;
 /** Até esta distância da câmera as plantas rasteiras fora da tela não são desenhadas (`viewLots.ts`); além dela o recorte poupa pouco. */
 const PLANTS_NEAR = 30;
-/** Daqui para longe os cereais e a lavanda vão na forma do meio (`Lib.midGeo`): a espiga já tem 2 pixels de largura em 4K. */
-const PLANTS_MID = 13;
+/**
+ * Pixels da tela por unidade do mundo abaixo dos quais a planta vai na forma do meio (`Lib.midGeo`). Cereais e lavanda: a espiga já tem
+ * 2 pixels de largura (em 4K, a 13 de distância). A tulipa, com a corola de uns 5 (em 4K, a 16): mais de perto o copo de quatro faces
+ * aparece quadrado.
+ */
+const PLANTS_MID = 290, TULIP_MID = 240;
 /** Mapa de sombra por nível. No Ultra e no Cinema, cada uma das cascatas tem esse tamanho. */
 // Conta os draw calls dos passes de sombra (um por cascata redesenhada): é o que mostra, em
 // `stats().shadowDraws`, que num quadro parado o mapa guardado não é refeito.
@@ -2600,8 +2604,8 @@ export class World {
 
   /** Lavoura (com a sebe do chá, `row:`), capim e flores: só as plantas da tela são desenhadas (`viewLots.ts`). */
   private readonly plantLots = new Set<Pool>();
-  private plantsMid = false;
-  private readonly midPlant = (p: Pool) => this.lib.midGeo(p.tag);
+  private dense = Infinity;
+  private readonly midPlant = (p: Pool) => (this.dense < (p.tag === 'crop:tulip' ? TULIP_MID : PLANTS_MID) ? this.lib.midGeo(p.tag) : null);
   private readonly viewLots = new ViewLots(this.staticRoot);
   private plantsNear = false;
   private housesNear = false;
@@ -4822,8 +4826,11 @@ export class World {
 
     // Lavoura, capim e flores: só as que estão na tela (por último: a visibilidade do lote já foi decidida).
     this.plantsNear = plantsInView && this.rig.dist < PLANTS_NEAR + (this.plantsNear ? 0.4 : -0.4);
-    this.plantsMid = this.rig.dist > PLANTS_MID + (this.plantsMid ? -0.4 : 0.4);
-    this.viewLots.sync(this.plantLots, this.plantsNear, this.camera, this.plantsMid && !this.trees.farTrees ? this.midPlant : undefined);
+    // Pixels da tela (não os da cena, que a resolução dinâmica muda) por unidade do mundo no alvo da câmera, com folga de 3% para a forma
+    // não piscar no limite.
+    const dense = (this.size.y * (this.fixed?.ratio ?? (window.devicePixelRatio || 1))) / (2 * Math.tan((32 / 2) * THREE.MathUtils.DEG2RAD) * this.rig.dist);
+    if (!(Math.abs(dense / this.dense - 1) < 0.03)) this.dense = dense;
+    this.viewLots.sync(this.plantLots, this.plantsNear, this.camera, midPlants && !this.trees.farTrees && !this.street?.t ? this.midPlant : undefined);
 
     // Enfeites parados: somem junto com a troca das árvores pela versão leve.
     if (this.propsForced) {

@@ -147,7 +147,7 @@ for (const theme of THEMES) {
     }
   }
 }
-ok(mids >= 4, `só ${mids} culturas com a forma do meio (os três cereais e a lavanda)`);
+ok(mids >= 5, `só ${mids} culturas com a forma do meio (os três cereais, a lavanda e a tulipa)`);
 ok(checked >= 15, `só ${checked} culturas com versão leve (esperado: quase todas)`);
 console.log(fails ? `plantação leve de longe: ${fails} falha(s)` : `plantação leve de longe: ${checked} culturas ok`);
 process.exit(fails ? 1 : 0);
