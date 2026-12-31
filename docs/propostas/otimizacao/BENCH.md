@@ -6,7 +6,7 @@ Base: `5fc14ab35a7ccda1fbb3acf953a2836f968c19c9`, com telemetria ampliada do `#b
 
 ## Os treze itens de 30 de dezembro de 2026, 4K
 
-Feitos pelo Gemini no computador do Roger, na `main` `4112c24` (até o #423, sem o #424): RTX 3060, driver 621.01, Chrome 159.0.8154.113 com WebGPU, 3840×2160 internos, dia, outono fixo (`estacao=1`), 300 peças, semente 42. GPU é a mediana por quadro, em ms. As tabelas do relatório foram conferidas com os dados brutos e batem. `d` é a distância da câmera.
+Feitos pelo Gemini no computador do Roger, na `main` `4112c24` (até o #423, sem o #424): RTX 3060, driver 621.01, Chrome 159.0.8154.113 com WebGPU, 3840×2160 internos, dia, verão fixo (`estacao=1`), 300 peças, semente 42. GPU é a mediana por quadro, em ms. As tabelas do relatório foram conferidas com os dados brutos e batem. `d` é a distância da câmera.
 
 **No WebGPU, a mediana da Alta cabe em 16,7 ms, com uma exceção: o Oriente com a Maquete.** Ele foi de 16,10 a 17,47 no mapa inteiro e de 15,38 a 17,15 de perto com a sebe de chá (#418), e caiu para 52 a 54 quadros por segundo. Com a Maquete, a Holanda (16,2 de perto) e a Provença (16,3) cabem sem folga: o p95 delas passa de 16,7. No Ultra nenhum caso chega a 60: de 31 a 48 quadros por segundo.
 
@@ -20,7 +20,7 @@ Feitos pelo Gemini no computador do Roger, na `main` `4112c24` (até o #423, sem
 | Nova Inglaterra, Ultra | 23,27 / 24,10 | 21,44 / 21,34 | 21,30 / 21,22 | 23,54 / 24,18 | 23,23 / 24,03 |
 
 - As casas detalhadas custam de 1,5 a 2,6 ms na Alta e de 1,8 a 3,3 no Ultra. É a maior parcela medida de perto. Por software elas somam 455 a 555 mil triângulos (Holanda, Ultra).
-- O código da rua nos shaders do mapa (a diferença entre `casas=base` e `passeio=0`) custa 0,05 a 0,14 ms. Jardins, folhas, barro e rastros ficam no ruído (a régua repetiu em menos de 0,6%, menos num caso, de 2,2%).
+- O código da rua nos shaders do mapa (a diferença entre `casas=base` e `passeio=0`) custa 0,05 a 0,14 ms. Folhas, barro e rastros ficam no ruído, e os jardins também, menos talvez na Holanda na Alta: 0,3 ms, num par em que a própria régua variou 2,2% em d 6,5 e não foi refeita (nos outros sete, menos de 0,4%).
 
 **Maquete no Ultra, por versão** (Holanda, `&miniatura&obra=base`). Os triângulos são do quadro sem sombra em d 18, contados por software:
 
@@ -36,7 +36,7 @@ Feitos pelo Gemini no computador do Roger, na `main` `4112c24` (até o #423, sem
 | `0452847a` (#410) | | 2,67 mi |
 | `4112c24` | 25,33 / 27,06 | 2,70 mi |
 
-O aumento tem dois degraus no mapa inteiro, e a contagem de triângulos muda nos mesmos dois lugares, as duas vezes por causa das tulipas: no #398 o pé passou de três para sete corolas (79 → 114 triângulos), e no #410 a faixa pintada que ficava sem planta foi preenchida (13 mil → 17,3 mil pés). As duas foram pedidos ou acertos de imagem. Hoje as tulipas são 1,97 dos 3,00 milhões de triângulos dos lotes de plantas e construções. No outono (`estacao=2`) a mesma comparação dá 23,74 → 25,80 e 26,10 → 27,48.
+O aumento tem dois degraus no mapa inteiro, um em cada trecho em que a contagem de triângulos sobe, e nos dois quase tudo o que sobe são tulipas: no #398 o pé passou de três para sete corolas (79 → 114 triângulos), e no #410 a faixa pintada que ficava sem planta foi preenchida (13 mil → 17,3 mil pés). As duas foram pedidos ou acertos de imagem. A placa não mediu o #398 e o #410 sozinhos, então a ligação com o tempo é por essa coincidência. Hoje as tulipas são 1,97 dos 3,00 milhões de triângulos dos lotes de plantas e construções. No outono (`estacao=2`) a mesma comparação dá 23,74 → 25,80 e 26,10 → 27,48.
 
 **Levas do visual, com a Maquete** (antes → depois, d 18 e 6,5):
 
@@ -51,7 +51,7 @@ O aumento tem dois degraus no mapa inteiro, e a contagem de triângulos muda nos
 
 As linhas "33 e 34" comparam `34dee877` com `4112c24` e levam junto tudo o que entrou no meio. A leva 36 (#422), só de perto, ficou no ruído na Capadócia e no Egito.
 
-**Sem custo medido:** as pessoas e o andar novos (#416), a segunda e a terceira levas das obras (#409 e #414: de 0,7 ms a menos a 0,2 a mais, sem padrão). No item da reforma da vila, `__sobe(5)` levou a vila do nível 9 ao 5, porque com 300 peças ela já está no 9: o teste vale pela carga (por software, 119 casas em obra ao mesmo tempo), não como subida de nível.
+**Sem custo medido:** as pessoas e o andar novos (#416), a segunda e a terceira levas das obras (#409 e #414: de 0,7 ms a menos a 0,2 a mais, sem padrão). No item da reforma da vila, `__sobe(5)` levou a vila do nível 9 ao 5, porque com 300 peças ela já está no 9: o teste vale pela carga (por software, a mesma sequência põe 119 casas em reforma), não como subida de nível. O script contou `__obra()`, que não vê a reforma (quem a conta é `__lida()`), então a placa não registrou quantas abriram.
 
 **Sombra mais leve (#421):** a mediana é a mesma; o p95 cai de 0,16 a 0,21 ms na Alta e de 0,52 a 0,66 no Ultra. Era o esperado, porque ela só age no quadro que refaz a sombra.
 
@@ -59,9 +59,9 @@ As linhas "33 e 34" comparam `34dee877` com `4112c24` e levam junto tudo o que e
 
 **Pausas.**
 
-- *WebGL2.* O pior quadro foi de 133 a 150 ms com 1.000 peças e de 100 a 133 no perfil de celular, com e sem `&gpu`: **não era o medidor.** Ela também sai nas versões de 26/12 (117 ms nas seis rodadas de 1.000 peças), então não é defeito novo. Por software, com o desenho descartado, a chegada da câmera custa 45 ms de JS com 1.000 peças e 88 a 113 no celular (9 MB de dados para a placa num quadro só), e nenhum programa é compilado depois disso. Isso explica parte da pausa no celular e não a de 1.000 peças. O WebGL2 só entra onde falta o WebGPU.
+- *WebGL2.* O pior quadro foi de 133 a 150 ms com 1.000 peças e de 100 a 133 no perfil de celular, com e sem `&gpu`: **não era o medidor.** Nas versões de 26/12 também sai um quadro de 117 ms nas seis rodadas de 1.000 peças, mas ali a conta começa 4 s depois da chegada e aqui na própria chegada: pode ser a mesma pausa ou outra, e não se sabe se piorou. Por software, com o desenho descartado, a chegada da câmera custa 45 ms de JS com 1.000 peças e 88 a 113 no celular (9 MB de dados para a placa num quadro só), e nenhum programa é compilado depois disso. Isso explica parte da pausa no celular e não a de 1.000 peças. O WebGL2 só entra onde falta o WebGPU.
 - *Relevo da Provença, Ultra.* Voltou em duas de três rodadas (166 e 184 ms). Por software, o JS do jogo não passa de 63 ms na chegada nem de 27 depois, sem programa compilado e sem limpeza longa de memória.
-- Quadros de 50 a 233 ms aparecem em quase todos os casos dos itens 5 a 8, medidos em sequência, também na versão antiga e com a GPU abaixo de 15 ms; nos itens 1, 2, 10, 12 e 13, com o mesmo método, não há nenhum acima de 34. **Hipótese, não prova:** outro programa ocupou o computador naquele trecho. O pior quadro dos itens 5 a 8 não serve de medida; a mediana da GPU serve.
+- Quadros de 50 a 233 ms aparecem em quase todos os casos dos itens 5 a 8, medidos em sequência, também na versão antiga e com a GPU abaixo de 15 ms; nos itens 1, 2, 10, 12 e 13 não há nenhum acima de 34, e nos itens 3 e 11 o pior é de 50, em 5 de 36 leituras. **Hipótese, não prova:** outro programa ocupou o computador naquele trecho. O pior quadro dos itens 5 a 8 não serve de medida; a mediana da GPU serve.
 
 **WebGL2 com e sem os cortes de 26/12** (`5cd107d` → `3e9ba349`): cerca de 0,8 ms a menos em 4K e 0,3 no celular, e a mesma memória dedicada. A dúvida de memória fecha aqui.
 

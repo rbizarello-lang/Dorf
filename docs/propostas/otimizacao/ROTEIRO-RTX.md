@@ -10,7 +10,7 @@ Mudança que espera a placa entra aqui **no mesmo PR dela**, com a chave de volt
 
 **Feito em 29 e 30/12/2026** (pelo Gemini, na `34dee877`, [medidas](BENCH.md)): obras no tempo (sem custo), zoom até a vila (sem pausa), plantas fora da tela (até 3,4 ms a menos), sombra do Ultra e CPU da vida (3 ms de CPU a menos), borda da lavoura na encosta (até 0,3 ms na Alta e 0,7 no Ultra) e WebGL2 contra WebGPU. As levas 31 e 32 foram medidas em estações diferentes e voltam na lista.
 
-**Feito em 30/12/2026** (pelo Gemini, na `4112c24`, [medidas](BENCH.md)): os treze itens do pedido único. A Alta cabe em 16,7 ms, menos no Oriente com a Maquete (17,5); as casas detalhadas são a maior parcela de perto (1,5 a 2,6 ms na Alta); os dois degraus da Maquete no Ultra são tulipas (#398 e #410); a pausa do WebGL2 não é do medidor.
+**Feito em 30/12/2026** (pelo Gemini, na `4112c24`, [medidas](BENCH.md)): os treze itens do pedido único. A Alta cabe em 16,7 ms, menos no Oriente com a Maquete (17,5); as casas detalhadas são a maior parcela de perto (1,5 a 2,6 ms na Alta); os dois degraus da Maquete no Ultra coincidem com as tulipas a mais do #398 e do #410; a pausa do WebGL2 não é do medidor.
 
 ## Próxima sessão: um pedido só
 
@@ -25,7 +25,10 @@ O pedido de treze itens de 30/12 foi cumprido inteiro. Sobram poucos casos, sem 
 - **Régua.** O primeiro caso de cada item se repete no fim. Se os dois diferirem em mais de 2%, refaça o item.
 
 1. **De onde vêm as pausas.** Commit do dia, com nada mais aberto no computador (o de 30/12 pode ter dividido a CPU nos itens 5 a 8). Dois casos, três rodadas cada: `&webgl`, Holanda com `stress=1000`, `d` = 18; e Provença no Ultra, `&mode=relevo`, `d` = 6,5 na mesma casa de 30/12, `(-9, 14)`. Em cada um, ligue a gravação de desempenho do Chrome (`Tracing.start` pelo CDP, categorias `devtools.timeline`, `v8` e `gpu`) antes da câmera chegar e pare 12 s depois. Guarde o arquivo, e anote em que segundo saiu cada quadro acima de 50 ms. O pior quadro sozinho já se sabe; falta saber quem o causou.
-2. **O pior quadro das obras**, só se o item 1 sair limpo: a segunda e a terceira levas (`d` = 6,5, Alta), com nada e com `&obra=base`. A mediana já está medida; o pior quadro de 30/12 não valeu.
+2. **O pior quadro das obras**, só se o item 1 sair limpo. Holanda, Alta, com nada e com `&obra=base`, duas rodadas de cada, a página recarregada em cada leitura. A mediana já está medida; o pior quadro de 30/12 não valeu.
+   - *Peças postas:* `__goto(0, 0, 6.5)`, três `__placeBest()` com 5 s entre um e outro (cada um leva a câmera à peça posta) e a leitura logo depois, por 20 s, **sem outro `__goto`**. `__obra().length` diz quantas obras estão abertas. Os empates são sorteados: anote onde as peças caíram.
+   - *Reforma da vila:* `__nivel(3)`, 2 s, `__goto(0, 0, 6.5)`, 4 s, `__sobe(5)` e a leitura por 29 s. Com 300 peças a vila já nasce no nível 9, e sem o `__nivel(3)` ela desceria. Anote `__lida().length` 1 s depois: deve passar de 100 (com `&obra=base`, zero).
+3. **O pé das pessoas** (#416), a olho: no passeio na rua (tecla G sobre a vila, Holanda na Alta), veja se o pé de quem anda desliza no chão. O tempo já foi medido.
 
 Se sobrar tempo: noite, Egito e Relevo na Alta com 300 peças, mapa inteiro e de perto; a Nova Inglaterra em `90ddee30` contra a versão do dia; três rodadas alternadas de um caso só, para o 1% low. Quando houver um celular à mão, o zoom de 22 a 4,5 com e sem `?plantas=base`: a lista de plantas refeita custa envio de memória.
 
