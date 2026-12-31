@@ -1,0 +1,34 @@
+# Provença: rua de meia encosta e contenção de pedra
+
+Proposta do Astra (alternativa B como padrão, C ocasional), portada por intenção para a `main` b8bd4ca (#430): o protótipo é de antes da vila com centro (#389) e o trecho do `tileBuilder.ts` mudou. É só aparência: pontuação e save não mudam.
+
+![Antes e depois: a chegada da igreja, o muro de arrimo e a lavanda](antes-depois.jpg)
+
+## Como conferir
+
+`#webgl&theme=provenca&quality=high&time=day&segue=0&auto=70` mais:
+
+- `&seed=48&at=1,-3&yaw=-0.3&zoom=4`: a casa sai da frente e a rua chega à porta da igreja;
+- `&seed=27&at=2,-3&yaw=2.4&zoom=4`: o muro de pedra seca ao pé do degrau (caso natural da alternativa C);
+- `&seed=5&focus=2&zoom=7&yaw=-0.5`: a lavanda, igual.
+
+## Regra
+
+`Theme.hillsideStreet` vale no miolo da vila com as seis bordas de vila. A rua de chegada ao marco faz a curva, presa nos dois extremos, e as casas da beira recuam para ela passar; as de fileira andam juntas. Sem lugar, a curva diminui, troca de lado ou não sai. Onde a encosta faz um degrau de 0,09 ou mais, um muro curto de pedra seca, de até quatro fiadas, acompanha o pé dele.
+
+## O que mudou em relação ao protótipo (para a auditoria do Astra)
+
+1. **Nenhuma casa se perde.** No protótipo a curva entrava no sorteio dos lotes, e 13 de 55 miolos perdiam casa (até 5 para 3). Agora as casas nascem como sempre e só depois recuam.
+2. **A contenção lê a encosta de verdade.** O protótipo media só os níveis do modo Relevo, que são zero no jogo comum: por isso a C só apareceu no ensaio dirigido. Lendo a encosta com as vizinhas ela nasce sozinha, em 21 de 65 partidas. Rente à rua ela lia como pedra perdida; ao pé do degrau lê como arrimo.
+3. **A fumaça acompanha a casa que recua** também em peça plana.
+4. **Defeito corrigido:** o tom do muro alterava a cor de rocha guardada para o tema inteiro, um pouco a cada peça montada.
+
+## Conferido
+
+`tests/hillside-street.ts`, em 9 partidas de 70 peças: 392 peças fora da aldeia inteira saem idênticas, 281 delas com lavoura; mesmas casas, cores e telhados; nenhuma casa recuada por cima de outra; a rua sai do meio da borda; nenhum muro na rua; remontar dá a mesma peça. Nos doze miolos das nove partidas a rua fez a curva, e em sete saiu muro.
+
+Custo na semente 27 (WebGL2 por software, Alta, 1000 × 600): 156 chamadas nas duas, 1.545.197 para 1.548.344 triângulos. Pacote sozinho: 3.429.725 bytes, 1.189.467 comprimidos (tetos de 3.430 e 1.190 KB). Junto com a Capadócia, precisa da limpeza do pacote (#432).
+
+## De fora
+
+Medida na RTX 3060. Mais degraus e muros em peças que não são miolo da aldeia.
