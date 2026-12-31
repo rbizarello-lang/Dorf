@@ -21,8 +21,13 @@ Math.random = mulberry32(20261228);
 const themes = THEMES.filter((t) => t.eggs?.some((e) => e.effect.some((f) => f.kind === 'evento' && f.event === 'procissao')));
 assert.ok(themes.length >= 5, 'os temas com a fila de lanternas');
 
+/** A borda do terreno em que o ponto cai é de mata? Pelo ângulo no centro da peça: a borda i olha para 30° + 60° · i. */
+const wooded = (p: { q: number; r: number; edges: T[] }, x: number, z: number) => {
+  const o = hexToWorld(p.q, p.r);
+  return p.edges[((Math.round((Math.atan2(z - o.z, x - o.x) * 180 / Math.PI - 30) / 60) % 6) + 6) % 6] === T.Forest;
+};
 const lib = new Lib();
-let walks = 0, tries = 0, wetSpots = 0, points = 0;
+let walks = 0, tries = 0, wetSpots = 0, points = 0, shaded = 0, hidden = 0, behind = 0;
 for (const theme of themes) {
   lib.applyTheme(theme);
   for (const seed of [31, 7]) {
@@ -58,8 +63,11 @@ for (const theme of themes) {
       if (shore(o.x, o.z)!.d < 0) wetSpots++;
       tries++;
       life.resetRoutes();
+      // Quem olha está a leste: a mata entre a câmera e a fila também a esconde.
+      inner.view = { camera: { position: new THREE.Vector3(o.x + 5, 4, o.z) }, target: new THREE.Vector3(o.x, 0, o.z) };
       life.lanterns(o.x, o.z, new THREE.Color('#ff8a2a'));
-      for (let i = 0; i < RONDA.tiles + 3; i++) inner.updatePassages(0);
+      inner.view = null;
+      for (let i = 0; i < RONDA.tiles + RONDA.starts + 3; i++) inner.updatePassages(0);
       const trail = inner.passages[0]?.trail as Trail | undefined;
       if (!trail) continue;
       // A fila inteira passa e sai de cena.
@@ -85,16 +93,25 @@ for (const theme of themes) {
       walks++;
       const long = trail.cum[trail.cum.length - 1];
       assert.ok(long >= RONDA.least * 0.9 && long <= RONDA.long + 0.1, `${theme.id} ${seed}: trilha de ${long.toFixed(2)}`);
+      let dark = 0;
       trail.pts.forEach(([x, , z], i) => {
         points++;
         const s = shore(x, z);
         assert.ok(s, `${theme.id} ${seed}: fora do tabuleiro em ${x.toFixed(2)}, ${z.toFixed(2)}`);
+        if (wooded(s.p, x, z)) dark++;
+        const front = shore(x + 0.3, z);
+        if (front && wooded(front.p, x + 0.3, z)) behind++;
         assert.ok(s.d > 0, `${theme.id} ${seed}: sobre a água (${s.d.toFixed(3)}) na peça ${s.p.q},${s.p.r}`);
         if (i) assert.ok(Math.hypot(x - trail.pts[i - 1][0], z - trail.pts[i - 1][2]) < 0.16, `${theme.id} ${seed}: salto na trilha`);
       });
+      shaded += dark;
+      if (dark > trail.pts.length * 0.8) hidden++;
     }
   }
 }
 assert.ok(wetSpots > 10, `poucos pedidos no meio da água (${wetSpots})`);
+// Debaixo das copas ninguém vê as lanternas: até 30/12/2026 eram 23% dos pontos, e 19 filas quase inteiras na mata.
+assert.ok(shaded < points * 0.1 && hidden < 3, `fila escondida na mata: ${shaded} de ${points} pontos, ${hidden} filas`);
+assert.ok(behind < points * 0.03, `fila atrás da mata para quem olha: ${behind} de ${points} pontos`);
 assert.ok(walks > tries * 0.85, `só ${walks} de ${tries} pedidos acharam por onde andar`);
-console.log(`ronda: ${walks} de ${tries} pedidos com trilha (${wetSpots} no meio da água), ${points} pontos em terra, em ${themes.length} temas`);
+console.log(`ronda: ${walks} de ${tries} pedidos com trilha (${wetSpots} no meio da água), ${points} pontos em terra, em ${themes.length} temas; ${((shaded / points) * 100).toFixed(0)}% na mata, ${((behind / points) * 100).toFixed(0)}% atrás dela, ${hidden} filas escondidas`);

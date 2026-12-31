@@ -116,7 +116,7 @@ src/render/
   laying.ts      a leva 2 das obras: estrada, trilho e água que chegam aos poucos; reescreve os vértices da peça no bloco e termina na malha exata de `buildTile`
   town.ts        o elenco com destino e os rebanhos em marcha (tabuleiro vivo, leva 1): quem mora perto da câmera sai de casa, vai à lavoura, à feira, ao cais, à mata ou a outra casa e volta com a carga; `docs/SISTEMAS.md`
   townDay.ts     o dia da vila (tabuleiro vivo, leva 2): tabelas de destino, recolhida e feira por hora, estação e tempo
-  ronda.ts       a ronda das lanternas (segredo de relógio): procura à noite, um pouco por quadro, um caminho por terra firme e a pé na `WalkGrid` (`RondaSearch`, `roundAt`)
+  ronda.ts       a ronda das lanternas (segredo de relógio): procura à noite, um pouco por quadro, um caminho por terra firme e a pé na `WalkGrid`, fora da mata e à vista da câmera (`RondaSearch`, `roundAt`)
   walkGrid.ts    por onde se anda em cada peça: grade de 0,05 com casas, troncos, cercas, morros e água fechados, regiões ligadas e o caminho mais barato entre dois pontos
   traffic.ts     destino de barcos e veículos pela rede de rio ou de estrada
   trade.ts       ofícios em cadeia (tabuleiro vivo, leva 3): que trabalho rende que carga, para que oficina vai, e como o monte se empilha

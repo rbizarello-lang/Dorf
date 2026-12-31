@@ -653,3 +653,16 @@ Sobra da leva 35, com o sinal do coordenador. Os 17 marcos foram fotografados de
 Só a versão de perto muda, pelo caminho do ateliê (`scripts/blender/marcos.py` e `paisagens.py`, iguais ao porte por `node scripts/marcos.mjs confere`). Altura, raio e silhueta de longe iguais. Custo por marco, de perto: +124 a +352 triângulos (`matriz` 5.846 para 5.970; `kilise` 2.324 para 2.676), num objeto que aparece poucas vezes por partida, e +1,3 KB no pacote (3.388,7 de 3.400). Nenhuma draw call nova.
 
 **Sobras:** a fila de lanternas da Provença, conferida na semente 5, passa por dentro da mata e quase não se vê; o defeito é o caminho, não só a luz.
+
+# Leva 37: fila de lanternas e praça da vila (30/12/2026)
+
+As duas sobras que faltavam (levas 32 e 35), com o sinal do coordenador, e o que apareceu nas mesmas capturas. Prancha: `leva-37.jpg`.
+
+- **Fila de lanternas** (`ronda.ts`): a busca só olhava se o chão era firme, então na Provença a fila passava por dentro da mata. Agora ela escolhe o trecho mais à vista: fora da mata e sem copa entre a fila e a câmera, com as pontas aparadas onde a mata começa. Em 450 pedidos (nos cinco temas que têm a fila), os pontos na mata caíram de 23% para 1% e as filas escondidas, de 19 para 0. Cada lanterna ganha uma poça de luz no chão, inclinada com a encosta. A busca tenta uma saída por quadro, no lugar de dez num quadro só.
+- **Praça do Centro** (`tileBuilder.ts`): a terra batida tinha o peso comum da vila, e o desenho de quintais e canteiros do chão passava por cima dela; a rua que chegava à praça parecia cortada em reta, porque do outro lado havia grama. A praça ganhou o peso das ruas (0,99), a beira deixou de ser um círculo de compasso e a rua entra nela, tomando a cor dela aos poucos. No Inverno ela é mais clara que a rua pisada: na mesma cor, o largo inteiro lia como poça.
+- **Chão junto das casas** (`materials.ts`): a mancha de terra e palha tinha beira dura e, sobre a grama dos Alpes, lia de perto como camuflagem. Agora se mistura aos poucos. A folha caída da Nova Inglaterra fica como estava.
+- **Borda da lavoura**: um ajuste por planta foi testado e desfeito. Nas vistas de jogo não mudava nada visível, porque a leva 35 já tinha resolvido, e custava uma leitura de textura por vértice.
+
+Custo: até 36 triângulos a mais na peça do Centro, nenhuma draw call nova, uma busca espalhada em mais quadros. Pacote em 3.392,9 KB (teto 3.400).
+
+**Sobras:** visto do alto, o desenho dos quintais ainda muda de tom na divisa entre algumas peças de vila.

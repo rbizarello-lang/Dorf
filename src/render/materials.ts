@@ -1994,7 +1994,9 @@ export function makeGroundMaterial(land = false) {
       lived = mix(lived, bedC.div(vg), hortaK);
       // Junto das casas (a sombra de contato delas no mapa do chão): folhas caídas, ou terra e palha à porta, na cor do tema.
       const house = texture(groundMap.shadeTexture, p.div(GROUND_EXTENT * 2).add(0.5)).r.mul(U.seam);
-      const litterK = smoothstep(0.015, 0.16, house).mul(smoothstep(-0.07, 0.07, tuft.add(blot2.sub(0.5).mul(0.3)))).mul(U.vilaLitter).mul(offLane).mul(float(1).sub(U.night.mul(0.6)));
+      // Terra e palha se misturam ao quintal aos poucos; só a folha caída tem beira dura. Com ela, a grama dos Alpes lia de perto como camuflagem.
+      const litterW = mix(float(0.45), float(0.07), U.vilaLeaves);
+      const litterK = smoothstep(0.015, 0.16, house).mul(smoothstep(litterW.negate(), litterW, tuft.add(blot2.sub(0.5).mul(0.3)))).mul(U.vilaLitter).mul(offLane).mul(float(1).sub(U.night.mul(0.6)));
       // Folha caída (`leaves`): uma por casinha de grade, fora do centro e em três tons. Em mancha, o ocre e o ferrugem liam de perto como
       // camuflagem e de longe como confete entre os telhados. Quando a folha não cabe em pixels fica só a média dela, rala.
       const fallen = mix(lived, mix(U.vilaLitterA, U.vilaLitterB, smoothstep(0.42, 0.58, nPave)).div(vg), litterK).toVar();
