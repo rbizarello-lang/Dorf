@@ -18,8 +18,8 @@ Proposta do Astra (alternativa B como padrão, C ocasional), portada por intenç
 
 ## O que mudou em relação ao protótipo (para a auditoria do Astra)
 
-1. **Nenhuma casa se perde.** No protótipo a curva entrava no sorteio dos lotes, e 13 de 55 miolos perdiam casa (até 5 para 3). Agora as casas nascem como sempre e só depois recuam.
-2. **A contenção lê a encosta de verdade.** O protótipo media só os níveis do modo Relevo, que são zero no jogo comum: por isso a C só apareceu no ensaio dirigido. Lendo a encosta com as vizinhas ela nasce sozinha, em 21 de 65 partidas. Rente à rua ela lia como pedra perdida; ao pé do degrau lê como arrimo.
+1. **Nenhuma casa se perde.** No protótipo a curva entrava no sorteio dos lotes, e 12 de 55 miolos perdiam casa (até 5 para 3). Agora as casas nascem como sempre e só depois recuam.
+2. **A contenção lê a encosta de verdade.** O protótipo media só os níveis do modo Relevo, que são zero no jogo comum: por isso a C só apareceu no ensaio dirigido. Lendo a encosta com as vizinhas ela nasce sozinha, 21 vezes em 60 partidas. Rente à rua ela lia como pedra perdida; ao pé do degrau lê como arrimo.
 3. **A fumaça acompanha a casa que recua** também em peça plana.
 4. **Defeito corrigido:** o tom do muro alterava a cor de rocha guardada para o tema inteiro, um pouco a cada peça montada.
 
