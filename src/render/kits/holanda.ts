@@ -99,18 +99,18 @@ const BLOOMS_FAR: typeof BLOOMS = [
 /**
  * O pé de tulipas do meio do caminho, para quando a corola tem uns 4 pixels: as mesmas sete corolas e quatro folhas nos mesmos lugares,
  * cada corola num copo de quatro faces e cada folha em duas (36 triângulos em vez de 114). Haste, miolo, bico das pétalas e dobra da
- * folha são menores que um pixel ali; quem entra e a que distância é `CloseTrees.setForms`.
+ * folha são menores que um pixel ali; quem entra e a que distância é o `World` (`TULIP_MID`).
  */
 export function tulipMidParts(): Part[] {
   const geo = (positions: number[]) => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   const parts: Part[] = LEAVES.map(([x, z, angle, size, color]) => {
-    const foot: V3 = [0, 0.002, 0], tip: V3 = [0.026, 0.021, 0], left: V3 = [0.009, 0.011, -0.0085], right: V3 = [0.009, 0.011, 0.0085];
-    return { geo: geo([...foot, ...right, ...tip, ...foot, ...tip, ...left]).scale(size, size, size).rotateY(angle).translate(x, 0, z), color, grad: [0.6, 1, 0.002, 0.021] };
+    const foot: V3 = [0, 0.002, 0], tip: V3 = [0.026, 0.021, 0], left: V3 = [0.009, 0.011, -0.012], right: V3 = [0.009, 0.011, 0.012];
+    return { geo: geo([...foot, ...right, ...tip, ...foot, ...tip, ...left]).scale(size, size * 1.2, size).rotateY(angle).translate(x, 0, z), color, grad: [0.6, 1, 0.002, 0.021] };
   });
   for (const [x, z, stem, tilt, yaw, scale] of BLOOMS) {
     // O copo nasce abaixo da corola e escuro no fundo: de lado cobre a barriga dela, e do alto lê como o miolo.
-    const foot = stem - 0.008, base: V3 = [0, foot, 0], rim = Array.from({ length: 4 }, (_, i): V3 => [0.0112 * scale * Math.cos((i * Math.PI) / 2), stem + 0.0145 * scale, 0.0112 * scale * Math.sin((i * Math.PI) / 2)]);
-    parts.push({ geo: geo(rim.flatMap((v, i) => [...base, ...v, ...rim[(i + 1) % 4]])).rotateZ(tilt).rotateY(yaw).translate(x, 0, z), color: '#fff', tint: 1, round: true, grad: [0.3, 1.14, foot, stem + 0.0145 * scale] });
+    const foot = stem - 0.0065, base: V3 = [0, foot, 0], rim = Array.from({ length: 4 }, (_, i): V3 => [0.0112 * scale * Math.cos((i * Math.PI) / 2), stem + 0.0155 * scale, 0.0112 * scale * Math.sin((i * Math.PI) / 2)]);
+    parts.push({ geo: geo(rim.flatMap((v, i) => [...base, ...v, ...rim[(i + 1) % 4]])).rotateZ(tilt).rotateY(yaw).translate(x, 0, z), color: '#fff', tint: 1, round: true, grad: [0.42, 1.14, foot, stem + 0.0155 * scale] });
   }
   return parts;
 }

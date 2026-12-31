@@ -194,6 +194,26 @@ sync();
 missing('forma trocada');
 check(shown()!.geometry.index!.count === pool.shape.index!.count, 'a malha do quadro ficou com a forma velha');
 
+// Material que sorteia pela vaga (a sebe do chá): cada planta leva, na matriz, a que tem no lote.
+(pool.mesh.material as THREE.Material).userData.melts = true;
+views.clear();
+sync();
+const slots = new Map(Array.from({ length: pool.count }, (_, i) => [keyOf(pool.mesh, i), i])), own = shown()!;
+check(own.count > 100 && Array.from({ length: own.count }, (_, i) => own.instanceMatrix.array[i * 16 + 7] === (slots.get(keyOf(own, i))! + 1) / 65536).every(Boolean), 'a planta do recorte perdeu a vaga dela: a pincelada trocaria com a câmera andando');
+
+// A forma do meio (`shape`): a malha do quadro a usa e volta à do lote, com as mesmas plantas nas mesmas vagas; o lote fica como estava.
+const faces = () => shown()!.geometry.index!.count, whole = pool.shape.index!.count, light = new THREE.TetrahedronGeometry();
+light.setIndex(Array.from({ length: light.attributes.position.count }, (_, i) => i));
+const list = () => Array.from({ length: shown()!.count }, (_, i) => `${keyOf(shown()!, i)}:${shown()!.instanceMatrix.array[i * 16 + 7]}`).join('|');
+const drawn = list(), pick = (g: THREE.BufferGeometry | null) => ((pool.mesh.visible = true), views.sync([pool], true, camera, () => g));
+pick(light);
+missing('forma do meio');
+check(faces() === light.index!.count && list() === drawn, 'a forma do meio não entrou, ou trocou as plantas de vaga');
+pick(null);
+missing('sem forma do meio');
+check(faces() === whole && list() === drawn && pool.shape.index!.count === whole, 'a forma do lote não voltou');
+check(root.children.length === 2, 'a malha da forma anterior ficou na cena');
+
 // De longe e no mapa refeito, o lote inteiro volta.
 sync(false);
 check(pool.mesh.visible && !shown(), 'de longe, o lote inteiro não voltou');

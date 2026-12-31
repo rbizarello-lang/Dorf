@@ -156,20 +156,21 @@ const SAGES = ['#6f7f66', '#64745a', '#7c8a70'];
  * hastes com a espiga na ponta, cada uma no seu rumo e na sua altura (a cor da instância, a da faixa). Os pés vizinhos se tocam, e a
  * fileira lê contínua. Até 29/12/2026 eram três seixos facetados, um verde e dois roxos, e o Roger viu "um bloco verde único".
  * `shoot` = a muda do canteiro ainda sem encaixe: só a folhagem, menor. `far` é a versão leve do zoom aberto: a folhagem num
- * leque ralo e sete espigas largas. ~190 triângulos (muda: 40; longe: 31).
+ * leque ralo e sete espigas largas. `mid` é a da vista de jogo: as mesmas espigas, com a barriga no pé e sem a haste, e metade das folhas,
+ * com o dobro da largura. ~190 triângulos (muda: 40; vista de jogo: 83; longe: 31).
  */
-export function lavenderRowGeometry(P: Prims, shoot = false, far = false): THREE.BufferGeometry {
+export function lavenderRowGeometry(P: Prims, shoot = false, far = false, mid = false): THREE.BufferGeometry {
   const parts: KPart[] = [];
   const geo = (v: number[]) => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
   const k = shoot ? 0.68 : 1;
   // Folhagem: folhas em pé, em leque, com a base escura. Nada de miolo maciço.
-  const leaves = far ? 5 : 20;
+  const leaves = far ? 5 : mid ? 10 : 20;
   for (let i = 0; i < leaves; i++) {
     const t = i / (leaves - 1), side = i % 2 ? 1 : -1, x = (-0.043 + t * 0.086) * k, z = side * 0.003;
-    const w = (far ? 0.0145 : 0.0034) * k, out = side * (far ? 0.024 : 0.016 + (i % 3) * 0.0035) * k, h = (0.0125 + ((i * 5) % 4) * 0.002) * k, dx = (((i * 7) % 5) - 2) * 0.0028 * k;
+    const w = (far ? 0.0145 : mid ? 0.0079 : 0.0034) * k, out = side * (far ? 0.024 : 0.016 + (i % 3) * 0.0035) * k, h = (0.0125 + ((i * 5) % 4) * 0.002) * k, dx = (((i * 7) % 5) - 2) * 0.0028 * k;
     // A face de cima olha para o céu dos dois lados da fileira: a de baixo quase não se vê.
     const a: V3 = [x - w, 0.002, z], b: V3 = [x + w, 0.002, z], m: V3 = [x + dx + w * 0.9, h * 0.72, z + out * 0.55], t2: V3 = [x + dx * 1.7, h, z + out];
-    parts.push({ geo: geo(side > 0 ? [...a, ...m, ...b, ...a, ...t2, ...m] : [...a, ...b, ...m, ...a, ...m, ...t2]), color: SAGES[i % 3], grad: far ? [0.64, 0.92, 0, 0.018] : [0.7, 1.2, 0, 0.018] });
+    parts.push({ geo: geo(side > 0 ? [...a, ...m, ...b, ...a, ...t2, ...m] : [...a, ...b, ...m, ...a, ...m, ...t2]), color: SAGES[i % 3], grad: far ? [0.64, 0.92, 0, 0.018] : [mid ? 0.78 : 0.7, 1.2, 0, 0.018] });
   }
   if (!shoot) {
     for (const [i, [x, z, y, len, w0, tone]] of SPIKES.entries()) {
@@ -178,14 +179,14 @@ export function lavenderRowGeometry(P: Prims, shoot = false, far = false): THREE
       // A haste abre para fora com a distância do meio do pé; a espiga continua no mesmo rumo.
       const lx = x * 0.3, lz = z * 0.95, y0 = y - l * 0.42, y1 = y + l * 0.58;
       const at = (h: number): V3 => [x * 0.8 + lx * (h / y), h, z * 0.55 + lz * (h / y)];
-      if (!far) {
+      if (!far && !mid) {
         const a = at(0.006), b = at(y0 + 0.002);
         parts.push({ geo: geo([a[0] - 0.0009, a[1], a[2], a[0] + 0.0009, a[1], a[2], ...b]), color: SAGES[2] });
       }
-      const tip = at(y1), foot = at(y0), mid = at(y0 + l * 0.36);
-      const ring = [0, 1, 2].map((j): V3 => { const q = i * 1.3 + j * 2.0944; return [mid[0] + Math.cos(q) * w, mid[1], mid[2] + Math.sin(q) * w]; });
-      const tris = ring.flatMap((v, j) => { const n = ring[(j + 1) % 3]; return far ? [...v, ...tip, ...n] : [...v, ...tip, ...n, ...foot, ...v, ...n]; });
-      parts.push({ geo: geo(tris), color: LILACS[far ? (i / 3 | 0) % 3 : tone], tint: 1, grad: far ? [2.45, 2.2, y0, y1] : [1.35, 2.7, y0, y1] });
+      const tip = at(y1), foot = at(y0), belly = at(mid ? y0 : y0 + l * 0.36);
+      const ring = [0, 1, 2].map((j): V3 => { const q = i * 1.3 + j * 2.0944; return [belly[0] + Math.cos(q) * w, belly[1], belly[2] + Math.sin(q) * w]; });
+      const tris = ring.flatMap((v, j) => { const n = ring[(j + 1) % 3]; return far || mid ? [...v, ...tip, ...n] : [...v, ...tip, ...n, ...foot, ...v, ...n]; });
+      parts.push({ geo: geo(tris), color: LILACS[far ? (i / 3 | 0) % 3 : tone], tint: 1, grad: far ? [2.45, 2.2, y0, y1] : [mid ? 1.62 : 1.35, 2.7, y0, y1] });
     }
   }
   const g = P.kit(parts);

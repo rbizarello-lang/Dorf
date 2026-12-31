@@ -24,7 +24,11 @@ O pedido de treze itens de 30/12 foi cumprido inteiro. Sobram poucos casos, sem 
 - **Leitura.** Espere `__warming().mapa` ficar falso (versões de antes de 26/12 não têm esse gancho: espere 60 s). Em cada distância, `__goto(0, 0, d)`, 4 s para assentar, `__gpu()` para zerar o acúmulo, 8 s parada e `__gpu()` de novo: `frames` traz a GPU de cada quadro em ms. Anote a mediana e o p95. Os quadros por segundo e o pior quadro saem do intervalo entre quadros, que `__gpu()` não traz: `const t = []; let a = performance.now(); (function f(n) { t.push(n - a); a = n; requestAnimationFrame(f); })(a);`, ligado antes da câmera chegar, e `t` lido no fim.
 - **Régua.** O primeiro caso de cada item se repete no fim. Se os dois diferirem em mais de 2%, refaça o item.
 
-1. **A forma do meio da tulipa** (#425). Commit do dia, Holanda, `&miniatura&obra=base`, Alta e Ultra, `d` = 18 e 22, com nada e com `&meio=base`, a primeira leitura repetida no fim: por software são 0,6 milhão de triângulos a menos em 18, no Ultra. Olhe também a troca: um zoom devagar de 20 a 12 sobre um campo de tulipas, para ver se ela aparece.
+1. **A forma do meio das plantas e o chá recortado** (#425 e #426). `&miniatura&obra=base`, Alta e Ultra, `d` = 18, a primeira leitura repetida no fim:
+   - Holanda, commit do dia, com nada e com `&meio=base` (a tulipa: por software, 0,6 milhão de triângulos a menos no Ultra);
+   - Oriente, também em `d` = 6,5, Provença e Capadócia, commit do dia contra `653d1df9` (antes do #426). O Oriente era o único caso da Alta acima de 16,7 ms.
+
+   Olhe também a troca: um zoom devagar de 20 a 12 sobre um campo de tulipas, para ver se ela aparece.
 2. **De onde vêm as pausas.** Commit do dia, com nada mais aberto no computador (o de 30/12 pode ter dividido a CPU nos itens 5 a 8). Dois casos, três rodadas cada: `&webgl`, Holanda com `stress=1000`, `d` = 18; e Provença no Ultra, `&mode=relevo`, `d` = 6,5 na mesma casa de 30/12, `(-9, 14)`. Em cada um, ligue a gravação de desempenho do Chrome (`Tracing.start` pelo CDP, categorias `devtools.timeline`, `v8` e `gpu`) antes da câmera chegar e pare 12 s depois. Guarde o arquivo, e anote em que segundo saiu cada quadro acima de 50 ms. O pior quadro sozinho já se sabe; falta saber quem o causou.
 3. **O pior quadro das obras**, só se o item 2 sair limpo. Holanda, Alta, com nada e com `&obra=base`, duas rodadas de cada, a página recarregada em cada leitura. A mediana já está medida; o pior quadro de 30/12 não valeu.
    - *Peças postas:* `__goto(0, 0, 6.5)`, três `__placeBest()` com 5 s entre um e outro (cada um leva a câmera à peça posta) e a leitura logo depois, por 20 s, **sem outro `__goto`**. `__obra().length` diz quantas obras estão abertas. Os empates são sorteados: anote onde as peças caíram.
@@ -88,7 +92,7 @@ Na série das chaves, a primeira e a última linha são o padrão. Se a GPU das 
 | `passeio=0` | o passeio na rua e as casas de perto do tabuleiro (para separar, compare com `casas=base`): com o mapa aberto, o código de `streetDetail.ts` nos shaders do chão, das paredes, das plantas e das figuras (o ramo não roda, mas é compilado) | auditoria de 26/12: +0,7 a +1,1 ms de perto, a confirmar na Holanda (1.000 peças) e na Nova Inglaterra (300) |
 | `casas=base` | as até 40 casas mais próximas da câmera com a forma da rua no tabuleiro (Alta e Ultra, câmera a menos de 12) | medir de perto (zoom 6 a 9) com 300 e 1.000 peças, e de longe, onde só sobra o `Discard` nos materiais de casa e telhado; por software +0,5 milhão de triângulos por quadro, o dobro no que refaz a sombra |
 | `sombra=base` | sombra das casas, das construções e das figuras com todos os triângulos | medir de perto (zoom 6 a 9) e com o mapa inteiro: por software, 350 mil e 116 mil triângulos a menos no quadro que refaz a sombra; na placa se espera pouco |
-| `meio=base` | o pé de tulipa cheio também de longe | medir com o mapa inteiro (`d` = 18 ou mais em 4K); de perto não muda nada |
+| `meio=base` | tulipa, cereais e lavanda cheios também de longe | medir com o mapa inteiro (`d` = 18 ou mais em 4K); de perto não muda nada |
 | `lotes=talhoes`, `lotes=verdes`, `blocos=faixas`, `preparo=zoom` | ensaios **desligados** por padrão: a linha diz se vale ligar | #273 |
 
 Se pesar, a ordem sugerida pela frente visual para desligar é `longe`, `vilachao`, `falesia`.

@@ -155,10 +155,14 @@ const STREET_FX = { scale: 0.26, box: new THREE.Vector2(3, 1.8) } as const;
 const TREE_CLOSE = 9.5;
 /** Até esta distância da câmera as casas do quadro usam a forma do passeio (`StreetHouses.view`). */
 const HOUSES_NEAR = 12;
-/** Pixels por unidade do mundo abaixo dos quais a planta passa à forma do meio: a corola da tulipa tem uns 5. */
-const MID_DENSE = 240;
 /** Até esta distância da câmera as plantas rasteiras fora da tela não são desenhadas (`viewLots.ts`); além dela o recorte poupa pouco. */
 const PLANTS_NEAR = 30;
+/**
+ * Pixels da tela por unidade do mundo abaixo dos quais a planta vai na forma do meio (`Lib.midGeo`). Cereais e lavanda: a espiga já tem
+ * 2 pixels de largura (em 4K, a 13 de distância). A tulipa, com a corola de uns 5 (em 4K, a 16): mais de perto o copo de quatro faces
+ * aparece quadrado.
+ */
+const PLANTS_MID = 290, TULIP_MID = 240;
 /** Mapa de sombra por nível. No Ultra e no Cinema, cada uma das cascatas tem esse tamanho. */
 // Conta os draw calls dos passes de sombra (um por cascata redesenhada): é o que mostra, em
 // `stats().shadowDraws`, que num quadro parado o mapa guardado não é refeito.
@@ -2257,7 +2261,7 @@ export class World {
     if (changed.length) this.life.refit();
     for (const k of changed) {
       // A casa leve de longe (A8) troca de era junto: o lote segue na forma que a distância pede.
-      const geo = this.trees.form(k);
+      const geo = this.lib.lodGeo(k, this.trees.farTrees ? 2 : 1);
       if (!geo) continue;
       const tx = this.rig.target.x, tz = this.rig.target.z, view = this.rig.dist * 0.8;
       let dustLeft = 8;
@@ -2581,7 +2585,7 @@ export class World {
       const base = fine ? key.slice(0, -1) : key;
       // Árvore de miniatura: o lote fica na forma de longe e quem está perto da câmera é emprestado (`CloseTrees.syncTrees`).
       const mini = !fine && ((/^(tree|verde):/.test(base) && !!this.lib.closeGeo(base)) || base === 'bush');
-      const geo = mini ? this.lib.lodGeo(base, 2) : this.trees.form(key);
+      const geo = this.lib.lodGeo(base, fine ? 1 : mini || this.trees.farTrees ? 2 : 1)!;
       if (!geo) return null;
       p = new Pool(geo, fine ? this.lib.fineMaterial(base) : this.lib.material(base), this.staticRoot, this.lib.castsShadow(base), 128, lot !== null);
       p.tag = base;
@@ -2589,7 +2593,7 @@ export class World {
       // se a câmera está longe), para o programa dele compilar agora, e não no primeiro zoom (`warmNear`).
       if (fine) this.warmFine.set(p, WARM_FRAMES);
       if (mini) this.trees.adopt(p);
-      else if (base.startsWith('crop:') || base === 'grass' || base === 'flower') this.plantLots.add(p);
+      else if (base.startsWith('crop:') || base.startsWith('row:') || base === 'grass' || base === 'flower') this.plantLots.add(p);
       this.pools.set(id, p);
       if (warmZoom && this.zoomQueue?.length === 0 && !fine && (mini || this.lib.lodGeo(base, 2) !== this.lib.lodGeo(base, 1))) {
         this.zoomQueue = null;
@@ -2598,8 +2602,10 @@ export class World {
     return p;
   }
 
-  /** Lavoura, capim e flores: só as plantas da tela são desenhadas (`viewLots.ts`). */
+  /** Lavoura (com a sebe do chá, `row:`), capim e flores: só as plantas da tela são desenhadas (`viewLots.ts`). */
   private readonly plantLots = new Set<Pool>();
+  private dense = Infinity;
+  private readonly midPlant = (p: Pool) => (this.dense < (p.tag === 'crop:tulip' ? TULIP_MID : PLANTS_MID) ? this.lib.midGeo(p.tag) : null);
   private readonly viewLots = new ViewLots(this.staticRoot);
   private plantsNear = false;
   private housesNear = false;
@@ -4204,7 +4210,7 @@ export class World {
       .map(([k, p]) => {
         const kit = poolKey(k);
         const base = kit.endsWith('~') ? kit.slice(0, -1) : kit;
-        const geo = this.trees.miniPools.has(p) ? this.lib.lodGeo(base, 2) : this.trees.form(kit);
+        const geo = this.lib.lodGeo(base, this.trees.farTrees || this.trees.miniPools.has(p) ? 2 : 1);
         return { k, n: p.count, tris: (p.count * (geo?.index?.count ?? geo?.attributes.position.count ?? 0)) / 3, shadow: p.mesh.castShadow };
       })
       .sort((a, b) => b.tris - a.tris);
@@ -4807,10 +4813,7 @@ export class World {
     // Árvores leves: bem depois de a metade fina sumir, quando a copa já é uma mancha de poucos pixels
     // (com folga de ±0,4, para não piscar no limite).
     const treeEdge = 18 * reach * spring;
-    // Forma do meio das plantas: conta os pixels da tela por unidade do mundo no alvo da câmera (209 em 4K a 18 de distância).
-    const dense = (this.size.y * (this.fixed?.ratio ?? (window.devicePixelRatio || 1))) / (2 * Math.tan((32 / 2) * THREE.MathUtils.DEG2RAD) * this.rig.dist);
-    const mid = midPlants && !this.street?.t && dense < MID_DENSE * (this.trees.midPlants ? 1.03 : 0.97);
-    this.trees.setForms(this.rig.dist > treeEdge + (this.trees.farTrees ? -0.4 : 0.4), mid);
+    this.trees.setFarTrees(this.rig.dist > treeEdge + (this.trees.farTrees ? -0.4 : 0.4));
     // Árvores de miniatura: as que a câmera vê de perto passam para a forma da vista de jogo e, da Alta para cima, as que
     // rodeiam o alvo da câmera, para a forma cheia.
     this.trees.syncTrees(!this.trees.farTrees, this.trees.closeTrees && this.rig.dist < TREE_CLOSE * reach + (this.trees.closeOn ? 0.4 : -0.4), treeEdge * (this.rig.eye / this.rig.dist), Math.round(MID_MAX * reach));
@@ -4823,7 +4826,11 @@ export class World {
 
     // Lavoura, capim e flores: só as que estão na tela (por último: a visibilidade do lote já foi decidida).
     this.plantsNear = plantsInView && this.rig.dist < PLANTS_NEAR + (this.plantsNear ? 0.4 : -0.4);
-    this.viewLots.sync(this.plantLots, this.plantsNear, this.camera);
+    // Pixels da tela (não os da cena, que a resolução dinâmica muda) por unidade do mundo no alvo da câmera, com folga de 3% para a forma
+    // não piscar no limite.
+    const dense = (this.size.y * (this.fixed?.ratio ?? (window.devicePixelRatio || 1))) / (2 * Math.tan((32 / 2) * THREE.MathUtils.DEG2RAD) * this.rig.dist);
+    if (!(Math.abs(dense / this.dense - 1) < 0.03)) this.dense = dense;
+    this.viewLots.sync(this.plantLots, this.plantsNear, this.camera, midPlants && !this.trees.farTrees && !this.street?.t ? this.midPlant : undefined);
 
     // Enfeites parados: somem junto com a troca das árvores pela versão leve.
     if (this.propsForced) {
