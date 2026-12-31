@@ -153,7 +153,7 @@ export class StreetFigures {
       if (!o) return;
       const { pool, i } = o, src = pool.mesh, a = src.instanceMatrix.array, p = src.geometry.getAttribute('iPose').array, c = src.geometry.getAttribute('iColor').array;
       const d = Math.hypot(a[i * 16 + 12] - x, a[i * 16 + 14] - z), k = loose ? 1 + GROW * THREE.MathUtils.smoothstep(STREET_CUT.value.z - d, 0, 0.45) : 1;
-      for (let j = 0; j < 16; j++) m[s * 16 + j] = a[i * 16 + j] * (j < 12 ? k : 1);
+      for (let j = 0; j < 16; j++) m[s * 16 + j] = a[i * 16 + j] * (j < 12 && j % 4 < 3 ? k : 1);
       const was = pose.array[s * 4 + 2];
       let now = p[i * 4 + 2];
       const go = strideOf(now);
@@ -162,7 +162,7 @@ export class StreetFigures {
         const at = now % 1, own = o.own === undefined ? at : (o.own + ((at - o.at! + 1) % 1) / k) % 1;
         o.at = at, o.own = own;
         now += Math.min(0.9997, own) - at;
-        m[s * 16 + 13] += a[i * 16 + 5] * (heave(NUMBERS, at, go) - k * heave(NUMBERS, own, go));
+        if (!g.userData.pace) m[s * 16 + 13] += a[i * 16 + 5] * (heave(NUMBERS, at, go) - k * heave(NUMBERS, own, go));
       }
       pose.setXYZW(s, p[i * 4] * k, p[i * 4 + 1] * k, now, was || now);
       for (let j = 0; j < 3; j++) ink.array[s * 3 + j] = c[i * 3 + j];

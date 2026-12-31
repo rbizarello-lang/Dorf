@@ -204,7 +204,7 @@ export const novainglaterra: Theme = {
     herd: { chance: 0.4, size: [3, 5], shepherd: 0.6 },
     washer: 0.45,
     hens: { chance: 0.4, colors: ['#f4efe4', '#c8743a', '#3a3430'] },
-    dog: { chance: 0.4, colors: ['#e8dcc8', '#a8643a'] },
+    dog: { chance: 0.4, colors: ['#b07a48', '#3a3430'], breed: 'pastor' },
     fisher: 0.45,
     woodcutter: 0.45,
     campfire: 0.5,

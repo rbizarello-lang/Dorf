@@ -254,9 +254,11 @@ const BUDGET = {
   // `?po=base`.
   // Desce para 3400 e 1177: treze chaves de volta de antes de 26/12 (arquitetura, vegetação, lavoura, chão e outras) e os kits que só elas
   // alcançavam saem, 68 e 20 a menos. A folga que sobra é da fila já aberta (leva 35, andar das pessoas, passeio).
+  // E para 3413 e 1183: o cachorro (`render/paws.ts`, `render/kennel.ts`, `kits/cao.ts`) soma 16,4 e 6,7: esqueleto com pata presa ao chão, as poses,
+  // o dia dele e seis raças de uma receita só. Sem textura, material ou programa novo.
   pacote: {
-    'pacote (KB)': [3373, 3400],
-    'pacote comprimido (KB)': [1166, 1177],
+    'pacote (KB)': [3373, 3413],
+    'pacote comprimido (KB)': [1166, 1183],
   },
 };
 // Zoom da câmera de perto nos orçamentos de 300 peças (o de jogo fica entre 9 e 12; 7 já põe árvores e enfeites no anel de perto).
