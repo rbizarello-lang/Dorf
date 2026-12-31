@@ -85,7 +85,7 @@ export const streetShaders = on('passeio', '0');
 export const boardHouses = streetShaders && (desktop || typeof window === 'undefined') && on('casas');
 /** No mapa, a sombra das casas, das construções e das figuras desenha só os triângulos que ela enxerga (`KitMesh`). `?sombra=base` desenha todos. */
 export const thinShade = on('sombra');
-/** Tulipa, cereais e lavanda só com as faces que ainda passam de um pixel (`Lib.midGeo`). `?meio=base` desenha a planta cheia até o zoom aberto. */
+/** Tulipa, cereais, café e lavanda só com as faces que ainda passam de um pixel (`Lib.midGeo`). `?meio=base` desenha a planta cheia até o zoom aberto. */
 export const midPlants = on('meio');
 
 /**

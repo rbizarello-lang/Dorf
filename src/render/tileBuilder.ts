@@ -1870,6 +1870,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const c = tileCrop(theme, cropSeed);
     // Sob a seara, a terra na sombra dos colmos: clara, ela aparecia entre os pés e o campo lia ralo.
     if (CROP_LAYOUT[c.style].dense) return tc(c.soil).clone().lerp(tc(c.colors[0]), 0.7).multiplyScalar(0.62);
+    // Nas ruas do cafezal o chão é a terra, não o verde da cultura.
+    if (CROP_LAYOUT[c.style].lanes) return tc(c.soil).clone().lerp(tc(c.colors[0]), 0.16).multiplyScalar(0.88);
     return tc(c.soil).clone().lerp(tc(c.colors[0]), c.style === 'tulip' || c.style === 'bulb' || c.style === 'lavender' ? 0.15 : 0.5);
   })();
   const groundCols = edges.map((t) => {
@@ -4126,7 +4128,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           const s = s0 * (isLush ? 1.12 : 1) * CAMPO_GROW * (0.45 + 0.55 * edgeT);
           if (isLush && !rowCol) c = c.lerp(LUSH, 0.22);
           if (stepped[i] && paddyStrength(i, x, z) > 0.4 && onPaddyBank(hill!.at(x, z, true))) continue; // nada se planta no barranco
-          if (!iceCell && !L.dense) {
+          if (!iceCell && !L.dense && !L.lanes) {
             // Sebe: a cor e a medida da parcela; só afina na ponta (trechos diferentes liam como gomos soltos).
             const hs = (isLush ? 1.12 : 1) * (0.55 + 0.45 * edgeT) * CAMPO_GROW;
             if (hedgeRow) D(`row:${crop.style}`, x, h, z, yaw, [(step * TEA_ROW_OVER) / rice.TEA_ROW_LEN, hs, hs], isLush ? base.clone().lerp(LUSH, 0.22) : base);
@@ -4163,6 +4165,22 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           const c = vary(cr, tone < 0.7 ? base : tc(pick(cr, crop.colors)), 0.06);
           D(`crop:${crop.style}`, x, h, z, turn, size * (isLush ? 1.12 : 1) * CAMPO_GROW * (0.75 + 0.25 * edgeT), isLush ? c.lerp(LUSH, 0.22) : c);
           if (!own) fringe.add(decos[decos.length - 1]);
+        }
+      }
+      // Ruas (`CropLayout.lanes`): a malha é a da peça, não a da célula, e a fileira atravessa os talhões sem quebrar. Como na seara, os
+      // sorteios da peça já saíram no laço de cima.
+      if (L.lanes) {
+        const cr = mulberry32((seed ^ 0xcafe1) + i * 131 + k * 17), across = theme.fieldRows?.pitch ?? 0.15, along = L.lanes * dens;
+        const reach = Math.max(...cell.sharp.map(([x, z]) => Math.hypot(x - cx, z - cz))), oc = cz * ux - cx * uz, tc0 = cx * ux + cz * uz;
+        for (let n = Math.floor((oc - reach) / across); n <= Math.ceil((oc + reach) / across); n++) for (let m = Math.floor((tc0 - reach) / along); m <= Math.ceil((tc0 + reach) / along); m++) {
+          const jt = (cr() - 0.5) * 0.22, jo = (cr() - 0.5) * 0.08, tone = cr(), turn = cr() * Math.PI * 2, size = randRange(cr, L.scale[0], L.scale[1]);
+          const o = (n + 0.5 + jo) * across, t = (m + (n & 1) * 0.5 + jt) * along, x = ux * t - uz * o, z = uz * t + ux * o;
+          if (!insidePoly(x, z, cell.sharp) || !free(x, z, 0.02) || clear(x, z) < 0.045) continue;
+          if (stepped[i] && paddyStrength(i, x, z) > 0.4) continue;
+          const edgeT = smooth(0.01, 0.07, polyEdgeDistOut(x, z, pts, cell.out));
+          if (edgeT <= 0) continue;
+          const c = vary(cr, tone < 0.6 ? base : tc(pick(cr, crop.colors)), 0.07);
+          D(`crop:${crop.style}`, x, h, z, turn, size * (isLush ? 1.1 : 1) * CAMPO_GROW * (0.7 + 0.3 * edgeT), isLush ? c.lerp(LUSH, 0.22) : c);
         }
       }
       // Lago congelado: um pesqueiro (tenda, buraco, varal) perto do meio de algumas parcelas, por um gerador à parte.
@@ -6487,9 +6505,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   };
   settleHerd();
 
-  // Seara: o que veio depois das plantas (quintal, poço, galpão) abre a roda dele no trigo; a faixa da divisa recua
+  // Seara e cafezal: o que veio depois das plantas (quintal, poço, galpão) abre a roda dele no trigo; a faixa da divisa recua
   // mais. Antes dos detalhes vivos, que só podem acrescentar.
-  if (lavCells?.some((cs) => cs.some((c) => CROP_LAYOUT[c.crop.style].dense))) {
+  if (lavCells?.some((cs) => cs.some(({ crop: { style } }) => CROP_LAYOUT[style].dense || CROP_LAYOUT[style].lanes))) {
     const solid = decos.flatMap((d): [number, number, number, number][] => {
       const m = SEARA_ROOM.find(([re]) => re.test(d.key));
       return m ? [[d.x, d.z, m[1] ** 2, m[2] ** 2]] : [];

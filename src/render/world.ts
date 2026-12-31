@@ -160,9 +160,9 @@ const PLANTS_NEAR = 30;
 /**
  * Pixels da tela por unidade do mundo abaixo dos quais a planta vai na forma do meio (`Lib.midGeo`). Cereais e lavanda: a espiga já tem
  * 2 pixels de largura (em 4K, a 13 de distância). A tulipa, com a corola de uns 5 (em 4K, a 16): mais de perto o copo de quatro faces
- * aparece quadrado.
+ * aparece quadrado. O cafeeiro, com folhas de uns 11 (em 4K, a 9): mais de perto a massa da copa aparece lisa.
  */
-const PLANTS_MID = 290, TULIP_MID = 240;
+const PLANTS_MID = 290, TULIP_MID = 240, COFFEE_MID = 400;
 /** Mapa de sombra por nível. No Ultra e no Cinema, cada uma das cascatas tem esse tamanho. */
 // Conta os draw calls dos passes de sombra (um por cascata redesenhada): é o que mostra, em
 // `stats().shadowDraws`, que num quadro parado o mapa guardado não é refeito.
@@ -2605,7 +2605,7 @@ export class World {
   /** Lavoura (com a sebe do chá, `row:`), capim e flores: só as plantas da tela são desenhadas (`viewLots.ts`). */
   private readonly plantLots = new Set<Pool>();
   private dense = Infinity;
-  private readonly midPlant = (p: Pool) => (this.dense < (p.tag === 'crop:tulip' ? TULIP_MID : PLANTS_MID) ? this.lib.midGeo(p.tag) : null);
+  private readonly midPlant = (p: Pool) => (this.dense < (p.tag === 'crop:tulip' ? TULIP_MID : this.lib.inLanes(p.tag) ? COFFEE_MID : PLANTS_MID) ? this.lib.midGeo(p.tag) : null);
   private readonly viewLots = new ViewLots(this.staticRoot);
   private plantsNear = false;
   private housesNear = false;
@@ -2679,7 +2679,7 @@ export class World {
   }
   private lodFlip = 0;
   private isLod(key: string) {
-    return key.startsWith('crop:') || key === 'grass' || key === 'flower';
+    return (key.startsWith('crop:') || key === 'grass' || key === 'flower') && !this.lib.inLanes(key);
   }
 
   /**

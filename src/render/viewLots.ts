@@ -102,7 +102,8 @@ export class ViewLots {
     lot.at = at;
     lot.rev = p.rev;
     lot.round = this.round;
-    lot.whole = seen.length > p.live * MOST;
+    // Na forma do meio não há atalho: a malha do lote só tem a forma dele, e o campo todo à vista ia à placa com a planta cheia.
+    lot.whole = geo === p.shape && seen.length > p.live * MOST;
     if (lot.geo !== geo || (!lot.whole && lot.cap < seen.length)) {
       if (lot.mesh) this.drop(lot.mesh);
       lot.mesh = undefined;

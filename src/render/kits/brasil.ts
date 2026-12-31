@@ -279,19 +279,4 @@ export function engenhoGeometry(T: KitTools, wall: Col, roof: Col, win: Col): TH
   return T.kit(parts);
 }
 
-// ---------------------------------------------------------------- cafezal em florada
-
-/**
- * Cafezal florido visto de longe (a plantação leve do zoom aberto): a copa num octaedro e quatro flores. De perto a moita é folha por
- * folha (`kits/moitas.ts`).
- */
-export function coffeeBloomGeometry(T: KitTools): THREE.BufferGeometry {
-  const flower = (x: number, y: number, z: number): KitPart => ({ geo: new THREE.TetrahedronGeometry(0.0095, 0).translate(x, y, z), color: '#f8f6ef' });
-  const crown = new THREE.OctahedronGeometry(0.028, 0).scale(1.18, 1.05, 1.18);
-  return T.kit([
-    { geo: T.jitter(crown, 0.006, 15).scale(1.17, 1.24, 1.17).translate(0, 0.036, 0), color: '#fff', tint: 1, grad: [0.74, 1.12, 0, 0.065] },
-    flower(0.02, 0.04, 0.01), flower(-0.019, 0.045, -0.011), flower(0.005, 0.058, 0.02), flower(-0.008, 0.052, -0.022),
-  ]);
-}
-
 // ---------------------------------------------------------------- easter eggs
