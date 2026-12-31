@@ -1194,8 +1194,9 @@ export class Life {
     if (this.idlers.length >= IDLER_MAX || !this.pool(key)) return;
     const w: Idler = { key: key as IdlerKey, anim, base: world.clone(), color: color.clone(), phase: Math.random() * 20, owner: this.owner };
     if (key === 'yard:dog' && this.pool(key)!.afoot) {
-      const e = world.elements, was = this.owner === undefined ? undefined : this.dogs.get(this.owner);
-      w.dog = was && Math.hypot(was.home.x - e[12], was.home.z - e[14]) < 0.02 ? was : pup(e[12], e[13], e[14], Math.atan2(e[2], e[0]), (e[12] + 97) * 7919 + (e[14] + 97) * 104729);
+      // Um passo à frente do lugar dado pela peça, rente à parede: em pé, a garupa entrava no degrau da porta.
+      const e = world.elements, face = Math.atan2(e[2], e[0]), x = e[12] + Math.cos(face) * 0.022, z = e[14] + Math.sin(face) * 0.022, was = this.owner === undefined ? undefined : this.dogs.get(this.owner);
+      w.dog = was && Math.hypot(was.home.x - x, was.home.z - z) < 0.02 ? was : pup(x, e[13], z, face, (x + 97) * 7919 + (z + 97) * 104729);
       w.dog.y = e[13];
       if (this.owner !== undefined) this.dogs.set(this.owner, w.dog);
     }
