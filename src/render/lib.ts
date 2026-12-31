@@ -52,6 +52,8 @@ import { dairyHerd, epochPieces, figures, gardenStudy, ironRoads, sites, sitesLo
 import { EPOCH_ALT, EPOCH_KEY, epochFlame, epochGeometry } from './kits/epoca';
 import { jardimGeometry, jardimVerde, JARDIM_KEY, VERDE_KEY } from './kits/jardins';
 import { platformGeometry } from './kits/epoca/plataforma';
+import { chestGeometry } from './kits/epoca/pocos';
+import { lookoutGeometry, relicGeometry } from './kits/epoca/sitios';
 import { dairyCow } from './kits/dairyCow';
 import { beastFigure, hasFigure } from './kits/bichos';
 import { clothParts, vaneParts } from './kits/bandeiras';
@@ -2615,52 +2617,14 @@ function folkKit(tool: 'axe' | 'hoe' | 'sack' | 'staff' | 'wash' | 'plain' | 'ro
 
 // ---------------------------------------------------------------- sítios descobertos
 
-const MOSS = '#6a8a4a';
-
 /**
- * Kits dos sítios, numa planta de raio ~0,12: ruína (colunas quebradas e um bloco caído),
- * baú aberto com moedas e o animal do tema dormindo ao lado (a cor da instância tinge o
- * animal), relicário dourado num pedestal e torre de vigia de madeira.
+ * Kits dos sítios, numa planta de raio ~0,13: o baú aberto com o animal do tema dormindo ao lado (a cor da instância tinge o
+ * animal), o relicário e o mirante (`kits/epoca/sitios.ts`). A ruína é sempre a do lugar (`Theme.epoch.ruin`).
  */
-function siteGeometries(theme: Theme, chestKit?: THREE.BufferGeometry): Record<string, THREE.BufferGeometry> {
-  const rock = theme.rock, wood = theme.trunk;
-  const ruin: Part[] = [];
-  const cols: [number, number, number][] = [[-0.07, -0.04, 0.12], [-0.02, -0.07, 0.07], [0.05, -0.05, 0.1], [0.07, 0.03, 0.03]];
-  for (const [x, z, h] of cols) {
-    ruin.push({ geo: cyl(0.016, 0.018, h, 6, x, 0.01, z), color: rock, grad: [0.85, 1.08, 0, 0.12] });
-    ruin.push({ geo: cyl(0.0165, 0.0165, 0.006, 6, x, 0.01 + h, z), color: MOSS });
-  }
-  ruin.push({ geo: box(0.2, 0.012, 0.13, 0, 0, -0.03), color: rock, grad: [0.8, 0.95, 0, 0.012] });
-  ruin.push({ geo: box(0.055, 0.026, 0.028).rotateY(0.6).rotateZ(0.12).translate(-0.01, 0.012, 0.06), color: rock });
-  ruin.push({ geo: box(0.08, 0.012, 0.02, 0.01, 0.13, -0.055), color: rock });
-  const chest: Part[] = [
-    { geo: box(0.05, 0.035, 0.035), color: '#7a4a28', grad: [0.85, 1.05, 0, 0.035] },
-    { geo: box(0.052, 0.006, 0.037, 0, 0.012), color: GOLD },
-    { geo: box(0.05, 0.004, 0.035).rotateX(-1.1).translate(0, 0.045, -0.032), color: '#7a4a28' },
-    { geo: box(0.04, 0.004, 0.028, 0, 0.033), color: GOLD, glow: 0.3 },
-  ];
-  for (let i = 0; i < 5; i++) chest.push({ geo: cyl(0.006, 0.006, 0.002, 6, 0.035 + Math.cos(i * 2.4) * 0.015, 0, 0.02 + Math.sin(i * 2.4) * 0.015), color: GOLD });
+function siteGeometries(theme: Theme, c: ofi.OficioColors, chestKit = chestGeometry(PRIMS, c)): Record<string, THREE.BufferGeometry> {
   const guard = (figures && hasFigure(theme.animals.kind) ? still(beastFigure(theme.animals.kind, 1), FIGURE.beast) : animalGeometry(theme.animals.kind)).clone().scale(1, 0.6, 1).rotateY(0.8).translate(-0.06, 0, 0.04);
-  const relic = kit([
-    { geo: box(0.06, 0.012, 0.06), color: rock },
-    { geo: cyl(0.016, 0.02, 0.05, 6, 0, 0.012), color: rock, grad: [0.85, 1.05, 0.012, 0.062] },
-    { geo: box(0.03, 0.022, 0.02, 0, 0.062), color: GOLD, glow: 0.4 },
-    { geo: cone(0.014, 0.016, 4, 0, 0.084).rotateY(Math.PI / 4), color: GOLD, glow: 0.4 },
-    { geo: oct(0.006).translate(0, 0.106, 0), color: '#fff2c0', glow: 1 },
-  ]).scale(1.5, 1.5, 1.5);
-  const lookout: Part[] = [];
-  const w = 0.035, h = 0.24;
-  for (const [x, z] of [[-w, -w], [w, -w], [-w, w], [w, w]]) lookout.push({ geo: strut([x * 1.5, 0, z * 1.5], [x, h, z], 0.007), color: wood });
-  for (const y of [0.08, 0.16]) lookout.push({ geo: box(w * 2.3, 0.005, 0.005, 0, y, w * 1.2), color: wood }, { geo: box(0.005, 0.005, w * 2.3, w * 1.2, y, 0), color: wood });
-  lookout.push({ geo: box(0.1, 0.008, 0.1, 0, h), color: wood, grad: [0.9, 1.1, h, h + 0.008] });
-  for (const [x, z] of [[-0.046, -0.046], [0.046, -0.046], [-0.046, 0.046], [0.046, 0.046]]) lookout.push({ geo: box(0.006, 0.05, 0.006, x, h, z), color: wood });
-  lookout.push({ geo: cone(0.08, 0.05, 4, 0, h + 0.05).rotateY(Math.PI / 4), color: theme.houses[0].roofs[0] });
-  return {
-    'site:ruin': kit(ruin),
-    'site:treasure': mergeGeometries([chestKit ?? kit(chest), guard])!,
-    'site:relic': relic,
-    'site:lookout': kit(lookout),
-  };
+  const ruin = theme.epoch?.ruin;
+  return { ...(ruin && { 'site:ruin': epochGeometry(PRIMS, ruin.kit, c) }), 'site:treasure': mergeGeometries([chestKit, guard])!, 'site:relic': relicGeometry(PRIMS, c), 'site:lookout': lookoutGeometry(PRIMS, c) };
 }
 
 /**
@@ -3655,7 +3619,9 @@ export class Lib {
         this.crag = true;
         this.farGeos.set('peak', peakGeometry({ snow, foot, mist, crown, rock, form, canopy: !!canopy, far: true }));
       } else if (theme.relief.style === 'chamine') {
-        // Chaminés de fada: o grupo de cones de tufo com chapéu, no mesmo `peak` (mesma pegada da serra).
+        // Chaminés de fada: o grupo de cones de tufo com chapéu, no mesmo `peak` (mesma pegada da serra). Vão, com o mosteiro, ao
+        // material das casas escavadas: o `relief` não tem a luz de volta das paredes, e o tufo na sombra saía cinza.
+        this.softKeys.add('peak').add('mosteiro').add('ground:chamine');
         set('peak', cap.fairyChimneyGeometry(PRIMS));
         this.farGeos.set('peak', cap.fairyChimneyGeometry(PRIMS, { far: true }));
         if (theme.relief.monastery) {
@@ -3830,7 +3796,7 @@ export class Lib {
     // Batedor do começo da partida: um aldeão montado no animal do tema (a instância tinge os dois).
     set('scout', vehicle('caravan', 'head') ?? mergeGeometries([animalGeometry(theme.animals.kind), folkKit('sack', folk, theme.trunk).translate(0, 0.022, 0)])!);
     const epoch = epochPieces ? theme.epoch : undefined, epochColors = oficioColors(theme, theme.houses[0].walls[0], theme.houses[0].roofs[0]);
-    for (const [k, g] of Object.entries(siteGeometries(theme, epoch?.treasure && epochGeometry(PRIMS, epoch.treasure.kit, epochColors)))) set(k, g);
+    for (const [k, g] of Object.entries(siteGeometries(theme, epochColors, epoch?.treasure && epochGeometry(PRIMS, epoch.treasure.kit, epochColors)))) { set(k, g); this.softKeys.add(k); }
     // Peças de época (`Theme.epoch`): a que toma o lugar da de hoje fica com o lote dela; a que convive e a parada de estrada têm lote próprio.
     this.towerKey = epoch?.lighthouse ? EPOCH_KEY.lighthouse + (epoch.lighthouse.both ? EPOCH_ALT : '') : '';
     for (const [piece, choice] of Object.entries(epoch ?? {}) as [EpochPiece, EpochChoice][]) {
@@ -3865,7 +3831,7 @@ export class Lib {
     // pirâmide. Marco e jardim guardam um pouco mais, pela forma leve do zoom aberto. Quem mede é `tests/sombra-contorno.ts`.
     for (const [k, g] of [...this.geos, ...this.farGeos]) {
       const m = this.material(k);
-      if ((m === this.mats.deco || m === this.mats.reliefSoft || k === VERDE_KEY) && !/^(hill|peak|wonder:|center:|egg:)/.test(k) && !g.userData.lods && !g.userData.herd) finish(shadeFirst(g, /^(landmark|jardim)/.test(k) ? 0.985 : undefined));
+      if ((m === this.mats.deco || m === this.mats.reliefSoft || k === VERDE_KEY) && !/^(hill|peak|mosteiro|wonder:|center:|egg:)/.test(k) && !g.userData.lods && !g.userData.herd) finish(shadeFirst(g, /^(landmark|jardim)/.test(k) ? 0.985 : undefined));
     }
     for (const { wall, roof, farWall, farRoof } of this.eraGeos.flat()) {
       for (const g of [wall, farWall]) finish(shadeFirst(g));
@@ -3993,9 +3959,8 @@ export class Lib {
     if (key === 'icehole') return this.mats.ice;
     if (this.restCrop && key.startsWith(this.restCrop)) return this.mats.cropRest;
     if (key.startsWith('crop:') || key === 'grass' || key === 'reed' || key === 'flower') return this.mats.crop;
-    // O mosteiro escavado da Capadócia (`relief.monastery`) toma o lugar das chaminés: a mesma rocha.
     if (key === 'peak' && this.crag) return this.mats.crag;
-    if ((key === 'peak' && !this.softKeys.has(key)) || key === 'mosteiro') return this.mats.relief;
+    if (key === 'peak' && !this.softKeys.has(key)) return this.mats.relief;
     if (key === 'hill' || seg.SCULPTED.has(key) || prov.PROV_SCULPTED.has(key) || ni.NI_SCULPTED.has(key) || cap.CAP_SCULPTED.has(key) || this.softKeys.has(key)) return this.mats.reliefSoft;
     return this.mats.deco;
   }

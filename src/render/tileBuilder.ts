@@ -161,6 +161,8 @@ const STEEP_MAX = 0.3;
  */
 const EGG_OPEN = 0.3;
 const EGG_GLADE = 0.17;
+/** O raio sem árvores em volta de um sítio: a copa da mata passa de 0,15 do tronco. */
+const SITE_GLADE = 0.3;
 /** Até onde a clareira do kit da beira da mata (`where: 'beira'`) segue aberta na frente dele. */
 const EGG_VIEW = 0.5;
 const EGG_FOOT = 0.1;
@@ -3597,6 +3599,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
 
   if (opts.wonder) reserved.push([0, 0, 0.6]);
 
+  let siteAt: V2 | undefined;
   // --- Sítio descoberto: no meio da peça ou no meio de um setor sem rio nem estrada (sem sorteio).
   if (opts.site) {
     const spots: [number, number][] = [[0, 0]];
@@ -3605,12 +3608,33 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const [mx, mz] = edgeMid(i);
       spots.push([mx * 0.5, mz * 0.5]);
     }
-    const spot = spots.find(([x, z]) => clear(x, z) > 0.17 && free(x, z, 0.16)) ?? spots[spots.length - 1];
+    // Sem lugar folgado (lagoa, três rios), o mais seco da peça e, entre os secos, fora da mata: no último da lista o baú ia parar em cima da água.
+    const roomiest = () => {
+      let best = spots[spots.length - 1], most = -Infinity;
+      for (let k = 0; k < 24; k++) for (const r of [0.3, 0.42, 0.54, 0.64, 0.7]) {
+        const x = Math.cos((k / 24) * Math.PI * 2) * r, z = Math.sin((k / 24) * Math.PI * 2) * r, room = Math.min(clear(x, z), 0.13) + (free(x, z, 0.16) ? 0.04 : 0) + (edges[sectorAt(x, z)] === T.Forest ? 0 : 0.03);
+        if (room > most + 1e-6) (most = room), (best = [x, z]);
+      }
+      return best;
+    };
+    const spot = spots.find(([x, z]) => clear(x, z) > 0.17 && free(x, z, 0.16)) ?? roomiest();
     const [x, z] = spot;
     const ry = x === 0 && z === 0 ? 0.4 : yawTo(-x, -z);
-    disc(g, x, z, 0.15, 0.004, shade(tc(theme.ground[T.Village]), 0.9), 14);
+    // Terra batida em volta: o contorno gasto e uma faixa de fora que chega à cor do chão de baixo, para não ler como um prato.
+    const soil = shade(tc(theme.ground[T.Village]), 0.9), rim = (m: number, y: number) => Array.from({ length: 14 }, (_, k): V3 => {
+      const a = (k / 14) * Math.PI * 2, r = m * (1 + 0.09 * Math.cos(a * 3 + 1) + 0.06 * Math.cos(a * 5 + seed % 7));
+      return [x + Math.cos(a) * r, y, z + Math.sin(a) * r];
+    });
+    const worn: Splat = [0, 0, 0, 1], inn = rim(0.108, 0.004), out = rim(0.15, 0.0032).map((p) => ({ p, ...groundAt(p[0], p[2]) }));
+    for (let k = 0; k < 14; k++) {
+      const j = (k + 1) % 14, A = inn[k], B = inn[j], a = out[k], b = out[j];
+      g.tri([x, 0.004, z], A, B, soil, soil, soil, UP, worn);
+      g.tri(A, a.p, b.p, soil, a.c, b.c, UP, worn, a.s, b.s);
+      g.tri(A, b.p, B, soil, b.c, soil, UP, worn, b.s, worn);
+    }
     D(`site:${opts.site}`, x, 0.004, z, ry, 1, opts.site === 'treasure' ? tc(theme.animals.colors[0]) : WHITE);
     reserved.push([x, z, 0.17]);
+    siteAt = spot;
   }
 
   // --- Construções internas (sem pontos): moinho d'água, estação, silo, irrigação.
@@ -5559,6 +5583,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // Quem decide é a partida (core/eggs.ts), nunca o relógio; a posição sai da semente da peça.
   /** A vista aberta na frente do segredo da beira da mata: as fileiras (`hedgerows`), plantadas depois, também a respeitam. */
   let eggView: ((x: number, z: number) => boolean) | null = null;
+  // Clareira do sítio: o relicário achado no meio da mata sumia sob as copas. As fileiras, o pomar e os quintais, plantados depois, também a respeitam.
+  const inGlade = (x: number, z: number) => !!siteAt && Math.hypot(x - siteAt[0], z - siteAt[1]) < SITE_GLADE;
+  if (siteAt) for (let i = decos.length - 1; i >= 0; i--) if (decos[i].key.startsWith('tree:') && inGlade(decos[i].x, decos[i].z)) decos.splice(i, 1);
   if (opts.eggs?.length) {
     const er = mulberry32((seed ^ 0xe66e66) >>> 0);
     /**
@@ -6170,6 +6197,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const walls = decos.filter((o) => o.key.startsWith('wall:') || isWell(o.key) || o.key === 'bridge' || o.key.startsWith('gate'));
     const offWalls = (x: number, z: number, m: number) => walls.every((o) => Math.hypot(o.x - x, o.z - z) > m);
     const plant = (geo: string, colors: string[], x: number, z: number, scale: number, tall = 1) => {
+      if (inGlade(x, z)) return;
       const s = scale * TREE_SCALE * (0.92 + hr() * 0.2), ry = hr() * Math.PI * 2;
       D(`tree:${geo}`, x, 0, z, ry, [s, s * (0.95 + hr() * 0.15) * tall, s], vary(hr, tc(pick(hr, colors)), 0.08));
       taken.push([x, z]);
@@ -6244,7 +6272,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           const half = d * Math.tan(Math.PI / 6) - 0.07;
           for (let u = -Math.floor(half / pitch) * pitch; u <= half + 1e-6; u += pitch) {
             const x = nx * d + tx * u + (or() - 0.5) * 0.012, z = nz * d + tz * u + (or() - 0.5) * 0.012;
-            if (!free(x, z, 0.07) || !offWalls(x, z, 0.12)) continue;
+            if (!free(x, z, 0.07) || !offWalls(x, z, 0.12) || inGlade(x, z)) continue;
             if (field && field.e(x, z) < 0.04) continue;
             if (road.paths.length && distToPaths(x, z, road.paths) < 0.06) continue;
             const s = (orc.scale ?? 0.62) * TREE_SCALE * (0.94 + or() * 0.12);
@@ -6584,7 +6612,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           const col = t === 1 ? vary(dr, tc(pick(dr, theme.bush))) : vary(dr, tc(pick(dr, kind.colors)), 0.1);
           if (roll >= det.garden) continue;
           const at = yardSpot(h, side0, along, t === 1 ? 0.05 : 0.085, t === 1 ? 0.06 : 0.085);
-          if (!at) continue;
+          if (!at || (t > 1 && inGlade(at[0], at[1]))) continue;
           if (t === 1) D('bush', at[0], 0, at[1], ry, 1 + sc * 0.5, col);
           else {
             const s = TREE_SCALE * (0.5 + sc * 0.16) * (kind.geo === 'crystal' ? 1.4 : 1);
