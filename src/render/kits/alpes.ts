@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { plantada } from './arvore';
 import type { Prims } from './inverno';
 import { prism } from './cidade';
 import { block, curve, loft, tube, type SPart } from './escultura';
@@ -261,11 +262,7 @@ export function landwasserParts(P: Prims, [stone, bed, red]: C3, win: Col, rock:
     push(P.box(0.023, 0.003, 0.068, 0, 0.022), '#e6dfcf');
   });
   // Abetos no alto do paredão, na encosta e ao pé dos pilares, para dar a medida da altura.
-  const fir = (x: number, y: number, z: number, h: number) => {
-    add(P.cyl(0.004, 0.005, 0.016, 5, x, y, z), '#4a3324');
-    add(P.cone(0.024, h * 0.62, 6, x, y + 0.012, z), '#2f4a38', { grad: [0.78, 1.1, y, y + h] });
-    add(P.cone(0.017, h * 0.55, 6, x, y + 0.012 + h * 0.4, z), '#35523d', { grad: [0.85, 1.15, y, y + h] });
-  };
+  const fir = (x: number, y: number, z: number, h: number) => parts.push(...plantada('spire', 1, [x, y, z], h * 1.15, '#315c40', '#4a3324', parts.length));
   for (const [dx, dz, h] of [[0.03, 0.012, 0.085], [-0.035, -0.004, 0.07], [0.0, 0.03, 0.06]] as const) fir(cliff[0] + dx, cliff[1], cliff[2] + dz, h);
   for (const [dx, dz, h] of [[0.045, -0.01, 0.075], [-0.04, -0.016, 0.065]] as const) fir(bank[0] + dx, bank[1], bank[2] + dz, h);
   for (const [t, r, h] of [[-A * 0.55, R + 0.1, 0.085], [-A * 0.2, R + 0.14, 0.07], [A * 0.5, R + 0.12, 0.08], [A * 0.1, R - 0.1, 0.075], [-A * 0.5, R - 0.09, 0.065]] as const) {

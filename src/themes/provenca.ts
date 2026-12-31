@@ -253,7 +253,7 @@ export const provenca: Theme = {
       hint: 'Faça um campo grande de lavanda chegar ao olival.',
       when: [{ kind: 'grupo', terrain: T.Field, min: 6 }, { kind: 'bordas', terrain: T.Forest, min: 1 }],
       once: true,
-      effect: [{ kind: 'kit', kit: 'abadia', scale: 2.6, size: 0.13, where: 'campo' }, { kind: 'som', sound: 'coro' }],
+      effect: [{ kind: 'kit', kit: 'abadia', scale: 2.6, size: 0.13, where: 'campo', bed: { crop: 'lavender', colors: ['#7b6bb5', '#8574bd', '#6f60aa', '#9283c6'], x: [-0.078, 0.034], z: [0.046, 0.064, 0.082, 0.1] } }, { kind: 'som', sound: 'coro' }],
     },
     {
       // Segredo causado: um rio comprido que chega à aldeia ganha o lavadouro de pedra na margem, com a roupa estendida e os

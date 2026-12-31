@@ -87,7 +87,7 @@ export const ACABAMENTOS: Record<StreetHousesStyle, Acabamento> = {
     near: looksCode('cantaria', 'reboco'), frame: '#efe4c8',
     peles: [
       ['ca6037 b8472c b5643c ab5e38 bb683e ce6336', canal],
-      ['eac18a d6ba8e ccc0a5 e2d4b7 a8946e f5dba4', a],
+      ['f0e3c6 eac18a d6ba8e ccc0a5 e2d4b7 a8946e f5dba4', a],
       ['edd4aa dbc39c dac39c cdc1a6 e0d3b5 d3c6aa', b],
       ['617c3e 5d783c', copa],
       ['285048 345e37 273f31', copa],
@@ -97,9 +97,9 @@ export const ACABAMENTOS: Record<StreetHousesStyle, Acabamento> = {
   ianques: {
     near: looksCode('tabua', 'tijolo'), frame: '#fbf7ef',
     peles: [
-      ['3c4857 536777 5e5852', ardosia],
+      ['3c4857 536777 5e5852 5a5048', ardosia],
       ['906d4a 896847 9a7550 926f4b 9f7953 97734e 916e4b 9e7852', tabuinha],
-      ['fcf5de e6dbc6 fff1d4 fbf7ef e7e3db f0e8d6 e1d9c8 f4efe4 ece4d2', a],
+      ['7a5e44 fcf5de e6dbc6 fff1d4 fbf7ef e7e3db f0e8d6 e1d9c8 f4efe4 ece4d2', a],
       ['ae492b 93301f', a],
       ['dca846 ae492b 93301f d9721f', {}],
       ['9d4b35 8e442f 9a4a34 a3432f', b],

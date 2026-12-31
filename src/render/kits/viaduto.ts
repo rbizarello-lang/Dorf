@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { VIADUCT as VIA_PLAN, type ViaductPlan } from '../../core/wonderSpan';
+import { plantada } from './arvore';
 import type { KPart, Prims } from './inverno';
 import { stillCloth } from './bandeiras';
 import type { FlagStyle } from '../../themes/types';
@@ -20,7 +21,7 @@ const GOLD = '#d9b44a';
 const WOOD = '#6b4630';
 const SLATE = '#59606a';
 const GRASS = '#7f9a52';
-const FIR = '#2f4a38';
+const FIR = '#254e37';
 /** Altura do terrapleno a partir da qual ele abre em arcos (um bloco cheio mais alto lia como torre). */
 const ARCADE = 0.24;
 
@@ -323,11 +324,7 @@ export function viaductGeometry(P: Prims, plan: ViaductPlan, deck: ViaductDeck, 
     const rnd = () => (k = (k * 16807) % 2147483647) / 2147483647;
     /** Do mundo (já na origem da malha) para (ao longo, de través) a partir do centro da rocha. */
     const local = (x: number, z: number): [number, number] => [(x - c0x) * ch + (z - c0z) * sh, -(x - c0x) * sh + (z - c0z) * ch];
-    const fir = (x: number, y: number, z: number, hh: number) => {
-      addB(P.cyl(0.004, 0.005, 0.016, 5, x, y, z), '#4a3324');
-      addB(P.cone(0.026, hh * 0.62, 6, x, y + 0.012, z), FIR, { grad: [0.78, 1.1, y, y + hh] });
-      addB(P.cone(0.018, hh * 0.55, 6, x, y + 0.012 + hh * 0.4, z), '#35523d', { grad: [0.85, 1.15, y, y + hh] });
-    };
+    const fir = (x: number, y: number, z: number, hh: number) => base.push(...plantada('spire', 1, [x, y, z], hh * 1.15, base.length % 2 ? FIR : '#315c40', '#4a3324', base.length));
     type Lobe = { face?: boolean; top?: number; slope?: number; snow?: boolean; talus?: number };
     /**
      * Um lóbulo: centro (ao longo, de través, a partir da rocha), meias medidas e o alto. `face`: o lado da boca fica no lugar (a parede

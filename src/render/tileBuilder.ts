@@ -16,7 +16,7 @@ import { HillSurface } from './hillSurface';
 import * as rice from './kits/arrozal';
 import { courtApproach, roofLot, separateLots, villageAccess, villagePath, villageTurn, type VillageEntrance, type VillageLane } from './villageAccess';
 import { BAY_RADIUS, bayBlend } from './bay';
-import type { DayPhase, EggAnimal, EggKit, EggWhere } from '../core/eggs';
+import type { DayPhase, EggAnimal, EggBed, EggKit, EggWhere } from '../core/eggs';
 import { mulberry32, pick, randInt, randRange, type Rng, weighted } from '../core/rng';
 import { MOUND_RINGS, MOUND_SEGS, moundOf, moundPoint, skirtLow, type ReliefSpot } from './mound';
 import { FALL_D, HILL, hillProfile, PEAK, PEAK_CONES, PEAK_REACH, peakOutline, peakPerches, peakRim, peakTop, reliefBase } from './relief';
@@ -170,6 +170,8 @@ const EGG_BANK: [number, number] = [0.035, 0.085];
 const EGG_BANK_BIG: [number, number] = [0.55, 0.95];
 const EGG_HULL = 0.068;
 const EGG_STEP = 0.045;
+/** Trecho de fileira do canteiro de um segredo: o tufo tem 0,086, e os vizinhos se encostam. */
+const EGG_BED_STEP = 0.062;
 const EGG_PLANT = /^(crop:|grass|flower|bush|reed)/;
 /** Monumento (`size` no efeito 'kit'): o que é construção e ele não pode cobrir; o que é solto e sai do chão dele; e o quanto ele encolhe, no máximo, para caber. */
 const EGG_SOLID = /^(wall:|well|landmark|station|terminus|depot|special:|mill|silo|gate:|bridge|pier|site:|peak|hill|shaduf|apiary|egg:|icecamp|icehole|moored|mine|ore)/;
@@ -556,7 +558,7 @@ export interface BuildOpts {
    * (efeito 'kit', com o lugar preferido em `where`), bichos que passam a viver na peça (efeito 'bichos', `life`) ou um
    * rastro de `trail` cópias do kit até o kit do mesmo ovo (efeito 'rastro'), na ordem dos efeitos do ovo.
    */
-  eggs?: { id: string; kit?: EggKit; scale?: number; color?: string; where?: EggWhere; size?: number; trail?: number; life?: { animal: EggAnimal; n: number; colors: string[]; time?: DayPhase }; boat?: boolean }[];
+  eggs?: { id: string; kit?: EggKit; scale?: number; color?: string; where?: EggWhere; size?: number; bed?: EggBed; trail?: number; life?: { animal: EggAnimal; n: number; colors: string[]; time?: DayPhase }; boat?: boolean }[];
 }
 
 type V2 = [number, number];
@@ -1108,6 +1110,8 @@ const DIKE_TALL = 0.28;
 /** Afastamento das plantas nas células do campo (fileira e passo), contra a parcela de antes: o campo cobre a lavoura inteira,
  *  e sem o corte a peça de plantação ganhava ~20% de triângulos. As plantas crescem um pouco para o campo não ralear. */
 const CAMPO_SPREAD = 1.3, CAMPO_GROW = 1.12;
+/** O mesmo afastamento na seara (`CropLayout.dense`): o trigal se vê fechado, de cima e de lado. */
+const SEARA_SPREAD = 1.12;
 const LAV_SEED = 0x1a7c01;
 /** `sharp`: o mesmo contorno com os cantos de dentro da lavoura vivos (só os que dão para fora arredondados), para os talhões
  * de arrozal se encostarem sem o buraco que o arredondado abre onde três células se encontram. */
@@ -1858,6 +1862,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const fieldCrops = cropSeed === seed ? cropsAt(theme, seed) : [tileCrop(theme, cropSeed)];
   const lavGround = (() => {
     const c = tileCrop(theme, cropSeed);
+    // Sob a seara, a terra na sombra dos colmos: clara, ela aparecia entre os pés e o campo lia ralo.
+    if (CROP_LAYOUT[c.style].dense) return tc(c.soil).clone().lerp(tc(c.colors[0]), 0.7).multiplyScalar(0.62);
     return tc(c.soil).clone().lerp(tc(c.colors[0]), c.style === 'tulip' || c.style === 'bulb' || c.style === 'lavender' ? 0.15 : 0.5);
   })();
   const groundCols = edges.map((t) => {
@@ -4090,12 +4096,38 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           const s = s0 * (isLush ? 1.12 : 1) * CAMPO_GROW * (0.45 + 0.55 * edgeT);
           if (isLush && !rowCol) c = c.lerp(LUSH, 0.22);
           if (stepped[i] && paddyStrength(i, x, z) > 0.4 && onPaddyBank(hill!.at(x, z, true))) continue; // nada se planta no barranco
-          if (!iceCell) {
+          if (!iceCell && !L.dense) {
             // Sebe: a cor e a medida da parcela; só afina na ponta (trechos diferentes liam como gomos soltos).
             const hs = (isLush ? 1.12 : 1) * (0.55 + 0.45 * edgeT) * CAMPO_GROW;
             if (hedgeRow) D(`row:${crop.style}`, x, h, z, yaw, [(step * TEA_ROW_OVER) / rice.TEA_ROW_LEN, hs, hs], isLush ? base.clone().lerp(LUSH, 0.22) : base);
             else D(`crop:${crop.style}`, x, h, z, yaw, s, c);
           }
+        }
+      }
+      // Seara (`CropLayout.dense`): o laço de cima só gasta os sorteios da peça (as casas e as árvores ficam onde estavam) e as plantas saem
+      // daqui, por um gerador à parte. Usa o contorno de cantos vivos: o arredondado abre um buraco onde três células se encontram.
+      // O último talhão do setor ainda leva o que sobrou dele até perto da divisa com o outro terreno: a célula recuava mais, e a faixa lia
+      // como clareira.
+      if (L.dense) {
+        const cr = mulberry32((seed ^ 0x5ea2a) + i * 131 + k * 17), last = cell === cells[cells.length - 1];
+        const far = last ? Math.hypot(cx, cz) + 1 : Math.max(...cell.sharp.map(([x, z]) => Math.hypot(x - cx, z - cz)));
+        const rest = (x: number, z: number) => {
+          if (!inHex(x, z, 0.006) || sectorAt(x, z) !== i || lavCells!.some((cs) => cs.some((c) => insidePoly(x, z, c.sharp)))) return false;
+          for (const [e, j] of [[i, (i + 5) % 6], [(i + 1) % 6, (i + 1) % 6]]) {
+            const [ax, az] = corner(e);
+            if (edges[j] !== T.Field && Math.abs(x * az - z * ax) < 0.06 + 0.05 * bNoise(seed ^ 0x5ea2a, x * 5, z * 5)) return false;
+          }
+          return true;
+        };
+        const across = L.rowGap * dens * SEARA_SPREAD, along = L.step * dens * SEARA_SPREAD;
+        for (let o = -far, n = 0; o <= far; o += across, n++) for (let t = -far + ((n % 2) * along) / 2; t <= far; t += along) {
+          const jt = (cr() - 0.5) * 0.4, jo = (cr() - 0.5) * 0.4, tone = cr(), turn = cr() * Math.PI * 2, size = randRange(cr, L.scale[0], L.scale[1]);
+          const x = cx + ux * (t + jt * along) - uz * (o + jo * across), z = cz + uz * (t + jt * along) + ux * (o + jo * across);
+          if (!(insidePoly(x, z, cell.sharp) || (last && rest(x, z))) || !free(x, z, 0) || clear(x, z) < 0.02) continue;
+          if (stepped[i] && paddyStrength(i, x, z) > 0.4) continue;
+          const edgeT = smooth(0, 0.06, polyEdgeDistOut(x, z, pts, cell.out));
+          const c = vary(cr, tone < 0.7 ? base : tc(pick(cr, crop.colors)), 0.06);
+          D(`crop:${crop.style}`, x, h, z, turn, size * (isLush ? 1.12 : 1) * CAMPO_GROW * (0.75 + 0.25 * edgeT), isLush ? c.lerp(LUSH, 0.22) : c);
         }
       }
       // Lago congelado: um pesqueiro (tenda, buraco, varal) perto do meio de algumas parcelas, por um gerador à parte.
@@ -5720,6 +5752,15 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         }
       }
       D(`egg:${e.kit}`, at[0], Math.max(0, moundAt(at[0], at[1]) - 0.006), at[1], -front, scale, e.color ? tc(e.color) : WHITE);
+      // O canteiro do kit (a lavanda da abadia): as plantas da lavoura, em trechos que se encostam. Gerador à parte.
+      if (e.bed) {
+        const br = mulberry32((seed ^ 0xbed5 ^ Math.imul(ei, 0x9e3779b1)) >>> 0), cf = Math.cos(front), sf = Math.sin(front), [x0, x1] = e.bed.x, n = Math.max(1, Math.round(((x1 - x0) * scale) / EGG_BED_STEP));
+        for (const bz of e.bed.z) for (let k = 0; k < n; k++) {
+          const u = (x0 + ((k + 0.5) * (x1 - x0)) / n) * scale, v = bz * scale + (br() - 0.5) * 0.004;
+          const x = at[0] + u * cf - v * sf, z = at[1] + u * sf + v * cf, tint = vary(br, tc(pick(br, e.bed.colors)), 0.06), size = randRange(br, 0.86, 1), turn = -front + (br() - 0.5) * 0.16;
+          if (Math.hypot(x, z) < INR - 0.04 && clear(x, z) > 0.03) D(`crop:${e.bed.crop}`, x, 0, z, turn, size, tint);
+        }
+      }
       for (const [x, z, ry] of steps) D(`egg:${trail!.kit}`, x, 0, z, ry, trail!.scale ?? 1, trail!.color ? tc(trail!.color) : WHITE);
       taken.push(at);
       // O chão do monumento fica reservado: o que vem depois na peça (os detalhes vivos) não nasce dentro dele.

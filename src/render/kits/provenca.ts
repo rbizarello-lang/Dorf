@@ -2,13 +2,13 @@ import * as THREE from 'three/webgpu';
 import type { KitPart, KitTools } from './brasil';
 import type { KPart, Prims } from './inverno';
 import { figureColors } from '../boardClarity';
-import { block, curve, lathe, sculpt, sweep, wedge, type SPart, type V3 } from './escultura';
+import { block, lathe, sculpt, type SPart, type V3 } from './escultura';
 import { MARK_LIGHTS } from './luzes';
 import { onFace, prism } from './cidade';
-import { tuft } from './arvore';
+import { plantada, tuft } from './arvore';
 
 // Kits da Provença (sul da França, 1880 a 1935): o telhado de telha-canal, a lavanda em fileiras do campo em faixas,
-// a borie de pedra seca da garrigue, o moinho de torre de pedra e a abadia cisterciense do segredo. As primitivas vêm
+// a borie de pedra seca da garrigue, o moinho de torre de pedra (a abadia do segredo tem arquivo próprio, `abadia.ts`). As primitivas vêm
 // do lib.ts por injeção (`KitTools`, `Prims`), sem import em ciclo. Convenções do lib: a frente fica em +x, o pé em
 // y = 0; `tint = 1` deixa a cor da instância tingir a parte; `glow` acende à noite.
 
@@ -148,6 +148,8 @@ const SPIKES = ((): readonly [x: number, z: number, y: number, len: number, w: n
     return [x, side * 0.0105 + (r() - 0.5) * 0.005, (side ? 0.0275 : 0.0345) * edge + (r() - 0.5) * 0.007, 0.0185 + r() * 0.005, 0.0044 + r() * 0.0009, i % 3];
   });
 })();
+/** O cipreste da mata (`forest` do tema), na cor do meio. */
+const CYPRESS = '#38553a';
 const LILACS = ['#ffffff', '#f4dcff', '#dfe2ff'];
 const SAGES = ['#6f7f66', '#64745a', '#7c8a70'];
 
@@ -269,84 +271,8 @@ function strutGeo(a: V3, b: V3, t: number) {
   return g.applyQuaternion(q).translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
 }
 
-// ---------------------------------------------------------------- abadia (segredo)
-
-// A Sénanque é de calcário claro sob a lauze cinza: os dois se afastam do campo em volta (`?bichos=base` volta).
+/** O calcário claro dos dois segredos se afasta do campo em volta (`?bichos=base` volta). */
 const STONE = figureColors ? '#f0e3c6' : '#dec79c';
-const LAUZE = figureColors ? '#6e635a' : '#a39380';
-const DARK = '#3a332c';
-
-/** Telhado de duas águas de lauze (laje de pedra): cumeeira em x de `x0` a `x1`, águas para ±z. */
-function lauzeRoof(P: Prims, x0: number, x1: number, d: number, y: number, rise: number, z = 0): KPart[] {
-  const g = new THREE.CylinderGeometry(1, 1, 1, 3, 1).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2);
-  g.scale(x1 - x0, rise / 1.5, d / 1.732).translate((x0 + x1) / 2, y + rise / 3, z);
-  return [
-    { geo: g, color: LAUZE, grad: [0.8, 1.08, y, y + rise] },
-    { geo: P.box(x1 - x0 + 0.002, 0.003, 0.004, (x0 + x1) / 2, y + rise - 0.0012, z), color: '#6e6a62' },
-  ];
-}
-
-/**
- * Abadia de Sénanque (1148), a cisterciense do vale da Sénancole: igreja românica de pedra sem enfeite, nave comprida
- * com telhado de lauze, transepto, a abside em meia-roda com as capelinhas, a torre quadrada baixa sobre o cruzeiro com
- * o telhado em pirâmide, o claustro e a ala dos monges ao sul (-z) e, ao norte (+z), as fileiras de lavanda que os monges
- * cultivam. A cabeceira (a abside) olha para +x. Monumento: ~0,17 de comprimento antes da escala do ovo.
- */
-export function abadiaGeometry(P: Prims): THREE.BufferGeometry {
-  const NAVE_H = 0.05, TR_H = 0.047;
-  const parts: SPart[] = [
-    // Adro de terra batida.
-    { geo: P.jitter(lathe([[1, -0.004], [0.95, 0.0016], [0, 0.0016]], 14).scale(0.115, 1, 0.12), 0.01, 9).translate(0.0, 0, -0.012), color: '#b9a98a', soft: 50 },
-    // Nave e o oitão da fachada oeste com o óculo.
-    { geo: block(0.112, NAVE_H, 0.05, 0.0015, -0.02, 0, 0), color: STONE, grad: [0.86, 1.06, 0, NAVE_H] },
-    ...lauzeRoof(P, -0.078, 0.036, 0.058, NAVE_H, 0.026),
-    { geo: new THREE.CylinderGeometry(0.0062, 0.0062, 0.004, 10).rotateZ(Math.PI / 2).translate(-0.0775, 0.06, 0), color: '#ffd59b', glow: 0.8 },
-    // Transepto (águas para ±x) e a abside em meia-roda com o telhado em meio cone.
-    { geo: block(0.034, TR_H, 0.096, 0.0015, 0.053, 0, 0), color: STONE, grad: [0.86, 1.06, 0, TR_H] },
-    ...lauzeRoof(P, -0.054, 0.054, 0.042, TR_H, 0.022).map((p) => ({ ...p, geo: p.geo.rotateY(Math.PI / 2).translate(0.053, 0, 0) })),
-    { geo: wedge([[0, 0], [0.024, 0], [0.024, 0.042], [0, 0.042]], 10, -Math.PI / 2, Math.PI / 2).translate(0.07, 0, 0), color: STONE, soft: 40, grad: [0.86, 1.06, 0, 0.042] },
-    { geo: wedge([[0, 0.042], [0.027, 0.042], [0, 0.06]], 10, -Math.PI / 2, Math.PI / 2).translate(0.07, 0, 0), color: LAUZE, soft: 40 },
-    ...[0.032, -0.032].flatMap((z): SPart[] => [
-      { geo: wedge([[0, 0], [0.011, 0], [0.011, 0.03], [0, 0.03]], 6, -Math.PI / 2, Math.PI / 2).translate(0.07, 0, z), color: STONE, soft: 40 },
-      { geo: wedge([[0, 0.03], [0.013, 0.03], [0, 0.04]], 6, -Math.PI / 2, Math.PI / 2).translate(0.07, 0, z), color: LAUZE, soft: 40 },
-    ]),
-    // Torre do cruzeiro: o tambor quadrado, as aberturas do sino e a pirâmide de lauze.
-    { geo: block(0.032, 0.05, 0.032, 0.0012, 0.053, TR_H + 0.01, 0), color: STONE, grad: [0.9, 1.08, TR_H, 0.11] },
-    ...[[0.0165, 0], [-0.0165, 0], [0, 0.0165], [0, -0.0165]].map(([dx, dz]): SPart => ({ geo: P.box(dx ? 0.003 : 0.008, 0.013, dz ? 0.003 : 0.008, 0.053 + dx, 0.09, dz), color: DARK })),
-    { geo: new THREE.ConeGeometry(0.026, 0.026, 4, 1).rotateY(Math.PI / 4).translate(0.053, 0.107 + 0.013, 0), color: LAUZE },
-    // Frestas das janelas da nave (acendem à noite: as vésperas).
-    ...[-0.06, -0.035, -0.01, 0.015].flatMap((x) => [0.0255, -0.0255].map((z): SPart => ({ geo: P.box(0.005, 0.014, 0.002, x, 0.026, z), color: '#ffd59b', glow: 0.7 }))),
-    // Claustro ao sul: as quatro galerias baixas de telhado de uma água em volta do pátio verde.
-    { geo: P.box(0.07, 0.002, 0.05, -0.032, 0, -0.062), color: '#7f9060' },
-    ...cloister(P, -0.032, -0.062, 0.078, 0.058),
-    // Ala dos monges (dormitório e sala do capítulo), saindo do transepto para o sul.
-    { geo: block(0.034, 0.044, 0.07, 0.0015, 0.023, 0, -0.068), color: STONE, grad: [0.86, 1.06, 0, 0.044] },
-    ...lauzeRoof(P, -0.035, 0.035, 0.042, 0.044, 0.02).map((p) => ({ ...p, geo: p.geo.rotateY(Math.PI / 2).translate(0.023, 0, -0.068) })),
-    // Fileiras de lavanda ao norte, do jeito da foto de sempre: monte de folha cinza e a flor roxa por cima.
-    ...[0.05, 0.068, 0.086].flatMap((z, i): SPart[] => {
-      const path = curve([[-0.085, 0, z], [-0.02, 0, z + 0.003 * (i - 1)], [0.07, 0, z - 0.002]], 10);
-      return [
-        { geo: sweep(path.map(([x, , zz]) => [x, 0.008, zz] as V3), () => [0.0062, 0.0075], 6, 2.2), color: SAGES[1], soft: 70 },
-        { geo: sweep(path.map(([x, , zz]) => [x, 0.0135, zz] as V3), () => [0.0048, 0.0042], 6, 2.2), color: '#7b6bb5', soft: 70, grad: [0.84, 1.14, 0.009, 0.018] },
-      ];
-    }),
-  ];
-  return sculpt(P, parts);
-}
-
-/** As quatro galerias do claustro, em volta do pátio de centro (`cx`, `cz`) e medidas `w` × `d`. */
-function cloister(P: Prims, cx: number, cz: number, w: number, d: number): SPart[] {
-  const t = 0.012, h = 0.022;
-  const out: SPart[] = [];
-  for (const [x, z, gw, gd] of [[cx, cz + d / 2 - t / 2, w, t], [cx, cz - d / 2 + t / 2, w, t], [cx - w / 2 + t / 2, cz, t, d - t * 2], [cx + w / 2 - t / 2, cz, t, d - t * 2]] as const) {
-    out.push({ geo: P.box(gw, h, gd, x, 0, z), color: STONE });
-    out.push({ geo: P.box(gw + 0.002, 0.004, gd + 0.002, x, h, z), color: LAUZE });
-    // A arcada: a faixa escura dos arcos virada para o pátio.
-    const fx = gw > gd ? 0 : Math.sign(cx - x) * (t / 2 + 0.0006), fz = gw > gd ? Math.sign(cz - z) * (t / 2 + 0.0006) : 0;
-    out.push({ geo: P.box(gw > gd ? gw - 0.006 : 0.001, 0.011, gw > gd ? 0.001 : gd - 0.006, x + fx, 0.004, z + fz), color: DARK });
-  }
-  return out;
-}
 
 // ---------------------------------------------------------------- lavadouro (segredo)
 
@@ -616,7 +542,7 @@ const ridgeSlab = (len: number, hd: number, rh: number, top: number, e: number, 
  * janela de persianas, o puxado de uma água do lado com a lenha, o cocho de pedra e um cipreste atrás, o quebra-vento do
  * mistral. Kit comum (uma instância por lavoura que cresce): faces planas e poucas partes. Frente em +z.
  */
-export function bergerieGeometry(P: Prims, [wall, roof, det]: [Col, Col, Col]): THREE.BufferGeometry {
+export function bergerieGeometry(P: Prims, [wall, roof, det]: [Col, Col, Col], far = false): THREE.BufferGeometry {
   const W = 0.1, D = 0.058, H = 0.042, RH = 0.017, E = 0.007, top = H + RH;
   const dark = '#3a2e26', lime = '#ece2cc', shutter = '#7f9a92';
   const fz = D / 2;
@@ -653,8 +579,7 @@ export function bergerieGeometry(P: Prims, [wall, roof, det]: [Col, Col, Col]): 
   // Cocho de pedra e o cipreste atrás.
   parts.push({ geo: P.box(0.028, 0.008, 0.01, 0.026, 0, fz + 0.012), color: det });
   parts.push({ geo: P.box(0.024, 0.002, 0.006, 0.026, 0.0065, fz + 0.012), color: '#5f8aa0' });
-  parts.push({ geo: P.box(0.003, 0.008, 0.003, 0.04, 0, -fz - 0.02), color: '#5a4030' });
-  parts.push({ geo: lathe([[0, 0.006], [0.011, 0.012], [0.013, 0.03], [0.009, 0.06], [0.002, 0.085], [0, 0.088]], 6, 0.04, -fz - 0.02), color: '#2f4a2c', grad: [0.8, 1.1, 0.006, 0.085] });
+  parts.push(...plantada('cypress', far ? 2 : 1, [0.04, 0, -fz - 0.02], 0.092, CYPRESS, '#5a4030'));
   return P.kit(parts);
 }
 

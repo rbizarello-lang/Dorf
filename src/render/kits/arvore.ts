@@ -609,6 +609,21 @@ export function miniTree(geo: TreeGeo, trunk: Col, lod: Lod): Part[] | null {
   return out;
 }
 
+/**
+ * A árvore da mata dentro do desenho de uma construção (o cipreste do aprisco, os abetos do túnel): a mesma forma de `miniTree`, com a copa
+ * em cor fixa, `h` de altura e o pé em `at`. Kit novo que leva uma árvore usa esta: a desenhada à parte fica para trás quando a mata melhora.
+ */
+export function plantada(geo: TreeGeo, lod: Lod, [x, y, z]: V3, h: number, leaf: Col, trunk: Col, turn = 0): Part[] {
+  const list = miniTree(geo, trunk, lod) ?? [];
+  const top = Math.max(...list.map(({ geo: g }) => (g.computeBoundingBox(), g.boundingBox!.max.y))), k = h / top, c = Math.cos(turn), s = Math.sin(turn);
+  return list.map((p) => {
+    const g = p.geo.rotateY(turn).scale(k, k, k).translate(x, y, z), n = g.attributes.nrm as THREE.BufferAttribute | undefined;
+    // A normal pronta das folhas é um atributo comum: o giro da malha não a leva.
+    if (n) for (let i = 0; i < n.count; i++) n.setXYZ(i, n.getX(i) * c + n.getZ(i) * s, n.getY(i), n.getZ(i) * c - n.getX(i) * s);
+    return { ...p, geo: g, color: p.tint && p.color === '#fff' ? leaf : p.color, tint: 0, grad: p.grad && [p.grad[0], p.grad[1], p.grad[2] * k + y, p.grad[3] * k + y] };
+  });
+}
+
 /** Quantas massas sobram no nível 2 para `n` tufos da mesma cor. */
 const leanCount = (n: number) => (n <= 2 ? n : n <= 5 ? 2 : 3);
 

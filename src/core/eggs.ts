@@ -75,6 +75,8 @@ export type EggKit = 'bulbo-dourado' | 'estela' | 'queijo' | 'menino-dique' | 'e
 export type EggAnimal = 'ibis' | 'heron' | 'deer' | 'fox' | 'duck' | 'ox' | 'reindeer' | 'crab' | 'mule' | 'scribe' | 'donkey' | 'sheep';
 
 /** Onde o kit do ovo prefere ficar na peça: num setor do terreno (prado, mata, campo de cultivo) ou na beira da água. */
+/** Canteiro em fileiras junto do kit de um ovo (`bed`). */
+export interface EggBed { crop: string; colors: string[]; x: [number, number]; z: number[] }
 export type EggWhere = 'prado' | 'floresta' | 'campo' | 'margem' | 'beira';
 
 /** Eventos animados passageiros (render/life.ts). */
@@ -107,8 +109,10 @@ type EggEffect =
    * setor do terreno, a beira da água ou, com `'beira'` e `size`, a beira da mata, de frente para fora dela); sem ele, ou sem esse lugar na peça, o ponto mais aberto.
    * `size`: o raio do chão que o kit ocupa (monumentos: a pirâmide, a esfinge). Com ele o kit procura o ponto da peça
    * com esse espaço livre, abre a clareira desse tamanho e, se a peça não tem tanto lugar, encolhe para caber.
+   * `bed` planta em volta do kit a cultura do campo, a mesma da lavoura (com vento, estação e versão de longe): fileiras ao longo do eixo x
+   * dele, de `x[0]` a `x[1]`, em cada `z`, nas medidas do kit antes de `scale`. O tema precisa ter essa cultura.
    */
-  | { kind: 'kit'; kit: EggKit; scale?: number; color?: string; where?: EggWhere; size?: number }
+  | { kind: 'kit'; kit: EggKit; scale?: number; color?: string; where?: EggWhere; size?: number; bed?: EggBed }
   /**
    * Um rastro de `n` cópias de um kit miúdo (pegadas) que chega ao kit do mesmo ovo vindo da beira da peça, em curva,
    * cada cópia assentada no chão do seu ponto e virada para o caminho. Só com gatilhos de peça e depois do efeito 'kit'.

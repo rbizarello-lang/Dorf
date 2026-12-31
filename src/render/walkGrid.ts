@@ -295,7 +295,7 @@ export class WalkGrid {
   /** As pegadas como quem passeia as vê: onde a coisa está desenhada e com o que a forma de perto põe para fora. */
   private walls() {
     return (this.solid ??= [...this.boxes(true)].map((b) => {
-      const out = b.key.startsWith('wall:') ? SKIN.wall * b.k : /^(shed|barn|farm:|mill|landmark|center:)/.test(b.key) ? SKIN.other : 0;
+      const out = b.key.startsWith('wall:') ? SKIN.wall * b.k : /^(shed|barn|farm:|mill|landmark|center:|terminus|depot|special:station|egg:)/.test(b.key) ? SKIN.other : 0;
       return { ...b, hx: b.hx + out, hz: b.hz + out };
     }));
   }

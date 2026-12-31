@@ -6,6 +6,7 @@ import { ACABAMENTOS } from './kits/acabamentosDaRua';
 import { STREET_HOUSES } from './kits/casasDaRua';
 import { fechaPorBaixo } from './kits/fachada';
 import { pasDaRua } from './kits/pasDaRua';
+import { TERMINUS_SCALE } from './kits/terminus';
 import { KitMesh, shadeFirst } from './kitMesh';
 import { BODY, type Lib, instGeometry, packKit, packed, roofSignal, setInstColor } from './lib';
 import { Pool, poolKey } from './pool';
@@ -35,7 +36,16 @@ const tmpVP = new THREE.Matrix4();
 const GRAIN = { mark: 1.5, mill: 1.1, center: 1.3, farm: 1 };
 const tmpM = new THREE.Matrix4(), tmpColor = new THREE.Color(), white = new THREE.Color('#ffffff');
 
-const kindOf = (key: string): Kind | null => (/^(barn|shed|farm:)/.test(key) ? 'farm' : key.startsWith('wall:') ? 'wall' : key.startsWith('roof:') ? 'roof' : key === 'landmark' || key.startsWith('landmark:') ? 'mark' : key === 'mill' || key === 'mill:water' ? 'mill' : null);
+/** Construções soltas da peça: as do campo, a do fim de linha, a estação e os segredos que são prédio. */
+export const BUILT = /^(barn$|shed$|farm:|terminus|depot$|special:station$|egg:(abadia|lavoir|acucar|pouso|pombal)$)/;
+/** A escala dela no mapa: a telha e o caixilho saem no tamanho dos das casas. */
+export function builtScale(theme: Theme, key: string) {
+  if (key === 'barn') return barnSize(theme.barn.style);
+  if (key.startsWith('farm:')) return FARM_SIZE;
+  if (key.startsWith('egg:')) for (const e of theme.eggs ?? []) for (const x of e.effect) if (x.kind === 'kit' && key === `egg:${x.kit}`) return x.scale ?? 1;
+  return key === 'shed' ? 1 : TERMINUS_SCALE;
+}
+const kindOf = (key: string): Kind | null => (BUILT.test(key) ? 'farm' : key.startsWith('wall:') ? 'wall' : key.startsWith('roof:') ? 'roof' : key === 'landmark' || key.startsWith('landmark:') ? 'mark' : key === 'mill' || key === 'mill:water' ? 'mill' : null);
 /** `k` = quanto da forma de perto já entrou (1 = a do mapa está escondida); `up` = entrando. */
 interface Loan { to: Pool; ci: number; m: Float32Array; k: number; up: boolean }
 
@@ -218,7 +228,7 @@ export class StreetHouses {
     }
     const lib = this.h.lib, kind = key === 'center' ? key : kindOf(key), id = this.idOf(key);
     if (kind && kind !== 'wall' && kind !== 'roof') {
-      const scale = kind === 'mark' ? markScale(theme) : kind === 'center' ? (theme.centerScale ?? 1) : kind === 'farm' && key !== 'shed' ? (key === 'barn' ? barnSize(theme.barn.style) : FARM_SIZE) : 1;
+      const scale = kind === 'mark' ? markScale(theme) : kind === 'center' ? (theme.centerScale ?? 1) : kind === 'farm' ? builtScale(theme, key) : 1;
       const { body, cloth } = yield* acabamentoJob(lib.geo(kind === 'center' ? `center:${lib.eraOf(key)}` : key)!, ACABAMENTOS[theme.streetHouses!], scale, GRAIN[kind]);
       yield* shadeFirst(body);
       yield* packKit(body);
