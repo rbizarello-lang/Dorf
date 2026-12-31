@@ -4116,7 +4116,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       // como clareira.
       if (L.dense) {
         const cr = mulberry32((seed ^ 0x5ea2a) + i * 131 + k * 17), last = cell === cells[cells.length - 1];
-        const far = last ? Math.hypot(cx, cz) + 1 : Math.max(...cell.sharp.map(([x, z]) => Math.hypot(x - cx, z - cz)));
+        const reach = Math.max(...cell.sharp.map(([x, z]) => Math.hypot(x - cx, z - cz))), reach2 = reach * reach, far = last ? Math.hypot(cx, cz) + 1 : reach;
         const rest = (x: number, z: number) => {
           // Em volta do Centro a faixa é da praça (`plaza.ts`), que cresce com o nível da vila; nas outras vilas, o largo onde as ruas se juntam.
           if (Math.hypot(x, z) < (opts.center ? 0.72 : edges.includes(T.Village) ? 0.22 : 0) || !inHex(x, z, 0.006) || sectorAt(x, z) !== i || lavCells!.some((cs) => cs.some((c) => insidePoly(x, z, c.sharp)))) return false;
@@ -4130,6 +4130,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         for (let o = -far, n = 0; o <= far; o += across, n++) for (let t = -far + ((n % 2) * along) / 2; t <= far; t += along) {
           const jt = (cr() - 0.5) * 0.4, jo = (cr() - 0.5) * 0.4, tone = cr(), turn = cr() * Math.PI * 2, size = randRange(cr, L.scale[0], L.scale[1]);
           const x = cx + ux * (t + jt * along) - uz * (o + jo * across), z = cz + uz * (t + jt * along) + ux * (o + jo * across);
+          // Os sorteios já saíram: fora do alcance da célula só interessa a sobra deste setor.
+          if (last && (x - cx) ** 2 + (z - cz) ** 2 > reach2 && (x * x + z * z > 1 || sectorAt(x, z) !== i)) continue;
           const own = insidePoly(x, z, cell.sharp);
           if (!(own || (last && rest(x, z))) || !free(x, z, 0) || clear(x, z) < (own ? 0.02 : 0.12)) continue;
           if (stepped[i] && paddyStrength(i, x, z) > 0.4) continue;

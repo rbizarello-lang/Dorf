@@ -1,5 +1,5 @@
-// Seara fechada e canteiro da abadia (pedidos do Roger de 31/12/2026): o trigal não abre clareira, o que nasce depois dele não fica
-// afogado, a lavanda da abadia é a da lavoura e as árvores dos kits são as da mata.
+// Seara fechada e canteiro da abadia (pedidos do Roger de 31/12/2026): o trigal não abre clareira, as construções não ficam
+// afogadas nele e a lavanda da abadia é a da lavoura.
 import { T } from '../src/core/tiles';
 import { CROP_LAYOUT } from '../src/render/lib';
 import { buildTile } from '../src/render/tileBuilder';

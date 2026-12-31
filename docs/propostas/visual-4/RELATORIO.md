@@ -708,6 +708,10 @@ Três pedidos do Roger, com imagem, na Provença: "pinheiro bastante pobre em de
 
 Só os Alpes de perto passam dos 10% (o campo de espelta domina o quadro); é o preço do campo cheio que o Roger pediu, já com a forma do meio mais leve (de 28 para 25) e as linhas 20% mais abertas. Smoke: 61 peças em 391 mil triângulos (teto 432 mil), 300 na Alta em 1,63 milhão (teto 1,69), nenhum programa de shader novo. O pacote foi a 3.401,6 KB (1.177,8 comprimido) e o teto, de 3.400 para 3.410 (1.181).
 
+CPU: montar uma peça dos Alpes com cinco bordas de lavoura foi de cerca de 2 para 8 ms (Node, por software); a primeira versão da seara levava de 11 a 12, porque o último talhão conferia a peça inteira ponto a ponto.
+
+Efeito colateral, só de aparência: o celeiro da Paisagem viva procura onde há planta por perto, e com o campo cheio alguns mudaram de lugar (42 em 990 peças) ou apareceram onde não cabiam (56).
+
 `tests/seara.ts` mede o maior vão do campo, as construções livres do trigo e o canteiro da abadia. `tests/chao-lavoura.ts` teve a folga na encosta de 1,25 para 1,45 centésimo: medindo todas as plantas, e não 15% delas, a tulipa da Holanda já chegava a 1,39 na versão publicada.
 
-**Sobras da varredura**, lisas e não refeitas: mirante, relíquia e tesouro (`site:lookout`, `site:relic`, `site:treasure`), chaminés da Capadócia, e plantas miúdas do vaso do poço e das ruínas.
+**Sobras da varredura**, lisas e não refeitas: mirante, relíquia e tesouro (`site:lookout`, `site:relic`, `site:treasure`), chaminés da Capadócia, e plantas miúdas do vaso do poço e das ruínas. Alguns feixes e cestos dos detalhes vivos ficam encostados no trigo.

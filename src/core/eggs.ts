@@ -74,9 +74,9 @@ export type EggKit = 'bulbo-dourado' | 'estela' | 'queijo' | 'menino-dique' | 'e
  */
 export type EggAnimal = 'ibis' | 'heron' | 'deer' | 'fox' | 'duck' | 'ox' | 'reindeer' | 'crab' | 'mule' | 'scribe' | 'donkey' | 'sheep';
 
-/** Onde o kit do ovo prefere ficar na peça: num setor do terreno (prado, mata, campo de cultivo) ou na beira da água. */
 /** Canteiro em fileiras junto do kit de um ovo (`bed`). */
 export interface EggBed { crop: string; colors: string[]; x: [number, number]; z: number[] }
+/** Onde o kit do ovo prefere ficar na peça: num setor do terreno (prado, mata, campo de cultivo) ou na beira da água. */
 export type EggWhere = 'prado' | 'floresta' | 'campo' | 'margem' | 'beira';
 
 /** Eventos animados passageiros (render/life.ts). */
