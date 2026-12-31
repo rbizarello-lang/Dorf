@@ -22,7 +22,7 @@ Nada disso entra no save nem muda regra ou quantos cães há.
 - `tests/cachorro.ts`, nas seis raças e nos quatro níveis: nenhuma pata afunda mais que 0,4 milésimo (o cão tem 45), no andar há sempre duas firmes no chão, sentado a garupa desce e as patas ficam, o focinho chega ao chão, a pele da rua não rasga, e em 5 minutos de vida de doze cães nenhum pisa onde não pode.
 - Smoke: `buffers-de-vertice`, `passeio` (WebGPU) e `passeio-webgl` passam, com 0 programas novos na descida.
 - Capturas no jogo e bancada lado a lado com a `main` (653d1df), em `pranchas/`.
-- Custo: 16,4 KB crus e 6,7 comprimidos; o teto do pacote subiu para 3.413 e 1.183. Na rua o cão tem até 16 mil triângulos (12 mil antes); no mapa, dentro dos tetos de sempre.
+- Custo: 16,4 KB crus e 6,7 comprimidos; o teto do pacote subiu para 3.413 e 1.183. Na rua o cão tem até 15 mil triângulos (12 mil antes); no mapa, dentro dos tetos de sempre.
 
 ## O que ficou de fora
 
