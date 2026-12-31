@@ -3608,7 +3608,16 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const [mx, mz] = edgeMid(i);
       spots.push([mx * 0.5, mz * 0.5]);
     }
-    const spot = spots.find(([x, z]) => clear(x, z) > 0.17 && free(x, z, 0.16)) ?? spots[spots.length - 1];
+    // Sem lugar folgado (lagoa, três rios), o mais seco da peça e, entre os secos, fora da mata: no último da lista o baú ia parar em cima da água.
+    const roomiest = () => {
+      let best = spots[spots.length - 1], most = -Infinity;
+      for (let k = 0; k < 24; k++) for (const r of [0.3, 0.42, 0.54, 0.64, 0.7]) {
+        const x = Math.cos((k / 24) * Math.PI * 2) * r, z = Math.sin((k / 24) * Math.PI * 2) * r, room = Math.min(clear(x, z), 0.13) + (free(x, z, 0.16) ? 0.04 : 0) + (edges[sectorAt(x, z)] === T.Forest ? 0 : 0.03);
+        if (room > most + 1e-6) (most = room), (best = [x, z]);
+      }
+      return best;
+    };
+    const spot = spots.find(([x, z]) => clear(x, z) > 0.17 && free(x, z, 0.16)) ?? roomiest();
     const [x, z] = spot;
     const ry = x === 0 && z === 0 ? 0.4 : yawTo(-x, -z);
     // Terra batida em volta: o contorno gasto e uma faixa de fora que chega à cor do chão de baixo, para não ler como um prato.

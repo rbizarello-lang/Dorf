@@ -3,7 +3,7 @@
 import type * as THREE from 'three/webgpu';
 import { T } from '../src/core/tiles';
 import { Lib } from '../src/render/lib';
-import { buildTile } from '../src/render/tileBuilder';
+import { buildTile, WATER_Y } from '../src/render/tileBuilder';
 import { THEMES } from '../src/themes/themes';
 
 let fails = 0;
@@ -47,6 +47,16 @@ for (const theme of THEMES) for (let seed = 1; seed <= 12; seed++) {
   ok(decos.some((d) => d.key.startsWith('tree:')), `${theme.id}, semente ${seed}: a mata continua em volta`);
 }
 ok(shaded > 60, `a amostra tem árvore onde a clareira abre (${shaded} de 108)`);
+
+// Peça com muita água: o sítio vai para a terra que sobra (com cinco bordas de água, às vezes não sobra nenhuma do tamanho dele). Antes ia ao último setor da lista, e o baú ficava em cima da lagoa.
+const G = T.Grass, V = T.Village, W = T.Water, R = T.Rail;
+lib.applyTheme(THEMES[0]);
+for (const edges of [[W, G, G, G, G, G], [W, G, G, W, G, G], [W, V, W, V, W, V], [W, W, W, G, G, V], [W, W, W, W, G, V], [W, R, G, W, R, G]]) for (let seed = 1; seed <= 4; seed++) {
+  const { decos, pos } = buildTile(edges, seed * 7919, THEMES[0], { site: 'treasure', houses: lib.houseMeta }), at = decos.find((d) => d.key === 'site:treasure')!;
+  let low = 0;
+  for (let i = 0; i < pos.length; i += 3) if (Math.hypot(pos[i] - at.x, pos[i + 2] - at.z) < 0.1) low = Math.min(low, pos[i + 1]);
+  ok(low > WATER_Y, `bordas ${edges.join('')}, semente ${seed}: o sítio em terra firme (chão a ${low.toFixed(3)})`);
+}
 
 // O tufo: no material antigo a parede na sombra saía cinza ao lado das casas escavadas.
 const tuff = THEMES.find((t) => t.relief?.style === 'chamine')!;

@@ -725,8 +725,9 @@ As sobras da leva 39, que vêm do pedido do Roger de 29/12 ("Identificar outros 
 - **Relicário** (`site:relic`): a arca dourada em forma de casa, com pedras engastadas, sobre um pedestal torneado, dois degraus gastos e quatro lamparinas.
 - **Baú** (`site:treasure`) dos seis temas que não têm tesouro próprio: o cofre de cintas de ferro da Capadócia (`cofre`, agora partilhado), com a terra revolvida, a pá, o saco de moedas e a taça.
 - **Em volta do sítio**: o achado na mata ficava escondido sob as copas; agora há uma clareira de 0,3 em volta (`SITE_GLADE`). A terra batida tem contorno gasto e chega à cor do chão de baixo, em vez de um disco claro que lia como prato.
+- **Em terra firme**: na peça com muita água, o sítio ia para o último setor da lista, e o baú ficava boiando na lagoa (20 de 52 peças da amostra; agora 1, com cinco bordas de água, onde não sobra terra do tamanho dele). Vale a parte mais seca da peça e, entre as secas, a que fica fora da mata, onde as copas o escondiam.
 - As colunas gregas de reserva saíram do código: a ruína é sempre a do lugar.
 
 `tests/sitios.ts` confere, nos nove temas, tamanho, pé, teto de triângulos e material dos quatro sítios, e, na Capadócia, a silhueta de longe contra a de perto e as camadas sem corte na diagonal.
 
-**Custo.** Triângulos por kit, antes e depois: chaminés 1.026 para 1.642 de perto e 498 para 630 de longe; mirante 1.496, relicário 1.980 e baú por volta de 1.100, cada um no máximo uma ou duas vezes por partida. Nenhum material ou programa de shader novo. O pacote cresce 5,7 KB (2,5 comprimido).
+**Custo.** Capadócia, 300 peças, Alta, Maquete, semente 42, 960×600: 3,216 para 3,231 milhões de triângulos a 18 (+0,5%) e 2,091 para 2,119 a 6,5 (+1,4%); draw calls iguais (228 e 158). Triângulos por kit, antes e depois: chaminés 1.026 para 1.642 de perto e 498 para 630 de longe; mirante 1.496, relicário 1.980 e baú por volta de 1.100, cada um no máximo uma ou duas vezes por partida. Nenhum material ou programa de shader novo. O pacote cresce 5,7 KB (2,5 comprimido).
