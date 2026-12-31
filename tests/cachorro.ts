@@ -5,12 +5,12 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three/webgpu';
 import { valores } from './atributo';
 import { NUMBERS } from '../src/render/gait';
-import { live, pup } from '../src/render/kennel';
+import { live, pup, tend } from '../src/render/kennel';
 import { BREEDS } from '../src/render/kits/cao';
 import { beastFigure } from '../src/render/kits/bichos';
 import { Lib } from '../src/render/lib';
 import { AnimPool } from '../src/render/life';
-import { packBody, packHead } from '../src/render/materials';
+import { packBody, packHead, packWalk } from '../src/render/materials';
 import { BONES, DOG, dog, type Mood, PACE } from '../src/render/paws';
 import { finish } from '../src/render/slices';
 import { StreetFigures } from '../src/render/streetFigures';
@@ -119,6 +119,11 @@ assert(packBody(0, 0) === 0 && packHead(0, 0) === 0, 'o lote que não usa os `w`
   for (let k = 0; k < 200; k++) { street.step(1, 0, 0); if (!street.dirty) break; }
   street.step(1, 0, 0);
   const near = (root.children as THREE.InstancedMesh[]).find((o) => o !== (pool.mesh as unknown) && o.visible)!.instanceMatrix.array;
+  // O sobe e desce do quadril é de gente: o corpo do cão já se move inteiro no shader.
+  const pose = pool.mesh.geometry.getAttribute('iPose').array as Float32Array, lot = near as Float32Array;
+  let up = 0;
+  for (let f = 0; f < 40; f++) { pose[2] = packWalk(f * 0.05, 0.65, 1); street.step(1, 0, 0); up = Math.max(up, Math.abs(lot[13] - m.elements[13])); }
+  assert(up < 1e-6, `andando no passeio, o cão sobe e desce ${(up * 1000).toFixed(2)} milésimos`);
   assert(near[0] > 1.1 && near[3] === Math.fround(m.elements[3]) && near[7] === Math.fround(m.elements[7]), `de perto a pose muda: ${near[3]} e ${near[7]}`);
 }
 
@@ -148,6 +153,32 @@ for (let seed = 1; seed <= 12; seed++) {
 }
 assert(sat / (12 * 300) > 0.2 && out > 0.15, `sentado ${((sat / 36) | 0)}% do tempo, até ${out.toFixed(2)} da porta`);
 assert(met, 'ninguém olhou para quem chegou');
+// Com um poço bem na frente da porta ele contorna, na ida e na volta, e não fica preso do outro lado.
+let around = 0, home2 = 0;
+for (let seed = 1; seed <= 15; seed++) for (const r of [0.04, 0.05]) {
+  const open = (x: number, z: number) => x > -0.01 && Math.hypot(x - 0.11, z) > r, d = pup(0, 0, 0, 0, seed * 7919);
+  let away = 0;
+  for (let t = 0; t < 400; t += 1 / 30) {
+    live(d, 1 / 30, { open, near: () => null });
+    const far = Math.hypot(d.x, d.z);
+    assert(far < 0.055 || open(d.x, d.z), `cão ${seed}: atravessa o poço de ${r} (${d.mood}, ${d.x.toFixed(3)}, ${d.z.toFixed(3)})`);
+    around = Math.max(around, far);
+    away = far > 0.03 ? away + 1 / 30 : 0;
+    assert(away < 200, `cão ${seed}: preso longe da porta (${d.mood})`);
+    if (d.mood === 'senta' && far < 0.02) home2++;
+  }
+}
+assert(around > 0.15 && home2 > 500, 'com o poço na frente ele não passeia');
+// O do rebanho está de pé quando a marcha recomeça, e não desliza sentado se o tiram do lugar antes.
+{
+  const m = { sit: 0, dip: 0, yaw: 0, wag: 0, still: 0 };
+  let most = 0;
+  for (let wait = 12; wait > 0; wait -= 1 / 60) tend(m, 1 / 60, 0, wait, 0), (most = Math.max(most, m.sit));
+  assert(most > 0.99 && m.sit < 0.01, `rebanho: sentou até ${most.toFixed(2)} e partiu com ${m.sit.toFixed(2)}`);
+  Object.assign(m, { sit: 1, still: 9 });
+  for (let t = 0; t < 0.3; t += 1 / 60) tend(m, 1 / 60, 0.02, 9, 0);
+  assert(m.sit < 0.05, `rebanho: anda sentado (${m.sit.toFixed(2)})`);
+}
 // Sem chão livre em volta ele não sai do lugar.
 const shut = pup(0, 0, 0, 0, 5);
 for (let t = 0; t < 120; t += 1 / 60) live(shut, 1 / 60, { open: () => false, near: () => null });

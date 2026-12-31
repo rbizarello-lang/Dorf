@@ -22,6 +22,8 @@ export interface Dog extends Turner, Manner {
   mood: 'senta' | 'olha' | 'vai' | 'fareja' | 'volta' | 'vira';
   wait: number;
   to: [number, number];
+  /** Por onde ele veio, da porta até aqui: sem linha reta livre, volta parando nos mesmos pontos. */
+  trail: [number, number][];
   /** Sorteio próprio: não mexe no `Math.random` da cena. */
   luck: number;
   /** Tempo de vida dele, para o vaivém dos olhos. */
@@ -44,11 +46,24 @@ const ROAM = [0.11, 0.28], LOOK = 1.15;
 const roll = (d: Dog, lo: number, hi: number) => { d.luck = (d.luck * 16807) % 2147483647; return lo + ((d.luck - 1) / 2147483646) * (hi - lo); };
 
 export function pup(x: number, y: number, z: number, face: number, seed: number): Dog {
-  const d: Dog = { x, y, z, heading: face, speed: 0, home: { x, z, face }, mood: 'senta', wait: 0, to: [x, z], luck: 1 + (Math.abs(Math.floor(seed)) % 2147483645), age: 0, sit: 1, dip: 0, yaw: 0, wag: 0 };
+  const d: Dog = { x, y, z, heading: face, speed: 0, home: { x, z, face }, mood: 'senta', wait: 0, to: [x, z], trail: [], luck: 1 + (Math.abs(Math.floor(seed)) % 2147483645), age: 0, sit: 1, dip: 0, yaw: 0, wag: 0 };
   roll(d, 0, 1);
   d.wait = roll(d, 4, 26);
   d.age = roll(d, 0, 60);
   return d;
+}
+
+/** A linha reta até (x, z) é livre, com folga dos lados e adiante, porque ele não para de estalo? null = a grade ainda vem. */
+function clear(d: Dog, x: number, z: number, yard: Yard): boolean | null {
+  const far = Math.hypot(x - d.x, z - d.z), ux = (x - d.x) / (far || 1), uz = (z - d.z) / (far || 1), atHome = (px: number, pz: number) => Math.hypot(px - d.home.x, pz - d.home.z) < 0.05;
+  for (let s = 0.02; s < far + 0.02; s += 0.02) for (const side of [0, 0.016, -0.016]) {
+    const px = d.x + ux * s - uz * side, pz = d.z + uz * s + ux * side;
+    // Rente à porta a grade não dá folga, e é de lá que ele sai.
+    if (atHome(px, pz)) continue;
+    const free = yard.open(px, pz);
+    if (!free) return free;
+  }
+  return true;
 }
 
 /** Um passeio em linha reta por chão livre; false = não achou; null = a grade ainda vem. */
@@ -57,20 +72,26 @@ function route(d: Dog, yard: Yard): boolean | null {
     // Da porta ele sai para a frente da casa; de onde fareja, para qualquer lado.
     const a = d.home.face + roll(d, -1.25, 1.25), r = roll(d, ROAM[0], ROAM[1]), x = d.home.x + Math.cos(a) * r, z = d.home.z + Math.sin(a) * r, far = Math.hypot(x - d.x, z - d.z);
     if (far < 0.07) continue;
-    // Os primeiros passos a partir da porta são rente à parede, onde a grade não dá folga.
-    let ok = true;
-    for (let s = Math.hypot(d.x - d.home.x, d.z - d.home.z) < 0.03 ? 0.05 : 0.02; ok && s < far + 0.03; s += 0.025) {
-      const free = yard.open(d.x + ((x - d.x) * s) / far, d.z + ((z - d.z) * s) / far);
-      if (free === null) return null;
-      ok = free;
-    }
-    if (ok) return (d.to = [x, z]), true;
+    const free = clear(d, x, z, yard);
+    if (free === null) return null;
+    if (!free) continue;
+    if (Math.hypot(d.x - d.home.x, d.z - d.home.z) < 0.03) d.trail = [];
+    d.trail.push([d.x, d.z]);
+    d.to = [x, z];
+    return true;
   }
   return false;
 }
 
+/** O próximo ponto da volta: a porta, se a linha até ela é livre, ou de onde ele veio. */
+function back(d: Dog, yard: Yard): [number, number] {
+  const { x, z } = d.home;
+  if (d.trail.length < 2 || clear(d, x, z, yard)) return (d.trail = []), [x, z];
+  return d.trail.pop()!;
+}
+
 /** Leva o corpo ao jeito pedido, cada parte no tempo dela. */
-export function settle(m: Manner, dt: number, sit: number, dip: number, yaw: number, wag: number) {
+function settle(m: Manner, dt: number, sit: number, dip: number, yaw: number, wag: number) {
   const near = (a: number, b: number, k: number) => a + (b - a) * (1 - Math.exp(-dt * k));
   // Sentar e levantar levam pouco mais de um segundo, a passo constante.
   m.sit += Math.max(-dt * 0.8, Math.min(dt * 0.75, sit - m.sit));
@@ -105,7 +126,7 @@ export function live(d: Dog, dt: number, yard: Yard) {
       const again = roll(d, 0, 1) < 0.45 && route(d, yard);
       d.mood = again ? 'vai' : 'volta';
       d.wait = 24;
-      if (!again) d.to = [home.x, home.z];
+      if (!again) d.to = back(d, yard);
     }
   } else if (d.mood === 'vira') {
     const rest = turn(d.heading, home.face);
@@ -120,10 +141,12 @@ export function live(d: Dog, dt: number, yard: Yard) {
     // Alguém bem na frente: espera passar.
     const stop = by && Math.hypot(by.x - d.x, by.z - d.z) < 0.07 && Math.cos(turn(d.heading, Math.atan2(by.z - d.z, by.x - d.x))) > 0.3;
     const faces = d.sit > 0.03 || stop ? (spinTo(d, 0, dt, 1.3), 0) : steer(d, aim, d.speed, dt, 1.3);
-    goal = STROLL * faces * faces * Math.min(1, 0.35 + far / 0.05);
+    // Vira quase no lugar e só então anda: em curva aberta sairia da linha que foi conferida.
+    goal = STROLL * Math.max(0, (faces - 0.93) / 0.07) * Math.min(1, 0.35 + far / 0.05);
     if (far < 0.012 || d.wait <= 0) {
       if (d.mood === 'vai') (d.mood = 'fareja'), (d.wait = roll(d, 2.6, 5));
-      else d.mood = 'vira';
+      else if (Math.hypot(d.to[0] - home.x, d.to[1] - home.z) < 0.001) d.mood = 'vira';
+      else (d.to = back(d, yard)), (d.wait = 24);
     }
   }
   if (d.mood === 'vira') steer(d, home.face, 0, dt, 1.3);
@@ -139,4 +162,13 @@ export function live(d: Dog, dt: number, yard: Yard) {
   d.x += Math.cos(d.heading) * d.speed * dt;
   d.z += Math.sin(d.heading) * d.speed * dt;
   settle(d, dt, sit, dip, yaw, wag);
+}
+
+/** O do rebanho, que o `Town` leva: sentado, vigia o rebanho parado (`at`, rad), e está de pé antes de a marcha recomeçar (`wait`, s). */
+export function tend(m: Manner & { still: number }, dt: number, speed: number, wait: number, at: number) {
+  m.still = speed < 0.003 ? m.still + dt : 0;
+  const watch = m.still > 2.5 && wait > 2;
+  // Se o tiram do lugar sentado, levanta de um salto.
+  if (m.still === 0) m.sit = Math.max(0, m.sit - dt * 3);
+  settle(m, dt, watch ? 1 : 0, watch ? 0 : 0.12, watch ? at : 0, watch ? 0.15 : 0.3);
 }

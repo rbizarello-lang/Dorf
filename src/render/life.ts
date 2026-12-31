@@ -31,7 +31,7 @@ import { HALO_R, makeHalo } from './beam';
 import { SHOULDER, TRAY } from './kits/carga';
 import { pile, TRADES } from './trade';
 import { CAST_MAX, type Convoy, Town, TOWN_KITS } from './town';
-import { type Dog, live, type Manner, pup, settle, type Yard } from './kennel';
+import { type Dog, live, type Manner, pup, tend, type Yard } from './kennel';
 import { STREET_CUT } from './streetDetail';
 import { spinTo, steer, turn } from './turning';
 import type { TowChain } from '../core/towpath';
@@ -2421,12 +2421,7 @@ export class Life {
       if (!dog) continue;
       let m = this.drovers.get(d);
       if (!m) this.drovers.set(d, (m = { sit: 0, dip: 0, yaw: 0, wag: 0, still: 0 }));
-      if (gaitDt > 0) {
-        m.still = d.speed < 0.003 ? m.still + gaitDt : 0;
-        // Sentado, ele vigia o rebanho; em marcha, leva a cabeça baixa de quem toca o gado.
-        const watch = m.still > 2.5, at = Math.atan2(o.z - d.z, o.x - d.x);
-        settle(m, gaitDt, watch ? 1 : 0, watch ? 0 : 0.12, watch ? turn(d.heading, at) : 0, watch ? 0.15 : 0.3);
-      }
+      if (gaitDt > 0) tend(m, gaitDt, d.speed, o.wait, turn(d.heading, Math.atan2(o.z - d.z, o.x - d.x)));
       this.putDog(dog, n['yard:dog']++, m, DOG);
     }
     for (const k of IDLER_KEYS) this.pools.get(k)?.commit(n[k]);

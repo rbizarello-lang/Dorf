@@ -12,7 +12,7 @@ Pedido do Roger em 31/12/2026, com uma captura do passeio na Provença: "cachorr
 ## O que mudou
 
 - **Movimento** (`src/render/paws.ts`). Esqueleto próprio: a pata que apoia fica parada no chão e o resto da perna dobra para acompanhar o corpo. Devagar ele anda uma pata por vez; depressa, trota em diagonal. Senta, levanta, baixa o focinho para farejar, vira a cabeça e abana o rabo.
-- **O dia dele** (`src/render/kennel.ts`). Fica sentado à porta, levanta, dá uma volta curta por chão livre, fareja, volta e senta. Olha e abana o rabo para quem passa e para quem joga no passeio. O do rebanho senta quando o rebanho para.
+- **O dia dele** (`src/render/kennel.ts`). Fica sentado à porta, levanta, dá uma volta curta por chão livre, fareja, volta e senta. Olha e abana o rabo para quem passa e para quem joga no passeio. Se a linha reta até a porta não é livre, volta pelos pontos por onde veio. O do rebanho senta quando o rebanho para e já está de pé quando a marcha recomeça.
 - **Forma** (`src/render/kits/cao.ts`). Peito fundo, ventre recolhido, coxa, jarrete, dedos e unhas, focinho com trufa e boca, coleira. Uma receita só dá seis raças: pastor (Holanda, Provença, Nova Inglaterra), boiadeiro (Alpes), mastim de máscara escura (Capadócia), spitz de rabo enrolado (Inverno, Oriente), galgo de orelha em pé (Egito) e caramelo (Brasil).
 
 Nada disso entra no save nem muda regra ou quantos cães há.

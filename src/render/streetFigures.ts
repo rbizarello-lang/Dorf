@@ -162,7 +162,7 @@ export class StreetFigures {
         const at = now % 1, own = o.own === undefined ? at : (o.own + ((at - o.at! + 1) % 1) / k) % 1;
         o.at = at, o.own = own;
         now += Math.min(0.9997, own) - at;
-        if (!g.userData.pace) m[s * 16 + 13] += a[i * 16 + 5] * (heave(NUMBERS, at, go) - k * heave(NUMBERS, own, go));
+        if (!pool.form.userData.pace) m[s * 16 + 13] += a[i * 16 + 5] * (heave(NUMBERS, at, go) - k * heave(NUMBERS, own, go));
       }
       pose.setXYZW(s, p[i * 4] * k, p[i * 4 + 1] * k, now, was || now);
       for (let j = 0; j < 3; j++) ink.array[s * 3 + j] = c[i * 3 + j];
