@@ -34,7 +34,7 @@ const BARN_AT = 0.58;
 /** Raio do que impede o celeiro (casa, árvore, enfeite alto, caminho de sirga), no tamanho de reserva do estágio 3 (1,9); cresce com ele. O stolp, o celeiro vermelho e os silos são maiores. */
 const barnClear = (style?: string) => (style === 'stolp' ? 0.165 : style === 'gambrel' || style === 'silos' ? 0.15 : gardenStudy ? 0.16 : 0.13);
 /** Raio em que as plantas somem: até o canto mais longe da parede de cada celeiro (`tests/celeiro-fruta.ts`). */
-const BARN_ROOM: Record<string, number> = { stolp: 0.176, fenil: 0.166, bergerie: 0.181, ahir: 0.183, gambrel: 0.178, silos: 0.166 };
+const BARN_ROOM: Record<string, number> = { stolp: 0.176, fenil: 0.166, bergerie: 0.188, ahir: 0.183, gambrel: 0.178, silos: 0.166 };
 /** O que o celeiro pode cobrir: plantas, capim, flores, pedras e arbustos somem debaixo dele. */
 const BARN_OVER = /^(crop:|row:|grass|flower|rock|bush|stump)/;
 /** O que anda e não impede o celeiro (o bicho passeia em volta). */

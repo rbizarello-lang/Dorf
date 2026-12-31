@@ -686,3 +686,28 @@ Triângulos do quadro, 300 peças, Alta, Maquete, semente 42, detalhe até longe
 Na Provença e na Capadócia, a 6,5 nada muda: ali a placa tinha medido +1,2 e +1,3 ms na Alta, e de perto a forma cheia aparece. Conferido em 4K, a 13,6 (logo depois da troca), lado a lado com a versão publicada, em recortes a 100% (`leva-38.jpg`, publicada à esquerda): sem diferença visível. O tempo na placa ainda precisa ser medido.
 
 **Tentado e desfeito:** as plantas do fundo do quadro na forma de longe, em todos os temas, poupavam mais uns 20% a 30%, mas em 4K a sebe do chá afinava e o capim engrossava.
+
+# Leva 39: trigal, abadia e árvores antigas (31/12/2026)
+
+Três pedidos do Roger, com imagem, na Provença: "pinheiro bastante pobre em detalhes, destoa da vegetação atual"; "Trigo? penso que deveria ser mais denso. Plantações de trigo são bem densas"; "construção pobre e resquicio de lavanda antiga". Ele também disse que as pessoas andando e a lavanda "ficaram excelentes": nada nelas mudou. Prancha: `leva-39.jpg` (publicado à esquerda).
+
+- **Trigal** (`tileBuilder.ts`, `CropLayout.dense`; trigo, cevada e espelta: Provença, Capadócia, Egito, Alpes, Nova Inglaterra e Inverno). As clareiras não eram falta de plantas: o contorno arredondado das células abria um buraco onde três se encontram, a beira descartava mais da metade dos pés e o talhão parava longe da divisa. Agora a seara usa o contorno de cantos vivos e segue até perto da divisa, cada pé ganhou folhas de baixo que fecham o vão, e o chão sob ela escureceu. O amarelo também estourava na luz: a espiga baixou de 2,9 para 2,5 de claro. Quintais, poços, galpões, praça e margens abrem a roda deles no trigo. As casas e as árvores ficam onde estavam: o laço antigo segue gastando os sorteios da peça e as plantas saem de um gerador à parte.
+- **Abadia de Sénanque** (`kits/abadia.ts`): paredes de cantaria, telhado de lajes, contrafortes, claustro com arcos, campanário e empena com janelas. A lavanda ao lado era um rolo embutido no kit; agora é a da lavoura, plantada pela peça (`bed`, em `core/eggs.ts`).
+- **Cipreste do aprisco**: era um cone de seis lados dentro do desenho do prédio, por isso ficou de fora quando a mata foi refeita. `plantada` (`kits/arvore.ts`) põe a árvore da mata dentro de uma construção; de perto ela ganha as folhas miúdas.
+
+**Varredura dos nove temas** (plantas antigas dentro de construções): aprisco e abadia (Provença), parada do correio (Provença), viaduto e túnel (Alpes), casa do açúcar (Nova Inglaterra), paradas de época (plátano) e portais (hera). Todas trocadas. Os segredos com construção, as paradas de fim de linha e os celeiros também passaram a receber, de perto, o acabamento das casas (telha, pedra, tábua).
+
+**Custo**, triângulos do quadro em 4K, 300 peças, semente 42, Alta, Maquete, por software (não é tempo de placa):
+
+| Tema | A 18, antes | A 18, depois | A 6,5, antes | A 6,5, depois |
+|---|---|---|---|---|
+| Provença | 2,64 mi | 2,73 mi (+4%) | 3,79 mi | 4,09 mi (+8%) |
+| Capadócia | 3,21 mi | 3,31 mi (+3%) | 3,26 mi | 3,54 mi (+9%) |
+| Egito | 2,10 mi | 2,24 mi (+7%) | 2,96 mi | 3,23 mi (+9%) |
+| Alpes | 2,53 mi | 2,75 mi (+9%) | 3,49 mi | 4,00 mi (+15%) |
+
+Só os Alpes de perto passam dos 10% (o campo de espelta domina o quadro); é o preço do campo cheio que o Roger pediu, já com a forma do meio mais leve (de 28 para 25) e as linhas 20% mais abertas. Smoke: 61 peças em 391 mil triângulos (teto 432 mil), 300 na Alta em 1,63 milhão (teto 1,69), nenhum programa de shader novo. O pacote foi a 3.401,6 KB (1.177,8 comprimido) e o teto, de 3.400 para 3.410 (1.181).
+
+`tests/seara.ts` mede o maior vão do campo, as construções livres do trigo e o canteiro da abadia. `tests/chao-lavoura.ts` teve a folga na encosta de 1,25 para 1,45 centésimo: medindo todas as plantas, e não 15% delas, a tulipa da Holanda já chegava a 1,39 na versão publicada.
+
+**Sobras da varredura**, lisas e não refeitas: mirante, relíquia e tesouro (`site:lookout`, `site:relic`, `site:treasure`), chaminés da Capadócia, e plantas miúdas do vaso do poço e das ruínas.

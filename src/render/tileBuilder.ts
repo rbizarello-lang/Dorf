@@ -6468,6 +6468,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const d = decos[k], edge = fringe.has(d);
       if ((edge || d.key.startsWith('crop:')) && solid.some(([x, z, near, wide]) => (d.x - x) ** 2 + (d.z - z) ** 2 < (edge ? wide : near))) decos.splice(k, 1);
     }
+    herdSeen = decos.length; // o rebanho dos detalhes se conta a partir daqui
   }
 
   // --- Detalhes vivos (Theme.details, onda V do plano visual): enfeites ao lado das casas e bancas na pracinha, lavrador e espantalho
