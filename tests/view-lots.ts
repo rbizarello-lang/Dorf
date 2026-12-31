@@ -194,6 +194,13 @@ sync();
 missing('forma trocada');
 check(shown()!.geometry.index!.count === pool.shape.index!.count, 'a malha do quadro ficou com a forma velha');
 
+// Material que sorteia pela vaga (a sebe do chá): cada planta leva, na matriz, a que tem no lote.
+(pool.mesh.material as THREE.Material).userData.melts = true;
+views.clear();
+sync();
+const slots = new Map(Array.from({ length: pool.count }, (_, i) => [keyOf(pool.mesh, i), i])), own = shown()!;
+check(own.count > 100 && Array.from({ length: own.count }, (_, i) => own.instanceMatrix.array[i * 16 + 7] === (slots.get(keyOf(own, i))! + 1) / 65536).every(Boolean), 'a planta do recorte perdeu a vaga dela: a pincelada trocaria com a câmera andando');
+
 // De longe e no mapa refeito, o lote inteiro volta.
 sync(false);
 check(pool.mesh.visible && !shown(), 'de longe, o lote inteiro não voltou');
