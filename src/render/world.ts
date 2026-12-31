@@ -39,7 +39,7 @@ import { CLOUD_TOP, PADDY_PITCH, U, setVillageGround, makeVoidMaterial, slotAlph
 import { dustAt, dustColor, looseRoad } from './looseRoad';
 import { soilAt, TrackLayer } from './trackLayer';
 import { seasonAt } from '../core/seasons';
-import { boardHouses, easyGait, fieldLots, figures, greenLots, livingSoil, sites, sitesLong, sitesVia, soilDust, thinShade, tracks, warmZoom } from './boardClarity';
+import { boardHouses, easyGait, fieldLots, figures, greenLots, livingSoil, midPlants, sites, sitesLong, sitesVia, soilDust, thinShade, tracks, warmZoom } from './boardClarity';
 import { meadowRegion, plantLot, tulipRegion } from './tulipRegion';
 import { A, fogNode } from './atmosphere';
 import { CL, CloudSky } from './clouds';
@@ -155,6 +155,8 @@ const STREET_FX = { scale: 0.26, box: new THREE.Vector2(3, 1.8) } as const;
 const TREE_CLOSE = 9.5;
 /** Até esta distância da câmera as casas do quadro usam a forma do passeio (`StreetHouses.view`). */
 const HOUSES_NEAR = 12;
+/** Pixels por unidade do mundo abaixo dos quais a planta passa à forma do meio: a corola da tulipa tem uns 5. */
+const MID_DENSE = 240;
 /** Até esta distância da câmera as plantas rasteiras fora da tela não são desenhadas (`viewLots.ts`); além dela o recorte poupa pouco. */
 const PLANTS_NEAR = 30;
 /** Mapa de sombra por nível. No Ultra e no Cinema, cada uma das cascatas tem esse tamanho. */
@@ -2255,7 +2257,7 @@ export class World {
     if (changed.length) this.life.refit();
     for (const k of changed) {
       // A casa leve de longe (A8) troca de era junto: o lote segue na forma que a distância pede.
-      const geo = this.lib.lodGeo(k, this.trees.farTrees ? 2 : 1);
+      const geo = this.trees.form(k);
       if (!geo) continue;
       const tx = this.rig.target.x, tz = this.rig.target.z, view = this.rig.dist * 0.8;
       let dustLeft = 8;
@@ -2579,7 +2581,7 @@ export class World {
       const base = fine ? key.slice(0, -1) : key;
       // Árvore de miniatura: o lote fica na forma de longe e quem está perto da câmera é emprestado (`CloseTrees.syncTrees`).
       const mini = !fine && ((/^(tree|verde):/.test(base) && !!this.lib.closeGeo(base)) || base === 'bush');
-      const geo = this.lib.lodGeo(base, fine ? 1 : mini || this.trees.farTrees ? 2 : 1)!;
+      const geo = mini ? this.lib.lodGeo(base, 2) : this.trees.form(key);
       if (!geo) return null;
       p = new Pool(geo, fine ? this.lib.fineMaterial(base) : this.lib.material(base), this.staticRoot, this.lib.castsShadow(base), 128, lot !== null);
       p.tag = base;
@@ -4202,7 +4204,7 @@ export class World {
       .map(([k, p]) => {
         const kit = poolKey(k);
         const base = kit.endsWith('~') ? kit.slice(0, -1) : kit;
-        const geo = this.lib.lodGeo(base, this.trees.farTrees || this.trees.miniPools.has(p) ? 2 : 1);
+        const geo = this.trees.miniPools.has(p) ? this.lib.lodGeo(base, 2) : this.trees.form(kit);
         return { k, n: p.count, tris: (p.count * (geo?.index?.count ?? geo?.attributes.position.count ?? 0)) / 3, shadow: p.mesh.castShadow };
       })
       .sort((a, b) => b.tris - a.tris);
@@ -4805,7 +4807,10 @@ export class World {
     // Árvores leves: bem depois de a metade fina sumir, quando a copa já é uma mancha de poucos pixels
     // (com folga de ±0,4, para não piscar no limite).
     const treeEdge = 18 * reach * spring;
-    this.trees.setFarTrees(this.rig.dist > treeEdge + (this.trees.farTrees ? -0.4 : 0.4));
+    // Forma do meio das plantas: conta os pixels da tela por unidade do mundo no alvo da câmera (209 em 4K a 18 de distância).
+    const dense = (this.size.y * (this.fixed?.ratio ?? (window.devicePixelRatio || 1))) / (2 * Math.tan((32 / 2) * THREE.MathUtils.DEG2RAD) * this.rig.dist);
+    const mid = midPlants && !this.street?.t && dense < MID_DENSE * (this.trees.midPlants ? 1.03 : 0.97);
+    this.trees.setForms(this.rig.dist > treeEdge + (this.trees.farTrees ? -0.4 : 0.4), mid);
     // Árvores de miniatura: as que a câmera vê de perto passam para a forma da vista de jogo e, da Alta para cima, as que
     // rodeiam o alvo da câmera, para a forma cheia.
     this.trees.syncTrees(!this.trees.farTrees, this.trees.closeTrees && this.rig.dist < TREE_CLOSE * reach + (this.trees.closeOn ? 0.4 : -0.4), treeEdge * (this.rig.eye / this.rig.dist), Math.round(MID_MAX * reach));

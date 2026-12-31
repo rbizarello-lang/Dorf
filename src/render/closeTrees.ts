@@ -49,15 +49,23 @@ export class CloseTrees {
    * o de longe. A metade fina das plantas (`~`) fica de fora: a essa distância ela já está escondida.
    */
   farTrees = false;
-  setFarTrees(far: boolean) {
-    if (far === this.farTrees) return;
+  /** As plantas com forma do meio (`Lib.midGeo`, hoje a tulipa) estão nela, as duas metades: a flor tem poucos pixels e a imagem é a mesma. */
+  midPlants = false;
+  setForms(far: boolean, mid: boolean) {
+    if (far === this.farTrees && mid === this.midPlants) return;
+    const was = [...this.h.pools].filter(([, pool]) => !this.miniPools.has(pool)).map(([id, pool]) => [pool, poolKey(id), this.form(poolKey(id))] as const);
     this.farTrees = far;
-    for (const [id, pool] of this.h.pools) {
-      const k = poolKey(id);
-      if (k.endsWith('~') || this.miniPools.has(pool)) continue;
-      const a = this.h.lib.lodGeo(k, far ? 1 : 2), b = this.h.lib.lodGeo(k, far ? 2 : 1);
+    this.midPlants = mid;
+    for (const [pool, k, a] of was) {
+      const b = this.form(k);
       if (a !== b && b) pool.retarget(b, warmZoom);
     }
+  }
+  /** A forma que a distância de agora pede para o lote `key` (com o `~` da metade fina). */
+  form(key: string) {
+    const fine = key.endsWith('~'), base = fine ? key.slice(0, -1) : key, lib = this.h.lib;
+    if (this.farTrees && !fine) return lib.lodGeo(base, 2);
+    return (this.midPlants ? lib.midGeo(base) : null) ?? lib.lodGeo(base, 1);
   }
 
   /** A versão de perto só entra da Alta para cima: a Média e a Baixa ficam com a da vista de jogo. */

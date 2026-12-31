@@ -1,5 +1,5 @@
 // Plantação leve de longe (O6 do plano de otimização, `cropFarGeometry` em lib.ts): o `World` troca o lote inteiro de cada cultura
-// por ela no zoom aberto (`setFarTrees`). Confere, em todos os temas, que toda cultura pesada tem a versão leve, que ela corta mesmo
+// por ela no zoom aberto (`setForms`). Confere, em todos os temas, que toda cultura pesada tem a versão leve, que ela corta mesmo
 // os triângulos, que tem os mesmos atributos (a troca não pode compilar outro programa de shader) e que de longe lê como a planta:
 // mesma altura e mesmo pé, e vista do alto e de lado cobre o mesmo tanto, com a mesma cor e a mesma parte tingida pela cor da fileira.
 import * as THREE from 'three/webgpu';
@@ -130,6 +130,25 @@ for (const theme of THEMES) {
       out.push(`${k} ${(cov * 100).toFixed(0)}% cor ${rgbGap(vl.rgb, vf.rgb).toFixed(2)} tinta ${vf.tint.toFixed(2)}→${vl.tint.toFixed(2)}`);
     }
     if (process.env.VERBOSE) console.log(name.padEnd(34), `${tf} → ${tl}`, out.join(' | '));
+  }
+}
+// A forma do meio (`Lib.midGeo`, a tulipa) entra na vista de jogo, com a flor em poucos pixels: a folga é bem menor que a de longe, nos
+// ângulos em que a câmera olha o mapa.
+{
+  lib.applyTheme(THEMES.find((t) => t.id === 'holanda')!);
+  const full = lib.geo('crop:tulip')!, mid = lib.midGeo('crop:tulip'), bf = box(full);
+  ok(!!mid, 'a tulipa perdeu a forma do meio');
+  if (mid) {
+    ok(tris(mid) <= tris(full) / 3, `tulipa do meio com ${tris(mid)} triângulos (a cheia, ${tris(full)}): teto de um terço`);
+    const attrs = (g: THREE.BufferGeometry) => Object.entries(g.attributes).map(([k, v]) => `${k}:${v.itemSize}`).sort().join(',');
+    ok(attrs(mid) === attrs(full), `tulipa do meio: atributos ${attrs(mid)} ≠ ${attrs(full)}`);
+    for (const deg of [70, 55, 40, 25]) {
+      const a = view(full, bf, deg), b = view(mid, bf, deg), cov = b.cover / a.cover;
+      if (process.env.VERBOSE) console.log(`tulipa do meio a ${deg}°`, cov.toFixed(3), rgbGap(a.rgb, b.rgb).toFixed(3), a.tint.toFixed(2), b.tint.toFixed(2));
+      ok(cov >= 0.88 && cov <= 1.12, `tulipa do meio a ${deg}°: cobre ${(cov * 100).toFixed(0)}% do que a cheia cobre`);
+      ok(rgbGap(a.rgb, b.rgb) <= 0.05, `tulipa do meio a ${deg}°: cor ${b.rgb.map((x) => x.toFixed(2))} contra ${a.rgb.map((x) => x.toFixed(2))}`);
+      ok(Math.abs(a.tint - b.tint) <= 0.1, `tulipa do meio a ${deg}°: tingido ${b.tint.toFixed(2)} contra ${a.tint.toFixed(2)}`);
+    }
   }
 }
 ok(checked >= 15, `só ${checked} culturas com versão leve (esperado: quase todas)`);

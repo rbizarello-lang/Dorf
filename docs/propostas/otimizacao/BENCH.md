@@ -8,7 +8,7 @@ Base: `5fc14ab35a7ccda1fbb3acf953a2836f968c19c9`, com telemetria ampliada do `#b
 
 Feitos pelo Gemini no computador do Roger, na `main` `4112c24` (até o #423, sem o #424): RTX 3060, driver 621.01, Chrome 159.0.8154.113 com WebGPU, 3840×2160 internos, dia, verão fixo (`estacao=1`), 300 peças, semente 42. GPU é a mediana por quadro, em ms. As tabelas do relatório foram conferidas com os dados brutos e batem. `d` é a distância da câmera.
 
-**No WebGPU, a mediana da Alta cabe em 16,7 ms, com uma exceção: o Oriente com a Maquete.** Ele foi de 16,10 a 17,47 no mapa inteiro e de 15,38 a 17,15 de perto com a sebe de chá (#418), e caiu para 52 a 54 quadros por segundo. Com a Maquete, a Holanda (16,2 de perto) e a Provença (16,3) cabem sem folga: o p95 delas passa de 16,7. No Ultra nenhum caso chega a 60: de 31 a 48 quadros por segundo.
+**No WebGPU, a mediana da Alta cabe em 16,7 ms, com uma exceção: o Oriente com a Maquete.** Ele foi de 16,10 a 17,47 no mapa inteiro e de 15,38 a 17,15 de perto com a sebe de chá (#418), e caiu para 52 a 54 quadros por segundo. Com a Maquete, a Holanda (16,2 de perto), a Provença (16,3) e os Alpes (15,9) cabem sem folga: o p95 dos três passa de 16,7. No Ultra nenhum caso chega a 60: de 31 a 48 quadros por segundo.
 
 **O que pesa de perto** (sem a Maquete):
 

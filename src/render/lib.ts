@@ -28,7 +28,7 @@ import type { Foot } from './walkGrid';
 import { FALL, FIRE_H, U, leafTint, makeDecoMaterials, makeFallMaterial, makeGroundMaterial, makeWaterMaterial, type MatKey } from './materials';
 import { plantNear, wallCode } from './streetDetail';
 import type { EggKit } from '../core/eggs';
-import { bulbParts, drawbridgeParts, duckParts, dutchGableParts, goldenTulipParts, tjalkParts, tulipParts, windmillParts } from './kits/holanda';
+import { bulbParts, drawbridgeParts, duckParts, dutchGableParts, goldenTulipParts, tjalkParts, tulipMidParts, tulipParts, windmillParts } from './kits/holanda';
 import * as inv from './kits/inverno';
 import { tunCenterParts } from './kits/nordico';
 import { heddalParts } from './kits/heddal';
@@ -1598,7 +1598,7 @@ function earGeometry(style: keyof typeof EARS): THREE.BufferGeometry {
  * Plantação leve de longe (O6 do plano de otimização): a mesma planta de `cropGeometry`, com as mesmas cores, degradês e medidas,
  * montada com as primitivas de longe (`farTree` e `farCrop`: haste em cartão, cone de 4 lados, copa em octaedro, no máximo três
  * folhas por tufo, frutos em tetraedro, menos folhas nos kits que as contam). O `World` troca o lote inteiro por ela no zoom aberto, junto
- * com as árvores (`CloseTrees.setFarTrees`); a metade fina das plantas (`~`) já está escondida a essa distância.
+ * com as árvores (`CloseTrees.setForms`); a metade fina das plantas (`~`) já está escondida a essa distância.
  */
 function cropFarGeometry(style: CropStyle, build: () => THREE.BufferGeometry | null = () => cropGeometry(style)): THREE.BufferGeometry | null {
   farTree = farCrop = true;
@@ -3399,7 +3399,7 @@ export class Lib {
   private eraTheme: Theme | null = null;
   /** Por era e tipo de casa: a parede e o telhado de sempre (com o acabamento de perto) e a casa leve de longe (A8). */
   private eraGeos: { wall: THREE.BufferGeometry; roof: THREE.BufferGeometry; farWall: THREE.BufferGeometry; farRoof: THREE.BufferGeometry; chimY: number }[][] = [];
-  /** A casa leve da era atual, por chave (`wall:i`, `roof:i`): `lodGeo(k, 2)` a entrega junto com as árvores leves (`CloseTrees.setFarTrees`). */
+  /** A casa leve da era atual, por chave (`wall:i`, `roof:i`): `lodGeo(k, 2)` a entrega junto com as árvores leves (`CloseTrees.setForms`). */
   private houseFar = new Map<string, THREE.BufferGeometry>();
 
   /** A boca da chaminé `i` da lista (`TileBuild.chimneys`) na era atual: só a altura da casa muda, nunca a do morro ou do piso dela. */
@@ -3455,6 +3455,8 @@ export class Lib {
 
     for (const g of this.farGeos.values()) g.dispose();
     this.farGeos.clear();
+    for (const g of this.midGeos.values()) g.dispose();
+    this.midGeos.clear();
     for (const g of this.closeGeos.values()) g.dispose();
     this.closeGeos.clear();
     // As árvores da mata, mais as que só aparecem em fileira, na praça ou no pomar (`hedgerows`, `squareTree`, `orchard`).
@@ -3518,7 +3520,7 @@ export class Lib {
     });
     this.setEra(this.era);
     // Marcos: o do tema (`landmark`) e os outros (`landmarks`, lote `landmark:<i>`). Os do ateliê (A7) levam o material dos esculpidos
-    // (`softKeys`) e a versão leve do zoom aberto, trocada junto com as árvores (`CloseTrees.setFarTrees`).
+    // (`softKeys`) e a versão leve do zoom aberto, trocada junto com as árvores (`CloseTrees.setForms`).
     this.softKeys.clear();
     for (const k of ['special:station', 'special:watermill', 'special:lighthouse', 'logs', 'apiary', 'silo', 'granary', ...(theme.farmstead && theme.store ? ['farm:silo'] : []), ...(theme.mill === 'granary' ? ['mill'] : [])]) this.softKeys.add(k);
     this.crag = false;
@@ -3570,6 +3572,7 @@ export class Lib {
       if (far && far.attributes.position.count <= full.attributes.position.count * 0.75) this.farGeos.set(key, far);
       else far?.dispose();
     }
+    if (this.geos.has('crop:tulip')) this.midGeos.set('crop:tulip', kit(tulipMidParts()));
     // Cultura em sebe contínua (`CropLayout.row`, o chá): o trecho esculpido que o `tileBuilder` estica até o passo da fileira.
     // Normais suaves e sem vento (`row:` vai para o `reliefSoft`), e a versão leve de longe troca no lote inteiro, como as moitas.
     for (const c of theme.crops) {
@@ -3831,7 +3834,7 @@ export class Lib {
     // Marco do miolo da vila (A6): o mais alto do tema, acima de 1,6 vez a casa mais alta de todas as eras. Medido por último.
     const top = (g: THREE.BufferGeometry) => (g.computeBoundingBox(), g.boundingBox!.max.y);
     // O tamanho das plantas na rua (`streetDetail.ts`); a matéria das paredes vai com a casa, acima.
-    for (const geos of [this.geos, this.farGeos]) for (const [k, g] of geos) if (plantNear(k) !== undefined) g.userData.near = plantNear(k);
+    for (const geos of [this.geos, this.farGeos, this.midGeos]) for (const [k, g] of geos) if (plantNear(k) !== undefined) g.userData.near = plantNear(k);
     // Triângulos grandes na frente, para a sombra (`shadeFirst`), em toda construção. Bicho, morro, serra e planta (menos o chá) ficam como estão. A maravilha, o
     // Centro e os monumentos dos segredos também: há um de cada, e 6% da área deles já é uma cúpula, uma bandeira ou três fiadas da
     // pirâmide. Marco e jardim guardam um pouco mais, pela forma leve do zoom aberto. Quem mede é `tests/sombra-contorno.ts`.
@@ -3847,7 +3850,7 @@ export class Lib {
     this.coreMark = measureCoreMark(theme, this.geos, this.eraGeos.map((era) => era.map((g) => Math.max(top(g.wall), top(g.roof)))));
     // Cada forma fica só com o array intercalado, o mesmo que os lotes mandam à GPU: com os soltos ao lado, a que está em uso ocupava a memória duas vezes.
     // Daqui em diante os vértices se leem por `getX`, nunca por `.array`, que devolve o array intercalado inteiro.
-    for (const g of [...this.geos.values(), ...this.farGeos.values(), ...this.closeGeos.values(), ...this.eraGeos.flat().flatMap((e) => [e.wall, e.roof, e.farWall, e.farRoof])]) finish(packKit(g));
+    for (const g of [...this.geos.values(), ...this.farGeos.values(), ...this.midGeos.values(), ...this.closeGeos.values(), ...this.eraGeos.flat().flatMap((e) => [e.wall, e.roof, e.farWall, e.farRoof])]) finish(packKit(g));
   }
 
   geo(key: string) {
@@ -3902,6 +3905,11 @@ export class Lib {
     return this.houseFar.get(key) ?? this.farGeos.get(key) ?? null;
   }
   private farGeos = new Map<string, THREE.BufferGeometry>();
+  /** Forma do meio de uma planta, entre a cheia e a de longe: a imagem é a da cheia quando cada flor tem poucos pixels (`CloseTrees.setForms`). */
+  midGeo(key: string) {
+    return this.midGeos.get(key) ?? null;
+  }
+  private midGeos = new Map<string, THREE.BufferGeometry>();
   /** O `peak` do tema é o maciço esculpido (material `crag`). */
   private crag = false;
   /** A moita do tema com a folha no tamanho certo para quem anda na rua, em fatias (`CloseTrees.bushes`). */
