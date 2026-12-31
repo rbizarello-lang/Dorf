@@ -169,6 +169,21 @@ for (let seed = 1; seed <= 15; seed++) for (const r of [0.04, 0.05]) {
   }
 }
 assert(around > 0.15 && home2 > 500, 'com o poço na frente ele não passeia');
+// Quem joga para na frente dele na volta, por mais tempo que o prazo da reta: ele espera e ainda chega à porta, sem cortar o poço.
+let held = 0;
+for (let seed = 1; seed <= 40; seed++) {
+  const open = (x: number, z: number) => x > -0.01 && Math.hypot(x - 0.11, z) > 0.045, d = pup(0, 0, 0, 0, seed * 104729 + 13);
+  let block = 0, met = false;
+  for (let t = 0; t < 300; t += 1 / 30) {
+    const far = Math.hypot(d.x, d.z);
+    if (!met && d.mood === 'volta' && far > 0.12) (met = true), (block = 30), held++;
+    block -= 1 / 30;
+    live(d, 1 / 30, { open, near: () => (block > 0 ? { x: d.x + Math.cos(d.heading) * 0.05, z: d.z + Math.sin(d.heading) * 0.05 } : null) });
+    if (d.mood === 'senta' && Math.hypot(d.x, d.z) > 0.03) assert.fail(`cão ${seed}: senta longe da porta`);
+    if (Math.hypot(d.x, d.z) > 0.055 && !open(d.x, d.z)) assert.fail(`cão ${seed}: atravessa o poço depois de esperar`);
+  }
+}
+assert(held > 20, `só ${held} cães foram parados na volta`);
 // O do rebanho está de pé quando a marcha recomeça, e não desliza sentado se o tiram do lugar antes.
 {
   const m = { sit: 0, dip: 0, yaw: 0, wag: 0, still: 0 };

@@ -138,8 +138,9 @@ export function live(d: Dog, dt: number, yard: Yard) {
     yaw = turn(d.heading, aim) * 0.7;
     dip = Math.max(0, Math.sin(d.age * 0.8) - 0.55) * 0.7 * (d.speed / STROLL);
     wag = 0.45;
-    // Alguém bem na frente: espera passar.
+    // Alguém bem na frente: espera passar, e a espera não gasta o prazo da reta.
     const stop = by && Math.hypot(by.x - d.x, by.z - d.z) < 0.07 && Math.cos(turn(d.heading, Math.atan2(by.z - d.z, by.x - d.x))) > 0.3;
+    if (stop) d.wait += dt;
     const faces = d.sit > 0.03 || stop ? (spinTo(d, 0, dt, 1.3), 0) : steer(d, aim, d.speed, dt, 1.3);
     // Vira quase no lugar e só então anda: em curva aberta sairia da linha que foi conferida.
     goal = STROLL * Math.max(0, (faces - 0.93) / 0.07) * Math.min(1, 0.35 + far / 0.05);
