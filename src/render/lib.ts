@@ -28,7 +28,7 @@ import type { Foot } from './walkGrid';
 import { FALL, FIRE_H, U, leafTint, makeDecoMaterials, makeFallMaterial, makeGroundMaterial, makeWaterMaterial, type MatKey } from './materials';
 import { plantNear, wallCode } from './streetDetail';
 import type { EggKit } from '../core/eggs';
-import { bulbParts, drawbridgeParts, duckParts, dutchGableParts, goldenTulipParts, tjalkParts, tulipParts, windmillParts } from './kits/holanda';
+import { bulbParts, drawbridgeParts, duckParts, dutchGableParts, goldenTulipParts, tjalkParts, tulipMidParts, tulipParts, windmillParts } from './kits/holanda';
 import * as inv from './kits/inverno';
 import { tunCenterParts } from './kits/nordico';
 import { heddalParts } from './kits/heddal';
@@ -3579,6 +3579,7 @@ export class Lib {
       const key = `crop:${c.style}`;
       if (!this.geos.has(key) || this.midGeos.has(key)) continue;
       if (c.style === 'wheat' || c.style === 'barley' || c.style === 'spelt') this.midGeos.set(key, earGeometry(c.style, true));
+      else if (c.style === 'tulip') this.midGeos.set(key, kit(tulipMidParts()));
       else if (c.style === 'lavender' && band?.style === 'lavender') this.midGeos.set(key, prov.lavenderRowGeometry(PRIMS, false, false, true));
     }
     // Cultura em sebe contínua (`CropLayout.row`, o chá): o trecho esculpido que o `tileBuilder` estica até o passo da fileira.

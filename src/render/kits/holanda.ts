@@ -82,6 +82,13 @@ const BLOOMS: readonly [x: number, z: number, stem: number, tilt: number, yaw: n
   [-0.036, -0.003, 0.0175, 0.18, 2.2, 0.94],
   [0.037, 0.002, 0.0185, -0.16, 2.7, 0.96],
 ];
+/** As folhas do pé: lugar, rumo, tamanho e cor. */
+const LEAVES: readonly [x: number, z: number, angle: number, size: number, color: string][] = [
+  [0.012, 0.003, 0.32, 1.05, '#62874a'],
+  [-0.012, 0.002, 2.83, 1, '#6e9152'],
+  [0.006, -0.004, 1.52, 0.72, '#557a47'],
+  [-0.004, 0.004, -1.5, 0.76, '#7c9a5c'],
+];
 /** De longe, três copos largos no lugar das sete corolas: cobrem a mesma área vista de cima. */
 const BLOOMS_FAR: typeof BLOOMS = [
   [0.002, -0.007, 0.014, -0.06, 0.03, 1.2],
@@ -90,19 +97,32 @@ const BLOOMS_FAR: typeof BLOOMS = [
 ];
 
 /**
+ * O pé de tulipas do meio do caminho, para quando a corola tem uns 4 pixels: as mesmas sete corolas e quatro folhas nos mesmos lugares,
+ * cada corola num copo de quatro faces e cada folha em duas (36 triângulos em vez de 114). Haste, miolo, bico das pétalas e dobra da
+ * folha são menores que um pixel ali; quem entra e a que distância é o `World` (`TULIP_MID`).
+ */
+export function tulipMidParts(): Part[] {
+  const geo = (positions: number[]) => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  const parts: Part[] = LEAVES.map(([x, z, angle, size, color]) => {
+    const foot: V3 = [0, 0.002, 0], tip: V3 = [0.026, 0.021, 0], left: V3 = [0.009, 0.011, -0.012], right: V3 = [0.009, 0.011, 0.012];
+    return { geo: geo([...foot, ...right, ...tip, ...foot, ...tip, ...left]).scale(size, size * 1.2, size).rotateY(angle).translate(x, 0, z), color, grad: [0.6, 1, 0.002, 0.021] };
+  });
+  for (const [x, z, stem, tilt, yaw, scale] of BLOOMS) {
+    // O copo nasce abaixo da corola e escuro no fundo: de lado cobre a barriga dela, e do alto lê como o miolo.
+    const foot = stem - 0.0065, base: V3 = [0, foot, 0], rim = Array.from({ length: 4 }, (_, i): V3 => [0.0112 * scale * Math.cos((i * Math.PI) / 2), stem + 0.0155 * scale, 0.0112 * scale * Math.sin((i * Math.PI) / 2)]);
+    parts.push({ geo: geo(rim.flatMap((v, i) => [...base, ...v, ...rim[(i + 1) % 4]])).rotateZ(tilt).rotateY(yaw).translate(x, 0, z), color: '#fff', tint: 1, round: true, grad: [0.42, 1.14, foot, stem + 0.0155 * scale] });
+  }
+  return parts;
+}
+
+/**
  * Um pé de tulipas: sete corolas em alturas diferentes entre folhas lanceoladas, na altura do joelho à cintura do aldeão (0,038 para os
  * 0,07 dele; até 28/12/2026 eram três, mais altas que ele, e o Roger estranhou). A cor da fileira tinge só as corolas. `far` é a versão
  * leve do zoom aberto: três folhas largas de 2 triângulos e três copos de 4 lados, sem haste nem miolo.
  */
 export function tulipParts(shoot = false, far = false): Part[] {
   const geo = (positions: number[]) => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  const leaves: [x: number, z: number, angle: number, size: number, color: string][] = [
-    [0.012, 0.003, 0.32, 1.05, '#62874a'],
-    [-0.012, 0.002, 2.83, 1, '#6e9152'],
-    [0.006, -0.004, 1.52, 0.72, '#557a47'],
-    [-0.004, 0.004, -1.5, 0.76, '#7c9a5c'],
-  ];
-  const parts: Part[] = leaves.slice(0, shoot || far ? 3 : 4).map(([x, z, angle, size, color]) => {
+  const parts: Part[] = LEAVES.slice(0, shoot || far ? 3 : 4).map(([x, z, angle, size, color]) => {
     const foot: V3 = [0, 0.002, 0], tip: V3 = [0.026, 0.021, 0];
     const mid: V3 = [0.011, 0.014, 0], left: V3 = [0.009, 0.01, -0.009], right: V3 = [0.009, 0.01, 0.009];
     // De longe, metade das folhas, cada uma num losango duas vezes mais largo: cobrem o mesmo chão.
