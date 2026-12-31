@@ -20,8 +20,8 @@ import { cairnGeometry, climberGeometry, ropeGeometry } from './kits/chamonix';
 import { heronGeometry } from './kits/oriental';
 import * as rice from './kits/arrozal';
 import { millWheelGeometry, waterMillGeometry } from './kits/moinho';
-import { anteaterGeometry, coffeeBloomGeometry, colonialRoof, engenhoGeometry, macawGeometry, manedWolfGeometry, muleGeometry, oxcartGeometry, porteiraGeometry, rheaGeometry, termiteMoundGeometry, zebuGeometry, type KitTools } from './kits/brasil';
-import { coffeeBloomParts, coffeeParts, papyrusParts } from './kits/moitas';
+import { anteaterGeometry, colonialRoof, engenhoGeometry, macawGeometry, manedWolfGeometry, muleGeometry, oxcartGeometry, porteiraGeometry, rheaGeometry, termiteMoundGeometry, zebuGeometry, type KitTools } from './kits/brasil';
+import { coffeeBloomParts, coffeeParts, copaNormals, papyrusParts } from './kits/moitas';
 import { makeFoamMaterial } from './fx';
 import { flapTint } from './flap';
 import type { Foot } from './walkGrid';
@@ -1508,6 +1508,11 @@ interface CropLayout {
    * rareia e o canto onde três talhões se encontram também leva plantas.
    */
   dense?: boolean;
+  /**
+   * Ruas (o cafezal; pedido do Roger em 31/12/2026): o passo dos pés na fileira, quase encostados. As fileiras caem nos sulcos que o chão
+   * já pinta (`Theme.fieldRows`), uma só malha na peça inteira, com a rua de terra entre elas.
+   */
+  lanes?: number;
 }
 
 export const CROP_LAYOUT: Record<CropStyle, CropLayout> = {
@@ -1524,8 +1529,8 @@ export const CROP_LAYOUT: Record<CropStyle, CropLayout> = {
   cassava: { rowGap: 0.06, step: 0.048, scale: [0.85, 1.15], rowColor: false },
   papyrus: { rowGap: 0.06, step: 0.05, scale: [0.85, 1.15], rowColor: false },
   tea: { rowGap: 0.06, step: 0.05, scale: [0.95, 1.1], rowColor: false, row: true },
-  coffee: { rowGap: 0.06, step: 0.05, scale: [0.9, 1.1], rowColor: false },
-  coffeebloom: { rowGap: 0.06, step: 0.05, scale: [0.9, 1.1], rowColor: false },
+  coffee: { rowGap: 0.06, step: 0.05, scale: [0.9, 1.1], rowColor: false, lanes: 0.072 },
+  coffeebloom: { rowGap: 0.06, step: 0.05, scale: [0.9, 1.1], rowColor: false, lanes: 0.072 },
   cotton: { rowGap: 0.055, step: 0.045, scale: [0.9, 1.1], rowColor: false },
   quinoa: { rowGap: 0.05, step: 0.042, scale: [0.9, 1.15], rowColor: true },
   potato: { rowGap: 0.058, step: 0.042, scale: [0.9, 1.1], rowColor: false },
@@ -1689,15 +1694,9 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
     case 'tea':
       return kit([{ geo: jitter(ico(0.032, 0), 0.005, 14).scale(1.2, 0.7, 1).translate(0, 0.02, 0), color: '#fff', tint: 1, grad: [0.75, 1.1, 0, 0.04] }]);
     case 'coffeebloom':
-      return farCrop ? coffeeBloomGeometry(TOOLS) : kit(coffeeBloomParts());
+      return copaNormals(kit(coffeeBloomParts(farCrop ? 2 : 0)));
     case 'coffee':
-      if (!farCrop) return kit(coffeeParts());
-      return kit([
-        { geo: jitter(ico(0.028, 0), 0.006, 15).scale(1.17, 1.24, 1.17).translate(0, 0.036, 0), color: '#fff', tint: 1, grad: [0.74, 1.12, 0, 0.065] },
-        { geo: oct(0.006).translate(0.02, 0.035, 0.01), color: '#c0282a' },
-        { geo: oct(0.006).translate(-0.018, 0.04, -0.012), color: '#c0282a' },
-        { geo: oct(0.006).translate(0.004, 0.05, 0.022), color: '#c0282a' },
-      ]);
+      return copaNormals(kit(coffeeParts(farCrop ? 2 : 0)));
     case 'cotton':
       return kit([
         { geo: jitter(ico(0.024, 0), 0.005, 16).translate(0, 0.03, 0), color: '#4f7a3a' },
@@ -3545,6 +3544,7 @@ export class Lib {
       set('crop:lavender-shoot', prov.lavenderRowGeometry(PRIMS, true));
     }
     for (const c of theme.crops) if (c.style !== 'icefield' && !this.geos.has(`crop:${c.style}`)) set(`crop:${c.style}`, cropGeometry(c.style));
+    for (const c of theme.crops) if (CROP_LAYOUT[c.style].lanes) this.softKeys.add(`crop:${c.style}`);
     // Versão leve de longe das plantações (O6): só quando corta ao menos um quarto dos triângulos (o trigo de 63 fica com 12; a tulipa
     // de 114, com 18). A lavanda das faixas tem a sua versão leve no próprio kit.
     for (const c of theme.crops) {
@@ -3554,11 +3554,13 @@ export class Lib {
       if (far && far.attributes.position.count <= full.attributes.position.count * 0.75) this.farGeos.set(key, far);
       else far?.dispose();
     }
-    // Os cereais e a lavanda em faixas têm também a forma do meio, para a vista de jogo (`ViewLots`): são muitos pés, com muitas partes finas.
+    // Os cereais, o café e a lavanda em faixas têm também a forma do meio, para a vista de jogo (`ViewLots`): são muitos pés, com muitas partes finas.
     for (const c of theme.crops) {
       const key = `crop:${c.style}`;
       if (!this.geos.has(key) || this.midGeos.has(key)) continue;
       if (c.style === 'wheat' || c.style === 'barley' || c.style === 'spelt') this.midGeos.set(key, earGeometry(c.style, true));
+      else if (c.style === 'coffee') this.midGeos.set(key, copaNormals(kit(coffeeParts(1))));
+      else if (c.style === 'coffeebloom') this.midGeos.set(key, copaNormals(kit(coffeeBloomParts(1))));
       else if (c.style === 'tulip') this.midGeos.set(key, kit(tulipMidParts()));
       else if (c.style === 'lavender' && band?.style === 'lavender') this.midGeos.set(key, prov.lavenderRowGeometry(PRIMS, false, false, true));
     }
@@ -3831,7 +3833,7 @@ export class Lib {
     // pirâmide. Marco e jardim guardam um pouco mais, pela forma leve do zoom aberto. Quem mede é `tests/sombra-contorno.ts`.
     for (const [k, g] of [...this.geos, ...this.farGeos]) {
       const m = this.material(k);
-      if ((m === this.mats.deco || m === this.mats.reliefSoft || k === VERDE_KEY) && !/^(hill|peak|mosteiro|wonder:|center:|egg:)/.test(k) && !g.userData.lods && !g.userData.herd) finish(shadeFirst(g, /^(landmark|jardim)/.test(k) ? 0.985 : undefined));
+      if ((m === this.mats.deco || m === this.mats.reliefSoft || k === VERDE_KEY) && !/^(hill|peak|crop:|mosteiro|wonder:|center:|egg:)/.test(k) && !g.userData.lods && !g.userData.herd) finish(shadeFirst(g, /^(landmark|jardim)/.test(k) ? 0.985 : undefined));
     }
     for (const { wall, roof, farWall, farRoof } of this.eraGeos.flat()) {
       for (const g of [wall, farWall]) finish(shadeFirst(g));
@@ -3958,7 +3960,8 @@ export class Lib {
     if (key === VERDE_KEY) return this.mats.evergreen;
     if (key === 'icehole') return this.mats.ice;
     if (this.restCrop && key.startsWith(this.restCrop)) return this.mats.cropRest;
-    if (key.startsWith('crop:') || key === 'grass' || key === 'reed' || key === 'flower') return this.mats.crop;
+    // O cafeeiro é arbusto de copa cheia: normais suaves e sem vento, como a sebe de chá.
+    if (key.startsWith('crop:') || key === 'grass' || key === 'reed' || key === 'flower') return this.softKeys.has(key) ? this.mats.reliefSoft : this.mats.crop;
     if (key === 'peak' && this.crag) return this.mats.crag;
     if (key === 'peak' && !this.softKeys.has(key)) return this.mats.relief;
     if (key === 'hill' || seg.SCULPTED.has(key) || prov.PROV_SCULPTED.has(key) || ni.NI_SCULPTED.has(key) || cap.CAP_SCULPTED.has(key) || this.softKeys.has(key)) return this.mats.reliefSoft;
@@ -3982,6 +3985,10 @@ export class Lib {
 
   /** Kits esculpidos do tema (marcos, Centro e maravilha da cidade de canal): normais suaves, material `reliefSoft`. */
   private softKeys = new Set<string>();
+  /** Planta das ruas (`CropLayout.lanes`): a fileira fica inteira em qualquer zoom, sem a metade fina (`~`), que abriria um buraco a cada pé. */
+  inLanes(key: string) {
+    return key.startsWith('crop:') && this.softKeys.has(key);
+  }
   private litKeys = new Map<string, boolean>();
 
   /** O kit tem janela que acende à noite (brilho cheio)? Esses ganham lampião (groundMap.ts). */

@@ -1,5 +1,5 @@
 // Seara fechada e canteiro da abadia (pedidos do Roger de 31/12/2026): o trigal não abre clareira, as construções não ficam
-// afogadas nele e a lavanda da abadia é a da lavoura.
+// afogadas nele e a lavanda da abadia é a da lavoura. E as ruas do cafezal.
 import { T } from '../src/core/tiles';
 import { CROP_LAYOUT } from '../src/render/lib';
 import { buildTile } from '../src/render/tileBuilder';
@@ -42,6 +42,34 @@ for (const theme of THEMES) for (let s = 0; s < 40; s++) {
 ok(fields >= 40, `só ${fields} peças de seara`);
 ok(worst <= 0.08, `clareira de ${worst.toFixed(3)} de raio no trigal (até 0,08)`);
 ok(built > 200 && crowded === 0, `${crowded} de ${built} construções com trigo dentro`);
+
+// Cafezal (pedido do Roger de 31/12/2026): os pés em fileiras paralelas a 0,15, quase encostados, com a rua livre entre elas. O rumo é
+// achado pelas próprias plantas, sem ler o do `tileBuilder`.
+let groves = 0, crooked = 0, gaps = 0, links = 0;
+const brasil = themeById('brasil');
+for (let s = 0; s < 260 && groves < 12; s++) {
+  const b = buildTile([F, F, F, F, F, F], 700 + s * 41, brasil, { detail: 1, houses: [] });
+  const pts = b.decos.filter((d) => /^crop:coffee/.test(d.key));
+  if (pts.length < 60) continue;
+  groves++;
+  let best = Infinity, sin = 0, cos = 1;
+  for (let k = 0; k < 720; k++) {
+    const a = (k * Math.PI) / 720, sn = Math.sin(a), cs = Math.cos(a);
+    // Desvio de cada pé até a fileira mais perto (a meio passo do centro da peça).
+    const off = pts.reduce((m, d) => { const o = (d.z * cs - d.x * sn) / 0.15 - 0.5; return m + (o - Math.round(o)) ** 2; }, 0);
+    if (off < best) [best, sin, cos] = [off, sn, cs];
+  }
+  const rows = new Map<number, number[]>();
+  for (const d of pts) {
+    const o = (d.z * cos - d.x * sin) / 0.15 - 0.5, n = Math.round(o);
+    if (Math.abs(o - n) > 0.12) crooked++;
+    rows.set(n, [...(rows.get(n) ?? []), d.x * cos + d.z * sin]);
+  }
+  for (const r of rows.values()) r.sort((x, y) => x - y).forEach((t, k) => { if (k) (links++, t - r[k - 1] > 0.1 && gaps++); });
+}
+ok(groves >= 8, `só ${groves} cafezais na amostra`);
+ok(crooked === 0, `${crooked} pés de café fora da fileira`);
+ok(gaps <= links * 0.08, `${gaps} de ${links} falhas nas fileiras do cafezal`);
 
 // O canteiro da abadia: a lavanda da lavoura, em fileiras junto do prédio.
 const provenca = themeById('provenca'), egg = provenca.eggs!.find((e) => e.id === 'abadia-da-lavanda')!, fx = egg.effect.find((x) => x.kind === 'kit')!;

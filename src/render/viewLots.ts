@@ -12,7 +12,8 @@ import { widen } from './updateRange';
 // segunda malha só com as plantas do quadro (mais uma margem), desenhada no lugar da dele: a imagem é a mesma e não há draw call a
 // mais. Dividir o lote por região (`?lotes=`) poupa menos e custa chamadas. Estas plantas não fazem sombra, então nenhum outro passe
 // precisa das que ficam de fora. Vale também na vista de jogo e de longe: com 1.000 peças, a 22 de distância, quatro em cada cinco
-// plantas ainda estão fora do quadro. Lote que aparece quase todo é desenhado inteiro, sem cópia.
+// plantas ainda estão fora do quadro. Lote que aparece quase todo é desenhado inteiro, sem cópia, menos na
+// forma do meio, que o lote não tem.
 
 /** `?plantas=base` desenha os lotes inteiros, como antes. */
 export const plantsInView = typeof window === 'undefined' || new URLSearchParams(window.location?.search).get('plantas') !== 'base';
@@ -102,7 +103,8 @@ export class ViewLots {
     lot.at = at;
     lot.rev = p.rev;
     lot.round = this.round;
-    lot.whole = seen.length > p.live * MOST;
+    // Na forma do meio não há atalho: a malha do lote só tem a forma dele, e o campo todo à vista ia à placa com a planta cheia.
+    lot.whole = geo === p.shape && seen.length > p.live * MOST;
     if (lot.geo !== geo || (!lot.whole && lot.cap < seen.length)) {
       if (lot.mesh) this.drop(lot.mesh);
       lot.mesh = undefined;

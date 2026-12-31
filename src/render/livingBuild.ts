@@ -6,8 +6,10 @@
 import { gardenStudy } from './boardClarity';
 import { edgeMid } from '../core/hex';
 import { T } from '../core/tiles';
+import type { CropStyle } from '../themes/types';
 import type { Stages } from '../core/living';
 import { CHIM } from './chimneys';
+import { CROP_LAYOUT } from './lib';
 import { JARDIM_KEY } from './kits/jardins';
 import { RAIO } from './kits/jardins/oficina';
 import type { Deco, TileBuild } from './tileBuilder';
@@ -125,7 +127,8 @@ export function developBuild(tile: TileBuild, edges: readonly T[], stages: Stage
     } else if (field && k.startsWith('crop:') && edges[sectorAt(d.x, d.z)] === T.Field) {
       d.sy *= 1 + GROW.cropH * field;
       // O campo em faixas (tulipa, lavanda) amadurece na mesma fileira: duplicar desloca as flores para fora dos sulcos.
-      if ((tile.tulipStage === undefined || tile.tulipStage < 0) && crop++ % 8 < field) add.push(copy(d, { x: d.x * 0.985, z: d.z * 0.985, sx: d.sx * 0.8, sz: d.sz * 0.8, ry: d.ry + 0.1 }));
+      // Nas ruas do cafezal (`lanes`) a cópia sumiria dentro da copa do pé.
+      if ((tile.tulipStage === undefined || tile.tulipStage < 0) && !CROP_LAYOUT[k.slice(5) as CropStyle]?.lanes && crop++ % 8 < field) add.push(copy(d, { x: d.x * 0.985, z: d.z * 0.985, sx: d.sx * 0.8, sz: d.sz * 0.8, ry: d.ry + 0.1 }));
     } else if (field && k.startsWith('row:') && edges[sectorAt(d.x, d.z)] === T.Field) {
       // Sebe contínua (o chá do Oriente): só cresce na altura e na largura; uma cópia se sobreporia ao trecho vizinho.
       d.sy *= 1 + GROW.cropH * field;

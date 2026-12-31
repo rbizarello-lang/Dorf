@@ -213,6 +213,16 @@ pick(null);
 missing('sem forma do meio');
 check(faces() === whole && list() === drawn && pool.shape.index!.count === whole, 'a forma do lote não voltou');
 check(root.children.length === 2, 'a malha da forma anterior ficou na cena');
+// O campo inteiro à vista: com a forma do meio, nem assim o lote vai com a planta cheia (ele só tem a dele).
+const seat = camera.position.clone();
+camera.position.multiplyScalar(6);
+camera.updateMatrixWorld();
+pick(null);
+const all = pool.mesh.visible;
+pick(light);
+check(all && !pool.mesh.visible && shown()?.geometry.index!.count === light.index!.count, 'o campo inteiro à vista ficou com a planta cheia');
+camera.position.copy(seat);
+camera.updateMatrixWorld();
 
 // De longe e no mapa refeito, o lote inteiro volta.
 sync(false);

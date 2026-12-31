@@ -731,3 +731,21 @@ As sobras da leva 39, que vêm do pedido do Roger de 29/12 ("Identificar outros 
 `tests/sitios.ts` confere, nos nove temas, tamanho, pé, teto de triângulos e material dos quatro sítios, e, na Capadócia, a silhueta de longe contra a de perto e as camadas sem corte na diagonal.
 
 **Custo.** Capadócia, 300 peças, Alta, Maquete, semente 42, 960×600: 3,216 para 3,231 milhões de triângulos a 18 (+0,5%) e 2,091 para 2,119 a 6,5 (+1,4%); draw calls iguais (228 e 158). Triângulos por kit, antes e depois: chaminés 1.026 para 1.642 de perto e 498 para 630 de longe; mosteiro 2.290 para 2.803 de perto; mirante 1.496, relicário 1.980 e baú por volta de 1.100, cada um no máximo uma ou duas vezes por partida. Nenhum material ou programa de shader novo. O pacote cresce 6,0 KB (2,6 comprimido).
+
+# Leva 41: o cafezal do Brasil (31/12/2026)
+
+Pedido do Roger de 31/12: "cafezal pode melhorar", sem imagem. Lido como o visual da lavoura de café, com a lavanda nova, que ele achou excelente, como régua. Prancha: `leva-41.jpg` (publicado à esquerda).
+
+O que estava pobre: cada pé era a mesma bola facetada; os pés soltos, com o passo quase igual à distância entre fileiras, não deixavam ler as ruas; o chão tomava metade do verde da cultura e saía oliva; cerejas e flores eram triângulos avulsos.
+
+- **O pé** (`kits/moitas.ts`): uma saia de folhas em volta de uma massa escura, com brotos claros no alto, em três formas (302, 128 e 50 triângulos na florada). As cerejas descem os ramos em fio, vermelhas com algumas amarelas; na florada, cachos brancos do alto à saia. O material passou ao de normais suaves, o da sebe do chá: a copa recebe a luz como um volume, em vez de piscar faceta por faceta. Em troca, o cafeeiro não balança mais com o vento.
+- **As ruas** (`CropLayout.lanes`, `tileBuilder.ts`): a malha das fileiras é a da peça, não a de cada talhão, e cai entre as leiras que o chão já pintava (`fieldRows`). Os pés quase se encostam na fileira e a rua fica livre. São cerca de metade dos pés, maiores. Os sorteios da peça são gastos como antes: casas, árvores e bichos ficam no mesmo lugar (conferido em 100 peças com café, em cinco arranjos).
+- **O chão** é a terra roxa do tema, sem o verde da cultura.
+- **De longe a fileira fica inteira**: o café saiu da metade fina das plantas (`~`), que some no zoom aberto e abriria um buraco a cada pé.
+- **Achado no caminho** (`viewLots.ts`): com mais de três quartos do lote na tela, a forma do meio era ignorada e o campo ia à placa com a planta cheia. Vale também para o trigo, a tulipa e a lavanda, que ficam mais leves quando o campo todo está à vista.
+
+**Custo.** Brasil, 300 peças, Alta, Maquete, semente 42, 960×600, por software: 2,358 para 2,393 milhões de triângulos a 18 (+1,5%) e 3,463 para 3,496 a 6,5 (+1,0%); draw calls 180 para 178 e 302 para 300. No zoom aberto, onde o pé de longe não se esconde mais pela metade, o revisor mediu +6,1% a 24 e +5,7% a 33. Na Paisagem viva o cafezal só cresce em altura: a cópia que as outras culturas ganham ficaria escondida dentro da copa. No mapa de 50 peças com os maiores cafezais, a 7, caiu de 631 para 600 mil e de 1.392 para 1.263 mil (antes da última mudança na forma do meio, de 10 triângulos por pé). Em 4K a menos de 9 de distância entra o pé cheio, 180 triângulos a mais que o do meio: essa vista não foi medida. O pacote cresce 2,1 KB (0,8 comprimido).
+
+`tests/seara.ts` acha o rumo das fileiras pelas próprias plantas e confere o alinhamento e as falhas; `tests/view-lots.ts`, a forma do meio com o campo inteiro à vista. Conferido também de noite, contra o sol, no Relevo, na Terra contínua e na Baixa.
+
+**Sobra vista na prancha**, já na versão publicada: uma lasca clara de chão em pé ao lado da ferrovia do Brasil (semente 5).
