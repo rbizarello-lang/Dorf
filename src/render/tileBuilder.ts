@@ -63,7 +63,7 @@ const edgeMid = (i: number): [number, number] => (edgeMidMemo[i + 8] ??= edgeMid
 // no bloco estático: só muda a matriz. Tudo é determinístico pela semente.
 
 /** Culturas mais altas que uma pessoa (arbusto, cana, parreira): o espantalho dos detalhes vivos some no meio delas e vai para a beira da parcela. */
-const TALL_CROPS: ReadonlySet<CropStyle> = new Set<CropStyle>(['corn', 'sugarcane', 'sunflower', 'papyrus', 'tea', 'coffee', 'coffeebloom', 'cotton', 'mulberry']);
+const TALL_CROPS: ReadonlySet<CropStyle> = new Set<CropStyle>(['corn', 'sugarcane', 'papyrus', 'tea', 'coffee', 'coffeebloom', 'cotton']);
 /** Distância da lavadeira à casa mais próxima que o sorteio procura (centro a centro). */
 const WASH_HOME = 0.24;
 /** Detalhes vivos: chance de cada casa ganhar mais um enfeite de quintal em cada camada (0 a 3). */
@@ -289,8 +289,8 @@ function terraceLevel(y: number) {
   return (band + f) * step;
 }
 const FOOT_GRID = 16, FOOT_EDGE = 20, FOOT_MIN = 0.012, FOOT_MARGIN = 0.004, FOOT_SINK = 0.02;
-/** Altura em que veículos andam (maglev flutua sobre a via). */
-export const ROAD_Y = { rail: 0.03, dirt: 0.006, stone: 0.008, sand: 0.006, maglev: 0.075, dike: 0.054, stepstone: 0.007 } as const;
+/** Altura em que veículos andam. */
+export const ROAD_Y = { rail: 0.03, dirt: 0.006, stone: 0.008, sand: 0.006, dike: 0.054, stepstone: 0.007 } as const;
 /** Altura do topo do dique (`road: 'dike'`): aterro gramado com o caminho de tijolo por cima. */
 const DIKE_H = 0.05;
 /** Topo do tijolo do dique: um fio acima da grama, para a coroa de um ramo não cobrir o caminho do outro na junção. */
@@ -321,6 +321,8 @@ export interface Deco {
   low?: boolean;
   /** Lote do anexo do quintal, reservado e assentado como uma casa pequena: vira o kit `shed` no fim (`raiseSheds`). Meia largura e meio fundo do bloco dele. */
   shed?: readonly [number, number];
+  /** Maciço de tufo: os lados (-1, 1) em que a rocha segue até a moradia de trás (`walkGrid.ts`). */
+  rock?: number[];
   /** O marco do miolo da vila (A6): a Paisagem viva o faz subir com as casas. */
   core?: boolean;
   /** As pás do marco do miolo: sobem junto com ele (o cubo fica no eixo do corpo crescido). */
@@ -810,6 +812,8 @@ const NEAR_WET = 3.2, NEAR_DRY = 0.12;
 const FOREST_SEED = 0x5f0e5;
 /** Mistura no gerador do relevo decorativo (`Theme.relief`): serra ou morro, posição, tamanho e o que sobe a encosta. */
 const RELIEF_SEED = 0x3d9a1c7;
+/** Onde fica o maciço de tufo na rua de chegada, em fração do caminho do centro à borda. */
+const GATE_AT = 0.672;
 /** O poço de sempre ou o de época (`Theme.epoch.well`), que têm lotes diferentes. */
 const isWell = (key: string) => key === 'well' || key === 'well' + EPOCH_ALT;
 /** Das duas peças que convivem, a parte da nova: no poço da praça ela é a mais comum; nos quintais, a de hoje. */
@@ -1820,9 +1824,6 @@ export const riceField = (theme: Theme, def: { edges: readonly T[]; seed: number
   return c.style === 'rice';
 };
 
-/** Marcos de planta larga: as casas guardam mais distância deles. */
-const WIDE_LANDMARKS: ReadonlySet<string> = new Set(['pyramid', 'kancha', 'hall']);
-
 /** Ângulo de rotação em y que leva o eixo x local para a direção (dx, dz). */
 const yawTo = (dx: number, dz: number) => Math.atan2(-dz, dx);
 
@@ -1874,7 +1875,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     if (CROP_LAYOUT[c.style].dense) return tc(c.soil).clone().lerp(tc(c.colors[0]), 0.7).multiplyScalar(0.62);
     // Nas ruas do cafezal o chão é a terra, não o verde da cultura.
     if (CROP_LAYOUT[c.style].lanes) return tc(c.soil).clone().lerp(tc(c.colors[0]), 0.16).multiplyScalar(0.88);
-    return tc(c.soil).clone().lerp(tc(c.colors[0]), c.style === 'tulip' || c.style === 'bulb' || c.style === 'lavender' ? 0.15 : 0.5);
+    return tc(c.soil).clone().lerp(tc(c.colors[0]), c.style === 'tulip' || c.style === 'lavender' ? 0.15 : 0.5);
   })();
   const groundCols = edges.map((t) => {
     const c = tc(theme.ground[t]);
@@ -2778,7 +2779,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     }
   }
 
-  // --- Estradas: trilho, terra, pedra, areia ou via maglev.
+  // --- Estradas: trilho, terra, pedra ou areia.
   const roadStart = g.pos.length;
   /** Trechos do dique na malha do chão: o `drape` das Encostas os ergue inteiros. */
   const dikeSpans: [number, number][] = [];
@@ -3184,12 +3185,6 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         sandPrints(p);
         lay('mark', mark);
       } else if (earth) earthMarks(p), lay('mark', mark);
-      else if (via === 'maglev') {
-        // Maglev: viga elevada sobre pilares.
-        const beamC = det;
-        for (let k = 0; k < p.pts.length - 1; k++) beam(g, p.pts[k], p.pts[k + 1], 0.024, 0.05, 0.062, beamC, shade(beamC, 0.7));
-        alongPath(p.pts, 0.06, 0.16, (cx, cz, tx, tz) => beam(g, [cx - tx * 0.012, cz - tz * 0.012], [cx + tx * 0.012, cz + tz * 0.012], 0.012, 0, 0.052, shade(beamC, 0.8), shade(beamC, 0.6)));
-      }
       if (theme.roadLamps && (streetBase || !theme.streetLight)) {
         alongPath(p.pts, 0.2, 0.32, (cx, cz, tx, tz) => {
           D('lantern', cx - tz * (p.hw + 0.05), 0, cz + tx * (p.hw + 0.05), yawTo(tx, tz), 1, WHITE);
@@ -3349,7 +3344,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const [mx, mz] = edgeMid(s.sector);
     const sails = theme.mill === 'windmill' || theme.mill === 'tower';
     // O moinho do pôlder passa da cumeeira da casa ao lado (26/12/2026: a 1,1 ele ficava da altura dela).
-    const sc = (theme.mill === 'windmill' ? (garden ? 1.27 : 1.5) : sails ? 1.1 : theme.mill === 'windpump' ? 1 : theme.mill === 'engenho' ? 1.55 : 1.2) * LANDMARK_SCALE;
+    const sc = (theme.mill === 'windmill' ? (garden ? 1.27 : 1.5) : sails ? 1.1 : theme.mill === 'engenho' ? 1.55 : 1.2) * LANDMARK_SCALE;
     // Moinho d'água (`Theme.millByWater`): com rio de caminho na peça (não lago), a casa fica na margem mais perto do setor e a
     // roda gira na corrente, com o eixo para a água. Sem sorteio: só as bordas e o rio decidem. Uma roda só por peça: a peça
     // especial (o moinho d'água grande) já tem a sua.
@@ -3399,7 +3394,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         continue;
       }
       D('mill', x, 0, z, face, sc, WHITE);
-      scaffold(x, z, face, 0.17 * sc, sails || theme.mill === 'windpump' ? 0.34 * sc : 0.2 * sc);
+      scaffold(x, z, face, 0.17 * sc, sails ? 0.34 * sc : 0.2 * sc);
       if (theme.mill === 'engenho') {
         // A roda do engenho (flanco +x da casa) é um kit à parte para girar, na mesma escala da casa.
         D('wheel:engenho', x + Math.cos(face) * 0.083 * sc, groundY(x, z) + 0.04 * sc, z - Math.sin(face) * 0.083 * sc, face, sc, WHITE, 'spin-x');
@@ -3408,9 +3403,6 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         // Cubo das pás: à frente do capuz, na direção +z local do moinho.
         const fx = Math.sin(face) * 0.078 * sc, fz = Math.cos(face) * 0.078 * sc;
         D('sails', x + fx, 0.255 * sc, z + fz, face, sc, WHITE, 'spin-z');
-      } else if (theme.mill === 'windpump') {
-        const fx = Math.sin(face) * 0.022 * sc, fz = Math.cos(face) * 0.022 * sc;
-        D('rotor', x + fx, groundY(x, z) + 0.318 * sc, z + fz, face, sc, WHITE, 'spin-z');
       }
     }
     // Fogueira ao lado da construção: o material só acende à noite.
@@ -3570,12 +3562,11 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // Fica no meio da peça ou, se um rio ou estrada passa ali, no meio de um setor de vila.
   // Sem sorteio, para o resto da peça não mudar.
   if (opts.eraMark) {
-    const wide = WIDE_LANDMARKS.has(theme.landmark);
     const villages = [0, 1, 2, 3, 4, 5].filter((i) => edges[i] === T.Village);
-    const spots: [number, number, number][] = [[0, 0, wide ? 1.15 : 1.25]];
+    const spots: [number, number, number][] = [[0, 0, 1.25]];
     for (const i of villages) {
       const [mx, mz] = edgeMid(i);
-      spots.push([mx * 0.5, mz * 0.5, wide ? 0.8 : 1]);
+      spots.push([mx * 0.5, mz * 0.5, 1]);
     }
     const spot = spots.find(([x, z, sc]) => clear(x, z) > 0.27 * sc + 0.04 && free(x, z, 0.2));
     if (spot) {
@@ -3589,7 +3580,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const hub = SAIL_HUB[theme.landmark];
       D('landmark', x, 0.006, z, ry, ms, WHITE);
       D('fire', x + Math.sin(ry) * 0.22 * sc, 0.006, z + Math.cos(ry) * 0.22 * sc, ry, 0.4, WHITE);
-      scaffold(x, z, ry, (wide ? 0.42 : 0.3) * sc, (wide ? 0.3 : 0.42) * ms);
+      scaffold(x, z, ry, 0.3 * sc, 0.42 * ms);
       if (hub) D('sails', x + Math.sin(ry) * hub[1] * ms, 0.006 + hub[0] * ms, z + Math.cos(ry) * hub[1] * ms, ry, ms * hub[2], WHITE, 'spin-z');
       // Flâmulas na cor de destaque do tema, espalhadas em volta do tablado.
       const flag = tc(flagField(theme));
@@ -3883,7 +3874,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       // As pás do marco do miolo sobem com ele na Paisagem viva (`developBuild`).
       if (core) decos[decos.length - 1].coreHub = true;
     }
-    reserved.push([0, 0, Math.max((WIDE_LANDMARKS.has(kind) ? 0.3 : 0.2) * LANDMARK_SCALE * markRoom, span + 0.02)]);
+    reserved.push([0, 0, Math.max(0.2 * LANDMARK_SCALE * markRoom, span + 0.02)]);
     // Adro do marco do miolo (A7): os marcos do ateliê ocupam a reserva inteira, então a casa ao lado tapava a porta; um disco à frente
     // da fachada deixa o largo onde fica a fogueira.
     if (core) {
@@ -3942,7 +3933,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const bare = CHAO_CAMPO.continuo && !iceCell && !theme.paddyFields;
       const h = bare ? 0.0005 : iceCell ? 0.0025 + k * 0.0002 : 0.006 + k * 0.002;
       // De longe a parcela precisa "ler" como a cultura: a terra puxa a cor da planta.
-      const tintAmt = crop.style === 'rice' ? 0.2 : crop.style === 'tulip' || crop.style === 'bulb' || crop.style === 'lavender' ? 0.1 : 0.42;
+      const tintAmt = crop.style === 'rice' ? 0.2 : crop.style === 'tulip' || crop.style === 'lavender' ? 0.1 : 0.42;
       const sc0 = vary(plantRng, soil.clone().lerp(tc(crop.colors[0]), tintAmt), 0.08);
       const sc = iceCell ? tc(theme.iceFields!.milk) : sc0;
       // Sem parede lateral: o leque tem dois anéis, o interno na cor da terra e o externo
@@ -4365,12 +4356,12 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const clearings = (opts.synergies ?? []).filter((h) => h.kind === 'lumber').map((h) => edgeMid(h.sector));
   const addTree = (x: number, z: number, r: Rng = rng, small = 1, only?: (typeof forestKinds)[number][0]) => {
     const kind = only ?? weighted(r, forestKinds);
-    const s = randRange(r, 0.85, 1.25) * TREE_SCALE * small * (kind.geo === 'crystal' ? 1.4 : kind.geo === 'cactus' ? 1.1 : 1);
+    const s = randRange(r, 0.85, 1.25) * TREE_SCALE * small;
     const ry = r() * Math.PI * 2;
     const sy = s * randRange(r, 0.9, 1.15);
     const color = vary(r, tc(pick(r, kind.colors)), 0.1);
     taken.push([x, z]);
-    if (kind.geo !== 'crystal' && clearings.some(([mx, mz]) => Math.hypot(x - mx * synK('lumber'), z - mz * synK('lumber')) < 0.34)) {
+    if (clearings.some(([mx, mz]) => Math.hypot(x - mx * synK('lumber'), z - mz * synK('lumber')) < 0.34)) {
       D('stump', x, 0, z, ry, 1.2, tc(theme.trunk));
       return;
     }
@@ -4972,7 +4963,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const p = onSlope(t, d);
         if (!room(p.x, p.z, 0.07)) continue;
         const k = weighted(wr, slopeKinds);
-        const sc = randRange(wr, 0.7, 1.05) * TREE_SCALE * (k.geo === 'crystal' ? 1.4 : k.geo === 'cactus' ? 1.1 : 1);
+        const sc = randRange(wr, 0.7, 1.05) * TREE_SCALE;
         D(`tree:${k.geo}`, p.x, p.y > 0 ? p.y - 0.004 : 0, p.z, wr() * 6.28, [sc, sc * randRange(wr, 0.9, 1.15), sc], vary(wr, tc(pick(wr, k.colors)), 0.1));
         onMound(p.y);
         taken.push([p.x, p.z]);
@@ -5017,6 +5008,98 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         D('rock', p.x, 0, p.z, wr() * 6, randRange(wr, 1.2, 2.4), vary(wr, tc(rel?.rock ?? theme.rock), 0.1));
         taken.push([p.x, p.z]);
         n--;
+      }
+    }
+  }
+
+  // Pátio em tufo. A solução usa apenas a peça na mão. Se não houver lugar para todos os lotes, conserva a vila.
+  const vSectors = [0, 1, 2, 3, 4, 5].filter((i) => edges[i] === T.Village);
+  let courtReady = false;
+  let gateSide = -1;
+  if (theme.tuffCourts && !garden && !markR && !busy && !opts.eggs?.length && !field && !road.paths.length &&
+     !relief && vSectors.length >= 2 && !edges.includes(T.Field) && houses.length >= 3 && houses.length <= 10 &&
+     houses.every(h => h.sector >= 0) && !chimneys.length) {
+    const homes = decos.filter(d => d.key.startsWith('wall:'));
+    const lots = homes.map((d, i) => {
+      const e = opts.houses[Number(d.key.slice(5))]?.eaves;
+      const radius = e ? Math.max(e[0] * d.sx, e[1] * d.sz) * 1.05 : 0.18;
+      return { d, i, radius, hw: (e?.[0] ?? 0.09) * d.sx * 1.09, hd: (e?.[1] ?? 0.09) * d.sz * 1.09 };
+    }).sort((a, b) => b.radius - a.radius);
+    const axes = vSectors.map(i => {
+      const [x, z] = edgeMid(i);
+      return { i, x: x / INR, z: z / INR };
+    });
+    type Lot = { x: number; z: number; r: number; ry: number; lot: typeof lots[number]; side: number; obb: ReturnType<typeof roofLot> };
+    const wood = decos.filter(d => d.key.startsWith('tree:') || isWell(d.key) || d.key === 'woodpile');
+    const rr = mulberry32(seed ^ 0x313469);
+    const phase = rr() * Math.PI / 12;
+    // Só se escava passagem onde a ombreira pode acompanhar as costas de uma moradia: ela fica logo atrás do maciço, de lado para o vão.
+    const adjoins = (a: typeof axes[number], u: number, v: number, ry: number) => {
+      const across = Math.abs(u * a.z - v * a.x), behind = u * a.x + v * a.z - GATE_AT;
+      return across > 0.18 && across < 0.34 && behind < -0.18 && behind > -0.385 && Math.sin(ry) * a.x + Math.cos(ry) * a.z < -0.57;
+    };
+    /** Distribui os lotes em volta do pátio. Com maciço (`gate`), o volume dele é o primeiro lote e a maior casa que couber encosta nele. */
+    const settle = (gate?: { a: typeof axes[number]; rock: Lot['obb'] }): Lot[] | null => {
+      const chosen: Lot[] = [];
+      let joined = !gate;
+      for (const lot of lots) {
+        let best: Lot | undefined, score = Infinity;
+        for (const rad of [0.52, 0.61, 0.415, 0.683, 0.32]) for (let j = 0; j < 36; j++) {
+          const angle = j * Math.PI / 18 + phase, x = rad * Math.sin(angle), z = rad * Math.cos(angle), r = lot.radius;
+          const side = axes.reduce((a, b) => a.x * x + a.z * z > b.x * x + b.z * z ? a : b);
+          const ry = Math.atan2(side.x * 0.145 - x, side.z * 0.145 - z), obb = roofLot(x, z, ry, lot.hw, lot.hd);
+          if (![T.Village, T.Grass].includes(edges[sectorAt(x, z)]) || !inHex(x, z, r + 0.012) || [0, 1, 2, 3, 4, 5].some(i => { const [u, v] = edgeMid(i); return x * u + z * v + obb.span(u, v) > INR * (INR - 0.008) }) || rad < r + 0.123 ||
+            axes.some(a => a.x * x + a.z * z > 0 && Math.abs(x * a.z - z * a.x) < obb.span(a.z, -a.x) + 0.06) ||
+            chosen.some(b => !separateLots(obb, b.obb)) || (gate && !separateLots(obb, gate.rock)) ||
+            reserved.some(([u, v, w]) => Math.hypot(x - u, z - v) < w + r) ||
+            wood.some(d => Math.hypot(x - d.x, z - d.z) < r + 0.033)) continue;
+          const h = hand ? hillHeight(hand, x, z) : 0;
+          const drop = hand ? Math.max(...[[r, 0], [-r, 0], [0, r], [0, -r]].map(([dx, dz]) => Math.abs(hillHeight(hand, x + dx, z + dz) - h))) : 0;
+          if (drop > 0.12) continue;
+          const cost = Math.hypot(x - lot.d.x, z - lot.d.z) + drop * 3 + Math.abs(rad - 0.51) * 0.35 - (joined || lot.d.shed || !adjoins(gate!.a, x, z, ry) ? 0 : 9);
+          if (cost >= score) continue;
+          score = cost; best = { lot, x, z, r, ry, side: side.i, obb };
+        }
+        if (!best) return null;
+        chosen.push(best);
+        joined ||= !lot.d.shed && adjoins(gate!.a, best.x, best.z, best.ry);
+      }
+      return joined ? chosen : null;
+    };
+    const roofs = decos.filter(d => d.key.startsWith('roof:'));
+    const paired = lots.length >= houses.length && lots.length <= 12 && homes.length === roofs.length &&
+      homes.every((d, i) => roofs[i].x === d.x && roofs[i].z === d.z && roofs[i].key.slice(5) === d.key.slice(5));
+    let chosen: Lot[] | null = null;
+    // O maciço escolhe o lugar antes das casas: depois delas quase nunca sobrava chão para ele.
+    if (paired && 1 - rr() < theme.tuffCourts.archChance) for (const a of axes) {
+      // Reserva o volume completo do terraço e a base dos degraus no lado frontal.
+      const x = a.x * GATE_AT, z = a.z * GATE_AT;
+      if (![-0.358, 0.265].every(u => [-0.08, 0.18].every(v => inHex(x + u * a.z + v * a.x, z - u * a.x + v * a.z, 0.012)))) continue;
+      const gap = (u: number, v: number) => Math.hypot(
+        Math.max(0, Math.abs((u - x) * a.z - (v - z) * a.x + 0.0465) - 0.3115),
+        Math.max(0, Math.abs((u - x) * a.x + (v - z) * a.z - 0.05) - 0.13),
+      );
+      if (wood.some(d => gap(d.x, d.z) < 0.08) || reserved.some(([u, v, r]) => gap(u, v) < r + 0.02)) continue;
+      const level = (u: number, v: number) => groundY(u, v) + (hand ? hillHeight(hand, u, v) : 0);
+      if ([-0.350, -0.16, 0.16, 0.254].some(d => Math.abs(level(x + d * a.z, z - d * a.x) - level(x, z)) > 0.035)) continue;
+      chosen = settle({ a, rock: roofLot(x - 0.0465 * a.z + 0.05 * a.x, z + 0.0465 * a.x + 0.05 * a.z, Math.atan2(a.x, a.z), 0.3115, 0.13) });
+      if (!chosen) continue;
+      gateSide = a.i;
+      // O número de portas usa o seu próprio sorteio e não interfere no restante da peça.
+      const count = weighted(mulberry32(seed ^ 0x70617469), theme.tuffCourts.sizes);
+      D('tuffArch:' + count, x, 0, z, Math.atan2(a.x, a.z), 1, WHITE);
+      for (const d of [-0.32, -0.22, -0.15, 0.15, 0.245]) taken.push([x + d * a.z, z - d * a.x]);
+      break;
+    }
+    if (paired) chosen ??= settle();
+    if (chosen) {
+      courtReady = true;
+      for (const { lot: { d, i }, x, z, ry, r, side } of chosen) {
+        const old = taken.find(([u, v]) => u === d.x && v === d.z);
+        if (old) { old[0] = x; old[1] = z; }
+        const h = houses.find(h => h.x === d.x && h.z === d.z);
+        if (h) Object.assign(h, { x, z, sector: side, door: [x + Math.sin(ry) * r * 0.78, z + Math.cos(ry) * r * 0.78] });
+        for (const part of [d, roofs[i]]) Object.assign(part, { x, z, ry, y: groundY(x, z) });
       }
     }
   }
@@ -5399,7 +5482,6 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // pracinha com poço onde as ruas se encontram. Sem sorteio: sai das posições das casas.
   const accessLanes: VillageLane[] = [];
   const streets: V2[][] = [];
-  const vSectors = [0, 1, 2, 3, 4, 5].filter((i) => edges[i] === T.Village);
   if (vSectors.length) {
     const vg = tc(theme.ground[T.Village]);
     // A terra sob as casas (A6): mais perto do chão claro da vila, para a vila não ler mais escura que o campo de dia.
@@ -5444,7 +5526,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const fan = courtEnd === 'front' ? Math.sin(t ** 2 * Math.PI * 0.78) : 0;
         const fade = courtEnd === 'side' ? t ** 3 : courtEnd === 'front' ? t ** 5 : 0;
         const width = hw * (1.28 + (mouth ? 0.62 * t ** 3 : 0) + fan + 0.15 * wear) * (broken ? 0.6 : courtEnd === 'side' ? 1 - fade * 0.6 : 1);
-        const tone = broken ? verge.clone() : worn.clone().lerp(verge, Math.max(fade, (doorstep ? 0.28 + 0.5 * t ** 3 : 0.09) + 0.08 * wear));
+        const tone = broken ? verge.clone() : worn.clone().lerp(verge, Math.max(fade, courtReady && !doorstep ? 0.84 * ((1 - t) ** 6 + t ** 6) : 0, (doorstep ? 0.28 + 0.5 * t ** 3 : 0.09) + 0.08 * wear));
         // Na praça do Centro a rua toma aos poucos a cor dela, sem ponta à vista.
         const melt = into ? smooth(0.55, 1, t) : 0;
         const side0 = melt ? verge.clone().lerp(into!, melt) : verge;
@@ -5480,7 +5562,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         return score;
       });
     };
-    const through = !opts.center && !markR && vSectors.length === 2 && !rows && !field && !road.paths.length;
+    const through = !courtReady && !opts.center && !markR && vSectors.length === 2 && !rows && !field && !road.paths.length;
     const junction = !through && !rowBase && !plaza && !opts.center && vSectors.length >= 2 && open(0, 0) && free(0, 0, 0.06);
     if (through) {
       // Duas saídas fazem uma rua só. Arredonda o encontro dentro do espaço livre entre as fachadas.
@@ -5523,8 +5605,60 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           break;
         }
       }
-      streets[i] = route(axis, lateral ? 0.038 : 0.105);
+      streets[i] = courtReady ? line([mx, mz], [mx * 0.15, mz * 0.15], 14).map(([x, z], k) => {
+        const shift = i === gateSide ? 0 : 0.024 * Math.sin(Math.PI * k / 14) ** 2;
+        return [x - mz * shift, z + mx * shift] as V2;
+      }) : route(axis, lateral ? 0.038 : 0.105);
       lane(streets[i], rowBase ? 0.036 : ROW_LANE, plaza || i === entrySide, false, i === entrySide ? 'front' : lateral ? 'side' : undefined, opts.center ? plazaColor() : undefined);
+    }
+    // Lajes gastas no leito já traçado. Os polígonos de Voronoi têm tamanhos e
+    // inclinações diferentes. O mesmo drape da rua ajusta cada vértice ao relevo.
+    if (courtReady && theme.tuffCourts) for (const i of vSectors) {
+      const pts = streets[i];
+      const dist = [0];
+      for (let j = 1; j < pts.length; j++) dist.push(dist[j - 1] + Math.hypot(pts[j][0] - pts[j - 1][0], pts[j][1] - pts[j - 1][1]));
+      const len = dist[dist.length - 1], stoneR = mulberry32(seed ^ (i + 1) * 0x552dd);
+      const along = (u: number, v: number): V2 => {
+        let j = 1;
+        while (j < pts.length - 1 && dist[j] < u) j++;
+        const dx = pts[j][0] - pts[j - 1][0], dz = pts[j][1] - pts[j - 1][1], span = dist[j] - dist[j - 1] || 1;
+        return [pts[j - 1][0] + ((u - dist[j - 1]) * dx - v * dz) / span, pts[j - 1][1] + ((u - dist[j - 1]) * dz + v * dx) / span];
+      };
+      const sites: V2[] = [];
+      for (let u = 0.017; u < len - 0.012; u += 0.028 + 0.018 * stoneR()) {
+        const offset = (stoneR() - 0.5) * 0.046;
+        sites.push([u, offset]);
+        if (stoneR() < 0.71) sites.push([u + 0.009 + 0.015 * stoneR(), (offset < 0 ? 1 : -1) * (0.025 + 0.013 * stoneR())]);
+      }
+      for (const [u, v] of sites) {
+        const fade = Math.max(0, Math.min(1, (len - u) / 0.125, u / 0.115));
+        const hw = 0.029 + 0.008 * fade + 0.006 * stoneR();
+        const left = hw + 0.012 * fade * Math.sin(37 * u + phase), right = hw + 0.012 * fade * Math.cos(27 * u - phase);
+        let poly: V2[] = [[0.001, -left], [len - 0.015, -left], [len - 0.015, right], [0.001, right]];
+        for (const [a, b] of sites) {
+          if ((a === u && b === v) || Math.abs(a - u) > 0.15) continue;
+          const edge = ([m, n]: V2) => (m - (u + a) / 2) * (a - u) + (n - (v + b) / 2) * (b - v);
+          const next: V2[] = [];
+          for (let k = 0; k < poly.length; k++) {
+            const p = poly[k], q = poly[(k + 1) % poly.length], l = edge(p), r = edge(q);
+            if (l <= 0) next.push(p);
+            if ((l < 0) !== (r < 0)) {
+              const f = l / (l - r);
+              next.push([p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f]);
+            }
+          }
+          poly = next;
+        }
+        if (poly.length < 3) continue;
+        const shrink = 0.52 + 0.26 * fade + 0.16 * stoneR();
+        const tone = worn.clone().lerp(tc(theme.tuffCourts.stone), (0.14 + 0.16 * stoneR()) * (0.2 + 0.8 * fade));
+        const stones = poly.map(([a, b]): V3 => {
+          const [x, z] = along(u + (a - u) * shrink, v + (b - v) * shrink);
+          return [x, rampY(x, z) + 0.0068, z];
+        });
+        if (stones.some(([x, , z]) => !inHex(x, z, 0.0003) || homeGap(x, z) < 0.018 || !open(x, z) || Math.hypot(x, z) < 0.118)) continue;
+        for (let k = 2; k < stones.length; k++) g.tri(stones[0], stones[k - 1], stones[k], tone, tone, tone, UP, LANE);
+      }
     }
     // Largo: duas ou mais ruas de vila se encontram no meio da peça sem pracinha (a pracinha pede 3 bordas).
     if (junction) disc(g, 0, 0, 0.1, 0.0046, trail, 12, VILLAGE);
@@ -6737,7 +6871,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           if (!at || (t > 1 && inGlade(at[0], at[1]))) continue;
           if (t === 1) D('bush', at[0], 0, at[1], ry, 1 + sc * 0.5, col);
           else {
-            const s = TREE_SCALE * (0.5 + sc * 0.16) * (kind.geo === 'crystal' ? 1.4 : 1);
+            const s = TREE_SCALE * (0.5 + sc * 0.16);
             D(`tree:${kind.geo}`, at[0], 0, at[1], ry, [s, s * 1.05, s], col);
           }
           taken.push([at[0], at[1]]);
@@ -7200,7 +7334,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     // O eixo das pás acompanha a base do moinho; quem se move (pás, bichos, aldeões) lê a altura do chão na hora, na `Life`.
     for (const d of decos) {
       // A roda do engenho (spin-x) também: sem apoio ela subia pela cota do próprio ponto e se descolava da casa na encosta.
-      if ((d.anim === 'spin-z' && (d.key === 'sails' || d.key === 'rotor')) || (d.anim === 'spin-x' && d.key === 'wheel:engenho')) {
+      if ((d.anim === 'spin-z' && d.key === 'sails') || (d.anim === 'spin-x' && d.key === 'wheel:engenho')) {
         // A base mais próxima, não a primeira: com um moinho ao lado, as pás do marco subiam pela cota dele.
         let base: Deco | undefined, near = 0.35;
         for (const o of decos) {
@@ -7499,6 +7633,62 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     pond = (wb?.pos.length ?? 0) + pad.pos.length;
     for (const a of garden.agua) pad.fan(a.poly.map(([x, z]) => onTile(x, z)), gardenY + a.y * gardenS, tc(a.fundo), a.fundura, true);
   }
+  // Prolongamentos do maciço assentados na cota final dos dois edifícios.
+  if (gateSide >= 0) {
+    const arch = decos.find(d => d.key.startsWith('tuffArch:'))!;
+    const c = Math.cos(arch.ry), s = Math.sin(arch.ry);
+    const point = (x: number, y: number, z: number): V3 => [arch.x + c * x + s * z, arch.y + y, arch.z - s * x + c * z];
+    const shade = tc('#e6bb9a'), honey = tc('#ffe0b1'), cream = tc('#fff1c9');
+    for (const side of [-1, 1]) {
+      const base = side < 0 ? -0.211 : 0.158;
+      const xs = decos.filter(d => d.key.startsWith('wall:')).map(d => {
+        const dx = d.x - arch.x, dz = d.z - arch.z;
+        return { d, x: dx * c - dz * s, z: dx * s + dz * c, rot: d.ry - arch.ry };
+      }).filter(o => o.x * side > 0.18 && o.x * side < 0.34 && o.z < -0.18 && o.z > -0.385 && Math.cos(o.rot) < -0.57)
+        .sort((a, b) => b.z - a.z);
+      if (!xs.length) continue;
+      (arch.rock ??= []).push(side);
+      const { d, x, z, rot } = xs[0];
+      // A extremidade central entra no terço posterior da parede. A altura termina sob a linha do telhado.
+      const body = BODY[theme.houses[Number(d.key.slice(5))].body];
+      const contact = body.d * d.sz * 0.32;
+      const goalX = x - contact * Math.sin(rot), goalZ = z - contact * Math.cos(rot);
+      const rings = [0, 0.23, 0.42, 0.53, 0.72, 0.79, 0.94, 1].map((t, k) => {
+        const u = base + (goalX - base) * t + side * 0.016 * Math.sin(t * 6.28), v = -0.02 + (goalZ + 0.02) * t;
+        const h = side < 0 ? [0.209, 0.196, 0.174, 0.128, 0.132, 0.104, 0.089, body.h * d.sy * 0.48 + d.y - arch.y][k] :
+          0.151 * (1 - t) + (body.h * d.sy * 0.48 + d.y - arch.y) * t + 0.024 * Math.sin(t * Math.PI);
+        const w = Math.min((side < 0 ? 0.112 : 0.08) * (1 - 0.31 * t) + 0.018 * Math.sin(t * 9.4), Math.abs(u) - 0.103);
+        const section = [[-1, -0.095], [-1, h * 0.21], [-0.8, h * 0.55], [-0.63, h * 0.83], [-0.13, h], [0.72, h * 0.71], [1, h * 0.34], [1.07, -0.095]];
+        return section.map(([off, y], j) => point(u + w * off, y, v + 0.007 * Math.sin(j * 3.7 + k * 0.8)));
+      });
+      const colors = [shade, shade, honey, honey, cream, honey, shade, shade];
+      for (let k = 1; k < rings.length; k++) for (let j = 1; j < rings[k].length; j++) {
+        const a = rings[k - 1], b = rings[k];
+        g.quad(a[j - 1], a[j], b[j], b[j - 1], colors[j - 1], colors[j], colors[j], colors[j - 1], [c * (j - 4), 1, -s * (j - 4)]);
+      }
+      const end = rings[rings.length - 1];
+      for (let j = 1; j < end.length - 1; j++) g.tri(end[0], end[j], end[j + 1], shade, colors[j], colors[j + 1], [-s, 0, -c]);
+    }
+  }
+  if (courtReady) {
+    for (let i = decos.length - 1; i >= 0; i--) {
+      const d = decos[i];
+      if (gateSide >= 0) {
+        const [mx, mz] = edgeMid(gateSide);
+        const depth = (d.x * mx + d.z * mz) / INR, offset = Math.abs(d.x * mz - d.z * mx) / INR;
+        if (depth > 0.092 && (offset < 0.094 || (depth > 0.28 && offset < 0.41)) && /^(prop:|grass|bush|flower|woodpile|well|tree:|mureta)/.test(d.key)) {
+          decos.splice(i, 1);
+          continue;
+        }
+      }
+      if (!/^(grass|bush|flower|prop:|mureta|woodpile)/.test(d.key)) continue;
+      if (axesClear(d.x, d.z, d.key === 'mureta' ? 0.128 : 0.087)) decos.splice(i, 1);
+    }
+    function axesClear(x: number, z: number, w: number) {
+      return vSectors.some(i => { const [u, v] = edgeMid(i); return u * x + v * z > 0.14 && Math.abs(u * z - v * x) < w * INR; });
+    }
+  }
+
   return {
     hill,
     stepped: stepC && stepped,

@@ -3,6 +3,7 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
 import { pwa } from './scripts/pwa-plugin.mjs';
 import { licencas } from './scripts/licencas-plugin.mjs';
 import { fontes } from './scripts/fontes-plugin.mjs';
+import { atalhos } from './scripts/matematica-plugin.mjs';
 import { threeEnxuto } from './scripts/three-plugin.mjs';
 
 // `npm run build` gera dist/index.html com todo o JS/CSS embutido,
@@ -25,7 +26,10 @@ const latin1: Plugin = {
   apply: 'build',
   enforce: 'post',
   generateBundle(_, bundle) {
-    for (const f of Object.values(bundle)) if (f.type === 'chunk') f.code = f.code.replace(/[^\0-\xff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+    for (const f of Object.values(bundle)) if (f.type === 'chunk') {
+      // Só na entrega do jogo. Antes do Latin-1 para que os índices da árvore coincidam com o texto.
+      f.code = atalhos(f.code, this.parse(f.code)).replace(/[^\0-\xff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+    }
   },
 };
 

@@ -84,7 +84,7 @@ export const holanda: Theme = {
   // mesmas cores.
   jardim: 'holanda',
   landmark: 'stellingmolen',
-  landmarks: [{ kind: 'kerk', weight: 0.42, colors: ['#9a4a32', '#4d5560', '#e2d6ba'] }],
+  landmarks: [{ kind: 'kerk', weight: 0.42 }],
   landmarkScale: 1.5,
   landmarkChance: 0.2,
   landmarkColors: ['#a2533a', '#6e5b45', '#5a4030'],

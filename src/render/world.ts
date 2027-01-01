@@ -275,7 +275,7 @@ interface Drop {
 }
 
 /** Construções de interação: sobem do chão depois que a peça assenta. */
-const BUILDS: ReadonlySet<string> = new Set(['logs', 'mill', 'mill:water', 'wheel:mill', 'wheel:engenho', 'sails', 'rotor', 'fence', 'apiary', 'landmark', 'landmark:0', 'landmark:1', 'landmark:2', 'pennant']);
+const BUILDS: ReadonlySet<string> = new Set(['logs', 'mill', 'mill:water', 'wheel:mill', 'wheel:engenho', 'sails', 'fence', 'apiary', 'landmark', 'landmark:0', 'landmark:1', 'landmark:2', 'pennant']);
 /** Instante (depois de assentar) em que o andaime começa a desmontar. */
 const SCAFFOLD_DOWN = 0.9;
 const easeOutBack = (x: number) => 1 + 2.4 * Math.pow(x - 1, 3) + 1.4 * Math.pow(x - 1, 2);
@@ -1970,7 +1970,7 @@ export class World {
       const [wx, wz] = warp.inverse(o.x + x * c - z * s, o.z + x * s + z * c), dx = wx - o.x, dz = wz - o.z;
       return [dx * c + dz * s, dz * c - dx * s];
     } : undefined;
-    const widths = this.widths.get(p.key), rails = b.railway || this.theme.vehicle === 'steam' || this.theme.vehicle === 'maglev';
+    const widths = this.widths.get(p.key), rails = b.railway || this.theme.vehicle === 'steam';
     const ground = groundOf(b, p.def, p.rot, (key, side, sy) => this.lib.foot(key, side, sy), rails, () => waterReach(p.def.edges, p.def.seed, widths && flowBase(widths, p.rot), p.def.special), undo);
     // O Centro, os monumentos e o pódio da maravilha são malhas avulsas, na orientação do mundo: a grade os lê de onde estão.
     ground.extra = () => this.landmarks(p.key).map(({ x, z, ry, ...rest }) => {

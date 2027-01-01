@@ -322,7 +322,8 @@ export function makeCausticTexture() {
       w.terminate();
       URL.revokeObjectURL(url);
     };
-    w.onerror = () => {
+    w.onerror = (e) => {
+      console.error('cáusticas', e.message); // a conta volta para a thread principal (uma travada na abertura): o smoke acusa
       w.terminate();
       setTimeout(() => done(makeCausticData()), 0);
     };
