@@ -542,9 +542,8 @@ export class SkyDriver {
     this.art = { ...ART_DEFAULT, ...a, lut: { ...ART_DEFAULT.lut, ...a.lut } };
     if (!arteBuild.compiled) return;
     fillLut(lutTable(this.art.lut));
-    // Sem cor própria, o fundo da lagoa é a água rasa do tema, clareada (o júri leu a água funda como buraco escuro).
-    if (this.art.lagoon) ARTE.lagoon.value.set(this.art.lagoon);
-    else ARTE.lagoon.value.copy(this.h.voidU.shallow.value).lerp(WHITE, 0.3);
+    // O fundo da lagoa é a água rasa do tema, clareada (o júri leu a água funda como buraco escuro).
+    ARTE.lagoon.value.copy(this.h.voidU.shallow.value).lerp(WHITE, 0.3);
   }
 
   /** Gancho `__arteAjuste`: muda os números do pacote só nesta aba (afinação), refaz a tabela e a luz. */
@@ -552,7 +551,6 @@ export class SkyDriver {
     Object.assign(this.art, o);
     if (arteBuild.compiled) {
       fillLut(lutTable(this.art.lut));
-      if (o.lagoon) ARTE.lagoon.value.set(o.lagoon);
     }
     this.refreshSky();
     return { ...this.art };

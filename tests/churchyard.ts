@@ -9,6 +9,7 @@ import { DIRS, edgeMid, hexToWorld, INR } from '../src/core/hex';
 import { modeById, modeRules } from '../src/core/modes';
 import { mulberry32 } from '../src/core/rng';
 import { T } from '../src/core/tiles';
+import { yardWork } from '../src/render/churchyard';
 import { houseGrowth } from '../src/render/livingBuild';
 import { CHIM } from '../src/render/chimneys';
 import { BODY, Lib } from '../src/render/lib';
@@ -138,6 +139,8 @@ const entryOf = (edges: readonly T[], ry: number) => [0, 1, 2, 3, 4, 5].filter((
   .sort((a, b) => Math.cos(Math.atan2(...edgeMid(b)) - ry) - Math.cos(Math.atan2(...edgeMid(a)) - ry))[0];
 const walls = (t: TileBuild) => t.decos.filter((d) => d.key.startsWith('wall:'));
 let asked = 0, roadStalls = 0, stalled = 0, strict = 0, opposite = 0, cores = 0, yards = 0, fairs = 0, moved = 0, others = 0, placed = 0, joined = 0;
+/** Lugares de casa conferidos ao montar cada miolo: o custo da busca do adro sem relógio, que na CI oscila. */
+const work: number[] = [];
 // Fora do miolo: as bancas de antes, quantas mudaram de lugar e quantas saíram.
 const market = { were: 0, moved: 0, gone: 0, shifted: 0 };
 // A semente 19 vai na frente: é o caso relatado. Na 157 uma banca caía na estrada; na 65 a matriz olhava para a igreja com entrada livre.
@@ -175,7 +178,9 @@ for (const [seed, only] of games) {
   for (const p of pieces) {
     const opts = optsOf(p);
     assert.ok(!only || opts.villageCore, `semente ${seed}: (${only}) deixou de ser miolo`);
+    yardWork.tried = 0;
     const b = buildTile(p.def.edges, p.def.seed, theme, opts), at = `semente ${seed} em (${p.q}, ${p.r})`;
+    if (opts.villageCore) work.push(yardWork.tried);
     // A base sai com a matriz na mesma entrada (com igreja na vizinhança, o adro também pesa na escolha): compara-se só o recuo das casas.
     const yaw = b.decos.find((d) => d.core)?.ry;
     const same = opts.churchAt && yaw !== undefined ? { ...opts, churchAt: p.def.edges.map((_, i) => i !== entryOf(p.def.edges, yaw)) } : opts;
@@ -346,4 +351,7 @@ assert.ok(joined >= placed * 0.9, `${joined} de ${placed} casas recuadas ligadas
 assert.ok(yards >= cores * 0.3, 'o adro é o padrão onde cabe');
 assert.ok(market.shifted <= market.moved / 2, 'enfeite demais desviando das bancas');
 assert.ok(fairs >= 1 && fairs < yards, 'feira ocasional');
+const checked = { soma: work.reduce((a, b) => a + b, 0), pior: Math.max(...work) };
+console.log('lugares de casa conferidos por miolo', checked);
+assert.ok(checked.soma <= 190000 && checked.pior <= 34000, 'a busca do adro voltou a conferir lugares que não mudam o resultado');
 console.log('Adro da matriz: casas, marco, chegada livre, rua inteira, feira, bancas e peças de fora OK');

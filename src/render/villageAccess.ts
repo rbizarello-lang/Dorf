@@ -29,11 +29,18 @@ export function roofLot(x: number, z: number, ry: number, hw: number, hd: number
   const c = Math.cos(ry), s = Math.sin(ry);
   return {
     x, z, c, s, hw, hd,
+    /** Raio do círculo em volta do lote e do que cabe dentro dele (`separateLots`). */
+    outer: Math.sqrt(hw * hw + hd * hd), inner: Math.min(hw, hd),
     span: (u: number, v: number) => hw * Math.abs(u * c - v * s) + hd * Math.abs(u * s + v * c),
   };
 }
 
 export function separateLots(a: ReturnType<typeof roofLot>, b: ReturnType<typeof roofLot>) {
+  // Longe ou quase no mesmo lugar, a distância dos centros já responde (com folga sobre o arredondamento) e os eixos nem se conferem.
+  const dx = a.x - b.x, dz = a.z - b.z, dist = dx * dx + dz * dz;
+  const far = a.outer + b.outer + 0.012, near = a.inner + b.inner;
+  if (dist > 2.001 * far * far) return true;
+  if (dist < near * near) return false;
   const apart = (u: number, v: number) =>
     Math.abs((a.x - b.x) * u + (a.z - b.z) * v) >= a.span(u, v) + b.span(u, v) + 0.012;
   return apart(a.c, -a.s) || apart(a.s, a.c) || apart(b.c, -b.s) || apart(b.s, b.c);

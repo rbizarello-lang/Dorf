@@ -15,7 +15,7 @@ import { TIER_MAX } from '../core/settled';
 import { HillSurface } from './hillSurface';
 import * as rice from './kits/arrozal';
 import { houseGrowth } from './livingBuild';
-import { churchyard, clipRing, cornersOf, offMark, onTriangle, stallLot, type Churchyard, type Stall } from './churchyard';
+import { churchyard, clipped, clipRing, cornersOf, offMark, onTriangle, stallLot, type Churchyard, type Stall } from './churchyard';
 import { courtApproach, roofLot, separateLots, villageAccess, villagePath, villageTurn, type VillageEntrance, type VillageLane } from './villageAccess';
 import { BAY_RADIUS, bayBlend } from './bay';
 import type { DayPhase, EggAnimal, EggBed, EggKit, EggWhere } from '../core/eggs';
@@ -768,6 +768,7 @@ class Buf {
       return false;
     });
     const moved = new Uint32Array(pos.length / 9 + 1);
+    this.boxes = undefined;
     for (let i = 0; i < pos.length; i += 9) {
       moved[i / 9] = this.pos.length;
       if (within(laid, i)) {
@@ -789,17 +790,45 @@ class Buf {
    * inteiro pelo maior desvio, num patamar de vila ele rasgava a rua em lascas soltas, cada uma numa cota.
    */
   private lay(tri: number[][], floor: number) {
-    const p = this.pos.a, side = (f: typeof Math.min) => [0, 1, 2].map((k) => f(tri[0][k], tri[1][k], tri[2][k])), lo = side(Math.min), hi = side(Math.max);
-    for (let g = 0; g < floor; g += 9) {
-      // Quase todos passam longe.
-      if ([0, 2].some((k) => Math.max(p[g + k], p[g + k + 3], p[g + k + 6]) < lo[k] || Math.min(p[g + k], p[g + k + 3], p[g + k + 6]) > hi[k])) continue;
+    const p = this.pos.a, [a, b, c] = tri;
+    const x0 = Math.min(a[0], b[0], c[0]), x1 = Math.max(a[0], b[0], c[0]), z0 = Math.min(a[2], b[2], c[2]), z1 = Math.max(a[2], b[2], c[2]);
+    // A caixa de cada triângulo do chão sai uma vez só: quase todos passam longe.
+    const box = (this.boxes ??= floorBoxes(p, floor));
+    for (let g = 0, n = 0; g < floor; g += 9, n += 4) {
+      if (box[n + 1] < x0 || box[n] > x1 || box[n + 3] < z0 || box[n + 2] > z1) continue;
       const x = p[g], y = p[g + 1], z = p[g + 2], ux = p[g + 3] - x, uz = p[g + 5] - z, vx = p[g + 6] - x, vz = p[g + 8] - z;
       const den = ux * vz - uz * vx;
       // Parede: sem área vista de cima.
       if (Math.abs(den) < 1e-9) continue;
-      const flat = clipRing(tri, [0, 3, 6].map((j) => [p[g + j], p[g + j + 2]]), den).map((q) => [q[0], y + (((q[0] - x) * vz - (q[2] - z) * vx) * (p[g + 4] - y) + ((q[2] - z) * ux - (q[0] - x) * uz) * (p[g + 7] - y)) / den + LANE_LIFT, ...q.slice(2)]);
-      flat.slice(2).forEach((q, k) => [flat[0], flat[k + 1], q].forEach((v) => this.put(v, 0)));
+      // Vértice = [x, y, z, r, g, b, s0..s3].
+      for (let v = 0; v < 3; v++) clipped.set(tri[v], v * 10);
+      RING[0] = x;
+      RING[1] = z;
+      RING[2] = p[g + 3];
+      RING[3] = p[g + 5];
+      RING[4] = p[g + 6];
+      RING[5] = p[g + 8];
+      const sides = clipRing(3, 10, RING, den);
+      for (let v = 0; v < sides * 10; v += 10) {
+        const dx = clipped[v] - x, dz = clipped[v + 2] - z;
+        clipped[v + 1] = y + ((dx * vz - dz * vx) * (p[g + 4] - y) + (dz * ux - dx * uz) * (p[g + 7] - y)) / den + LANE_LIFT;
+      }
+      // Em leque a partir do primeiro.
+      for (let v = 2; v < sides; v++) {
+        this.putAt(0);
+        this.putAt((v - 1) * 10);
+        this.putAt(v * 10);
+      }
     }
+  }
+
+  /** As caixas [x0, x1, z0, z1] dos triângulos do chão, de uma chamada do `drape`. */
+  private boxes: Float64Array | undefined;
+
+  private putAt(i: number) {
+    this.pos.push3(clipped[i], clipped[i + 1], clipped[i + 2]);
+    this.col.push3(clipped[i + 3], clipped[i + 4], clipped[i + 5]);
+    this.spl.push4(clipped[i + 6], clipped[i + 7], clipped[i + 8], clipped[i + 9]);
   }
 
   private put(p: number[], rise: number) {
@@ -823,6 +852,20 @@ const DISC_PROBE: readonly (readonly [number, number])[] = [[1 / 3, 1 / 3], [0.5
 const FLOOR_SEG = 6;
 const FLOOR_SPLAT: Splat = [0, 1, 0, 0];
 const DRAPE_DEPTH = 1;
+/** `edgeMid` das seis bordas, para as contas de dentro da peça que se repetem aos milhares. */
+const EDGE_MIDS = [0, 1, 2, 3, 4, 5].map(edgeMid);
+/** O triângulo do chão que recorta a rua, para o `clipRing`. */
+const RING = new Float64Array(6);
+function floorBoxes(p: ArrayLike<number>, floor: number) {
+  const out = new Float64Array((floor / 9) * 4);
+  for (let g = 0, n = 0; g < floor; g += 9, n += 4) {
+    out[n] = Math.min(p[g], p[g + 3], p[g + 6]);
+    out[n + 1] = Math.max(p[g], p[g + 3], p[g + 6]);
+    out[n + 2] = Math.min(p[g + 2], p[g + 5], p[g + 8]);
+    out[n + 3] = Math.max(p[g + 2], p[g + 5], p[g + 8]);
+  }
+  return out;
+}
 /** Quanto a rua fica acima do chão. */
 const LANE_LIFT = 0.0045;
 /** Desnível (entre os vértices) a partir do qual um decalque sobre o arrimo de uma casa é descartado, e o anel em volta da fundação onde vale. */
@@ -2777,7 +2820,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const sectorAt = (x: number, z: number) => {
     let best = 0, bd = -Infinity;
     for (let i = 0; i < 6; i++) {
-      const [mx, mz] = edgeMid(i);
+      const [mx, mz] = EDGE_MIDS[i];
       if (x * mx + z * mz > bd) (bd = x * mx + z * mz), (best = i);
     }
     return best;
@@ -2797,10 +2840,10 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     return true;
   };
   /** O ponto está dentro da peça, a `m` ou mais de toda borda? */
-  const inHex = (x: number, z: number, m: number) => [0, 1, 2, 3, 4, 5].every((e) => {
-    const [mx, mz] = edgeMid(e);
-    return (x * mx + z * mz) / INR < INR - m;
-  });
+  const inHex = (x: number, z: number, m: number) => {
+    for (let e = 0; e < 6; e++) if (!((x * EDGE_MIDS[e][0] + z * EDGE_MIDS[e][1]) / INR < INR - m)) return false;
+    return true;
+  };
   // O Centro da vila reserva a praça dele, que cresce com `Theme.centerScale`.
   const centerSpot: [number, number, number] = [0, 0, 0.3 * centerK];
   if (opts.center) reserved.push(centerSpot);
@@ -6969,14 +7012,17 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const [hw, hd] = opts.houses?.[Number(w.key.slice(5))]?.eaves ?? [0.14, 0.14], [, gx, gz] = houseGrowth(w.x, w.z, 3);
     return roofLot(w.x, w.z, w.ry, w.sx * gx * hw, w.sz * gz * hd);
   });
+  /** Onde banca não pisa, do teste mais barato ao mais caro: casa, adro, marco, água, rua e estrada desenhadas. */
+  const blockers = yardPlan && homeRoofs.concat(adro?.strip ?? []);
+  const drawn = yardPlan && noStall.concat(laneSpans);
   const stallBlocked = (x: number, z: number, ry: number, scale: number) => {
     const lot = stallLot(x, z, ry, scale);
-    return homeRoofs.concat(adro?.strip ?? []).some((h) => !separateLots(lot, h)) || !offMark(lot, landmarkRadius) ||
-      noStall.concat(laneSpans).some(([i, to]) => {
-        for (; i < to; i += 9) if (onTriangle(lot, g.pos.a, i)) return true;
-      }) ||
+    return blockers!.some((h) => !separateLots(lot, h)) || !offMark(lot, landmarkRadius) ||
       // Canto na água ou na beira rebaixada dela.
-      cornersOf(lot).some(([a, b]) => field?.e(a, b)! < 0.04);
+      (!!field && cornersOf(lot).some(([a, b]) => field.e(a, b) < 0.04)) ||
+      drawn!.some(([i, to]) => {
+        for (; i < to; i += 9) if (onTriangle(lot, g.pos.a, i)) return true;
+      });
   };
   const stallColors = theme.details?.stalls;
   if (adro && fairDrawn && stallColors && (opts.tier ?? 0) >= yardPlan!.tier) {
@@ -7019,7 +7065,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const stallSpot = (x: number, z: number, ry: number, scale: number): V2 | null => {
       for (let k = 0; k < 120; k++) {
         const a = x + (k / 256) * Math.cos(k), b = z + (k / 256) * Math.sin(k);
-        if (!yardPlan || !stallBlocked(a, b, ry, scale) && (!k || (clear(a, b) > 0.06 && free(a, b, 0.07) && offHomes(a, b, 0.045) && inHex(a, b, 0.07)))) return [a, b];
+        if (!yardPlan || ((!k || (inHex(a, b, 0.07) && free(a, b, 0.07) && offHomes(a, b, 0.045) && clear(a, b) > 0.06)) && !stallBlocked(a, b, ry, scale))) return [a, b];
       }
       return null;
     };
@@ -7567,9 +7613,12 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       pads.set(d.x + ',' + d.z, floor);
       // Os decalques (ruas, parcelas, praça) que cobrem o chão sob a fundação sobem sobre as encostas dos patamares e furariam o topo
       // da pedra em pontas soltas: o que está dentro do retângulo desce para baixo do piso, onde a pedra o esconde.
+      const drawn = g.pos.a, reach = hw + hd;
       for (let i = groundEnd; i < decalEnd; i += 3) {
-        const dx = g.pos.a[i] - d.x, dz = g.pos.a[i + 2] - d.z;
-        if (Math.abs(dx * cs - dz * sn) <= hw && Math.abs(dx * sn + dz * cs) <= hd) g.pos.a[i + 1] = Math.min(g.pos.a[i + 1], floor - FOOT_SINK / 2);
+        const dx = drawn[i] - d.x, dz = drawn[i + 2] - d.z;
+        // Quase tudo passa longe da casa: nem se gira.
+        if (dx > reach || dx < -reach || dz > reach || dz < -reach) continue;
+        if (Math.abs(dx * cs - dz * sn) <= hw && Math.abs(dx * sn + dz * cs) <= hd) drawn[i + 1] = Math.min(drawn[i + 1], floor - FOOT_SINK / 2);
       }
       blocks.push({ x: d.x, z: d.z, cs, sn, hw, hd, floor });
       // Pedra do lugar, com pouco da cor da casa: com muito, a casa de tijolo parecia assentar num caixote marrom. O pé escurece na terra.

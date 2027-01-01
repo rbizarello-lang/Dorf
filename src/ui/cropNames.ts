@@ -17,7 +17,6 @@ const CROP_NAME: Record<CropStyle, string> = {
   tea: 'chá',
   coffee: 'café',
   cotton: 'algodão',
-  potato: 'batata',
   flax: 'linho',
   coffeebloom: 'café em flor',
   icefield: 'lago gelado',
