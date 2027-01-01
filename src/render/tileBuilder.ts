@@ -282,7 +282,7 @@ const TOW_CLEARS = /^(grass|flower|bush|reed|berry|crop:|row:|tree:|ground:|prop
 /** O que cresce do chão (capim, flores, plantas, árvores, tufos do tema): não nasce sobre a fundação. */
 const FOOT_PLANTS = /^(grass|flower|bush|reed|berry|crop:|row:|tree:|ground:)|~$/;
 /** Casa `long` em encosta: desnível terraçado sob a pegada acima do qual ela é rearranjada (o bloco de pedra), o ganho mínimo que vale o rearranjo e os recuos de lote que tenta. */
-const LONG_BLOCK = 0.12, LONG_GAIN = 0.03, LONG_MOVE = [0.04, 0.08, 0.12];
+const LONG_BLOCK = 0.12, LONG_GAIN = 0.03, LONG_MOVE = [0.04, 0.08, 0.12, 0.16];
 /** Cota de uma altura `y` depois do recorte em patamares de `villageTerraces` (força 1): o degrau de cada faixa de 0,11 como lá. */
 function terraceLevel(y: number) {
   const step = 0.11, band = Math.floor(y / step), ph = y / step - band;
@@ -1853,6 +1853,13 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   let rng = mulberry32(seed);
   const frng = mulberry32((seed ^ FOREST_SEED) >>> 0);
   const detail = opts.detail;
+  // A qualidade só muda a emissão. A implantação continua após os sorteios da Alta.
+  const scatter = (base: number, count: number, salt: number, rng: Rng, sample: (r: Rng, emit: boolean) => void) => {
+    for (let k = 0; k < base; k++) sample(rng, k < count);
+    if (count <= base) return;
+    const extra = mulberry32(seed ^ salt);
+    for (let k = base; k < count; k++) sample(extra, true);
+  };
   const g = SCRATCH.reset();
   let terraces: Buf | undefined;
   const terracePatches: TileBuild['terracePatches'] = opts.continuous ? [] : undefined;
@@ -2772,12 +2779,13 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       lilies--;
     }
     // Juncos na beira: pontos sorteados que caem na faixa logo fora da linha d'água.
-    for (let tries = Math.round(320 * Math.max(0.35, detail)); tries > 0; tries--) {
-      const x = (rng() - 0.5) * 2, z = (rng() - 0.5) * 2;
+    scatter(320, Math.round(320 * Math.max(0.35, detail)), 0x0e0457, rng, (r, emit) => {
+      const x = (r() - 0.5) * 2, z = (r() - 0.5) * 2;
       const d = field.e(x, z);
-      if (d < 0.004 || d > 0.032 || Math.hypot(x, z) > INR - 0.03) continue;
-      D('reed', x, 0, z, rng() * 6, randRange(rng, 0.8, 1.3), WHITE);
-    }
+      if (d < 0.004 || d > 0.032 || Math.hypot(x, z) > INR - 0.03) return;
+      const turn = r() * 6, scale = randRange(r, 0.8, 1.3);
+      if (emit) D('reed', x, 0, z, turn, scale, WHITE);
+    });
   }
 
   // --- Estradas: trilho, terra, pedra ou areia.
@@ -4047,9 +4055,6 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       // Fileiras: direção aleatória por parcela; densidade cai com a qualidade.
       const inner = pts; // 100% do polígono: a escala e o descarte nas plantas fazem o recuo
       const old = pts.map(([x, z]) => [cx + (x - cx) * 0.86, cz + (z - cz) * 0.86] as V2);
-      // Geradores derivados (descarte e plantas da faixa nova): o rng da peça não muda com eles.
-      const pr = mulberry32((seed ^ 0x5ca1ed) + i * 131 + k * 17);
-      const fr = mulberry32((seed ^ 0x7d15c4) + i * 131 + k * 17);
       const dens = 1 / Math.sqrt(Math.max(0.3, detail));
       const spread = CAMPO_SPREAD;
       // Arrozal alagado no campo grande (Theme.paddyFields): as mudas mais abertas e mais baixas, para a água do chão aparecer entre elas.
@@ -4097,39 +4102,48 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           }
         }
       }
-      let row = 0;
-      for (let o = -rad; o <= rad; o += gap, row++) {
-        const rowCol = L.rowColor ? tc(crop.colors[(row + k) % crop.colors.length]) : null;
-        for (let t = -rad + ((row % 2) * step) / 2; t <= rad; t += step) {
-          const x = cx + ux * t - uz * o + (plantRng() - 0.5) * step * 0.25;
-          const z = cz + uz * t + ux * o + (plantRng() - 0.5) * step * 0.25;
-          if (!insidePoly(x, z, inner) || !free(x, z, 0)) continue; // não planta dentro de construções
-          if (clear(x, z) < 0.02) continue; // a célula do campo encosta no rio e na estrada: a planta não entra neles
-          // Dentro do polígono antigo (86%) os sorteios saem do rng da peça, na mesma ordem de
-          // antes: cultura e cor das parcelas não mudam. Só a faixa nova de borda usa o derivado.
-          const hedge = crop.style === 'tea' || crop.style === 'lavender';
-          const R = insidePoly(x, z, old) ? plantRng : pr;
-          // Perto da borda da parcela as plantas diminuem e rareiam (degradê até o prado).
-          const edgeT = smooth(0, 0.08, polyEdgeDistOut(x, z, pts, cell.out));
-          const s0 = randRange(R, L.scale[0], L.scale[1]) * (wetRice ? PADDY_SEEDLING : 1);
-          let c = rowCol ?? (R() < 0.7 ? base : tc(pick(R, crop.colors)));
-          c = vary(R, c, 0.06);
-          const yaw = hedge ? yawTo(ux, uz) : R() * Math.PI * 2;
-          // A sebe contínua não rareia (abriria buracos na fileira); os sorteios correm do mesmo jeito.
-          const hedgeRow = !!L.row;
-          if (fr() < (1 - edgeT) * 0.55 && !hedgeRow) continue;
-          if (L.sparse !== undefined && fr() > L.sparse && !hedgeRow) continue;
-          const s = s0 * (isLush ? 1.12 : 1) * CAMPO_GROW * (0.45 + 0.55 * edgeT);
-          if (isLush && !rowCol) c = c.lerp(LUSH, 0.22);
-          if (stepped[i] && paddyStrength(i, x, z) > 0.4 && onPaddyBank(hill!.at(x, z, true))) continue; // nada se planta no barranco
-          if (!iceCell && !L.dense && !L.lanes) {
+      // O laço da Alta passa sempre, com o gerador da peça: dele saem as próximas parcelas e os lotes das casas, que não podem mudar com a
+      // qualidade. Nos outros níveis ele só gasta os sorteios, e as plantas vêm de uma segunda passada, por um gerador à parte.
+      const plantRows = (gap: number, step: number, sample: Rng, emit: boolean) => {
+        // Descarte e plantas da faixa nova: geradores derivados, o rng da peça não muda com eles.
+        const pr = mulberry32((seed ^ 0x5ca1ed) + i * 131 + k * 17);
+        const fr = mulberry32((seed ^ 0x7d15c4) + i * 131 + k * 17);
+        let row = 0;
+        for (let o = -rad; o <= rad; o += gap, row++) {
+          const rowCol = L.rowColor ? tc(crop.colors[(row + k) % crop.colors.length]) : null;
+          for (let t = -rad + ((row % 2) * step) / 2; t <= rad; t += step) {
+            const x = cx + ux * t - uz * o + (sample() - 0.5) * step * 0.25;
+            const z = cz + uz * t + ux * o + (sample() - 0.5) * step * 0.25;
+            if (!insidePoly(x, z, inner) || !free(x, z, 0)) continue; // não planta dentro de construções
+            if (clear(x, z) < 0.02) continue; // a célula do campo encosta no rio e na estrada: a planta não entra neles
+            // Dentro do polígono antigo (86%) os sorteios saem do rng da peça, na mesma ordem de
+            // antes: cultura e cor das parcelas não mudam. Só a faixa nova de borda usa o derivado.
+            const hedge = crop.style === 'tea' || crop.style === 'lavender';
+            const R = insidePoly(x, z, old) ? sample : pr;
+            const s0 = randRange(R, L.scale[0], L.scale[1]) * (wetRice ? PADDY_SEEDLING : 1);
+            let c = rowCol ?? (R() < 0.7 ? base : tc(pick(R, crop.colors)));
+            c = vary(R, c, 0.06);
+            const yaw = hedge ? yawTo(ux, uz) : R() * Math.PI * 2;
+            if (!emit) continue;
+            // Perto da borda da parcela as plantas diminuem e rareiam (degradê até o prado).
+            const edgeT = smooth(0, 0.08, polyEdgeDistOut(x, z, pts, cell.out));
+            // A sebe contínua não rareia (abriria buracos na fileira); os sorteios correm do mesmo jeito.
+            const hedgeRow = !!L.row;
+            if (fr() < (1 - edgeT) * 0.55 && !hedgeRow) continue;
+            if (L.sparse !== undefined && fr() > L.sparse && !hedgeRow) continue;
+            const s = s0 * (isLush ? 1.12 : 1) * CAMPO_GROW * (0.45 + 0.55 * edgeT);
+            if (isLush && !rowCol) c = c.lerp(LUSH, 0.22);
+            if (stepped[i] && paddyStrength(i, x, z) > 0.4 && onPaddyBank(hill!.at(x, z, true))) continue; // nada se planta no barranco
             // Sebe: a cor e a medida da parcela; só afina na ponta (trechos diferentes liam como gomos soltos).
             const hs = (isLush ? 1.12 : 1) * (0.55 + 0.45 * edgeT) * CAMPO_GROW;
             if (hedgeRow) D(`row:${crop.style}`, x, h, z, yaw, [(step * TEA_ROW_OVER) / rice.TEA_ROW_LEN, hs, hs], isLush ? base.clone().lerp(LUSH, 0.22) : base);
             else D(`crop:${crop.style}`, x, h, z, yaw, s, c);
           }
         }
-      }
+      };
+      const plants = !iceCell && !L.dense && !L.lanes && !opts.afterCrops;
+      plantRows(L.rowGap * spread * open, L.step * spread * open, plantRng, plants && dens === 1);
+      if (plants && dens !== 1) plantRows(gap, step, mulberry32((seed ^ 0x680a15) + i * 131 + k * 17), true);
       // Seara (`CropLayout.dense`): o laço de cima só gasta os sorteios da peça (as casas e as árvores ficam onde estavam) e as plantas saem
       // daqui, por um gerador à parte. Usa o contorno de cantos vivos: o arredondado abre um buraco onde três células se encontram.
       // O último talhão do setor ainda leva o que sobrou dele até perto da divisa com o outro terreno: a célula recuava mais, e a faixa lia
@@ -4654,7 +4668,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     houses.push({ x, z, s: Math.max(s[0], s[2]), sector: -1 });
   }
 
-  const grassN = Math.round(randInt(rng, 9, 15) * detail);
+  const grassN = randInt(rng, 9, 15);
   for (let i = 0; i < 6; i++) {
     const terr = edges[i];
     const sectorAng = -(Math.PI / 6 + (Math.PI / 3) * i);
@@ -4710,10 +4724,12 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           }
         } else addTree(best[0], best[1], frng, FOREST_CORE, weighted(frng, coreKinds));
       }
-      for (let k = Math.round(4 * detail); k > 0; k--) {
-        const p = samplePoint(rng, i, 0.1, 0.05);
-        if (p && clear(p[0], p[1]) > 0.03 && free(p[0], p[1], 0.03)) D('grass', p[0], 0, p[1], rng() * 6, randRange(rng, 0.9, 1.4), shade(tc(pick(rng, theme.grass)), 0.8));
-      }
+      scatter(4, Math.round(4 * detail), 0x71f85a + i, rng, (r, emit) => {
+        const p = samplePoint(r, i, 0.1, 0.05);
+        if (!p || clear(p[0], p[1]) <= 0.03 || !free(p[0], p[1], 0.03)) return;
+        const turn = r() * 6, scale = randRange(r, 0.9, 1.4), color = pick(r, theme.grass);
+        if (emit) D('grass', p[0], 0, p[1], turn, scale, shade(tc(color), 0.8));
+      });
       // Terra contínua: a mata se espalha em franja irregular pelo prado vizinho (algumas copas pequenas e arbustos passam da divisa do
       // setor), por um gerador à parte: nada do resto da peça muda.
       if (opts.continuous && !theme.forestRows) {
@@ -4751,16 +4767,19 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         if (addHouse(hx, hz, sectorAng, i, [ux * INR * along - uz * 0.03 * Math.sign(off), uz * INR * along + ux * 0.03 * Math.sign(off)], undefined, rows && { along: INR * along, dir: 0, sd: Math.sign(off), dom: houses.length }) < 0) continue;
         k++;
       }
-      for (let k = Math.round(3 * detail); k > 0; k--) {
-        const p = samplePoint(rng, i, 0.12, 0.05);
-        if (p && free(p[0], p[1], 0.1) && clear(p[0], p[1]) > 0.03) D('grass', p[0], 0, p[1], rng() * 6, randRange(rng, 0.8, 1.2), tc(pick(rng, theme.grass)));
-      }
+      scatter(3, Math.round(3 * detail), 0x71f85a + i, rng, (r, emit) => {
+        const p = samplePoint(r, i, 0.12, 0.05);
+        if (!p || !free(p[0], p[1], 0.1) || clear(p[0], p[1]) <= 0.03) return;
+        const turn = r() * 6, scale = randRange(r, 0.8, 1.2), color = pick(r, theme.grass);
+        if (emit) D('grass', p[0], 0, p[1], turn, scale, tc(color));
+      });
     } else if (terr === T.Grass) {
-      for (let k = grassN; k > 0; k--) {
-        const p = samplePoint(rng, i, 0.08, 0.03);
-        if (!p || clear(p[0], p[1]) < 0.02 || !free(p[0], p[1], 0.035)) continue;
-        D('grass', p[0], 0, p[1], rng() * 6, randRange(rng, 0.8, 1.35), vary(rng, tc(pick(rng, theme.grass)), 0.08));
-      }
+      scatter(grassN, Math.round(grassN * detail), 0x71f85a + i, rng, (r, emit) => {
+        const p = samplePoint(r, i, 0.08, 0.03);
+        if (!p || clear(p[0], p[1]) < 0.02 || !free(p[0], p[1], 0.035)) return;
+        const turn = r() * 6, scale = randRange(r, 0.8, 1.35), color = vary(r, tc(pick(r, theme.grass)), 0.08);
+        if (emit) D('grass', p[0], 0, p[1], turn, scale, color);
+      });
       if (rng() < 0.45) {
         const p = samplePoint(rng, i, 0.15, 0.1);
         if (p && free(p[0], p[1], 0.08) && clear(p[0], p[1]) > 0.04) {
@@ -4862,8 +4881,14 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         // Conserva os sorteios do galpão. O recuo estreito só comporta uma pilha de lenha.
         const wall = shade(vary(r4, tc(pick(r4, theme.houses[gi].walls)), 0.04), 0.78);
         const roof = shade(tc(pick(r4, theme.houses[gi].roofs)), 0.72);
+        // Atrás de uma casa funda o meio do lote cai sobre a fundação dela: ali não nasce galpão.
+        const buried = decos.some((o) => {
+          if (o.shed || !o.key.startsWith('wall:')) return false;
+          const b = BODY[theme.houses[Number(o.key.slice(5))].body];
+          return !separateLots(roofLot(o.x, o.z, o.ry, b.w * o.sx * FOOT_HALF, b.d * o.sz * FOOT_HALF), roofLot(bx, bz, 0, 0, 0));
+        });
         if (gardenStudy || clipsMark(bx, bz, ry, gi, gs, gs)) D('woodpile', bx, 0, bz, ry, 1.45, WHITE);
-        else {
+        else if (!buried) {
           D(`wall:${gi}`, bx, 0, bz, ry, [gs, gs, gs], wall);
           D(`roof:${gi}`, bx, 0, bz, ry, [gs, gs, gs], roof);
           const pad = BODY[theme.houses[gi].body];
@@ -5807,10 +5832,11 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         if (houses.some((o) => o !== h && Math.hypot(o.x - px, o.z - pz) < houseR(o.s) + rad * 0.7)) continue;
         disc(g, px, pz, rad, 0.0042, vary(yr, lawn, 0.04), 10, GRASS);
         taken.push([px, pz]);
-        for (let k = Math.max(1, Math.round(3 * detail)); k > 0; k--) {
-          const a = yr() * Math.PI * 2, d = Math.sqrt(yr()) * rad * 0.8;
-          D('grass', px + Math.cos(a) * d, 0, pz + Math.sin(a) * d, yr() * 6, randRange(yr, 0.8, 1.2), vary(yr, tc(pick(yr, theme.grass)), 0.06));
-        }
+        scatter(3, Math.max(1, Math.round(3 * detail)), 0x670159 ^ Math.round(h.x * 1e4) ^ Math.round(h.z * 1e6), yr, (r, emit) => {
+          const a = r() * Math.PI * 2, d = Math.sqrt(r()) * rad * 0.8;
+          const turn = r() * 6, scale = randRange(r, 0.8, 1.2), color = vary(r, tc(pick(r, theme.grass)), 0.06);
+          if (emit) D('grass', px + Math.cos(a) * d, 0, pz + Math.sin(a) * d, turn, scale, color);
+        });
         const roll = yr();
         if (roll < 0.45) {
           // Canteiro de flores.
@@ -7338,12 +7364,22 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     }
   }
 
-  // --- A praça do Centro no nível da vila (`plaza.ts`). Sem sorteio e depois de tudo: o resto da peça não muda.
+  // --- A praça do Centro no nível da vila (`plaza.ts`). Sem sorteio e depois de tudo: o resto da peça não muda. O capim, o junco e a lavoura
+  // variam com a qualidade, então não disputam lugar com ela: saem de baixo do que foi posto.
   if (opts.plaza) {
-    const others = decos.filter((d) => !/^(wall|roof):/.test(d.key));
+    const thin = /^(grass|reed|crop:|row:)/, others = decos.filter((d) => !/^(wall|roof):/.test(d.key) && !thin.test(d.key));
     const open = (x: number, z: number, r: number) => clear(x, z) > r && homeRoom(x, z) > r + 0.02 && inHex(x, z, 0.06) &&
       others.every((d) => Math.hypot(d.x - x, d.z - z) > r + (d.key.startsWith('tree:') ? 0.05 : 0.025));
-    for (const i of plazaItems(theme, opts.plaza, flagField(theme), open)) D(i.key, i.x, 0, i.z, i.ry, i.s, tc(i.color), i.who ? 'watch' : undefined);
+    const items = plazaItems(theme, opts.plaza, flagField(theme), open);
+    for (let k = decos.length - 1; k >= 0; k--) {
+      const d = decos[k];
+      // A banca e a pilha de lenha são compridas: a pegada delas é um retângulo virado como o objeto.
+      if (thin.test(d.key) && items.some((i) => {
+        const dx = d.x - i.x, dz = d.z - i.z, c = Math.cos(i.ry), n = Math.sin(i.ry), r = /^(flower|folk|rock)/.test(i.key) ? 0.02 : 0.055;
+        return Math.abs(dx * c - dz * n) < (/banca|woodpile/.test(i.key) ? 0.13 : r) && Math.abs(dx * n + dz * c) < r;
+      })) decos.splice(k, 1);
+    }
+    for (const i of items) D(i.key, i.x, 0, i.z, i.ry, i.s, tc(i.color), i.who ? 'watch' : undefined);
   }
 
   // Morro e sopé da serra no próprio chão (`mound.ts`). A serra é posta pela cota do terreno sem o sopé, que cobre o pé dela.

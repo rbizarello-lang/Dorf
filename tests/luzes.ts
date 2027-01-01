@@ -1,7 +1,7 @@
 // Luz de rua (`Theme.streetLight`, estudo da luz, onda 2): o lampião, o braseiro ou a tocha de cada tema. O kit monta, acende e
 // cabe no orçamento; a luz fica dentro da peça, fora das casas e longe das outras luzes; não depende da camada dos detalhes
 // vivos (a poça dela é pintada no mapa do chão uma vez só: a luz não pode mudar de lugar quando o mapa cresce); não mexe no chão
-// nem no resto da decoração; e a chave de antes (`setStreetBase`) devolve a peça de antes, com a lanterna comum na estrada.
+// nem no resto da decoração, fora o bicho solto que ficaria encostado nela e dá um passo para o lado (`spaceHerd`); e a chave de antes (`setStreetBase`) devolve a peça de antes, com a lanterna comum na estrada.
 // A chave de antes também tira a fogueira da praça (camada 3 dos detalhes). E a poça de uma luz sai do mapa do chão como entrou
 // (`GroundMap.unlantern`): a peça refeita que muda uma luz de lugar não deixa mancha de luz sem fonte.
 import { INR, edgeMid } from '../src/core/hex';
@@ -75,6 +75,7 @@ const inHex = (x: number, z: number, m: number) => [0, 1, 2, 3, 4, 5].every((e) 
 const isLamp = (d: Deco) => d.key === STREET_LIGHT;
 
 const totals: string[] = [];
+let stepped = 0, pieces = 0;
 for (const theme of THEMES) {
   if (!theme.streetLight) continue;
   const bare: Theme = { ...theme, details: undefined };
@@ -91,12 +92,21 @@ for (const theme of THEMES) {
       const before = buildTile(edges, seed, bare, base);
       setStreetBase(false);
       const mine = plain.decos.filter(isLamp);
+      pieces++;
       // A chave de antes devolve a peça de antes: é a do tema sem a luz de rua.
       ok(sig(before.decos) === sig(off.decos) && same(before.pos, off.pos), `a chave de antes devolve a peça de antes (${where})`);
       ok(!before.decos.some(isLamp), `com a chave de antes não há luz de rua (${where})`);
       // O chão, a água e o resto da decoração não mudam; na estrada dos temas com `roadLamps` a luz toma o lugar da lanterna comum.
       ok(same(plain.pos, off.pos) && same(plain.col, off.col) && same(plain.water, off.water), `o chão e a água não mudam (${where})`);
-      ok(sig(plain.decos.filter((d) => !isLamp(d))) === sig(off.decos.filter((d) => d.key !== 'lantern')), `o resto da decoração não muda (${where})`);
+      const withLight = plain.decos.filter((d) => !isLamp(d)), without = off.decos.filter((d) => d.key !== 'lantern');
+      if (sig(withLight) !== sig(without)) {
+        // Só o rebanho solto pode mudar, e só se um bicho ficaria encostado na luz: ele (e quem ele empurra) sai de perto dela.
+        const moved = without.flatMap((d, i) => withLight[i] && one(d) !== one(withLight[i]) ? [[d, withLight[i]]] : []);
+        const byLamp = (d: Deco) => mine.some((l) => Math.hypot(l.x - d.x, l.z - d.z) < 0.065);
+        ok(withLight.length === without.length && moved.every(([a, b]) => a.key === 'animal' && b.key === 'animal' && !byLamp(b)) && moved.some(([a]) => byLamp(a)),
+          `o resto da decoração não muda (${where})`);
+        stepped++;
+      }
       ok(!plain.decos.some((d) => d.key === 'lantern'), `a lanterna comum sai da estrada (${where})`);
       // A luz não depende da camada dos detalhes: em toda camada, as mesmas, no mesmo lugar.
       for (const b of tiers) ok(sig(b.decos.filter(isLamp)) === sig(mine), `a luz não muda com a camada (${where})`);
@@ -169,6 +179,8 @@ ok(bonfires > 0, `a fogueira da praça aparece na amostra (${bonfires})`);
   ok(left <= 3, `sem luz nenhuma o mapa volta ao escuro (resto ${left} de 255)`);
 }
 
+ok(stepped <= pieces * 0.002, `bicho que se afasta da luz é exceção (${stepped} de ${pieces} peças)`);
+console.log(`bicho que se afastou da luz: ${stepped} de ${pieces} peças`);
 console.log(`triângulos por kit: ${weights.join(' · ')}`);
 console.log(`luzes de rua por peça de vila: ${totals.join(' · ')}`);
 console.log(fails ? `FALHAS: ${fails}` : 'luzes: tudo certo');
