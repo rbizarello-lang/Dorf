@@ -37,11 +37,11 @@ Na primeira revisão, a meia-volta deslocava acessórios de quintal que servem d
 
 ## Tamanho do pacote
 
-Em `7848ddb`, com o mesmo `npm ci` e Node 22.24.0, o gzip padrão subiu de 1.153.046 para 1.153.352 bytes (+306 bytes). `scripts/tamanho.mjs` manteve os 775 módulos e localizou o crescimento no montador da peça, de 288,5 para 290,3 KB antes de minificar. O teto do pacote comprimido passa a 1.154 KB. O teto do HTML sem compressão e os orçamentos de renderização mantêm os mesmos valores.
+Em `7848ddb`, com o mesmo `npm ci` e Node 22.24.0, o gzip padrão subiu de 1.153.046 para 1.153.352 bytes (+306 bytes). `scripts/tamanho.mjs` manteve os 775 módulos e localizou o crescimento no montador da peça, de 288,5 para 290,3 KB antes de minificar. O teto do pacote comprimido passaria a 1.154 KB (superado: ver a atualização no fim). O teto do HTML sem compressão e os orçamentos de renderização mantêm os mesmos valores.
 
 
 ## Atualização de 1º de janeiro de 2027
 
-A revisão foi refeita sobre a `main` b8bd4ca com o urbanismo dos PRs #431 a #434. As três paisagens (pátio de tufo da Capadócia, rua de meia encosta da Provença e adro do Brasil) recuam casas depois de montadas, e a soleira guardada no lote passa a ser recalculada pela parede já no lugar, antes de desenhar o ramal. Os números das tabelas acima são os da base original. Os tetos do pacote ficam como estão na `main`: a soma cabe neles sem a folga de 1 KB pedida antes.
+A revisão foi refeita sobre a `main` b8bd4ca com o urbanismo dos PRs #431 a #434. O pátio de tufo da Capadócia e o adro do Brasil recuam casas soltas depois de montadas: a soleira guardada no lote passa a ser recalculada pela parede já no lugar, e a casa recuada procura a rua mais próxima de qualquer borda, até 0,6, sem passar por dentro das vizinhas (com a regra das outras casas, 18 das 66 recuadas de 40 partidas do Brasil ficavam sem ramal; agora são 2). A Provença é toda em fileira e segue como estava. Os números das tabelas acima são os da base original e medem a porta nominal do lote; em partidas inteiras sobram umas poucas casas soltas de costas para a rua desenhada (9 em cerca de 6.600), onde a rua desvia por trás de uma casa que já tinha escolhido o lado. Os tetos do pacote ficam como estão na `main`: a soma cabe neles sem a folga de 1 KB pedida antes.
 
 ![Brasil e Egito, semente 4, antes e depois](atualizacao-2027.jpg)

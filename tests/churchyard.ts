@@ -9,9 +9,9 @@ import { mulberry32 } from '../src/core/rng';
 import { T } from '../src/core/tiles';
 import { houseGrowth } from '../src/render/livingBuild';
 import { CHIM } from '../src/render/chimneys';
-import { Lib } from '../src/render/lib';
+import { BODY, Lib } from '../src/render/lib';
 import { TileContext } from '../src/render/tileContext';
-import { buildTile, type BuildOpts, type TileBuild } from '../src/render/tileBuilder';
+import { buildTile, FOOT_HALF, type BuildOpts, type TileBuild } from '../src/render/tileBuilder';
 import { roofLot, separateLots } from '../src/render/villageAccess';
 import { brasil as theme } from '../src/themes/brasil';
 
@@ -19,7 +19,7 @@ const lib = new Lib();
 lib.applyTheme(theme);
 const before = { ...theme, churchyard: undefined };
 const walls = (t: TileBuild) => t.decos.filter((d) => d.key.startsWith('wall:'));
-let cores = 0, yards = 0, fairs = 0, moved = 0, others = 0;
+let cores = 0, yards = 0, fairs = 0, moved = 0, others = 0, placed = 0, joined = 0;
 for (const seed of [1, 4, 5, 6, 11, 19, 22, 26, 39]) {
   const game = new Game(seed, { ...DEFAULT_RULES, ...theme.rules, ...modeRules(modeById('classico'), seed) }, []), rand = mulberry32(seed ^ 0x5eed);
   for (let i = 0; i < 56 + (seed % 2) * 14 && game.current; i++) {
@@ -61,6 +61,15 @@ for (const seed of [1, 4, 5, 6, 11, 19, 22, 26, 39]) {
       assert.ok(now.every((o, k) => k === i || separateLots(lot(d), lot(o))), `${at}: casa recuada por cima de outra`);
       const under = b.decos.find((o) => /^(tree:|boulder|bridge|gate|well|woodpile|rock|site|station|fence|prop:)/.test(o.key) && !separateLots(lot(d), roofLot(o.x, o.z, 0, 0.005, 0.005)));
       assert.ok(!under, `${at}: ${under?.key} debaixo de casa recuada`);
+    }
+    // Quem recuou continua ligado a uma rua: o ramal sai da soleira, na frente da parede.
+    for (const [i, d] of now.entries()) if (d.x !== was[i].x || d.z !== was[i].z) {
+      const out = BODY[theme.houses[Number(d.key.slice(5))].body].d * d.sz * FOOT_HALF, x = d.x + Math.sin(d.ry) * out, z = d.z + Math.cos(d.ry) * out;
+      for (let p = b.groundEnd; p < b.pos.length; p += 3) if (Math.abs(b.splat[(p / 3) * 4 + 3] - 0.99) < 1e-6 && Math.hypot(b.pos[p] - x, b.pos[p + 2] - z) < 1e-5) {
+        joined++;
+        break;
+      }
+      placed++;
     }
     const street = b.streets.filter(Boolean).reduce((m, s) => (s.length > m.length ? s : m)), [x0, z0] = street[0], [x1, z1] = street[street.length - 1];
     const len = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / len, uz = (z1 - z0) / len;
@@ -108,7 +117,8 @@ for (const seed of [1, 4, 5, 6, 11, 19, 22, 26, 39]) {
     assert.deepEqual(buildTile(p.def.edges, p.def.seed, theme, opts).decos.map((d) => [d.key, d.x, d.z, d.ry]), b.decos.map((d) => [d.key, d.x, d.z, d.ry]), `${at}: remontar muda a peça`);
   }
 }
-console.log({ cores, yards, fairs, moved, others });
+console.log({ cores, yards, fairs, moved, others, placed, joined });
+assert.ok(joined >= placed * 0.9, `${joined} de ${placed} casas recuadas ligadas à rua`);
 assert.ok(yards >= cores * 0.3, 'o adro é o padrão onde cabe');
 assert.ok(fairs >= 1 && fairs < yards, 'feira ocasional');
 console.log('Adro da matriz: casas, marco, chegada livre, feira e peças de fora OK');
