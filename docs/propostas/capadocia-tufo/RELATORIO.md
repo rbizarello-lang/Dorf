@@ -29,7 +29,7 @@ Proposta e código do Astra, integrados sobre a `main` b8bd4ca (#430). A vila re
 | Pacote do jogo | HTML em bytes | gzip em bytes |
 |---|---:|---:|
 | `main` b8bd4ca | 3.426.887 | 1.188.316 |
-| Com o tufo | 3.395.399 | 1.189.755 |
+| Com o tufo | 3.395.665 | 1.189.915 |
 
 Os tetos (3.430 e 1.190 KB) não mudaram. A folga comprimida fica em 85 bytes; o PR da limpeza do pacote devolve 5,4 KB.
 
