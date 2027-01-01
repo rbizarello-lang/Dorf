@@ -6965,8 +6965,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
 
   // --- Banca (tema com adro): a pegada inteira fora das ruas desenhadas, do adro, do marco e das casas (crescidas).
   // As casas não mudam mais daqui em diante.
-  const homeRoofs = !yardPlan || !opts.houses[0] ? [] : decos.filter((d) => d.key.startsWith('wall:')).map((w) => {
-    const [hw, hd] = opts.houses[Number(w.key.slice(5))].eaves!, [, gx, gz] = houseGrowth(w.x, w.z, 3);
+  const homeRoofs = !yardPlan ? [] : decos.filter((d) => d.key.startsWith('wall:')).map((w) => {
+    const [hw, hd] = opts.houses?.[Number(w.key.slice(5))]?.eaves ?? [0.14, 0.14], [, gx, gz] = houseGrowth(w.x, w.z, 3);
     return roofLot(w.x, w.z, w.ry, w.sx * gx * hw, w.sz * gz * hd);
   });
   const stallBlocked = (x: number, z: number, ry: number, scale: number) => {
