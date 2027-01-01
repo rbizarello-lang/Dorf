@@ -1589,7 +1589,7 @@ function decoMaterial(o: DecoOpts) {
 export const LEAF_MARK = { at: 0.9, half: 0.05 };
 export const leafTint = (tint: number) => Math.ceil(tint * 10 - 1e-6) / 10 - 0.01;
 
-export type MatKey = 'deco' | 'figure' | 'dairy' | 'prop' | 'relief' | 'crag' | 'reliefSoft' | 'foliage' | 'evergreen' | 'crop' | 'cropFine' | 'cropRest' | 'cropRestFine' | 'ice' | 'crystal' | 'glass' | 'fire' | 'flame';
+export type MatKey = 'deco' | 'figure' | 'dairy' | 'prop' | 'relief' | 'crag' | 'reliefSoft' | 'foliage' | 'evergreen' | 'crop' | 'cropFine' | 'cropRest' | 'cropRestFine' | 'ice' | 'glass' | 'fire' | 'flame';
 
 export function makeDecoMaterials(): Record<MatKey, THREE.Material> {
   return {
@@ -1616,7 +1616,6 @@ export function makeDecoMaterials(): Record<MatKey, THREE.Material> {
     cropRestFine: decoMaterial({ sway: 'crop', roughness: 0.9, side: THREE.DoubleSide, fade: true, silk: 4.5, petals: true, rest: true }),
     // Lago congelado (rachaduras, buracos e pesqueiro): quase sem neve por cima, para o gelo e a água escura lerem.
     ice: decoMaterial({ roughness: 0.55, side: THREE.DoubleSide, snow: 0.03 }),
-    crystal: decoMaterial({ sway: 'tree', roughness: 0.25, metalness: 0.1, emissive: '#3a2a66', emissiveIntensity: 0.6 }),
     // `glass` está sem uso desde que o telhado de cúpula saiu. Fica por ora: tirá-lo desloca o `Math.random` semeado de `tests/town-parade.ts`
     // (cada material gera um UUID) e, nessa outra sequência, um carregador do cortejo sai do mapa (defeito a consertar em `parade.ts`).
     glass: decoMaterial({ melts: true, roughness: 0.2, metalness: 0.2 }),

@@ -28,7 +28,7 @@ for (const theme of THEMES) {
     game.rot = m.rot;
     if (!game.place(m.q, m.r)) break;
   }
-  const { board } = game, rails = theme.vehicle === 'steam' || theme.vehicle === 'maglev';
+  const { board } = game, rails = theme.vehicle === 'steam';
   lib.setEra(board.era);
   const grounds = board.list.map((p) => {
     const b = buildTile(p.def.edges, p.def.seed, theme, { detail: 1, houses: lib.houseMeta, continuous: true, center: p.index === 0, eraMark: p.eraMark });

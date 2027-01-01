@@ -21,7 +21,7 @@ const MAX_FAR = 110;
 /** Árvore de miniatura, por nível de detalhe (0 = de perto, só com a câmera a menos de `TREE_CLOSE`; 1 = vista de jogo; 2 = de longe). */
 const MAX_MINI: Record<Lod, number> = { 0: 900, 1: MAX_NEAR, 2: MAX_FAR };
 /** As formas de árvore de antes do estudo (as de `FloraGeo` vêm de `FLORA_GEOS`): a lista de quem pode ter miniatura. */
-const CLASSIC: TreeGeo[] = ['conifer', 'round', 'atlantic', 'blossom', 'palm', 'crystal', 'cypress', 'puff', 'spire', 'oak', 'birch', 'cactus', 'bamboo', 'araucaria', 'willow', 'umbrella', 'niwaki'];
+const CLASSIC: TreeGeo[] = ['conifer', 'round', 'atlantic', 'blossom', 'palm', 'cypress', 'puff', 'spire', 'oak', 'birch', 'bamboo', 'willow', 'umbrella', 'niwaki'];
 /** Altura máxima de uma árvore, na medida do kit (a conífera tem 0,47; o sugi, a mais alta, 0,62). */
 const MAX_HEIGHT = 0.7;
 /** Parte da mata (0 a 1) que dois temas podem ter nas mesmas formas. Era 0,67 entre o Inverno e Chamonix. */

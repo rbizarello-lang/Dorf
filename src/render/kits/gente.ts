@@ -136,7 +136,6 @@ function headOf(f: Figure, folk: Folk, x: number, y: number, z: number, s: numbe
     f.column([ring(-7.6, 6.2, -1.6), ring(-2, 6, -2.4), ring(3, 6.3, -1), ring(8.4, 2.9, -2.4), ring(11.4, 0.6, -4.4)], n, hatColor, { soft: 65, grad: [0.84, 1.05, y - 7 * s, y + 8 * s] }, z);
     if (!f.far) f.column([ring(-8, 6.2, -0.6), ring(-5, 5.6, -0.4)], n, '#efe9dd', { soft: 60 }, z);
   } else if (hat === 'shaved') return;
-  else if (hat === 'helmet') f.ball(x, y, z, 7.6 * s, 7.6 * s, 7.6 * s, hatColor);
   else f.column([ring(-4, 4.8, -2.4), ring(1, 5.8, -1.8), ring(3.4, 6, -0.9), ring(5.8, 4.4, -0.7), ring(7, 1, -0.6)], n, HAIR, { soft: 70 }, z);
 }
 

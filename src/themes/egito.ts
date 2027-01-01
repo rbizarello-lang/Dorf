@@ -91,7 +91,7 @@ export const egito: Theme = {
   // O templo de pilone em escala domina a vila; em parte das vilas, a capela de túmulo com a pirâmide de tijolo (Deir el-Medina).
   jardim: 'egito',
   landmark: 'pilone',
-  landmarks: [{ kind: 'capela', weight: 0.35, colors: ['#f4eede', '#c9ad7c', '#3a3632'] }],
+  landmarks: [{ kind: 'capela', weight: 0.35 }],
   landmarkScale: 1.7,
   landmarkChance: 0.12,
   landmarkColors: ['#e8d3a0', '#c9a24a', '#2a4b8d'],

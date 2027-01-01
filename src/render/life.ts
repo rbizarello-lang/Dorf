@@ -987,7 +987,7 @@ export class Life {
     this.town = livelyBoard
       ? new Town({
           get warp() { return life.warp; },
-          roadY: (rails) => ROAD_Y[rails && life.theme.road !== 'maglev' ? 'rail' : life.theme.road],
+          roadY: (rails) => ROAD_Y[rails ? 'rail' : life.theme.road],
           levelOf: (q, r) => this.levelOf(q, r),
           lift: (x, z) => this.roadLift(x, z),
           low: (x, z) => this.roadLiftBase(x, z),
@@ -1146,9 +1146,9 @@ export class Life {
   closed: (key: number, boat: boolean) => boolean = () => false;
 
   addSpinner(key: string, world: THREE.Matrix4, axis: 'x' | 'z', sx = world.elements[12], sz = world.elements[14]) {
-    if (key !== 'sails' && key !== 'rotor' && key !== 'wheel' && !key.startsWith('wheel:')) return;
+    if (key !== 'sails' && key !== 'wheel' && !key.startsWith('wheel:')) return;
     if (!this.pool(key)) return;
-    this.spinners.push({ pool: key, base: world.clone(), axis: axis === 'x' ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1), speed: key === 'sails' ? 0.9 + Math.random() * 0.4 : key === 'rotor' ? 2.2 + Math.random() * 0.6 : 1.4, sx, sz, owner: this.owner, angle: 0, omega: 0 });
+    this.spinners.push({ pool: key, base: world.clone(), axis: axis === 'x' ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1), speed: key === 'sails' ? 0.9 + Math.random() * 0.4 : 1.4, sx, sz, owner: this.owner, angle: 0, omega: 0 });
     const sp = this.spinners[this.spinners.length - 1];
     sp.angle = Math.random() * 6;
     sp.omega = sp.speed;
@@ -1506,7 +1506,7 @@ export class Life {
     const others = exits.filter((e) => e !== b);
     const a = others.length ? others[Math.floor(Math.random() * others.length)] : -1;
     const th = this.theme;
-    const speed = this.town ? (boat ? 0.12 + Math.random() * 0.04 : th.vehicle === 'maglev' ? 0.6 : th.vehicle === 'steam' ? 0.34 : th.vehicle === 'oxcart' ? 0.1 : 0.13) : folk ? 0.045 + Math.random() * 0.015 : boat ? 0.16 + Math.random() * 0.06 : th.vehicle === 'maglev' ? 0.7 : th.vehicle === 'steam' ? 0.42 : th.vehicle === 'oxcart' ? 0.13 : 0.17;
+    const speed = this.town ? (boat ? 0.12 + Math.random() * 0.04 : th.vehicle === 'steam' ? 0.34 : th.vehicle === 'oxcart' ? 0.1 : 0.13) : folk ? 0.045 + Math.random() * 0.015 : boat ? 0.16 + Math.random() * 0.06 : th.vehicle === 'steam' ? 0.42 : th.vehicle === 'oxcart' ? 0.13 : 0.17;
     const { x, z } = hexToWorld(tile.q, tile.r);
     const roofs = th.houses.flatMap((h) => h.roofs);
     const shirt = folk ? new THREE.Color(Math.random() < 0.5 ? th.ui.accent : roofs[Math.floor(Math.random() * roofs.length)]) : undefined;
@@ -1579,7 +1579,7 @@ export class Life {
 
   /** Anda sobre trilho: o veículo do tema de trem (sem `m`, a pergunta é do tema) ou o trem da ferrovia que chegou. */
   private onRails(m?: Mover) {
-    return !!m?.iron || this.theme.vehicle === 'steam' || this.theme.vehicle === 'maglev';
+    return !!m?.iron || this.theme.vehicle === 'steam';
   }
   /** O trem da ferrovia que chegou no tema (`Theme.railway`). */
   private get ironTrain() {
@@ -2612,7 +2612,7 @@ export class Life {
     const spot = new THREE.Vector3();
     if (this.folkNear) for (const w of town.cast) if (w.vis > 0.5 && w.phase !== 'casa') seek(w.x, w.y + 0.03, w.z, () => town.nameOf(w), () => (town.cast.includes(w) ? spot.set(w.x, w.y, w.z) : null));
     for (const o of town.herds) for (const b of [o, ...o.beasts]) seek(b.x, b.y + this.groundRise(b.x, b.z) + 0.02, b.z, () => (o.fete ? town.fete!.name : 'o pastor e o rebanho'), () => (town.herds.includes(o) ? spot.set(o.x, o.y, o.z) : null));
-    const { vehicle } = this.theme, cart = vehicle === 'steam' || vehicle === 'maglev' ? 'o trem' : vehicle === 'sled' ? 'o trenó' : vehicle === 'caravan' ? 'a caravana' : vehicle === 'oxcart' ? 'o carro de boi' : 'a carroça';
+    const { vehicle } = this.theme, cart = vehicle === 'steam' ? 'o trem' : vehicle === 'sled' ? 'o trenó' : vehicle === 'caravan' ? 'a caravana' : vehicle === 'oxcart' ? 'o carro de boi' : 'a carroça';
     for (const t of this.tow?.list ?? []) for (const [x, z] of [[t.x, t.z], [t.hx, t.hz]]) seek(x, t.y + 0.04, z, () => 'a barca puxada a cavalo', () => (this.tow!.list.includes(t) ? spot.set(t.x, t.y, t.z) : null));
     const { parade } = this;
     if (parade?.now && this.folkNear) for (const { back } of FILE) {
@@ -2848,9 +2848,9 @@ export class Life {
     this.ironSize = this.grow(RAIL_GROW);
     this.ironTail = ironTrain ? ironTrain.cars[ironTrain.cars.length - 1] + STERN * 1.6 : 0;
     const cars = train ? train.length : th.vehicle === 'cart' || th.vehicle === 'sled' ? 1 : 2;
-    const spacing = th.vehicle === 'steam' ? 0.078 : th.vehicle === 'maglev' ? 0.074 : th.vehicle === 'cart' ? 0.058 : th.vehicle === 'oxcart' ? 0.125 : th.vehicle === 'sled' ? 0.064 : 0.068;
-    // Altura da carga sobre a origem do vagão: caçamba, teto do vagão, teto do maglev. A caravana e o trenó já levam a carga no kit.
-    const lift = th.vehicle === 'cart' ? 0.034 : th.vehicle === 'steam' ? 0.053 : th.vehicle === 'maglev' ? 0.036 : 0;
+    const spacing = th.vehicle === 'steam' ? 0.078 : th.vehicle === 'cart' ? 0.058 : th.vehicle === 'oxcart' ? 0.125 : th.vehicle === 'sled' ? 0.064 : 0.068;
+    // Altura da carga sobre a origem do vagão: caçamba, teto do vagão. A caravana e o trenó já levam a carga no kit.
+    const lift = th.vehicle === 'cart' ? 0.034 : th.vehicle === 'steam' ? 0.053 : 0;
     // No trem esculpido o último carro é o vagão de carga, no lote dela.
     const last = train && th.vehicle === 'steam' ? train.length : 0;
     const cargo = train ? (last ? this.pool('cargo') : null) : lift ? this.pool('cargo') : null;
