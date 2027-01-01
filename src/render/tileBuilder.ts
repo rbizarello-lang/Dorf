@@ -14,6 +14,7 @@ import { onPaddyBank, PADDY_SHAPE } from './villageTerraces';
 import { TIER_MAX } from '../core/settled';
 import { HillSurface } from './hillSurface';
 import * as rice from './kits/arrozal';
+import { churchyard, type Churchyard } from './churchyard';
 import { courtApproach, roofLot, separateLots, villageAccess, villagePath, villageTurn, type VillageEntrance, type VillageLane } from './villageAccess';
 import { BAY_RADIUS, bayBlend } from './bay';
 import type { DayPhase, EggAnimal, EggBed, EggKit, EggWhere } from '../core/eggs';
@@ -4617,7 +4618,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const [cx, cy, cz] = meta.chimney;
       const c = Math.cos(ry), sn = Math.sin(ry);
       chimneys.push(x + (cx * kx * c + cz * kz * sn) * s, cy * s * sy, z + (-cx * kx * sn + cz * kz * c) * s, i, cy * s * sy);
-      if (hill || hillside) chimneyHomes.push([x, z]);
+      if (hill || hillside || theme.churchyard) chimneyHomes.push([x, z]);
     }
     taken.push([x, z]);
     houses.push({ x, z, s: s * Math.max(kx, kz), sector, door, row });
@@ -4910,7 +4911,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           if (meta.chimney) {
             const [cx, cy, cz] = meta.chimney;
             chimneys.push(x + (cx * lot.c + cz * lot.s) * s, cy * s, z + (-cx * lot.s + cz * lot.c) * s, i, cy * s);
-            if (hill || hillside) chimneyHomes.push([x, z]);
+            if (hill || hillside || theme.churchyard) chimneyHomes.push([x, z]);
           }
           houses.push({ x, z, s, sector, door: [ux * along, uz * along] });
           taken.push([x, z]);
@@ -5157,6 +5158,66 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           }
         }
         break;
+      }
+    }
+  }
+
+  // Adro (`Theme.churchyard`): depois dos lotes de sempre, as casas que estreitam a chegada à matriz recuam para os lados. Só vale se todas couberem.
+  let adro: Churchyard | null = null, fair = false;
+  const movedRoofs: ReturnType<typeof roofLot>[] = [];
+  const yardPlan = theme.churchyard;
+  if (yardPlan && core && entrySide >= 0 && court && !garden && !rows) {
+    const [wallParts, roofParts] = ['wall:', 'roof:'].map((k) => decos.filter((d) => d.key.startsWith(k)));
+    const meta = wallParts.map(w => opts.houses[Number(w.key.slice(5))]?.eaves);
+    const footprint = (x: number, z: number) => inHex(x, z, 0.01) && ![T.Field, T.Water].includes(edges[sectorAt(x, z)]) &&
+      !(field && field.e(x, z) < 0.05) && (!road.paths.length || distToPaths(x, z, road.paths) > 0.03);
+    // O que já está no chão e não sai: a casa recuada não pode engolir o chafariz nem a árvore.
+    const solid = decos.flatMap((d) => /^(tree:|boulder|bridge|gate|well|site|station|fence)/.test(d.key) ? roofLot(d.x, d.z, 0, 0.055 * d.sx, 0.055 * d.sx) : []);
+    // As ruas das outras bordas da vila também ficam livres.
+    for (let i = 0; i < 6; i++) if (i !== entrySide && edges[i] === T.Village) {
+      const [x, z] = edgeMid(i), l = Math.hypot(x, z), m = (l + landmarkRadius) / 2;
+      solid.push(roofLot(x / l * m, z / l * m, Math.atan2(x, z), 0.04, l - m));
+    }
+    if (meta.every((e) => e)) {
+      adro = churchyard(wallParts.map((w, i) => ({
+        x: w.x, z: w.z, ry: w.ry, hw: meta[i]![0] * w.sx, hd: meta[i]![1] * w.sz,
+      })), edgeMid(entrySide), landmarkRadius + 0.025, footprint, solid);
+    }
+    if (adro) {
+      const { lots, roofs } = adro;
+      for (const [i, lot] of lots.entries()) {
+        const wall = wallParts[i], roof = roofParts[i], { x, z, ry } = lot, turn = ry - wall.ry, c = Math.cos(turn), s = Math.sin(turn);
+        const here = (px: number, pz: number) => px === wall.x && pz === wall.z;
+        if (here(x, z)) continue;
+        movedRoofs.push(roofs[i]);
+        // A chaminé gira com a casa em volta do meio dela; a porta passa a ser a da frente nova.
+        for (const [n, p] of chimneyHomes.entries()) if (here(p[0], p[1])) {
+          const k = n * CHIM, dx = chimneys[k] - p[0], dz = chimneys[k + 2] - p[1];
+          chimneys[k] = x + c * dx + s * dz;
+          chimneys[k + 2] = z - s * dx + c * dz;
+        }
+        for (const p of [...taken, ...chimneyHomes]) if (here(p[0], p[1])) [p[0], p[1]] = [x, z];
+        const home = houses.find((h) => here(h.x, h.z)), out = lot.hd + 0.025;
+        if (home) Object.assign(home, { x, z, sector: entrySide, door: [x + Math.sin(ry) * out, z + Math.cos(ry) * out] });
+        for (const part of [wall, roof]) Object.assign(part, { x, z, ry });
+      }
+      // A feira inteira precisa caber nas margens do largo; 0,1 para cada lado do eixo fica livre.
+      const colors = theme.details?.stalls, half = 0.052, { at, halfWidth } = adro;
+      if (colors && (opts.villageCore ?? 0) >= yardPlan.size && (opts.tier ?? 0) >= yardPlan.tier && mulberry32(seed ^ 0x9f2e99a1)() < yardPlan.chance) {
+        const spots = [-1, 1].map((side) => {
+          for (const along of [0.2, 0.26, 0.14, 0.31]) for (const out of [0.06, 0.1, 0, -0.06, -0.1]) {
+            const [x, z] = at(landmarkRadius + along, side * Math.max(0.16, halfWidth + out));
+            if (free(x, z, 0.075) && [-half, half].every((a) => footprint(x + a, z + half) && footprint(x + a, z - half)) &&
+              [...roofs, ...solid].every((h) => separateLots(h, roofLot(x, z, 0, half, half)))) return [x, z];
+          }
+          return null;
+        });
+        fair = !spots.includes(null);
+        if (fair) for (const [i, p] of spots.entries()) {
+          const [x, z] = p!;
+          D('prop:banca', x, 0, z, Math.atan2(-x, -z), 1.1, tc(colors[i % colors.length]));
+          taken.push([x, z]);
+        }
       }
     }
   }
@@ -5525,7 +5586,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         // largo. Nas laterais o fim da trilha se estreita junto à fachada.
         const fan = courtEnd === 'front' ? Math.sin(t ** 2 * Math.PI * 0.78) : 0;
         const fade = courtEnd === 'side' ? t ** 3 : courtEnd === 'front' ? t ** 5 : 0;
-        const width = hw * (1.28 + (mouth ? 0.62 * t ** 3 : 0) + fan + 0.15 * wear) * (broken ? 0.6 : courtEnd === 'side' ? 1 - fade * 0.6 : 1);
+        const extra = adro && courtEnd === 'front' ? 0.05 * Math.sin(Math.PI * t) ** 2 : 0;
+        const width = extra + hw * (1.28 + (mouth ? 0.62 * t ** 3 : 0) + fan + 0.15 * wear) * (broken ? 0.6 : courtEnd === 'side' ? 1 - fade * 0.6 : 1);
         const tone = broken ? verge.clone() : worn.clone().lerp(verge, Math.max(fade, courtReady && !doorstep ? 0.84 * ((1 - t) ** 6 + t ** 6) : 0, (doorstep ? 0.28 + 0.5 * t ** 3 : 0.09) + 0.08 * wear));
         // Na praça do Centro a rua toma aos poucos a cor dela, sem ponta à vista.
         const melt = into ? smooth(0.55, 1, t) : 0;
@@ -5589,7 +5651,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const turn = sign * Math.min(0.55, 0.22 / stop, (l - stop) / stop);
         for (const a of [turn, -turn]) {
           const path = courtApproach([mx, mz], stop, a);
-          if (path.some(([x, z]) => !open(x, z) || houses.some(h => (h.x - x) ** 2 + (h.z - z) ** 2 < (houseR(h.s) + 0.04) ** 2))) continue;
+          if (path.some(([x, z]) => !open(x, z) || houses.some(h => (h.x - x) ** 2 + (h.z - z) ** 2 < (houseR(h.s) + 0.04) ** 2) ||
+            movedRoofs.some((h) => !separateLots(h, roofLot(x, z, 0, 0.01, 0.01))))) continue;
           axis = path;
           break;
         }
@@ -5608,7 +5671,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       streets[i] = courtReady ? line([mx, mz], [mx * 0.15, mz * 0.15], 14).map(([x, z], k) => {
         const shift = i === gateSide ? 0 : 0.024 * Math.sin(Math.PI * k / 14) ** 2;
         return [x - mz * shift, z + mx * shift] as V2;
-      }) : route(axis, lateral ? 0.038 : 0.105);
+      }) : adro && i === entrySide ? line([mx, mz], adro.at(markR + 0.015, 0), 24) : route(axis, lateral ? 0.038 : 0.105);
       lane(streets[i], rowBase ? 0.036 : ROW_LANE, plaza || i === entrySide, false, i === entrySide ? 'front' : lateral ? 'side' : undefined, opts.center ? plazaColor() : undefined);
     }
     // Lajes gastas no leito já traçado. Os polígonos de Voronoi têm tamanhos e
@@ -6572,6 +6635,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   let villageLit = 0;
   /** Põe a luz de rua com a frente virada para (`fx`, `fz`), se o lugar estiver livre e longe de outra luz da peça. */
   const lamp = (x: number, z: number, fx: number, fz: number, apart = 0.3) => {
+    if (adro?.blocks(x, z, 0.02)) return false;
     if (!inHex(x, z, 0.07) || !free(x, z, 0.05) || !offHomes(x, z, 0.035) || !dry(x, z, 0.03) || !offRoad(x, z, 0.035)) return false;
     if (lit.some(([lx, lz]) => Math.hypot(lx - x, lz - z) < apart)) return false;
     D(STREET_LIGHT, x, 0, z, Math.atan2(fx, fz), 1, tc(street!.color));
@@ -7689,6 +7753,18 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     }
   }
 
+  // O que veio depois (quintal, verde, enfeites) não entra no adro, não fica debaixo de quem recuou nem lhe tapa a porta; com a feira, a banca de quintal da peça sai.
+  if (adro) {
+    let stalls = 0;
+    for (let i = 0; i < decos.length; i++) {
+      const d = decos[i];
+      const low = /^(grass|flower|ground:)/.test(d.key);
+      if (!low && !/^(bush|prop:|tree:|well|woodpile|rock|mureta)/.test(d.key)) continue;
+      const atDoor = (low || /^(bush|prop:(vasos|canteiro))/.test(d.key)) && houses.some(({ door }) => door && Math.hypot(d.x - door[0], d.z - door[1]) < 0.085);
+      const under = movedRoofs.some((h) => !separateLots(h, roofLot(d.x, d.z, 0, 0.01, 0.01)));
+      if (fair && d.key === 'prop:banca' ? ++stalls > 2 : under || atDoor || adro.blocks(d.x, d.z, low ? -0.075 : 0)) decos.splice(i--, 1);
+    }
+  }
   return {
     hill,
     stepped: stepC && stepped,
