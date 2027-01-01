@@ -6,7 +6,7 @@ import { housesAtEra, kindEras } from '../themes/progress';
 import type { SiteKind } from '../core/sites';
 import { hillGeometry, peakGeometry, reliefBase } from './relief';
 import { paintCover } from './serra';
-import { atlanticGeometry, graniteGeometry } from './kits/rio';
+import { atlanticGeometry } from './kits/rio';
 import { miniTree, streetTree, type Lod } from './kits/arvore';
 import { bushParts, flowerParts, fruitBush, grassParts, lilyParts, reedParts } from './kits/flora';
 import { awningRoofParts, crocodileGeometry, ibisGeometry, mesaGeometry, oxGeometry, pylonGateGeometry, shadufGeometry, terraceWallParts, TERRACE } from './kits/egito';
@@ -3229,10 +3229,7 @@ export class Lib {
     if (theme.relief && theme.relief.amp > 0) {
       const foot = theme.ground[0];
       const snow = !!theme.relief.snow;
-      if (theme.relief.style === 'serra' && theme.relief.granite) {
-        set('peak', graniteGeometry(TOOLS, theme.relief.granite, foot, false));
-        this.farGeos.set('peak', graniteGeometry(TOOLS, theme.relief.granite, foot, true));
-      } else if (theme.relief.style === 'serra') {
+      if (theme.relief.style === 'serra') {
         const mist = theme.relief.mist;
         const { crown, form, canopy } = theme.relief, rock = theme.relief.rock ?? theme.rock;
         U.cragCover.value.set(snow ? '#f4f7fb' : canopy?.[0] ?? '#ffffff');

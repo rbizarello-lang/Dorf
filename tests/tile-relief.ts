@@ -266,7 +266,7 @@ const rimOnGround = (tile: TileBuild, rock: ArrayLike<number>, floor: number, wh
   }
 };
 const warp = new Warp(0x2a);
-const isSerra = (t: Theme) => t.relief!.style === 'serra' && !t.relief!.granite;
+const isSerra = (t: Theme) => t.relief!.style === 'serra';
 for (const mode of (['classico', 'relevo', 'terra'] as const).filter((m) => runs(m === 'classico' ? m : 'degraus'))) for (const theme of THEMES.filter((t) => t.relief && t.relief.amp > 0 && (mode === 'classico' || isSerra(t)))) {
   for (let seed = 1; seed <= (mode === 'classico' ? 5 : 3); seed++) {
     const rules: Rules = { ...DEFAULT_RULES, ...theme.rules, ...modeRules(modeById(mode), seed) };

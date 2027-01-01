@@ -142,7 +142,7 @@ for (const theme of THEMES) {
   for (const key of ['peak', 'mosteiro']) {
     const g = lib.geo(key)?.getAttribute('glow');
     if (!g) continue;
-    const cover = !!lib.material(key).userData.cover, serra = key === 'peak' && theme.relief?.style === 'serra' && !theme.relief.granite;
+    const cover = !!lib.material(key).userData.cover, serra = key === 'peak' && theme.relief?.style === 'serra';
     ok(cover === serra, `${theme.id}: "${key}" ${cover ? 'usa' : 'não usa'} o glow como cobertura`);
     if (!cover && valores(g).some((v) => v > 0.5)) lit++;
   }
