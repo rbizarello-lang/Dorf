@@ -22,7 +22,7 @@ Proposta e código do Astra, integrados sobre a `main` b8bd4ca (#430). A vila re
 
 - `tests/tuff-arch.ts`: portas, vão, os dois apoios e o contorno da sombra nos três modelos. `tests/tuff-courts.ts`: casas e telhados preservados, emendas de rua nos seis giros, maciço fora de todo beiral, sempre com moradia encostada, e a frequência dele.
 - A rua passa livre sob o arco: a grade de circulação mede cada ombreira em separado. As escadas são só desenho.
-- De noite as janelas acendem; na Média a composição é a mesma.
+- De noite as janelas acendem; na Média, a composição das vistas conferidas é a mesma (em outras peças, a qualidade já mudava as casas de lugar, e o maciço pode mudar junto; o #392 resolve).
 - Custo nas vistas de cima (WebGL2 por software, Alta, 1000 × 600): até 2 chamadas de desenho a mais, e de −1,3% a +0,4% de triângulos. Semente 206, 213 chamadas nas duas e 1.219.877 para 1.204.582 triângulos; semente 202, 230 para 232 e 1.171.056 para 1.166.424; semente 203, 234 para 236 e 1.431.317 para 1.436.302.
 - Medida na RTX 3060: fica para a próxima rodada da placa (`docs/propostas/otimizacao/ROTEIRO-RTX.md`). As medidas que o Astra fez lá, sobre a 192947b, foram de carga de desenho, sem conclusão sobre quadros por segundo.
 
@@ -31,7 +31,7 @@ Proposta e código do Astra, integrados sobre a `main` b8bd4ca (#430). A vila re
 | `main` b8bd4ca | 3.426.887 | 1.188.316 |
 | Com o tufo | 3.395.399 | 1.189.755 |
 
-Os tetos (3.430 e 1.190 KB) não mudaram. A folga comprimida fica em 245 bytes; o PR da limpeza do pacote devolve 5,4 KB.
+Os tetos (3.430 e 1.190 KB) não mudaram. A folga comprimida fica em 85 bytes; o PR da limpeza do pacote devolve 5,4 KB.
 
 ## De fora
 

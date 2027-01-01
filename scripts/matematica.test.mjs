@@ -13,6 +13,13 @@ let unpacked = packed.slice(sep + 1);
 for (const [alias, name] of entries) unpacked = unpacked.replaceAll(alias, name);
 assert.equal(unpacked, source);
 
+// Função que vira texto de um worker tem de rodar sozinha, sem os apelidos do módulo; o resto do módulo continua encurtado.
+for (const decl of ['function onda(a){return Math.sin(a)+Math.PI}', 'const onda=a=>{return Math.sin(a)+Math.PI}', 'const onda=function(a){return Math.sin(a)+Math.PI}']) {
+  const out = shrink(decl + ';const resto=b=>Math.cos(b);export const texto=`const f=${onda.toString()}`');
+  assert.ok(out.includes(decl), decl);
+  assert.ok(!out.includes('resto=b=>Math.cos'), decl);
+}
+
 for (const expr of [
   'const Math = globalThis.Math',
   'const f = Math => Math.sin(1)',
