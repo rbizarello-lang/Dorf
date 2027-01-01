@@ -15,7 +15,7 @@ import { TIER_MAX } from '../core/settled';
 import { HillSurface } from './hillSurface';
 import * as rice from './kits/arrozal';
 import { houseGrowth } from './livingBuild';
-import { churchyard, onTriangle, stallLot, type Churchyard, type Stall } from './churchyard';
+import { churchyard, clipRing, offMark, onTriangle, stallLot, type Churchyard, type Stall } from './churchyard';
 import { courtApproach, roofLot, separateLots, villageAccess, villagePath, villageTurn, type VillageEntrance, type VillageLane } from './villageAccess';
 import { BAY_RADIUS, bayBlend } from './bay';
 import type { DayPhase, EggAnimal, EggBed, EggKit, EggWhere } from '../core/eggs';
@@ -520,8 +520,11 @@ export interface BuildOpts {
    * entrada, para a igreja da frente não lhe tapar a chegada.
    */
   churchAt?: readonly boolean[];
-  /** Só de dentro do `buildTile`: a entrada já está sendo escolhida por `openEntry`. */
-  entryFixed?: boolean;
+  /**
+   * Só de dentro do `buildTile`: a entrada já está sendo escolhida por `openEntry`. Com 2, se o adro tentado não couber, a montagem para ali
+   * e devolve só a entrada (`yardEntry`); com 3, o adro da entrada preferida já não coube e não é procurado de novo.
+   */
+  entry?: 1 | 2 | 3;
   /** O marco do miolo do tema (`Lib.coreMark`): kit e escala. */
   coreMark?: CoreMark | null;
   /**
@@ -716,7 +719,7 @@ class Buf {
    * triângulo a coroa de grama cobria o tijolo e abria degraus na borda.
    * Devolve onde cada triângulo de antes começa em `pos` depois da divisão (e, no fim, onde o último acaba).
    */
-  drape(start: number, hill: HillSurface, steepSkip?: (x: number, z: number) => boolean, even: readonly (readonly [number, number][])[] = [], solid: readonly [number, number][] = []) {
+  drape(start: number, hill: HillSurface, steepSkip?: (x: number, z: number) => boolean, even: readonly (readonly [number, number][])[] = [], solid: readonly [number, number][] = [], laid: readonly [number, number][] = []) {
     const pos = this.pos.take(start), col = this.col.take(start), spl = this.spl.take((start / 3) * 4);
     // Vértice = [x, y, z, r, g, b, s0..s3]; o ponto do meio de uma aresta é a média dos dez valores.
     const mid = (a: number[], b: number[]) => {
@@ -767,6 +770,10 @@ class Buf {
     const moved = new Uint32Array(pos.length / 9 + 1);
     for (let i = 0; i < pos.length; i += 9) {
       moved[i / 9] = this.pos.length;
+      if (within(laid, i)) {
+        this.lay([vert(i), vert(i + 3), vert(i + 6)], start);
+        continue;
+      }
       const group = even.findIndex((spans) => within(spans, i));
       flat = group >= 0;
       split = flat && splits[group];
@@ -775,6 +782,24 @@ class Buf {
     }
     moved[pos.length / 9] = this.pos.length;
     return moved;
+  }
+
+  /**
+   * Rua colada no chão: o triângulo é recortado pelos do chão (os de antes de `floor`) e cada pedaço sai rente ao plano do seu. Levantado
+   * inteiro pelo maior desvio, num patamar de vila ele rasgava a rua em lascas soltas, cada uma numa cota.
+   */
+  private lay(tri: number[][], floor: number) {
+    const p = this.pos.a, side = (f: typeof Math.min) => [0, 1, 2].map((k) => f(tri[0][k], tri[1][k], tri[2][k])), lo = side(Math.min), hi = side(Math.max);
+    for (let g = 0; g < floor; g += 9) {
+      // Quase todos passam longe.
+      if ([0, 2].some((k) => Math.max(p[g + k], p[g + k + 3], p[g + k + 6]) < lo[k] || Math.min(p[g + k], p[g + k + 3], p[g + k + 6]) > hi[k])) continue;
+      const x = p[g], y = p[g + 1], z = p[g + 2], ux = p[g + 3] - x, uz = p[g + 5] - z, vx = p[g + 6] - x, vz = p[g + 8] - z;
+      const den = ux * vz - uz * vx;
+      // Parede: sem área vista de cima.
+      if (Math.abs(den) < 1e-9) continue;
+      const flat = clipRing(tri, [0, 3, 6].map((j) => [p[g + j], p[g + j + 2]]), den).map((q) => [q[0], y + (((q[0] - x) * vz - (q[2] - z) * vx) * (p[g + 4] - y) + ((q[2] - z) * ux - (q[0] - x) * uz) * (p[g + 7] - y)) / den + LANE_LIFT, ...q.slice(2)]);
+      flat.slice(2).forEach((q, k) => [flat[0], flat[k + 1], q].forEach((v) => this.put(v, 0)));
+    }
   }
 
   private put(p: number[], rise: number) {
@@ -798,6 +823,8 @@ const DISC_PROBE: readonly (readonly [number, number])[] = [[1 / 3, 1 / 3], [0.5
 const FLOOR_SEG = 6;
 const FLOOR_SPLAT: Splat = [0, 1, 0, 0];
 const DRAPE_DEPTH = 1;
+/** Quanto a rua fica acima do chão. */
+const LANE_LIFT = 0.0045;
 /** Desnível (entre os vértices) a partir do qual um decalque sobre o arrimo de uma casa é descartado, e o anel em volta da fundação onde vale. */
 export const DRAPE_STEP = 0.05, DRAPE_RING = 0.12;
 const UP: V3 = [0, 1, 0];
@@ -1846,14 +1873,12 @@ const yawTo = (dx: number, dz: number) => Math.atan2(-dz, dx);
  */
 function openEntry(edges: readonly T[], seed: number, theme: Theme, opts: BuildOpts): TileBuild {
   const avoid = [...opts.churchAt!];
-  let first: TileBuild | undefined;
-  for (;;) {
-    const tile = buildTile(edges, seed, theme, { ...opts, churchAt: [...avoid], entryFixed: true });
-    first ??= tile;
-    // Sem adro a tentar, ou de volta a uma entrada já recusada (a da igreja na frente).
-    if (tile.yardEntry === undefined || avoid[tile.yardEntry]) return first;
-    if (tile.churchyard !== undefined) return tile;
-    avoid[tile.yardEntry] = true;
+  for (let last: 1 | 3 = 1; ; last = 3) {
+    const tile = buildTile(edges, seed, theme, { ...opts, churchAt: avoid, entry: 2 }), e = tile.yardEntry;
+    // Sem adro a tentar, ou de volta a uma entrada já recusada (a da igreja na frente): vale a preferida.
+    if (avoid[e!] != !1) return buildTile(edges, seed, theme, { ...opts, entry: last });
+    if (tile.churchyard) return tile;
+    avoid[e!] = true;
   }
 }
 
@@ -1875,7 +1900,7 @@ function shoreFrom(field: { e: (x: number, z: number) => number }, x: number, z:
 }
 
 export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts: BuildOpts): TileBuild {
-  if (theme.churchyard && opts.churchAt && !opts.entryFixed) return openEntry(edges, seed, theme, opts);
+  if (!opts.entry && opts.churchAt) return openEntry(edges, seed, theme, opts);
   // Trocou de cultura: a peça com a própria cultura corre até o fim da lavoura, só para dizer onde o gerador dela pararia.
   let ownCrops: (() => number) | undefined;
   if (opts.cropSeed !== undefined && edges.includes(T.Field) && tileCrop(theme, opts.cropSeed) !== tileCrop(theme, seed))
@@ -5239,25 +5264,23 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   if (yardPlan && core && entrySide >= 0 && court && !garden && !rows) {
     const [wallParts, roofParts] = ['wall:', 'roof:'].map((k) => decos.filter((d) => d.key.startsWith(k)));
     const meta = wallParts.map(w => opts.houses[Number(w.key.slice(5))]?.eaves);
-    const footprint = (x: number, z: number) => inHex(x, z, 0.01) && ![T.Field, T.Water].includes(edges[sectorAt(x, z)]) &&
-      !(field && field.e(x, z) < 0.05) && (!road.paths.length || distToPaths(x, z, road.paths) > 0.03);
     // O que já está no chão e não sai: a casa recuada não pode engolir o chafariz nem a árvore.
     const solid = decos.flatMap((d) => /^(tree:|boulder|bridge|gate|well|site|station|fence)/.test(d.key) ? roofLot(d.x, d.z, 0, 0.055 * d.sx, 0.055 * d.sx) : []);
-    // As ruas das outras bordas da vila também ficam livres; as bancas pedem mais folga delas, porque a rua desenhada é larga.
-    const ways: ReturnType<typeof roofLot>[] = [];
+    // As ruas das outras bordas da vila também ficam livres.
     for (let i = 0; i < 6; i++) if (i !== entrySide && edges[i] === T.Village) {
       const [x, z] = edgeMid(i), l = Math.hypot(x, z), m = (l + landmarkRadius) / 2;
       solid.push(roofLot(x / l * m, z / l * m, Math.atan2(x, z), 0.04, l - m));
-      ways.push(roofLot(x / l * m, z / l * m, Math.atan2(x, z), 0.09, l - m));
     }
     if (meta.every((e) => e)) {
       // O sorteio da feira não olha o degrau: o lugar das casas e o chão são os mesmos antes e depois de as bancas chegarem.
-      const wanted = !!theme.details?.stalls?.length && (opts.villageCore ?? 0) >= yardPlan.size && mulberry32(seed ^ 0x9f2e99a1)() < yardPlan.chance;
-      adro = churchyard(wallParts.map((w, i) => ({
+      fairDrawn = opts.villageCore! >= yardPlan.size && mulberry32(seed ^ 0x9f2e99a1)() < yardPlan.chance;
+      // Na sondagem, entrada já recusada não se procura outra vez.
+      adro = opts.entry === 3 || (opts.entry === 2 && opts.churchAt![entrySide]) ? null : churchyard(wallParts.map((w, i) => ({
         x: w.x, z: w.z, ry: w.ry, hw: meta[i]![0] * w.sx, hd: meta[i]![1] * w.sz,
-      })), edgeMid(entrySide), landmarkRadius + 0.025, footprint, solid, wanted, ways);
-      fairDrawn = wanted;
+      })), edgeMid(entrySide), landmarkRadius + 0.025, (x, z) => inHex(x, z, 0.01) && ![T.Field, T.Water].includes(edges[sectorAt(x, z)]) &&
+        !(field && field.e(x, z) < 0.05) && (!road.paths.length || distToPaths(x, z, road.paths) > 0.03), solid, fairDrawn);
       yardEntry = entrySide;
+      if (!adro && opts.entry === 2) return { yardEntry } as TileBuild;
     }
     if (adro) {
       const { lots, roofs } = adro;
@@ -5610,10 +5633,11 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // pracinha com poço onde as ruas se encontram. Sem sorteio: sai das posições das casas.
   const accessLanes: VillageLane[] = [];
   const streets: V2[][] = [];
-  /** O ponto, com a folga de uma rua, cai num lugar de banca guardado: o ramal dá a volta. */
-  const onStall = (x: number, z: number, room: number) => !!adro?.stalls.some((o) => !separateLots(o.roof, roofLot(x, z, 0, room, room)));
-  /** Os triângulos das ruas como desenhadas (no miolo com adro), para as bancas não pisarem nelas. */
-  const laneTris: V2[][] = [];
+  /**
+   * As ruas como desenhadas, em faixas de `g.pos`: no tema com adro as bancas não pisam nelas, e no miolo com adro o chão em patamares as
+   * recorta (`Buf.lay`).
+   */
+  const laneSpans: [number, number][] = [];
   if (vSectors.length) {
     const vg = tc(theme.ground[T.Village]);
     // A terra sob as casas (A6): mais perto do chão claro da vila, para a vila não ler mais escura que o campo de dia.
@@ -5640,6 +5664,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const n = pts.length - 1;
       let prev: V3[] | undefined;
       let lastTone = worn, lastSide = verge;
+      const from = g.pos.length;
       // Onde a rua encontra uma barreira, a faixa de terra se desfaz aos poucos.
       const pass = pts.map(([x, z]) => laneOpen(x, z, hw));
       for (let k = 0; k <= n; k++) {
@@ -5668,13 +5693,10 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         if (melt) tone.lerp(into!, melt);
         const side = (d: number): V3 => {
           const px = x - v * d / len, pz = z + u * d / len;
-          return [px, rampY(px, pz) + 0.0045, pz];
+          return [px, rampY(px, pz) + LANE_LIFT, pz];
         };
         const next = [side(width * (1 + 0.18 * shoulder)), side(0), side(-width * (1 - 0.18 * shoulder))];
         if (prev) {
-          if (yardPlan && core) for (const [a, b, c] of [[prev[0], prev[1], next[1]], [prev[0], next[1], next[0]], [prev[1], prev[2], next[2]], [prev[1], next[2], next[1]]]) {
-            laneTris.push([[a[0], a[2]], [b[0], b[2]], [c[0], c[2]]]);
-          }
           g.quad(prev[0], prev[1], next[1], next[0], lastSide, lastTone, tone, side0, UP, LANE);
           g.quad(prev[1], prev[2], next[2], next[1], lastTone, lastSide, side0, tone, UP, LANE);
         }
@@ -5682,6 +5704,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         lastTone = tone;
         lastSide = side0;
       }
+      laneSpans.push([from, g.pos.length]);
       if (hill && !hasSec) {
         for (let k = 0; k < n; k += 5) accessLanes.push({ from: pts[k], to: pts[Math.min(n, k + 5)], halfWidth: hw * 0.8 });
       }
@@ -5728,7 +5751,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         for (const a of [turn, -turn]) {
           const path = courtApproach([mx, mz], stop, a);
           if (path.some(([x, z]) => !open(x, z) || houses.some(h => (h.x - x) ** 2 + (h.z - z) ** 2 < (houseR(h.s) + 0.04) ** 2) ||
-            movedRoofs.some((h) => !separateLots(h, roofLot(x, z, 0, 0.01, 0.01)))) || path.some(([x, z]) => onStall(x, z, ROW_LANE))) continue;
+            movedRoofs.some((h) => !separateLots(h, roofLot(x, z, 0, 0.01, 0.01))))) continue;
           axis = path;
           break;
         }
@@ -5835,7 +5858,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
             const lead = Math.min(0.08, distance * 0.85);
             const bend: V2 = [start[0] + dx * lead / depth, start[1] + dz * lead / depth];
             const candidate = bezier(start, bend, end, 5);
-            if (!candidate.every(([x, z], n) => laneOpen(x, z, hw) && !onStall(x, z, hw * 1.8) && (!h.moved || !n || homeGap(x, z) > 0))) continue;
+            if (!candidate.every(([x, z], n) => laneOpen(x, z, hw) && (!h.moved || !n || homeGap(x, z) > 0))) continue;
             path = candidate;
             best = distance;
           }
@@ -6935,29 +6958,29 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     herdSeen = decos.length; // o rebanho dos detalhes se conta a partir daqui
   }
 
-  // --- Banca no miolo: a pegada inteira fora das ruas desenhadas, do adro, do marco e das casas (crescidas).
-  const houseRoofs = !yardPlan || !core ? [] : adro?.roofs ?? decos.filter((d) => d.key.startsWith('wall:')).map((w) => {
-    const [hw, hd] = opts.houses[Number(w.key.slice(5))]?.eaves ?? [0.07, 0.07], [, gx, gz] = houseGrowth(w.x, w.z, 3);
-    return roofLot(w.x, w.z, w.ry, hw * w.sx * gx, hd * w.sz * gz);
+  // --- Banca (tema com adro): a pegada inteira fora das ruas desenhadas, do adro, do marco e das casas (crescidas).
+  // As casas não mudam mais daqui em diante.
+  // O marco da era não tem o raio do marco do meio: vale a pegada dele.
+  const homeRoofs = !yardPlan || !opts.houses[0] ? [] : decos.filter((d) => /^(wall:|landmark$)/.test(d.key)).map((w) => {
+    if (w.key === 'landmark') return roofLot(w.x, w.z, w.ry, w.sx / 6, w.sx / 6);
+    const [hw, hd] = opts.houses[Number(w.key.slice(5))].eaves!, [, gx, gz] = houseGrowth(w.x, w.z, 3);
+    return roofLot(w.x, w.z, w.ry, w.sx * gx * hw, w.sz * gz * hd);
   });
   const stallBlocked = (x: number, z: number, ry: number, scale: number) => {
-    if (!yardPlan || !core) return false;
     const lot = stallLot(x, z, ry, scale);
-    const u = Math.max(0, Math.abs(lot.x * lot.c - lot.z * lot.s) - lot.hw), v = Math.max(0, Math.abs(lot.x * lot.s + lot.z * lot.c) - lot.hd);
-    if (Math.hypot(u, v) < landmarkRadius || houseRoofs.some((h) => !separateLots(h, lot)) || laneTris.some((t) => onTriangle(lot, t))) return true;
-    if (!adro) return false;
-    const [mx, mz] = edgeMid(entrySide), from = landmarkRadius + 0.025, half = (INR - from) / 2;
-    return !separateLots(lot, roofLot((mx / INR) * (from + half), (mz / INR) * (from + half), Math.atan2(mx, mz), adro.halfWidth, half));
+    return homeRoofs.some((h) => !separateLots(lot, h)) || !offMark(lot, landmarkRadius) || (adro && !separateLots(lot, adro.passage)) ||
+      laneSpans.some(([i, to]) => {
+        for (; i < to; i += 9) if (onTriangle(lot, g.pos.a, i)) return true;
+      });
   };
   const stallColors = theme.details?.stalls;
   if (adro && fairDrawn && stallColors && (opts.tier ?? 0) >= yardPlan!.tier) {
-    const solid = decos.filter((d) => /^(tree:|boulder|rock|bridge|gate|well|woodpile|site|station|fence)/.test(d.key))
-      .map((d) => roofLot(d.x, d.z, 0, 0.045 * d.sx, 0.045 * d.sx));
     const spots: Stall[] = [];
     for (const side of [-1, 1]) {
-      const kept = adro.stalls[(side + 1) / 2];
-      const spot = [...(kept ? [kept] : []), ...adro.stallsAt(side)].find((o) =>
-        !stallBlocked(o.x, o.z, o.ry, 1.1) && [...solid, ...spots.map((p) => p.roof)].every((h) => separateLots(h, o.roof)));
+      const spot = [...adro.stalls, ...adro.stallsAt(side)].find((o) =>
+        o && !stallBlocked(o.x, o.z, o.ry, 1.1) && spots.every((p) => separateLots(p.roof, o.roof)) &&
+        // Nem árvore, pedra ou outro enfeite onde ela vai (o miúdo sai de baixo dela).
+        !decos.some((d) => /^(tree:|prop:|rock|wood)/.test(d.key) && !separateLots(roofLot(d.x, d.z, 0, 0, 0), o.roof)));
       if (spot) spots.push(spot);
     }
     if (spots.length === 2) for (const [i, { x, z, ry, roof }] of spots.entries()) {
@@ -6984,11 +7007,27 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const plaza = decos.some((o) => isWell(o.key) && o.x === 0 && o.z === 0);
     const specsAt = (where: DetailWhere, t: number) => (det.scatter ?? []).filter((sp) => sp.where === where && (sp.tier ?? 0) <= t).map((sp) => [sp, sp.weight] as const);
     const tone = (sp: DetailSpec, pickC: number, shade: number) => tc(sp.colors[Math.floor(pickC * sp.colors.length)]).clone().multiplyScalar(0.94 + shade * 0.12);
+    /**
+     * Onde a banca fica (tema com adro): no lugar sorteado, se não pisar rua, adro, casa ou marco; senão, no ponto livre mais perto, em
+     * espiral. Sem nenhum, ela não sai. Sem sorteio: o resto da peça não muda.
+     */
+    const stallSpot = (x: number, z: number, ry: number, scale: number): V2 | null => {
+      for (let k = 0; k < 120; k++) {
+        const a = x + (k / 256) * Math.cos(k), b = z + (k / 256) * Math.sin(k);
+        if (!yardPlan || !stallBlocked(a, b, ry, scale) && (!k || (free(a, b, 0.07) && offHomes(a, b, 0.045) && inHex(a, b, 0.07)))) return [a, b];
+      }
+      return null;
+    };
     /** Põe o detalhe parado: `fx`, `fz` é para onde a frente do kit (+z) olha. */
     const put = (sp: DetailSpec, x: number, z: number, fx: number, fz: number, pickC: number, shade: number) => {
-      if (sp.kit === 'banca' && stallBlocked(x, z, Math.atan2(fx, fz), sp.scale ?? 1)) return;
-      D(`prop:${sp.kit}`, x, 0, z, Math.atan2(fx, fz), sp.scale ?? 1, tone(sp, pickC, shade));
+      const ry = Math.atan2(fx, fz), s = sp.scale ?? 1;
+      const at = sp.kit === 'banca' ? stallSpot(x, z, ry, s) : [x, z];
+      // O lugar sorteado fica reservado mesmo sem a banca: o resto da peça não muda.
       taken.push([x, z]);
+      if (at) {
+        D(`prop:${sp.kit}`, at[0], 0, at[1], ry, s, tone(sp, pickC, shade));
+        taken.push(at as V2);
+      }
     };
 
     // Um lado livre de uma casa, encostado na parede, longe da rua e do caminho da porta: [x, z, para fora x, para fora z].
@@ -7098,10 +7137,14 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const c0 = Math.floor(dr() * 6), c1 = dr(), c2 = dr(), c3 = dr();
         if (det.stalls?.length && t <= 1) {
           const at = plazaSpot(c0, 0.13);
-          if (at && !stallBlocked(at[0], at[1], Math.atan2(-at[0], -at[1]), 1)) {
-            D('prop:banca', at[0], 0, at[1], Math.atan2(-at[0], -at[1]), 1, tc(det.stalls[Math.floor(c1 * det.stalls.length)]));
+          if (at) {
+            const ry = Math.atan2(-at[0], -at[1]), to = stallSpot(at[0], at[1], ry, 1);
             taken.push(at);
-            if (t === 0) stall = at;
+            if (to) {
+              D('prop:banca', to[0], 0, to[1], ry, 1, tc(det.stalls[Math.floor(c1 * det.stalls.length)]));
+              taken.push(to);
+              if (!t) stall = to;
+            }
           }
         }
         if (t === 1 && stall) {
@@ -7462,7 +7505,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       return { x: o.x, z: o.z, cs: Math.cos(o.ry), sn: Math.sin(o.ry), hw: body.w * o.sx * FOOT_HALF + DRAPE_RING, hd: body.d * o.sz * FOOT_HALF + DRAPE_RING };
     });
     const nearHome = (x: number, z: number) => homes.some((h) => Math.abs((x - h.x) * h.cs - (z - h.z) * h.sn) <= h.hw && Math.abs((x - h.x) * h.sn + (z - h.z) * h.cs) <= h.hd);
-    const moved = g.drape(groundEnd, hill, nearHome, [iceSpans, bedSpans], dikeSpans);
+    const moved = g.drape(groundEnd, hill, nearHome, [iceSpans, bedSpans], dikeSpans, adro ? laneSpans : undefined);
     if (viaOut) viaOut.moved = { start: groundEnd, to: moved };
     if (bubbles) bubbles = [moved[(bubbles[0] - groundEnd) / 9], moved[(bubbles[1] - groundEnd) / 9]];
     // Daqui em diante a cota da peça tem o morro ou o sopé da serra; os decalques de cima ficam debaixo dele.

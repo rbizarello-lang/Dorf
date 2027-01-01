@@ -12,24 +12,41 @@ interface Lot {
 }
 
 type Roof = ReturnType<typeof roofLot>;
-/** A pegada do kit `banca` na escala 1 (a de longe e a do passeio): o caixote a deixa torta, mais comprida para um lado. */
-const STALL = { x0: -0.057, x1: 0.088, z0: -0.033, z1: 0.04 };
-
+/**
+ * A pegada do kit `banca` (a de longe e a do passeio), que o caixote deixa torta: na escala 1, de -0,057 a 0,088 na largura e de -0,033 a
+ * 0,04 na profundidade.
+ */
 export function stallLot(x: number, z: number, ry: number, scale: number): Roof {
-  const c = Math.cos(ry), s = Math.sin(ry), u = (STALL.x0 + STALL.x1) * scale / 2, v = (STALL.z0 + STALL.z1) * scale / 2;
-  return roofLot(x + u * c + v * s, z - u * s + v * c, ry, (STALL.x1 - STALL.x0) * scale / 2, (STALL.z1 - STALL.z0) * scale / 2);
+  const c = Math.cos(ry) * scale, s = Math.sin(ry) * scale;
+  return roofLot(x + 0.015 * c + 0.004 * s, z - 0.015 * s + 0.004 * c, ry, 0.073 * scale, 0.037 * scale);
 }
 
-/** A pegada encosta no triângulo (da rua desenhada)? Eixos separadores: os dois do lote e os três lados. */
-export function onTriangle(lot: Roof, tri: readonly Point[]): boolean {
-  const apart = (u: number, v: number) => {
-    const d = tri.map(([x, z]) => (x - lot.x) * u + (z - lot.z) * v), r = lot.span(u, v);
-    return d.every((k) => k > r) || d.every((k) => k < -r);
-  };
-  return !(apart(lot.c, -lot.s) || apart(lot.s, lot.c) || tri.some(([x, z], i) => {
-    const [bx, bz] = tri[(i + 1) % 3], l = Math.hypot(bx - x, bz - z);
-    return l > 1e-9 && apart((z - bz) / l, (bx - x) / l);
-  }));
+/**
+ * O que do polígono (x em [0], z em [2], o resto interpolado junto) fica dentro do anel de vértices [x, z]; `side` é o sentido do anel
+ * (positivo quando ele vai de +x para +z).
+ */
+export function clipRing(poly: number[][], ring: readonly number[][], side: number): number[][] {
+  return ring.reduce((left, [ax, az], i) => {
+    const [bx, bz] = ring[(i + 1) % ring.length], out: number[][] = [], at = (q: number[]) => ((bx - ax) * (q[2] - az) - (bz - az) * (q[0] - ax)) * side;
+    left.forEach((a, n) => {
+      const b = left[(n + 1) % left.length], l = at(a), r = at(b);
+      if (l >= 0) out.push(a);
+      if (l >= 0 !== r >= 0) out.push(a.map((v, k) => v + ((b[k] - v) * l) / (l - r)));
+    });
+    return out;
+  }, poly);
+}
+
+/** A pegada encosta no triângulo (da rua desenhada)? O que sobra dele depois do recorte pelos quatro lados do lote. */
+export function onTriangle({ x, z, c, s, hw, hd }: Roof, p: ArrayLike<number>, i: number) {
+  const tri = [0, 3, 6].map((k) => [p[i + k], 0, p[i + k + 2]]);
+  const ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [x + a * hw * c + b * hd * s, z - a * hw * s + b * hd * c]);
+  return clipRing(tri, ring, 1).length;
+}
+
+/** O lote fica todo fora do círculo do marco? */
+export function offMark({ x, z, c, s, hw, hd }: Roof, radius: number) {
+  return Math.hypot(Math.max(0, Math.abs(x * c - z * s) - hw), Math.max(0, Math.abs(x * s + z * c) - hd)) >= radius;
 }
 
 /** Um lugar de banca à beira do adro. */
@@ -56,6 +73,8 @@ export interface Churchyard {
   /** Os dois que as casas deixaram livres (vazio: a feira não foi pedida ou não coube reservar). */
   stalls: Stall[];
   blocks: (x: number, z: number, margin?: number) => boolean;
+  /** A faixa como lote, da frente do marco à divisa. */
+  passage: Roof;
 }
 
 /**
@@ -63,7 +82,7 @@ export interface Churchyard {
  * caso para o outro lado da rua), sem trocar nenhuma, e só confirma se todas couberem.
  */
 export function churchyard(
-  original: readonly Lot[], edge: Point, doorstep: number, bank: (x: number, z: number) => boolean, solid: readonly Roof[], fair: boolean, ways: readonly Roof[],
+  original: readonly Lot[], edge: Point, doorstep: number, bank: (x: number, z: number) => boolean, solid: readonly Roof[], fair: boolean,
 ): Churchyard | null {
   const length = Math.hypot(...edge);
   if (!original.length) return null;
@@ -75,47 +94,34 @@ export function churchyard(
     return roofLot(h.x + Math.sin(h.ry) * 0.01, h.z + Math.cos(h.ry) * 0.01, h.ry, h.hw * gx, h.hd * gz + 0.01);
   };
   const yaw = Math.atan2(ax, az);
-  const fits = (h: Roof, { c, s, hw, hd } = h) =>
-    // Fora do círculo do marco, como nos lotes de sempre.
-    Math.hypot(Math.max(0, Math.abs(h.x * c - h.z * s) - hw), Math.max(0, Math.abs(h.x * s + h.z * c) - hd)) > doorstep - 0.012 &&
-    [-1, 0, 1].every((a) => [-1, 0, 1].every((b) => bank(h.x + a * hw * c + b * hd * s, h.z - a * hw * s + b * hd * c)));
   const span = (length - doorstep) / 2;
   const [mx, mz] = at(length - span, 0);
   const own = original.map(place);
   const within = ({ x, z, c, s, hw, hd }: Roof) => [-1, 0, 1].every((a) => [-1, 0, 1].every((b) => bank(x + a * hw * c + b * hd * s, z - a * hw * s + b * hd * c)));
+  /** Fora do marco, sem encostar em `others` e em chão que serve. */
+  const clear = (roof: Roof, others: readonly Roof[]) => offMark(roof, doorstep - 0.012) && others.every((o) => separateLots(o, roof)) && within(roof);
   // As bancas olham para a ladeira, compridas ao longo dela, do lado de fora da faixa.
   const stallsAt = (halfWidth: number) => (side: number) => {
     const out: Stall[] = [], ry = Math.atan2(-side * az, side * ax);
     for (const over of [0, 0.05, 0.1, 0.15]) for (const along of [0.2, 0.28, 0.13, 0.36, 0.06, 0.44]) {
       const [x, z] = at(doorstep + along, side * (Math.max(0.17, halfWidth + 0.06) + over)), roof = stallLot(x, z, ry, 1.1);
-      // Fora do círculo do marco.
-      const u = Math.max(0, Math.abs(roof.x * roof.c - roof.z * roof.s) - roof.hw), v = Math.max(0, Math.abs(roof.x * roof.s + roof.z * roof.c) - roof.hd);
-      if (within(roof) && Math.hypot(u, v) > doorstep - 0.012 && [...solid, ...ways].every((o) => separateLots(o, roof))) out.push({ x, z, ry, roof });
+      if (clear(roof, solid)) out.push({ x, z, ry, roof });
     }
     return out;
   };
   // Para a reserva, o lugar de cada lado que desaloja menos casas.
   const pairAt = (halfWidth: number) => {
-    const pair = [-1, 1].map((side) => {
-      let best: Stall | undefined, cost = Infinity;
-      for (const stall of stallsAt(halfWidth)(side)) {
-        const n = own.filter((o) => !separateLots(o, stall.roof)).length;
-        if (n < cost) [best, cost] = [stall, n];
-      }
-      return best;
-    });
-    return pair[0] && pair[1] ? [pair[0], pair[1]] : null;
+    const crowd = (o: Stall) => own.filter((h) => !separateLots(h, o.roof)).length;
+    const pair = [-1, 1].map((side) => stallsAt(halfWidth)(side).sort((a, b) => crowd(a) - crowd(b))[0]);
+    return pair[0] && pair[1] ? pair : null;
   };
   // A faixa mais estreita vai na frente só para desistir cedo: casa sem lugar nela também não tem nas largas. Com a feira sorteada,
   // primeiro todas as larguras com o lugar das duas bancas guardado (um adro mais estreito ainda vale a feira), depois sem.
+  // Os três grupos de tentativas: a sonda, todas as larguras com as bancas (com a feira sorteada) e todas sem elas.
   const widths = [0.28, 0.23, 0.19, 0.15, 0.11];
-  const tries: [boolean, number, Stall[]][] = [[true, 0.11, []]];
-  if (fair) for (const halfWidth of widths) {
-    const pair = pairAt(halfWidth);
-    if (pair) tries.push([false, halfWidth, pair]);
-  }
-  for (const halfWidth of widths) tries.push([false, halfWidth, []]);
-  for (const [probe, halfWidth, stalls] of tries) {
+  for (const [k, halfWidth] of [0.11, ...(fair ? [0.15, 0.11] : []), ...widths].entries()) {
+    const probe = k < 1, stalls = fair && k && k < 3 ? pairAt(halfWidth) : [];
+    if (!stalls) continue;
     const passage = roofLot(mx, mz, yaw, halfWidth, span);
     const moving = original.map((_, i) => i).filter((i) => {
       const { x, z } = original[i];
@@ -139,7 +145,7 @@ export function churchyard(
       for (const [cost, a, to, ry] of tries.sort((m, n) => m[0] - n[0])) {
         const [x, z] = at(along + a, to);
         const lot = { ...h, x, z, ry }, roof = place(lot);
-        if (fits(roof) && fixed.every((o) => separateLots(o, roof)) && places.push([cost, lot, roof]) >= 40) break;
+        if (clear(roof, fixed) && places.push([cost, lot, roof]) >= 40) break;
       }
       return { i, places };
     }).sort((a, b) => a.places.length - b.places.length);
@@ -147,7 +153,7 @@ export function churchyard(
     if (!open && probe) break;
     if (!open || probe) continue;
     const lots = [...original], placed: Place[] = [];
-    let budget = 1200;
+    let budget = 100;
     const assign = (n: number): boolean => {
       if (n === choices.length) return true;
       if (--budget < 0) return false;
@@ -164,7 +170,7 @@ export function churchyard(
     };
     if (!assign(0)) continue;
     const blocks = (x: number, z: number, margin = 0) => Math.abs(x * ax + z * az - length + span) <= span + margin && Math.abs(x * az - z * ax) <= halfWidth + margin;
-    return { lots, roofs: lots.map(place), halfWidth, at, blocks, stalls, stallsAt: stallsAt(halfWidth) };
+    return { lots, roofs: lots.map(place), halfWidth, at, blocks, passage, stalls, stallsAt: stallsAt(halfWidth) };
   }
   return null;
 }

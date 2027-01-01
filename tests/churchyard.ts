@@ -1,6 +1,7 @@
 // O adro da matriz (`Theme.churchyard`, Brasil Dourado) em partidas de verdade: nenhuma casa se perde nem muda de arquitetura, o marco não sai do
-// lugar, a chegada fica livre de beirais, plantas, bancas e luz, a feira é ocasional e vem inteira, e toda peça fora do miolo sai idêntica.
-// A matriz não olha para a igreja da vizinha quando há outra entrada livre, e nenhuma banca do miolo pisa rua, adro, casa ou marco.
+// lugar, a chegada fica livre de beirais, plantas, bancas e luz, a feira é ocasional e vem inteira, e fora do miolo só mudam as bancas e o que
+// existe por causa delas. A matriz não olha para a igreja da vizinha quando há outra entrada livre, nenhuma banca de peça alguma pisa rua, adro, casa
+// ou marco, e no miolo com adro a rua desenhada fica colada no chão, sem lascas.
 import assert from 'node:assert/strict';
 import { DEFAULT_RULES } from '../src/core/board';
 import { Game } from '../src/core/game';
@@ -48,11 +49,69 @@ const lanesOf = (t: TileBuild) => {
     if (Math.abs(t.splat[v * 4 + 3] - 0.99) < 1e-6) out.push([0, 1, 2].map((k) => [t.pos[(v + k) * 3], t.pos[(v + k) * 3 + 2]]));
   return out;
 };
+/**
+ * Em amostras dentro dos triângulos da rua, o chão que passa acima dela (`under`) e a rua que fica solta a mais de 6 milésimos dele
+ * (`loose`). Fora das fundações: a casa cobre o que há debaixo dela.
+ */
+const gap = { samples: 0, under: 0, loose: 0, deep: 0, high: 0 };
+const measureStreet = (t: TileBuild) => {
+  const cells = () => new Map<string, number[][][]>();
+  const ground = cells(), lanes = cells(), drawn: number[][][] = [];
+  const spread = (map: ReturnType<typeof cells>, tri: number[][]) => {
+    const span = (k: number) => [Math.floor(Math.min(...tri.map((p) => p[k])) * 10), Math.floor(Math.max(...tri.map((p) => p[k])) * 10)];
+    const [x0, x1] = span(0), [z0, z1] = span(2);
+    for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) {
+      const key = `${i},${j}`;
+      if (!map.has(key)) map.set(key, []);
+      map.get(key)!.push(tri);
+    }
+  };
+  for (let v = 0; v < t.pos.length / 3; v += 3) {
+    const tri = [0, 1, 2].map((k) => [t.pos[(v + k) * 3], t.pos[(v + k) * 3 + 1], t.pos[(v + k) * 3 + 2]]);
+    if (v * 3 < t.groundEnd) spread(ground, tri);
+    else if (Math.abs(t.splat[v * 4 + 3] - 0.99) < 1e-6) {
+      spread(lanes, tri);
+      drawn.push(tri);
+    }
+  }
+  const top = (map: ReturnType<typeof cells>, x: number, z: number) => {
+    let y = -Infinity;
+    for (const [a, b, c] of map.get(`${Math.floor(x * 10)},${Math.floor(z * 10)}`) ?? []) {
+      const den = (b[0] - a[0]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[0] - a[0]);
+      if (Math.abs(den) < 1e-9) continue;
+      const u = ((x - a[0]) * (c[2] - a[2]) - (z - a[2]) * (c[0] - a[0])) / den, v = ((b[0] - a[0]) * (z - a[2]) - (b[2] - a[2]) * (x - a[0])) / den;
+      if (u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6) y = Math.max(y, a[1] + u * (b[1] - a[1]) + v * (c[1] - a[1]));
+    }
+    return y;
+  };
+  const homes = walls(t).map((d) => {
+    const [w, h] = lib.houseMeta[Number(d.key.slice(5))].eaves!;
+    return { x: d.x, z: d.z, c: Math.cos(d.ry), s: Math.sin(d.ry), hw: w * d.sx + 0.02, hd: h * d.sz + 0.02 };
+  });
+  for (const [a, b, c] of drawn) for (let i = 1; i < 5; i++) for (let j = 1; i + j < 5; j++) {
+    const u = i / 5, v = j / 5, w = 1 - u - v, x = u * a[0] + v * b[0] + w * c[0], z = u * a[2] + v * b[2] + w * c[2];
+    if (homes.some((h) => Math.abs((x - h.x) * h.c - (z - h.z) * h.s) <= h.hw && Math.abs((x - h.x) * h.s + (z - h.z) * h.c) <= h.hd)) continue;
+    const floor = top(ground, x, z), lane = top(lanes, x, z);
+    if (floor === -Infinity || lane === -Infinity) continue;
+    gap.samples++;
+    // Até 2 milésimos: junto da fundação o vértice que cai dentro dela é rebaixado para baixo do piso, e a beira do triângulo vai junto.
+    if (floor - lane > 0.002) {
+      gap.under++;
+      gap.deep = Math.max(gap.deep, floor - lane);
+    }
+    if (lane - floor > 0.006) {
+      gap.loose++;
+      gap.high = Math.max(gap.high, lane - floor);
+    }
+  }
+};
 /** A borda de vila para onde a matriz olha. */
 const entryOf = (edges: readonly T[], ry: number) => [0, 1, 2, 3, 4, 5].filter((i) => edges[i] === T.Village)
   .sort((a, b) => Math.cos(Math.atan2(...edgeMid(b)) - ry) - Math.cos(Math.atan2(...edgeMid(a)) - ry))[0];
 const walls = (t: TileBuild) => t.decos.filter((d) => d.key.startsWith('wall:'));
 let stalled = 0, strict = 0, opposite = 0, cores = 0, yards = 0, fairs = 0, moved = 0, others = 0, placed = 0, joined = 0;
+// Fora do miolo: as bancas de antes, quantas mudaram de lugar e quantas saíram.
+const market = { were: 0, moved: 0, gone: 0, shifted: 0 };
 // A semente 19 vai na frente: é o caso relatado.
 for (const seed of [19, 1, 4, 5, 6, 11, 22, 26, 39, 53]) {
   const game = new Game(seed, { ...DEFAULT_RULES, ...theme.rules, ...modeRules(modeById('classico'), seed) }, []), rand = mulberry32(seed ^ 0x5eed);
@@ -69,7 +128,7 @@ for (const seed of [19, 1, 4, 5, 6, 11, 22, 26, 39, 53]) {
   const optsOf = (p: (typeof game.board.list)[number]) => {
     const core = context.coreAt(p.def, p);
     return { detail: 1, tier: context.tierOf(p.q, p.r), houses: lib.houseMeta, villageCore: core, churchAt: context.churchAt?.(p.def, p, core), coreMark: lib.coreMark, special: p.def.special, center: p.index === 0,
-      eraMark: p.eraMark, site: p.site, wonder: p.wonder, spring: p.spring, ...context.hillFor(p.def, p) } as BuildOpts;
+      eraMark: p.eraMark, site: p.site, wonder: p.wonder, spring: p.spring, plaza: p.index === 0 ? context.plazaSpec() : undefined, ...context.hillFor(p.def, p) } as BuildOpts;
   };
   // A vizinha como o jogo a monta, com tudo.
   const neighbour = (p: { q: number; r: number; rot: number }, edge: number) => {
@@ -80,26 +139,23 @@ for (const seed of [19, 1, 4, 5, 6, 11, 22, 26, 39, 53]) {
   };
   for (const p of game.board.list) {
     const opts = optsOf(p);
-    if (!opts.villageCore && p.index % 4) continue;
     const b = buildTile(p.def.edges, p.def.seed, theme, opts), at = `semente ${seed} em (${p.q}, ${p.r})`;
     // A base sai com a matriz na mesma entrada (com igreja na vizinhança, o adro também pesa na escolha): compara-se só o recuo das casas.
     const yaw = b.decos.find((d) => d.core)?.ry;
     const same = opts.churchAt && yaw !== undefined ? { ...opts, churchAt: p.def.edges.map((_, i) => i !== entryOf(p.def.edges, yaw)) } : opts;
     const a = buildTile(p.def.edges, p.def.seed, before, same);
-    if (!opts.villageCore) {
-      assert.deepEqual([b.decos, b.pos, b.col], [a.decos, a.pos, a.col], `${at}: peça fora do miolo mudou`);
-      others++;
-      continue;
-    }
-    cores++;
     const mark = b.decos.find((d) => d.core);
-    // Nenhuma banca do miolo, com feira ou sem ela, em nenhum degrau, pisa rua, adro, casa ou marco.
-    for (const tier of [opts.tier ?? 0, 3]) {
-      const t = buildTile(p.def.edges, p.def.seed, theme, { ...opts, tier }), lanes = lanesOf(t);
-      for (const d of t.decos.filter((o) => o.key === 'prop:banca')) {
+    // Nenhuma banca, de peça alguma, com feira ou sem ela, em nenhum degrau, pisa rua, adro, casa ou marco.
+    for (const tier of new Set([opts.tier ?? 0, 0, 3])) {
+      const t = tier === (opts.tier ?? 0) ? b : buildTile(p.def.edges, p.def.seed, theme, { ...opts, tier });
+      const stalls = t.decos.filter((o) => o.key === 'prop:banca');
+      if (!stalls.length) continue;
+      // O disco de terra batida sob o Centro (o leque que parte do meio dele) é praça, não rua: banca ali está certa.
+      const lanes = lanesOf(t).filter((l) => p.index !== 0 || !l.some(([x, z]) => !x && !z));
+      for (const d of stalls) {
         const stall = footprint(d);
         stalled++;
-        assert.ok(!lanes.some((l) => touches(stall, l)), `${at}: banca na rua`);
+        assert.ok(!lanes.some((l) => touches(stall, l)), `${at}: banca na rua (degrau ${tier})`);
         assert.ok(!t.decos.some((o) => (o.key.startsWith('wall:') && touches(stall, eaves(o))) || (o.key.startsWith('landmark') && touches(stall, footprint(o)))), `${at}: banca em casa ou no marco`);
         if (t.churchyard === undefined || !mark) continue;
         assert.ok(t.churchyard >= 0.11, `${at}: adro estreito demais`);
@@ -108,6 +164,26 @@ for (const seed of [19, 1, 4, 5, 6, 11, 22, 26, 39, 53]) {
         assert.ok(!touches(stall, box(0, 0, Math.atan2(mx, mz), -t.churchyard, t.churchyard, from, INR)), `${at}: banca no adro`);
       }
     }
+    if (!opts.villageCore) {
+      const [was, now] = [a, b].map((t) => t.decos.filter((d) => d.key === 'prop:banca'));
+      const left = was.filter((s) => !now.some((n) => n.x === s.x && n.z === s.z));
+      // Sem banca que mude, a peça é a de antes. Com uma que muda ou sai, o chão e tudo o que não é enfeite são os de antes; entre os enfeites
+      // pode mudar quem vendia nela e o que desvia do lugar novo.
+      assert.deepEqual([b.pos, b.col], [a.pos, a.col], `${at}: o chão fora do miolo mudou`);
+      const moved0 = left.length || now.some((n) => !was.some((s) => n.x === s.x && n.z === s.z));
+      const kept = (d: (typeof was)[number]) => !moved0 || !/^(prop:|folk|yard:|rock|fire|flower|bush|tree:)/.test(d.key);
+      assert.deepEqual(b.decos.filter(kept), a.decos.filter(kept), `${at}: peça fora do miolo mudou`);
+      const others0 = (t: TileBuild) => t.decos.filter((d) => d.key !== 'prop:banca' && d.key !== 'folk:plain').map((d) => [d.key, d.x, d.z].join()).join(';');
+      if (others0(a) !== others0(b)) market.shifted++;
+      assert.ok(now.length <= was.length, `${at}: banca a mais`);
+      market.were += was.length;
+      market.gone += was.length - now.length;
+      market.moved += left.length - (was.length - now.length);
+      others++;
+      continue;
+    }
+    cores++;
+    if (b.churchyard !== undefined) measureStreet(b);
     // A matriz só olha para a igreja da vizinha se não houver entrada sem ela. Sem água nem trilho, toda borda de vila está desimpedida.
     if (mark) {
       const entry = entryOf(p.def.edges, mark.ry), front = neighbour(p, entry);
@@ -215,9 +291,12 @@ for (const seed of [19, 1, 4, 5, 6, 11, 22, 26, 39, 53]) {
   }
 }
 assert.ok(strict >= 5 && stalled >= 8, 'poucos casos para julgar igreja e bancas');
-console.log({ cores, yards, fairs, stalled, strict, moved, others, placed, joined });
+console.log({ cores, yards, fairs, stalled, strict, moved, others, placed, joined }, 'bancas fora do miolo', market, 'rua no miolo com adro', gap);
+assert.ok(gap.samples > 1000, 'poucas amostras de rua');
+assert.deepEqual([gap.under, gap.loose], [0, 0], `rua rasgada: o chão passa acima em ${gap.under} amostras e ela fica solta em ${gap.loose}`);
 assert.equal(opposite, 1, 'o caso da semente 19 não foi conferido');
 assert.ok(joined >= placed * 0.9, `${joined} de ${placed} casas recuadas ligadas à rua`);
 assert.ok(yards >= cores * 0.3, 'o adro é o padrão onde cabe');
+assert.ok(market.shifted <= market.moved / 2, 'enfeite demais desviando das bancas');
 assert.ok(fairs >= 1 && fairs < yards, 'feira ocasional');
-console.log('Adro da matriz: casas, marco, chegada livre, feira e peças de fora OK');
+console.log('Adro da matriz: casas, marco, chegada livre, rua inteira, feira, bancas e peças de fora OK');

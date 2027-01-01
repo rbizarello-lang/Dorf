@@ -29,7 +29,7 @@ Os números de agora estão na seção de acabamento, no fim.
 
 ## Conferido
 
-`tests/churchyard.ts`, em nove partidas: mesmas casas, cores e tamanhos; marco no lugar; casa recuada dentro da peça, fora da lavoura e da água, longe das outras, mesmo com o crescimento inteiro da Paisagem viva, com a porta livre, voltada para o largo e sem rua nem objeto embaixo; fumaça no mesmo ponto de cada casa; chegada livre de beirais, plantas, bancas e lampiões; 145 peças fora do miolo idênticas; remontar dá a mesma peça; o chão é o mesmo com e sem a feira. As mesmas conferências passaram, à parte, em 152 partidas de outras sementes.
+`tests/churchyard.ts`, em nove partidas: mesmas casas, cores e tamanhos; marco no lugar; casa recuada dentro da peça, fora da lavoura e da água, longe das outras, mesmo com o crescimento inteiro da Paisagem viva, com a porta livre, voltada para o largo e sem rua nem objeto embaixo; fumaça no mesmo ponto de cada casa; chegada livre de beirais, plantas, bancas e lampiões; as peças fora do miolo idênticas, salvo as bancas e o que existe por causa delas; remontar dá a mesma peça; o chão é o mesmo com e sem a feira. As mesmas conferências passaram, à parte, em 152 partidas de outras sementes.
 
 Custo por software (Alta, 1000 × 600), na semente 6, com a feira: 156 chamadas nas duas, 1.359.141 para 1.355.795 triângulos. Montar um miolo passa de 4,7 para 10,4 ms em média, no Node (pior caso medido, 31 ms); só no momento em que a peça é montada.
 
@@ -45,19 +45,27 @@ Medida na RTX 3060. Mover a casa da peça vizinha que fica na continuação da c
 
 **Entrada.** No miolo, entre as bordas de vila desimpedidas, a matriz prefere uma cuja vizinha não ergue igreja (`TileContext.churchAt` → `BuildOpts.churchAt`). Se o adro não couber na preferida, tenta as outras sem igreja (`openEntry`); se não couber em nenhuma, fica a preferida, sem adro. Se todas têm igreja, vale a escolha de antes. A resposta da vizinha sai de uma montagem dela sem vizinhança (função do tabuleiro final, sem save) e vai na assinatura de decoração (`vsigOf`, junto do marco do miolo), que refaz o chão: assim a peça muda também quando o marco da vizinha troca de peça longe dela, e o desfazer volta.
 
-**Bancas.** No miolo do Brasil, a pegada inteira do kit (torta por causa do caixote) fica fora das ruas desenhadas, do adro, das casas crescidas e do marco. Com a feira sorteada, o adro procura primeiro guardar o lugar das duas ao lado da faixa, mesmo que fique mais estreito; as casas e os ramais desviam. As bancas ficam compridas ao longo da ladeira. A banca de quintal ou de pracinha do miolo que pisaria a rua sai.
+**Bancas.** Em qualquer peça do Brasil, a pegada inteira do kit (torta por causa do caixote) fica fora das ruas desenhadas, do adro, das casas crescidas e do marco. Com a feira sorteada, o adro procura primeiro guardar o lugar das duas ao lado da faixa, mesmo que fique mais estreito, e as casas desviam. As bancas ficam compridas ao longo da ladeira. A banca de quintal ou de pracinha que pisaria rua, adro, casa ou marco vai para o ponto livre mais perto, em espiral; só se não houver, sai. Os sorteios continuam gastos na mesma ordem e o lugar sorteado fica reservado: o que muda além da banca é quem vendia nela e, em poucas peças, o enfeite que desviou do lugar novo. A praça do Centro já procura lugar livre de rua e casa; o disco de terra batida dela é praça, não rua.
+
+**Rua em lascas.** A rua é um decalque que o `drape` divide uma vez e levanta, triângulo por triângulo, pelo maior desvio do chão. Nos patamares da vila, vizinhos saíam em cotas diferentes: lascas soltas até 26 mm, em leque. Nas ruas do miolo com adro o triângulo agora é recortado pelos do chão e cada pedaço sai rente ao plano do seu (`Buf.lay`). O degrau do patamar continua lá e sombreia a rua onde ela o desce.
 
 Em 60 partidas de 70 peças (144 miolos com marco), `main` → agora:
 
 | | antes | depois |
 |---|---|---|
 | matriz de frente para igreja vizinha | 25 | 0 |
-| miolos com adro | 65 | 104 |
-| miolos com feira | 18 | 22 |
-| montar um miolo, no Node: média / p95 / pior (ms) | 9 / 17 / 25 | 18 / 47 / 81 |
+| miolos com adro | 65 | 103 |
+| miolos com feira | 18 | 20 |
+| montar um miolo, no Node: média / p95 / pior (ms) | 9 / 16 / 23 | 16 / 28 / 46 |
 
-O custo vem das entradas tentadas e do adro procurado com o lugar das bancas.
+O custo vem das entradas tentadas e do adro procurado com o lugar das bancas. Cada tentativa de entrada para assim que o adro não cabe. Os tempos são o melhor de cinco em cada miolo.
+
+Bancas fora do miolo nas mesmas partidas: 958 na `main`; 279 ficaram onde estavam, 634 mudaram de lugar e 45 saíram. Com elas, há 76 vendedores a menos (101 saíram, 25 passaram para trás da banca no lugar novo), e em 36 peças algum outro enfeite mudou.
 
 Na semente 19, em (-2, 2), nada fica entre a porta e a borda. Na continuação reta até o meio da vizinha (-3, 3) há uma casa e um lampião, sem igreja.
 
-Conferir: `npm test -- churchyard` (oráculo próprio das pegadas: semente 19, bancas e igreja na frente). De fora: as bancas das peças que não são o miolo continuam como antes e parte delas pisa a rua.
+Rua do miolo com adro nas dez partidas do teste, fora das fundações: antes do recorte, solta a mais de 6 mm do chão em 1495 de 32033 amostras; agora, em nenhuma de 139218, e o chão não passa 2 mm acima dela.
+
+Pacote: 3.389.481 bytes, 1.189.999 comprimidos (tetos de 3.430 e 1.190 KB).
+
+Conferir: `npm test -- churchyard` (oráculo próprio: semente 19, bancas, igreja na frente e rua colada no chão). De fora: as ruas das outras peças e dos outros temas continuam levantadas pelo `drape` e podem abrir lascas em patamar; o recorte multiplica por quatro ou cinco os triângulos da rua onde vale, e estendê-lo a tudo pede medida nos orçamentos do smoke.
