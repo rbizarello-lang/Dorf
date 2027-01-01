@@ -4881,7 +4881,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         // Conserva os sorteios do galpão. O recuo estreito só comporta uma pilha de lenha.
         const wall = shade(vary(r4, tc(pick(r4, theme.houses[gi].walls)), 0.04), 0.78);
         const roof = shade(tc(pick(r4, theme.houses[gi].roofs)), 0.72);
-        // Atrás de uma casa funda o lote cai sobre a fundação dela: ali não nasce galpão.
+        // Atrás de uma casa funda o meio do lote cai sobre a fundação dela: ali não nasce galpão.
         const buried = decos.some((o) => {
           if (o.shed || !o.key.startsWith('wall:')) return false;
           const b = BODY[theme.houses[Number(o.key.slice(5))].body];
@@ -7364,12 +7364,18 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     }
   }
 
-  // --- A praça do Centro no nível da vila (`plaza.ts`). Sem sorteio e depois de tudo: o resto da peça não muda.
+  // --- A praça do Centro no nível da vila (`plaza.ts`). Sem sorteio e depois de tudo: o resto da peça não muda. O capim, o junco e a lavoura
+  // variam com a qualidade, então não disputam lugar com ela: saem de baixo do que foi posto.
   if (opts.plaza) {
-    const others = decos.filter((d) => !/^(wall|roof):/.test(d.key));
+    const thin = /^(grass|reed|crop:|row:)/, others = decos.filter((d) => !/^(wall|roof):/.test(d.key) && !thin.test(d.key));
     const open = (x: number, z: number, r: number) => clear(x, z) > r && homeRoom(x, z) > r + 0.02 && inHex(x, z, 0.06) &&
       others.every((d) => Math.hypot(d.x - x, d.z - z) > r + (d.key.startsWith('tree:') ? 0.05 : 0.025));
-    for (const i of plazaItems(theme, opts.plaza, flagField(theme), open)) D(i.key, i.x, 0, i.z, i.ry, i.s, tc(i.color), i.who ? 'watch' : undefined);
+    const items = plazaItems(theme, opts.plaza, flagField(theme), open);
+    for (let k = decos.length - 1; k >= 0; k--) {
+      const d = decos[k];
+      if (thin.test(d.key) && items.some((i) => Math.hypot(i.x - d.x, i.z - d.z) < (/^(flower|folk|rock)/.test(i.key) ? 0.02 : 0.055))) decos.splice(k, 1);
+    }
+    for (const i of items) D(i.key, i.x, 0, i.z, i.ry, i.s, tc(i.color), i.who ? 'watch' : undefined);
   }
 
   // Morro e sopé da serra no próprio chão (`mound.ts`). A serra é posta pela cota do terreno sem o sopé, que cobre o pé dela.

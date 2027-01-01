@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import type { HillProfile } from '../src/core/hills';
+import { DEFAULT_RULES } from '../src/core/board';
+import { Game } from '../src/core/game';
+import { houseStage } from '../src/core/levels';
 import { T } from '../src/core/tiles';
 import { JARDIM_KEY } from '../src/render/kits/jardins';
 import { Lib } from '../src/render/lib';
@@ -52,4 +55,18 @@ for (const theme of THEMES) {
   assert.ok(gardens > 0 && landmarks > 0, `${theme.id}: a amostra inclui jardins e marcos`);
   assert.ok(differentVegetation > 0, `${theme.id}: a troca de qualidade ainda regula a densidade`);
 }
-console.log(`${checked} comparações com a Alta em ${THEMES.length} temas`);
+// A praça do Centro, na peça inicial: bancas, andaime, luz e gente ficam no mesmo lugar em todo nível (só as plantas mudam com a densidade).
+let squares = 0;
+const plants = /^(grass|reed|crop:|row:)/;
+for (const theme of THEMES) {
+  lib.applyTheme(theme);
+  for (let seed = 1; seed <= 6; seed++) for (const level of [3, 7]) {
+    const { edges, seed: own } = new Game(seed, { ...DEFAULT_RULES, ...theme.rules }).board.list[0].def;
+    const stage = houseStage(DEFAULT_RULES, level), era = Math.floor(stage), plaza = { level, works: stage > era, room: lib.centerRoom(era) };
+    const built = (detail: number) => buildTile(edges, own, theme, { detail, tier: 3, houses: lib.houseMeta, coreMark: lib.coreMark, center: true, plaza }).decos.filter((d) => !plants.test(d.key));
+    const high = built(1);
+    assert.ok(high.some((d) => d.key === 'prop:banca'), `${theme.id}: praça sem banca`);
+    for (const detail of [0.4, 1.35]) assert.deepEqual(built(detail), high, `praça do Centro: ${theme.id}, partida ${seed}, nível ${level + 1}, detalhe ${detail}`), squares++;
+  }
+}
+console.log(`${squares} praças do Centro e ${checked} comparações com a Alta em ${THEMES.length} temas`);

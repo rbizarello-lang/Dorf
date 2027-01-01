@@ -45,9 +45,17 @@ Em 27 tabuleiros do jogo (nove temas, três sementes, no plano e na encosta), 1.
 
 Com os lotes iguais em todo nível, `foundations`, que monta na Média, passou a ver os lotes da Alta, e dois defeitos que só quem joga na Alta encontrava apareceram:
 
-- **Galpão sobre a fundação de uma casa funda.** O lote do galpão era conferido pela distância ao centro da casa. Agora ele também não nasce sobre a fundação dela.
+- **Galpão sobre a fundação de uma casa funda.** O lote do galpão era conferido pela distância ao centro da casa. Agora ele também não nasce com o meio sobre a fundação dela. Encostar na borda continua valendo, e sobra um ou outro caso em que a casa muda de lugar depois.
 - **Casa comprida com bloco de pedra alto.** Na Alta eram 2,6% das casas `long`, acima do teto de 2,5% do teste. A busca do lote ganhou mais um passo (`LONG_MOVE` até 0,16), e a parcela caiu para 2,1%. O teto não mudou.
 
-Fora isso a Alta fica como estava: das 2.754 montagens da amostra, seis mudam (três peças, no plano e na encosta), todas por um galpão que saiu de cima da casa.
+A **praça do Centro** também variava: as bancas, o andaime e as luzes desviavam do capim, que é mais ralo ou mais denso conforme o nível. Agora o capim, o junco e a lavoura não disputam lugar com a praça e saem de baixo do que ela põe. O teste compara 216 praças.
+
+O que muda na Alta:
+
+- Em 2.754 montagens de peças fora do Centro, seis mudam, por um galpão que saiu de cima da casa.
+- Com a encosta do Relevo, a casa comprida que anda um passo a mais muda também as vizinhas (quantidade, tipo e rua): 8 de 973 peças de vila nos temas que têm casa comprida, com quase o mesmo total de casas (3.930 antes, 3.928 depois).
+- Na praça do Centro, parte das bancas, das luzes e dos mastros anda alguns centímetros: 146 de 405 praças, 427 de 22.526 objetos.
+
+O custo de montagem ficou no ruído da medida: na Baixa, de 3,9 para 3,7 a 3,9 ms por peça (216 peças, nove temas, em Node).
 
 ![Brasil Dourado, semente 4, na Alta e na Baixa, antes e depois](atualizacao-2027.jpg)

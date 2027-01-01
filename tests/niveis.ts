@@ -51,8 +51,11 @@ for (const theme of THEMES) {
       lib.setEra(stage);
       const opts = { detail: 1, tier, houses: lib.houseMeta, center: true };
       const base = buildTile(start.edges, seed, theme, opts).decos;
-      const full = buildTile(start.edges, seed, theme, { ...opts, plaza: { level, works: stage > era, room } }).decos, add = full.slice(base.length);
-      assert(base.every((d, i) => json(d) === json(full[i])), `${who}: a praça mudou o resto da peça`);
+      const full = buildTile(start.edges, seed, theme, { ...opts, plaza: { level, works: stage > era, room } }).decos;
+      // A praça entra no fim da lista e só tira de baixo dela o capim, o junco e a lavoura.
+      const had = new Set(base.map(json)), stay = new Set(full.map(json)), add = full.filter((d) => !had.has(json(d))), gone = base.filter((d) => !stay.has(json(d)));
+      assert.deepEqual(full.slice(0, full.length - add.length).map(json), base.filter((d) => stay.has(json(d))).map(json), `${who}: a praça mudou o resto da peça`);
+      for (const d of gone) assert(/^(grass|reed|crop:|row:)/.test(d.key) && add.some((o) => Math.hypot(o.x - d.x, o.z - d.z) < 0.055), `${who}: a praça tirou ${d.key}`);
       assert(level > 0 || !add.length, `${who}: a vila começa sem nada na praça`);
       for (const d of add) {
         items++;
