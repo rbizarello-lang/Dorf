@@ -55,7 +55,7 @@ for (const theme of THEMES) {
       // A praça entra no fim da lista e só tira de baixo dela o capim, o junco e a lavoura.
       const had = new Set(base.map(json)), stay = new Set(full.map(json)), add = full.filter((d) => !had.has(json(d))), gone = base.filter((d) => !stay.has(json(d)));
       assert.deepEqual(full.slice(0, full.length - add.length).map(json), base.filter((d) => stay.has(json(d))).map(json), `${who}: a praça mudou o resto da peça`);
-      for (const d of gone) assert(/^(grass|reed|crop:|row:)/.test(d.key) && add.some((o) => Math.hypot(o.x - d.x, o.z - d.z) < 0.055), `${who}: a praça tirou ${d.key}`);
+      for (const d of gone) assert(/^(grass|reed|crop:|row:)/.test(d.key) && add.some((o) => Math.hypot(o.x - d.x, o.z - d.z) < 0.142), `${who}: a praça tirou ${d.key}`);
       assert(level > 0 || !add.length, `${who}: a vila começa sem nada na praça`);
       for (const d of add) {
         items++;

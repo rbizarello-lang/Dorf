@@ -54,7 +54,7 @@ O que muda na Alta:
 
 - Em 2.754 montagens de peças fora do Centro, seis mudam, por um galpão que saiu de cima da casa.
 - Com a encosta do Relevo, a casa comprida que anda um passo a mais muda também as vizinhas (quantidade, tipo e rua): 8 de 973 peças de vila nos temas que têm casa comprida, com quase o mesmo total de casas (3.930 antes, 3.928 depois).
-- Na praça do Centro, parte das bancas, das luzes e dos mastros anda alguns centímetros: 146 de 405 praças, 427 de 22.526 objetos.
+- Em cerca de um terço das praças do Centro, algumas bancas, luzes ou mastros mudam de lugar, em geral para a vaga ao lado, que o capim ocupava (distância mediana de 0,15; a peça tem 0,87 do meio à borda).
 
 O custo de montagem ficou no ruído da medida: na Baixa, de 3,9 para 3,7 a 3,9 ms por peça (216 peças, nove temas, em Node).
 

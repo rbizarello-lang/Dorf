@@ -7373,7 +7373,11 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const items = plazaItems(theme, opts.plaza, flagField(theme), open);
     for (let k = decos.length - 1; k >= 0; k--) {
       const d = decos[k];
-      if (thin.test(d.key) && items.some((i) => Math.hypot(i.x - d.x, i.z - d.z) < (/^(flower|folk|rock)/.test(i.key) ? 0.02 : 0.055))) decos.splice(k, 1);
+      // A banca e a pilha de lenha são compridas: a pegada delas é um retângulo virado como o objeto.
+      if (thin.test(d.key) && items.some((i) => {
+        const dx = d.x - i.x, dz = d.z - i.z, c = Math.cos(i.ry), n = Math.sin(i.ry), r = /^(flower|folk|rock)/.test(i.key) ? 0.02 : 0.055;
+        return Math.abs(dx * c - dz * n) < (/banca|woodpile/.test(i.key) ? 0.13 : r) && Math.abs(dx * n + dz * c) < r;
+      })) decos.splice(k, 1);
     }
     for (const i of items) D(i.key, i.x, 0, i.z, i.ry, i.s, tc(i.color), i.who ? 'watch' : undefined);
   }
