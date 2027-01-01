@@ -28,7 +28,7 @@ export function villageTurn(p: Point, q: Point): [number, number][] {
 export function roofLot(x: number, z: number, ry: number, hw: number, hd: number) {
   const c = Math.cos(ry), s = Math.sin(ry);
   return {
-    x, z, c, s,
+    x, z, c, s, hw, hd,
     span: (u: number, v: number) => hw * Math.abs(u * c - v * s) + hd * Math.abs(u * s + v * c),
   };
 }

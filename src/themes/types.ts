@@ -851,6 +851,11 @@ export interface Theme {
   streetHouses?: StreetHousesStyle;
   /** Rua de meia encosta na aldeia inteira: quanto a chegada ao marco se afasta da reta e a partir de que degrau sai o muro de arrimo (`docs/MECANISMOS.md`). */
   hillsideStreet?: { bend: number; retainRise: number };
+  /**
+   * Adro do marco no miolo da vila, com a feira ocasional de duas bancas: ela pede vila de `size` peças e detalhe vivo `tier`, e sai com a chance
+   * `chance` (`docs/MECANISMOS.md`).
+   */
+  churchyard?: { size: number; tier: number; chance: number };
   /** Máximo de casas adicionais nas esquinas livres ao redor do marco central. */
   cornerHomes?: number;
   landmark: Landmark;
