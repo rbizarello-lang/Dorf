@@ -1876,7 +1876,7 @@ function openEntry(edges: readonly T[], seed: number, theme: Theme, opts: BuildO
   for (let last: 1 | 3 = 1; ; last = 3) {
     const tile = buildTile(edges, seed, theme, { ...opts, churchAt: avoid, entry: 2 }), e = tile.yardEntry;
     // Sem adro a tentar, ou de volta a uma entrada já recusada (a da igreja na frente): vale a preferida.
-    if (avoid[e!] != !1) return buildTile(edges, seed, theme, { ...opts, entry: last });
+    if (avoid[e!] !== false) return buildTile(edges, seed, theme, { ...opts, entry: last });
     if (tile.churchyard) return tile;
     avoid[e!] = true;
   }

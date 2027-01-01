@@ -115,9 +115,8 @@ export function churchyard(
     const pair = [-1, 1].map((side) => stallsAt(halfWidth)(side).sort((a, b) => crowd(a) - crowd(b))[0]);
     return pair[0] && pair[1] ? pair : null;
   };
-  // A faixa mais estreita vai na frente só para desistir cedo: casa sem lugar nela também não tem nas largas. Com a feira sorteada,
-  // primeiro todas as larguras com o lugar das duas bancas guardado (um adro mais estreito ainda vale a feira), depois sem.
-  // Os três grupos de tentativas: a sonda, todas as larguras com as bancas (com a feira sorteada) e todas sem elas.
+  // Três grupos de tentativas: a faixa mais estreita, só para desistir cedo (casa sem lugar nela também não tem nas largas); com a feira
+  // sorteada, as duas mais estreitas com o lugar das bancas guardado (o adro estreito ainda vale a feira); e todas as larguras sem reserva.
   const widths = [0.28, 0.23, 0.19, 0.15, 0.11];
   for (const [k, halfWidth] of [0.11, ...(fair ? [0.15, 0.11] : []), ...widths].entries()) {
     const probe = k < 1, stalls = fair && k && k < 3 ? pairAt(halfWidth) : [];
