@@ -75,6 +75,8 @@ export interface Churchyard {
   /** Os dois que as casas deixaram livres (vazio: a feira não foi pedida ou não coube reservar). */
   stalls: Stall[];
   blocks: (x: number, z: number, margin?: number) => boolean;
+  /** A pegada da faixa em que banca não entra. */
+  strip: Roof;
 }
 
 /**
@@ -100,12 +102,14 @@ export function churchyard(
   const within = ({ x, z, c, s, hw, hd }: Roof) => [-1, 0, 1].every((a) => [-1, 0, 1].every((b) => bank(x + a * hw * c + b * hd * s, z - a * hw * s + b * hd * c)));
   /** Fora do marco, sem encostar em `others` e em chão que serve. */
   const clear = (roof: Roof, others: readonly Roof[]) => offMark(roof, doorstep - 0.012) && others.every((o) => separateLots(o, roof)) && within(roof);
+  /** A faixa em que banca não entra: de 0,15 do meio até a divisa, mais larga para o meio do que o trecho que as casas liberam. */
+  const strip = (halfWidth: number) => roofLot(...at((length + 0.15) / 2, 0), yaw, halfWidth, (length - 0.15) / 2);
   // As bancas olham para a ladeira, compridas ao longo dela, do lado de fora da faixa.
   const stallsAt = (halfWidth: number) => (side: number) => {
     const out: Stall[] = [], ry = Math.atan2(-side * az, side * ax);
     for (const over of [0, 0.05, 0.1, 0.15]) for (const along of [0.2, 0.28, 0.13, 0.36, 0.06, 0.44]) {
       const [x, z] = at(doorstep + along, side * (Math.max(0.17, halfWidth + 0.06) + over)), roof = stallLot(x, z, ry, 1.1);
-      if (clear(roof, solid)) out.push({ x, z, ry, roof });
+      if (clear(roof, [...solid, strip(halfWidth)])) out.push({ x, z, ry, roof });
     }
     return out;
   };
@@ -169,7 +173,7 @@ export function churchyard(
     };
     if (!assign(0)) continue;
     const blocks = (x: number, z: number, margin = 0) => Math.abs(x * ax + z * az - length + span) <= span + margin && Math.abs(x * az - z * ax) <= halfWidth + margin;
-    return { lots, roofs: lots.map(place), halfWidth, at, blocks, stalls, stallsAt: stallsAt(halfWidth) };
+    return { lots, roofs: lots.map(place), halfWidth, at, blocks, strip: strip(halfWidth), stalls, stallsAt: stallsAt(halfWidth) };
   }
   return null;
 }

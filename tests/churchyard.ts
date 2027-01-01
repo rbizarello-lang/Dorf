@@ -141,9 +141,12 @@ let asked = 0, roadStalls = 0, stalled = 0, strict = 0, opposite = 0, cores = 0,
 // Fora do miolo: as bancas de antes, quantas mudaram de lugar e quantas saíram.
 const market = { were: 0, moved: 0, gone: 0, shifted: 0 };
 // A semente 19 vai na frente: é o caso relatado. Na 157 uma banca caía na estrada; na 65 a matriz olhava para a igreja com entrada livre.
-for (const seed of [19, 1, 4, 5, 6, 11, 22, 26, 39, 53, 65, 157]) {
+// Depois, partidas de 70 peças em que se monta só um miolo (e as vizinhas que ele consulta): na 298 o canto de uma banca entrava 1 cm
+// na faixa do adro, na 30 a banca ia para o meio dela sem a trava, e na 202 a igreja vizinha só sai certa com a largura da água.
+const games: [number, string?][] = [...[19, 1, 4, 5, 6, 11, 22, 26, 39, 53, 65, 157].map((seed): [number] => [seed]), [298, '-5,9'], [30, '5,-3'], [202, '-1,2']];
+for (const [seed, only] of games) {
   const game = new Game(seed, { ...DEFAULT_RULES, ...theme.rules, ...modeRules(modeById('classico'), seed) }, []), rand = mulberry32(seed ^ 0x5eed);
-  for (let i = 0; i < 56 + (seed % 2) * 14 && game.current; i++) {
+  for (let i = 0; i < (only ? 70 : 56 + (seed % 2) * 14) && game.current; i++) {
     const move = game.bestMove(rand);
     if (!move) break;
     game.rot = move.rot;
@@ -167,8 +170,11 @@ for (const seed of [19, 1, 4, 5, 6, 11, 22, 26, 39, 53, 65, 157]) {
     const tile = built.get(nb.key)!;
     return { nb, tile, church: tile.decos.some((d) => d.key.startsWith('landmark')) };
   };
-  for (const p of game.board.list) {
+  const pieces = game.board.list.filter((p) => !only || `${p.q},${p.r}` === only);
+  assert.ok(pieces.length, `semente ${seed}: a peça ${only} não saiu`);
+  for (const p of pieces) {
     const opts = optsOf(p);
+    assert.ok(!only || opts.villageCore, `semente ${seed}: (${only}) deixou de ser miolo`);
     const b = buildTile(p.def.edges, p.def.seed, theme, opts), at = `semente ${seed} em (${p.q}, ${p.r})`;
     // A base sai com a matriz na mesma entrada (com igreja na vizinhança, o adro também pesa na escolha): compara-se só o recuo das casas.
     const yaw = b.decos.find((d) => d.core)?.ry;

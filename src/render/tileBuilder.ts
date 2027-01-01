@@ -6971,12 +6971,12 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   });
   const stallBlocked = (x: number, z: number, ry: number, scale: number) => {
     const lot = stallLot(x, z, ry, scale);
-    return homeRoofs.some((h) => !separateLots(lot, h)) || !offMark(lot, landmarkRadius) ||
+    return homeRoofs.concat(adro?.strip ?? []).some((h) => !separateLots(lot, h)) || !offMark(lot, landmarkRadius) ||
       noStall.concat(laneSpans).some(([i, to]) => {
         for (; i < to; i += 9) if (onTriangle(lot, g.pos.a, i)) return true;
       }) ||
-      // Canto no adro, na água ou na beira rebaixada dela.
-      cornersOf(lot).some(([a, b]) => adro?.blocks(a, b, 0.012) || field?.e(a, b)! < 0.04);
+      // Canto na água ou na beira rebaixada dela.
+      cornersOf(lot).some(([a, b]) => field?.e(a, b)! < 0.04);
   };
   const stallColors = theme.details?.stalls;
   if (adro && fairDrawn && stallColors && (opts.tier ?? 0) >= yardPlan!.tier) {
