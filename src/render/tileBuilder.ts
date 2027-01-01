@@ -15,7 +15,7 @@ import { TIER_MAX } from '../core/settled';
 import { HillSurface } from './hillSurface';
 import * as rice from './kits/arrozal';
 import { houseGrowth } from './livingBuild';
-import { churchyard, clipRing, offMark, onTriangle, stallLot, type Churchyard, type Stall } from './churchyard';
+import { churchyard, clipRing, cornersOf, offMark, onTriangle, stallLot, type Churchyard, type Stall } from './churchyard';
 import { courtApproach, roofLot, separateLots, villageAccess, villagePath, villageTurn, type VillageEntrance, type VillageLane } from './villageAccess';
 import { BAY_RADIUS, bayBlend } from './bay';
 import type { DayPhase, EggAnimal, EggBed, EggKit, EggWhere } from '../core/eggs';
@@ -2845,6 +2845,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
 
   // --- Estradas: trilho, terra, pedra ou areia.
   const roadStart = g.pos.length;
+  /** Trechos de `g.pos` onde banca não pisa, além das ruas: a estrada desenhada e o tablado do marco da era. */
+  const noStall: [number, number][] = [];
   /** Trechos do dique na malha do chão: o `drape` das Encostas os ergue inteiros. */
   const dikeSpans: [number, number][] = [];
   /** O leito das outras vias, que sobe com uma folga só: com uma por triângulo ele cobria os sulcos e as pedras nos trechos de morro. */
@@ -3323,6 +3325,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     }
   }
 
+  noStall.push([roadStart, g.pos.length]);
+
   // Relevo (R2): a via inteira (leito, dormentes, trilhos, lajes) acompanha a rampa; um fio acima do chão, que a malha
   // do chão só aproxima entre os vértices.
   if (rampR) {
@@ -3638,7 +3642,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const [fx, fz] = edgeMid(villages[0] ?? 0);
       const ry = x === 0 && z === 0 ? yawTo(fx, fz) : yawTo(-x, -z);
       const R = 0.24 * sc;
+      const from = g.pos.length;
       disc(g, x, z, R, 0.006, shade(tc(theme.rock), 1.18), 18, [0, 0, 0, 1]);
+      noStall.push([from, g.pos.length]);
       // O marco em escala (`landmarkScale`) cresce também aqui, mas menos: o tablado e as flâmulas ficam do tamanho de sempre.
       const ms = sc * (1 + ((theme.landmarkScale ?? 1) - 1) * 0.6);
       const hub = SAIL_HUB[theme.landmark];
@@ -5634,8 +5640,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const accessLanes: VillageLane[] = [];
   const streets: V2[][] = [];
   /**
-   * As ruas como desenhadas, em faixas de `g.pos`: no tema com adro as bancas não pisam nelas, e no miolo com adro o chão em patamares as
-   * recorta (`Buf.lay`).
+   * As ruas como desenhadas, em faixas de `g.pos`: a banca não pisa nelas e, no miolo com adro, o chão em patamares as recorta (`Buf.lay`).
    */
   const laneSpans: [number, number][] = [];
   if (vSectors.length) {
@@ -6960,18 +6965,18 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
 
   // --- Banca (tema com adro): a pegada inteira fora das ruas desenhadas, do adro, do marco e das casas (crescidas).
   // As casas não mudam mais daqui em diante.
-  // O marco da era não tem o raio do marco do meio: vale a pegada dele.
-  const homeRoofs = !yardPlan || !opts.houses[0] ? [] : decos.filter((d) => /^(wall:|landmark$)/.test(d.key)).map((w) => {
-    if (w.key === 'landmark') return roofLot(w.x, w.z, w.ry, w.sx / 6, w.sx / 6);
+  const homeRoofs = !yardPlan || !opts.houses[0] ? [] : decos.filter((d) => d.key.startsWith('wall:')).map((w) => {
     const [hw, hd] = opts.houses[Number(w.key.slice(5))].eaves!, [, gx, gz] = houseGrowth(w.x, w.z, 3);
     return roofLot(w.x, w.z, w.ry, w.sx * gx * hw, w.sz * gz * hd);
   });
   const stallBlocked = (x: number, z: number, ry: number, scale: number) => {
     const lot = stallLot(x, z, ry, scale);
-    return homeRoofs.some((h) => !separateLots(lot, h)) || !offMark(lot, landmarkRadius) || (adro && !separateLots(lot, adro.passage)) ||
-      laneSpans.some(([i, to]) => {
+    return homeRoofs.some((h) => !separateLots(lot, h)) || !offMark(lot, landmarkRadius) ||
+      noStall.concat(laneSpans).some(([i, to]) => {
         for (; i < to; i += 9) if (onTriangle(lot, g.pos.a, i)) return true;
-      });
+      }) ||
+      // Canto no adro, na água ou na beira rebaixada dela.
+      cornersOf(lot).some(([a, b]) => adro?.blocks(a, b, 0.012) || field?.e(a, b)! < 0.04);
   };
   const stallColors = theme.details?.stalls;
   if (adro && fairDrawn && stallColors && (opts.tier ?? 0) >= yardPlan!.tier) {
@@ -7014,7 +7019,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const stallSpot = (x: number, z: number, ry: number, scale: number): V2 | null => {
       for (let k = 0; k < 120; k++) {
         const a = x + (k / 256) * Math.cos(k), b = z + (k / 256) * Math.sin(k);
-        if (!yardPlan || !stallBlocked(a, b, ry, scale) && (!k || (free(a, b, 0.07) && offHomes(a, b, 0.045) && inHex(a, b, 0.07)))) return [a, b];
+        if (!yardPlan || !stallBlocked(a, b, ry, scale) && (!k || (clear(a, b) > 0.06 && free(a, b, 0.07) && offHomes(a, b, 0.045) && inHex(a, b, 0.07)))) return [a, b];
       }
       return null;
     };

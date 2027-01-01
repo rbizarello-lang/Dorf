@@ -37,11 +37,13 @@ export function clipRing(poly: number[][], ring: readonly number[][], side: numb
   }, poly);
 }
 
+/** Os quatro cantos de um lote, no sentido de +x para +z. */
+export const cornersOf = ({ x, z, c, s, hw, hd }: Roof) => [-1, 1].flatMap((b) => [b, -b].map((a) => [x + a * hw * c + b * hd * s, z - a * hw * s + b * hd * c]));
+
 /** A pegada encosta no triângulo (da rua desenhada)? O que sobra dele depois do recorte pelos quatro lados do lote. */
-export function onTriangle({ x, z, c, s, hw, hd }: Roof, p: ArrayLike<number>, i: number) {
+export function onTriangle(lot: Roof, p: ArrayLike<number>, i: number) {
   const tri = [0, 3, 6].map((k) => [p[i + k], 0, p[i + k + 2]]);
-  const ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [x + a * hw * c + b * hd * s, z - a * hw * s + b * hd * c]);
-  return clipRing(tri, ring, 1).length;
+  return clipRing(tri, cornersOf(lot), 1).length;
 }
 
 /** O lote fica todo fora do círculo do marco? */
@@ -73,8 +75,6 @@ export interface Churchyard {
   /** Os dois que as casas deixaram livres (vazio: a feira não foi pedida ou não coube reservar). */
   stalls: Stall[];
   blocks: (x: number, z: number, margin?: number) => boolean;
-  /** A faixa como lote, da frente do marco à divisa. */
-  passage: Roof;
 }
 
 /**
@@ -169,7 +169,7 @@ export function churchyard(
     };
     if (!assign(0)) continue;
     const blocks = (x: number, z: number, margin = 0) => Math.abs(x * ax + z * az - length + span) <= span + margin && Math.abs(x * az - z * ax) <= halfWidth + margin;
-    return { lots, roofs: lots.map(place), halfWidth, at, blocks, passage, stalls, stallsAt: stallsAt(halfWidth) };
+    return { lots, roofs: lots.map(place), halfWidth, at, blocks, stalls, stallsAt: stallsAt(halfWidth) };
   }
   return null;
 }

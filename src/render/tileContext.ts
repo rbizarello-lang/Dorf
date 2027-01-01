@@ -18,7 +18,7 @@ import type { HillSurface } from './hillSurface';
 import type { Lib } from './lib';
 import { earlyRails, ironRoads, townTrade } from './boardClarity';
 import { MAGRA } from './magra';
-import { flowBase } from './pieceSig';
+import { flowBase, synBase, synSig } from './pieceSig';
 import type { Quality } from './post';
 import type { PlazaSpec } from './plaza';
 import { bandMargins } from './tulipFields';
@@ -508,8 +508,8 @@ export class TileContext {
   private churches = new WeakMap<Placed, Record<string, boolean>>();
   /**
    * As bordas (origem) de vila do miolo cuja vizinha ergue igreja ou outro marco (`BuildOpts.churchAt`); sem nenhuma, indefinido. A
-   * vizinha é montada sem a vizinhança e sem `churchAt` (não há recursão): o marco depende só do que é dela e de levar o miolo, então a
-   * resposta é função do tabuleiro final (`tests/churchyard.ts` confere com a montagem real).
+   * vizinha é montada sem `churchAt` (não há recursão), com o que decide se o marco cabe: o miolo, as interações das bordas e a largura da
+   * água, que mudam quando uma peça encosta nela (vão na chave do memo). `tests/churchyard.ts` confere com a montagem real.
    */
   churchAt(def: TileDef, at: At, core: number): boolean[] | undefined {
     const board = this.h.board, { theme, lib } = this.h;
@@ -517,9 +517,9 @@ export class TileContext {
     const out = def.edges.map((e, i) => {
       const w = (i + at.rot) % 6, p = e === T.Village && board.get(at.q + DIRS[w][0], at.r + DIRS[w][1]);
       if (!p) return false;
-      const villageCore = this.coreAt(p.def, p), key = theme.id + villageCore, memo = this.churches.get(p) ?? {};
+      const villageCore = this.coreAt(p.def, p), synergies = synBase(p.synergies, p.rot), widths = flowBase(this.widthsNow(p), p.rot), key = villageCore + synSig(synergies) + widths, memo = this.churches.get(p) ?? {};
       this.churches.set(p, memo);
-      return memo[key] ??= buildTile(p.def.edges, p.def.seed, theme, { detail: 1, houses: lib.houseMeta, coreMark: lib.coreMark, villageCore, center: p.index === 0, special: p.def.special, eraMark: p.eraMark, site: p.site, wonder: p.wonder })
+      return memo[key] ??= buildTile(p.def.edges, p.def.seed, theme, { detail: 1, synergies, widths, houses: lib.houseMeta, coreMark: lib.coreMark, villageCore, center: p.index === 0, special: p.def.special, eraMark: p.eraMark, site: p.site, wonder: p.wonder })
         .decos.some((d) => d.key.startsWith('landmark'));
     });
     return out.includes(true) ? out : undefined;

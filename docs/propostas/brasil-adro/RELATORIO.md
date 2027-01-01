@@ -29,7 +29,7 @@ Os números de agora estão na seção de acabamento, no fim.
 
 ## Conferido
 
-`tests/churchyard.ts`, em nove partidas: mesmas casas, cores e tamanhos; marco no lugar; casa recuada dentro da peça, fora da lavoura e da água, longe das outras, mesmo com o crescimento inteiro da Paisagem viva, com a porta livre, voltada para o largo e sem rua nem objeto embaixo; fumaça no mesmo ponto de cada casa; chegada livre de beirais, plantas, bancas e lampiões; as peças fora do miolo idênticas, salvo as bancas e o que existe por causa delas; remontar dá a mesma peça; o chão é o mesmo com e sem a feira. As mesmas conferências passaram, à parte, em 152 partidas de outras sementes.
+`tests/churchyard.ts`, na época em nove partidas (hoje doze): mesmas casas, cores e tamanhos; marco no lugar; casa recuada dentro da peça, fora da lavoura e da água, longe das outras, mesmo com o crescimento inteiro da Paisagem viva, com a porta livre, voltada para o largo e sem rua nem objeto embaixo; fumaça no mesmo ponto de cada casa; chegada livre de beirais, plantas, bancas e lampiões; as peças fora do miolo idênticas, salvo as bancas e o que existe por causa delas; remontar dá a mesma peça; o chão é o mesmo com e sem a feira. As mesmas conferências passaram, à parte, em 152 partidas de outras sementes.
 
 Custo por software (Alta, 1000 × 600), na semente 6, com a feira: 156 chamadas nas duas, 1.359.141 para 1.355.795 triângulos. Montar um miolo passa de 4,7 para 10,4 ms em média, no Node (pior caso medido, 31 ms); só no momento em que a peça é montada.
 
@@ -43,9 +43,9 @@ Medida na RTX 3060. Mover a casa da peça vizinha que fica na continuação da c
 
 ![Antes e depois: a semente 19 e duas feiras](acabamento-2027.jpg)
 
-**Entrada.** No miolo, entre as bordas de vila desimpedidas, a matriz prefere uma cuja vizinha não ergue igreja (`TileContext.churchAt` → `BuildOpts.churchAt`). Se o adro não couber na preferida, tenta as outras sem igreja (`openEntry`); se não couber em nenhuma, fica a preferida, sem adro. Se todas têm igreja, vale a escolha de antes. A resposta da vizinha sai de uma montagem dela sem vizinhança (função do tabuleiro final, sem save) e vai na assinatura de decoração (`vsigOf`, junto do marco do miolo), que refaz o chão: assim a peça muda também quando o marco da vizinha troca de peça longe dela, e o desfazer volta.
+**Entrada.** No miolo, entre as bordas de vila desimpedidas, a matriz prefere uma cuja vizinha não ergue igreja (`TileContext.churchAt` → `BuildOpts.churchAt`). Se o adro não couber na preferida, tenta as outras sem igreja (`openEntry`); se não couber em nenhuma, fica a preferida, sem adro. Se todas têm igreja, vale a escolha de antes. A resposta da vizinha sai de uma montagem dela sem `churchAt` (sem recursão), com o miolo, as interações das bordas e a largura da água dela (função do tabuleiro final, sem save; sem as interações e a largura a resposta invertia em poucas vizinhas), e vai na assinatura de decoração (`vsigOf`, junto do marco do miolo), que refaz o chão: assim a peça muda também quando o marco da vizinha troca de peça longe dela, e o desfazer volta.
 
-**Bancas.** Em qualquer peça do Brasil, a pegada inteira do kit (torta por causa do caixote) fica fora das ruas desenhadas, do adro, das casas crescidas e do marco. Com a feira sorteada, o adro procura primeiro guardar o lugar das duas ao lado da faixa, mesmo que fique mais estreito, e as casas desviam. As bancas ficam compridas ao longo da ladeira. A banca de quintal ou de pracinha que pisaria rua, adro, casa ou marco vai para o ponto livre mais perto, em espiral; só se não houver, sai. Os sorteios continuam gastos na mesma ordem e o lugar sorteado fica reservado: o que muda além da banca é quem vendia nela e, em poucas peças, o enfeite que desviou do lugar novo. A praça do Centro já procura lugar livre de rua e casa; o disco de terra batida dela é praça, não rua.
+**Bancas.** Em qualquer peça do Brasil, a pegada inteira do kit (torta por causa do caixote) fica fora das ruas e da estrada desenhadas, do adro, das casas crescidas, do marco e do tablado do marco da era; nem entra na água ou na beira rebaixada dela. Com a feira sorteada, o adro procura primeiro guardar o lugar das duas ao lado da faixa, mesmo que fique mais estreito, e as casas desviam. As bancas ficam compridas ao longo da ladeira. A banca de quintal ou de pracinha que pisaria rua, estrada, adro, água, casa ou marco vai para o ponto livre mais perto, em espiral; só se não houver, sai. Os sorteios continuam gastos na mesma ordem e o lugar sorteado fica reservado: o que muda além da banca é quem vendia nela e, em poucas peças, o enfeite que desviou do lugar novo. A praça do Centro já procura lugar livre de rua e casa; o disco de terra batida dela é praça, não rua.
 
 **Rua em lascas.** A rua é um decalque que o `drape` divide uma vez e levanta, triângulo por triângulo, pelo maior desvio do chão. Nos patamares da vila, vizinhos saíam em cotas diferentes: lascas soltas até 26 mm, em leque. Nas ruas do miolo com adro o triângulo agora é recortado pelos do chão e cada pedaço sai rente ao plano do seu (`Buf.lay`). O degrau do patamar continua lá e sombreia a rua onde ela o desce.
 
@@ -54,18 +54,20 @@ Em 60 partidas de 70 peças (144 miolos com marco), `main` → agora:
 | | antes | depois |
 |---|---|---|
 | matriz de frente para igreja vizinha | 25 | 0 |
-| miolos com adro | 65 | 103 |
-| miolos com feira | 18 | 20 |
-| montar um miolo, no Node: média / p95 / pior (ms) | 9 / 16 / 23 | 16 / 28 / 46 |
+| miolos com adro | 65 | 106 |
+| miolos com feira | 18 | 21 |
+| montar um miolo, no Node: média / p95 / pior (ms) | 9 / 16 / 23 | 18 / 33 / 47 |
 
 O custo vem das entradas tentadas e do adro procurado com o lugar das bancas. Cada tentativa de entrada para assim que o adro não cabe. Os tempos são o melhor de cinco em cada miolo.
 
-Bancas fora do miolo nas mesmas partidas: 958 na `main`; 279 ficaram onde estavam, 634 mudaram de lugar e 45 saíram. Com elas, há 76 vendedores a menos (101 saíram, 25 passaram para trás da banca no lugar novo), e em 36 peças algum outro enfeite mudou.
+Bancas fora do miolo nas mesmas partidas: 960 na `main`; 281 ficaram onde estavam, 632 mudaram de lugar e 47 saíram. Com elas, há 79 vendedores a menos (102 saíram, 23 passaram para trás da banca no lugar novo), e em 35 peças algum outro enfeite mudou.
 
 Na semente 19, em (-2, 2), nada fica entre a porta e a borda. Na continuação reta até o meio da vizinha (-3, 3) há uma casa e um lampião, sem igreja.
 
-Rua do miolo com adro nas dez partidas do teste, fora das fundações: antes do recorte, solta a mais de 6 mm do chão em 1495 de 32033 amostras; agora, em nenhuma de 139218, e o chão não passa 2 mm acima dela.
+Rua do miolo com adro, fora das fundações: antes do recorte, em dez partidas do teste, solta a mais de 6 mm do chão em 1495 de 32033 amostras; agora, nas doze, em nenhuma de 166975, e o chão não passa 2 mm acima dela.
 
-Pacote: 3.389.481 bytes, 1.189.999 comprimidos (tetos de 3.430 e 1.190 KB).
+Em 240 partidas de 70 peças (588 miolos, 9671 bancas, nos degraus da peça, 0 e 3): nenhuma banca sobre rua, estrada, adro, água, casa ou marco; nenhuma matriz de frente para igreja com entrada livre; e a resposta sobre a igreja igual à da vizinha montada em 2460 de 2460 bordas.
 
-Conferir: `npm test -- churchyard` (oráculo próprio: semente 19, bancas, igreja na frente e rua colada no chão). De fora: as ruas das outras peças e dos outros temas continuam levantadas pelo `drape` e podem abrir lascas em patamar; o recorte multiplica por quatro ou cinco os triângulos da rua onde vale, e estendê-lo a tudo pede medida nos orçamentos do smoke.
+Pacote: 3.389.629 bytes, 1.190.043 comprimidos (tetos de 3.430 e 1.190 KB; a folga é de poucos bytes).
+
+Conferir: `npm test -- churchyard` (oráculo próprio: semente 19, bancas fora de rua, estrada, água, adro, casa e marco, igreja vizinha igual à montada, matriz de frente e rua colada no chão). De fora: as ruas das outras peças e dos outros temas continuam levantadas pelo `drape` e podem abrir lascas em patamar; o recorte multiplica por quatro ou cinco os triângulos da rua onde vale, e estendê-lo a tudo pede medida nos orçamentos do smoke.
