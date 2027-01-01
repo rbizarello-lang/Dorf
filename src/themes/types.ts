@@ -885,6 +885,11 @@ export interface Theme {
   houses: HouseKind[];
   /** A família das casas de perto no passeio na rua (`kits/casasDaRua.ts`). Omitir = as mesmas do mapa. */
   streetHouses?: StreetHousesStyle;
+  /**
+   * Adro do marco no miolo da vila, com a feira ocasional de duas bancas: ela pede vila de `size` peças e detalhe vivo `tier`, e sai com a chance
+   * `chance` (`docs/MECANISMOS.md`).
+   */
+  churchyard?: { size: number; tier: number; chance: number };
   /** Máximo de casas adicionais nas esquinas livres ao redor do marco central. */
   cornerHomes?: number;
   landmark: Landmark;

@@ -83,7 +83,7 @@ function houseHash(x: number, z: number, salt: number) {
 }
 
 /** Fatores (altura, largura x, largura z) de estágio 1 de uma casa: cada uma ganha uma proporção própria, só da posição. */
-function houseGrowth(x: number, z: number, town: number): [number, number, number] {
+export function houseGrowth(x: number, z: number, town: number): [number, number, number] {
   const tall = 1 + (GROW.house + GROW.houseTall * houseHash(x, z, 1)) * town;
   const wx = 1 + GROW.houseWide * (0.55 + 0.45 * houseHash(x, z, 2)) * town;
   const wz = 1 + GROW.houseWide * (0.55 + 0.45 * houseHash(x, z, 3)) * town;

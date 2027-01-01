@@ -58,6 +58,7 @@ const ALL = [
   ['rastros'],
   ['island-focus'],
   ['village-access'],
+  ['churchyard'],
   ['fluidroute'],
   ['vbuf'],
   ['keep-programs'],
