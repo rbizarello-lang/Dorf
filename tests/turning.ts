@@ -47,7 +47,7 @@ for (const theme of THEMES) {
     game.rot = m.rot;
     if (!game.place(m.q, m.r)) break;
   }
-  const rails = theme.vehicle === 'steam' || theme.vehicle === 'maglev', { board } = game, life = new Life(lib, new THREE.Group()), D = new THREE.Matrix4(), mid = { x: 0, z: 0 };
+  const rails = theme.vehicle === 'steam', { board } = game, life = new Life(lib, new THREE.Group()), D = new THREE.Matrix4(), mid = { x: 0, z: 0 };
   lib.setEra(board.era);
   life.reset(theme);
   for (const p of board.list) {

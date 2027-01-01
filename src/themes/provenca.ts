@@ -119,6 +119,7 @@ export const provenca: Theme = {
   // porta, não em cunhais pintados; a moldura das janelas é de pedra clara (`trimStyle: 'persiana'`). Tons de persiana pela época:
   // verde-acinzentado, cinza-azulado e castanho-avermelhado (o azul-lavanda é raro, mais do turismo do século XX).
   streetHouses: 'provencais',
+  hillsideStreet: { bend: 0.12, retainRise: 0.09 },
   houses: [
     // Casa de aldeia (village perché): três andares estreitos de reboco ocre, uma janela por andar, a trave da polia no sótão, em
     // fileira parede com parede (`rows`).
@@ -142,7 +143,7 @@ export const provenca: Theme = {
   jardim: 'provenca',
   landmark: 'romanica',
   // Em parte das vilas, o pombal de torre do campo, com a faixa de azulejo verde contra os ratos.
-  landmarks: [{ kind: 'pigeonnier', weight: 0.35, colors: ['#dccfb2', '#b5643c', '#4f7d66'] }],
+  landmarks: [{ kind: 'pigeonnier', weight: 0.35 }],
   landmarkScale: 1.5,
   landmarkChance: 0.12,
   landmarkColors: ['#dccfb2', '#b5643c', '#7a6a52'],

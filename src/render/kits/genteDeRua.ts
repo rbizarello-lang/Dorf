@@ -200,10 +200,6 @@ function hatOf(f: Figure, { hat, hatColor }: Folk, { hair, woman }: Look, at: (p
     // Cabeça raspada do sacerdote; no Edo, o coque dobrado sobre o alto.
     return;
   }
-  if (hat === 'helmet') {
-    rings([[0.12, 1.02, 0.86], [0.5, 1, 0.84], [0.85, 0.75, 0.62], [1.12, 0.3, 0.26], [1.2, 0.02, 0.02]], hatColor, { soft: 60 });
-    return;
-  }
   if (hat === 'straw') {
     locks(0.55);
     // Aba larga que ondula, copa e fita.

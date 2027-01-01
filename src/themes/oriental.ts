@@ -107,7 +107,7 @@ export const oriental: Theme = {
   // O pagode de cinco andares do templo domina a vila; em parte delas, o santuário xintoísta com o grande torii.
   jardim: 'oriente',
   landmark: 'gojunoto',
-  landmarks: [{ kind: 'jinja', weight: 0.35, colors: ['#b8402c', '#86705e', '#d9b45a'] }],
+  landmarks: [{ kind: 'jinja', weight: 0.35 }],
   landmarkScale: 1.5,
   landmarkChance: 0.13,
   // [vermelhão, telha, bronze dourado]
