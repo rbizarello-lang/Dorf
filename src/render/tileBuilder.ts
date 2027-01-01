@@ -5028,13 +5028,18 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       !(field && field.e(x, z) < 0.05) && (!road.paths.length || distToPaths(x, z, road.paths) > 0.03);
     // O que já está no chão e não sai: a casa recuada não pode engolir o chafariz nem a árvore.
     const solid = decos.flatMap((d) => /^(tree:|boulder|bridge|gate|well|site|station|fence)/.test(d.key) ? roofLot(d.x, d.z, 0, 0.055 * d.sx, 0.055 * d.sx) : []);
+    // As ruas das outras bordas da vila também ficam livres.
+    for (let i = 0; i < 6; i++) if (i !== entrySide && edges[i] === T.Village) {
+      const [x, z] = edgeMid(i), l = Math.hypot(x, z), m = (l + landmarkRadius) / 2;
+      solid.push(roofLot(x / l * m, z / l * m, Math.atan2(x, z), 0.04, l - m));
+    }
     if (meta.every((e) => e)) {
       adro = churchyard(wallParts.map((w, i) => ({
         x: w.x, z: w.z, ry: w.ry, hw: meta[i]![0] * w.sx, hd: meta[i]![1] * w.sz,
       })), edgeMid(entrySide), landmarkRadius + 0.025, footprint, solid);
     }
     if (adro) {
-      const { lots, roofs, blocks: onAdro } = adro;
+      const { lots, roofs } = adro;
       for (const [i, lot] of lots.entries()) {
         const wall = wallParts[i], roof = roofParts[i], { x, z, ry } = lot, turn = ry - wall.ry, c = Math.cos(turn), s = Math.sin(turn);
         const here = (px: number, pz: number) => px === wall.x && pz === wall.z;
@@ -5051,13 +5056,13 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         if (home) Object.assign(home, { x, z, sector: entrySide, door: [x + Math.sin(ry) * out, z + Math.cos(ry) * out] });
         for (const part of [wall, roof]) Object.assign(part, { x, z, ry });
       }
-      // A feira inteira precisa caber nos ombros do largo sem avançar pela faixa central.
+      // A feira inteira precisa caber nas margens do largo; 0,1 para cada lado do eixo fica livre.
       const colors = theme.details?.stalls, half = 0.052, { at, halfWidth } = adro;
       if (colors && (opts.villageCore ?? 0) >= yardPlan.size && (opts.tier ?? 0) >= yardPlan.tier && mulberry32(seed ^ 0x9f2e99a1)() < yardPlan.chance) {
         const spots = [-1, 1].map((side) => {
-          for (const along of [0.2, 0.26, 0.14, 0.31]) for (const out of [0.06, 0.093, 0.126]) {
-            const [x, z] = at(landmarkRadius + along, side * (halfWidth + out));
-            if (!onAdro(x, z, half) && free(x, z, 0.075) && [-half, half].every((a) => footprint(x + a, z + half) && footprint(x + a, z - half)) &&
+          for (const along of [0.2, 0.26, 0.14, 0.31]) for (const out of [0.06, 0.1, 0, -0.06, -0.1]) {
+            const [x, z] = at(landmarkRadius + along, side * Math.max(0.16, halfWidth + out));
+            if (free(x, z, 0.075) && [-half, half].every((a) => footprint(x + a, z + half) && footprint(x + a, z - half)) &&
               [...roofs, ...solid].every((h) => separateLots(h, roofLot(x, z, 0, half, half)))) return [x, z];
           }
           return null;
@@ -5502,7 +5507,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const turn = sign * Math.min(0.55, 0.22 / stop, (l - stop) / stop);
         for (const a of [turn, -turn]) {
           const path = courtApproach([mx, mz], stop, a);
-          if (path.some(([x, z]) => !open(x, z) || houses.some(h => (h.x - x) ** 2 + (h.z - z) ** 2 < (houseR(h.s) + 0.04) ** 2))) continue;
+          if (path.some(([x, z]) => !open(x, z) || houses.some(h => (h.x - x) ** 2 + (h.z - z) ** 2 < (houseR(h.s) + 0.04) ** 2) ||
+            movedRoofs.some((h) => !separateLots(h, roofLot(x, z, 0, 0.01, 0.01))))) continue;
           axis = path;
           break;
         }
@@ -7462,7 +7468,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       if (!low && !/^(bush|prop:|tree:|well|woodpile|rock|mureta)/.test(d.key)) continue;
       const atDoor = (low || /^(bush|prop:(vasos|canteiro))/.test(d.key)) && houses.some(({ door }) => door && Math.hypot(d.x - door[0], d.z - door[1]) < 0.085);
       const under = movedRoofs.some((h) => !separateLots(h, roofLot(d.x, d.z, 0, 0.01, 0.01)));
-      if (under || atDoor || adro.blocks(d.x, d.z, low ? -0.075 : 0) || (fair && d.key === 'prop:banca' && ++stalls > 2)) decos.splice(i--, 1);
+      if (fair && d.key === 'prop:banca' ? ++stalls > 2 : under || atDoor || adro.blocks(d.x, d.z, low ? -0.075 : 0)) decos.splice(i--, 1);
     }
   }
   return {

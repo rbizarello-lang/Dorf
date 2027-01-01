@@ -115,7 +115,7 @@ export const brasil: Theme = {
   jardim: 'brasil',
   landmark: 'matriz',
   // A matriz abre para um adro com a ladeira livre até a porta; na vila crescida, às vezes, duas bancas de feira nos ombros dele.
-  churchyard: { size: 6, tier: 1, chance: 0.8 },
+  churchyard: { size: 6, tier: 1, chance: 0.5 },
   // Nos povoados, mais ermidas térreas. A silhueta da matriz passa a pontuar a vila em vez de se repetir no horizonte.
   landmarks: [{ kind: 'ermida', weight: 0.64, colors: ['#fbf7ee', '#b5542f', '#2f6fa8'] }],
   landmarkScale: 1.5,
