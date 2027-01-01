@@ -319,6 +319,8 @@ export interface Deco {
   low?: boolean;
   /** Lote do anexo do quintal, reservado e assentado como uma casa pequena: vira o kit `shed` no fim (`raiseSheds`). Meia largura e meio fundo do bloco dele. */
   shed?: readonly [number, number];
+  /** Maciço de tufo: os lados (-1, 1) em que a rocha segue até a moradia de trás (`walkGrid.ts`). */
+  rock?: number[];
   /** O marco do miolo da vila (A6): a Paisagem viva o faz subir com as casas. */
   core?: boolean;
   /** As pás do marco do miolo: sobem junto com ele (o cubo fica no eixo do corpo crescido). */
@@ -7554,6 +7556,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       }).filter(o => o.x * side > 0.18 && o.x * side < 0.34 && o.z < -0.18 && o.z > -0.385 && Math.cos(o.rot) < -0.57)
         .sort((a, b) => b.z - a.z);
       if (!xs.length) continue;
+      (arch.rock ??= []).push(side);
       const { d, x, z, rot } = xs[0];
       // A extremidade central entra no terço posterior da parede. A altura termina sob a linha do telhado.
       const body = BODY[theme.houses[Number(d.key.slice(5))].body];

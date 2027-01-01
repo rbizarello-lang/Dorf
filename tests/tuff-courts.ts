@@ -36,7 +36,7 @@ assert.equal(pairs.length, 2, 'dois pátios com maciço');
 // O maciço tem de aparecer: quando escolhia o lugar depois das casas, saía em 2 de 600 peças de vila; antes delas, em 40. E ele não invade casa nenhuma: a pegada
 // (a caixa do kit, x de -0,358 a 0,265 e z de -0,08 a 0,18) fica fora de todo beiral, e uma moradia encosta atrás, de lado para a passagem.
 {
-  let gates = 0, shutRock = 0, openRock = 0;
+  let gates = 0, rock = 0, openRock = 0;
   const V = T.Village, G = T.Grass;
   for (const shape of [[V, V, G, G, G, G], edges, [V, G, G, V, G, G]]) for (let seed = 1; seed <= 60; seed++) {
     const tile = buildTile(shape, seed, capadocia, opts), a = gate(tile);
@@ -56,15 +56,16 @@ assert.equal(pairs.length, 2, 'dois pátios com maciço');
       if (!d.shed && across > 0.18 && across < 0.34 && behind < -0.18 && behind > -0.385) {
         joined = true;
         const x0 = dx * c - dz * s < 0 ? -0.211 : 0.158, x1 = dx * c - dz * s;
-        for (const t of [0.2, 0.35, 0.5, 0.65]) {
+        if (a.rock?.includes(Math.sign(x1))) for (const t of [0.2, 0.35, 0.5, 0.65]) {
           const u = x0 + (x1 - x0) * t, v = behind * t;
-          if (!grid.open(a.x + c * u + s * v, a.z - s * u + c * v)) { shutRock++; } else openRock++;
+          rock++;
+          if (grid.open(a.x + c * u + s * v, a.z - s * u + c * v)) openRock++;
         }
       }
     }
     assert.ok(joined, `semente ${seed}: maciço solto, sem moradia atrás`);
   }
-  console.log({ gates, shutRock, openRock });
+  assert.ok(rock > 40);
   assert.equal(openRock, 0, 'ninguém anda por dentro da rocha do maciço');
   assert.ok(gates >= 9 && gates <= 45, `maciços em ${gates} de 180 peças de vila`);
 }
