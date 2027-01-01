@@ -25,7 +25,7 @@ Proposta do Astra (alternativa B como padrão, C ocasional), portada por intenç
 
 ## Conferido
 
-`tests/hillside-street.ts`, em 9 partidas de 70 peças: 392 peças fora da aldeia inteira saem idênticas, 281 delas com lavoura; mesmas casas, cores e telhados; nenhuma casa recuada por cima de outra; fileira inteira junta; nenhuma rua por dentro de casa que recuou, e toda casa que olhava para a rua continua de frente para ela; a fumaça no mesmo ponto da casa; a rua sai do meio da borda; nenhum muro na rua; remontar dá a mesma peça. Nos doze miolos das nove partidas a rua fez a curva, e em sete saiu muro.
+`tests/hillside-street.ts`, em 10 partidas de 70 peças: 431 peças fora da aldeia inteira saem idênticas, 308 delas com lavoura; mesmas casas, cores e telhados; nenhuma casa recuada por cima de outra; fileira inteira junta; nenhuma planta sob as paredes; nenhuma rua por dentro de casa que recuou, e toda casa que olhava para a rua continua de frente para ela; a fumaça no mesmo ponto da casa; a rua sai do meio da borda; nenhum muro na rua; remontar dá a mesma peça. Nos catorze miolos das dez partidas a rua fez a curva, e em oito saiu muro.
 
 Custo na semente 27 (WebGL2 por software, Alta, 1000 × 600): 156 chamadas nas duas, 1.545.197 para 1.548.344 triângulos. Pacote sozinho: 3.429.031 bytes, 1.189.425 comprimidos (tetos de 3.430 e 1.190 KB); para caber, saiu o CSS de três molduras que nenhum tema usa, corte idêntico ao do #432. Junto com a Capadócia, precisa da limpeza do pacote (#432).
 

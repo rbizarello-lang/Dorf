@@ -17,8 +17,8 @@ const lib = new Lib();
 lib.applyTheme(theme);
 const before = { ...theme, hillsideStreet: undefined };
 const walls = (t: TileBuild) => t.decos.filter((d) => d.key.startsWith('wall:'));
-let villages = 0, cores = 0, moved = 0, curved = 0, stone = 0, others = 0, lavender = 0, facing = 0, crossed = 0;
-for (const seed of [1, 5, 10, 13, 15, 27, 38, 44, 48]) {
+let villages = 0, cores = 0, moved = 0, curved = 0, stone = 0, others = 0, lavender = 0, facing = 0, crossed = 0, rows = 0;
+for (const seed of [1, 5, 10, 13, 15, 27, 38, 44, 48, 123]) {
   const game = new Game(seed, { ...DEFAULT_RULES, ...theme.rules, ...modeRules(modeById('classico'), seed) }, []), rand = mulberry32(seed ^ 0x5eed);
   for (let i = 0; i < 70 && game.current; i++) {
     const move = game.bestMove(rand);
@@ -53,14 +53,22 @@ for (const seed of [1, 5, 10, 13, 15, 27, 38, 44, 48]) {
       return roofLot(d.x, d.z, d.ry, w * d.sx, h * d.sz);
     };
     const shifts = now.map((d, i) => [d.x - was[i].x, d.z - was[i].z] as const);
+    let row = false;
     for (const [i, d] of now.entries()) {
       assert.ok(roofs[i].x === d.x && roofs[i].z === d.z && roofs[i].ry === d.ry, `${at}: telhado longe da parede`);
       if (!shifts[i][0] && !shifts[i][1]) continue;
       moved++;
       // Parede com parede (a fileira): quem se encostava anda junto.
-      for (const [k, o] of was.entries()) if (!separateLots(lot(was[i]), lot(o))) assert.ok(Math.hypot(shifts[k][0] - shifts[i][0], shifts[k][1] - shifts[i][1]) < 1e-9, `${at}: fileira partida`);
+      for (const [k, o] of was.entries()) if (k !== i && !separateLots(lot(was[i]), lot(o))) {
+        row = true;
+        assert.ok(Math.hypot(shifts[k][0] - shifts[i][0], shifts[k][1] - shifts[i][1]) < 1e-9, `${at}: fileira partida`);
+      }
+      const { hw, hd, c, s } = lot(d);
+      const plant = b.decos.find((o) => /^(flower|bush|grass)/.test(o.key) && Math.abs((o.x - d.x) * c - (o.z - d.z) * s) < hw * 0.8 && Math.abs((o.x - d.x) * s + (o.z - d.z) * c) < hd * 0.8);
+      assert.ok(!plant, `${at}: ${plant?.key} debaixo de casa recuada`);
       assert.ok(now.every((o, k) => k === i || separateLots(lot(d), lot(o)) || Math.hypot(shifts[k][0] - shifts[i][0], shifts[k][1] - shifts[i][1]) < 1e-9), `${at}: casa recuada por cima de outra`);
     }
+    if (row) rows++;
     // A fumaça acompanha a casa: no referencial dela, cada chaminé fica onde estava.
     const inHouse = (d: (typeof now)[number], x: number, z: number) => [(x - d.x) * Math.cos(d.ry) - (z - d.z) * Math.sin(d.ry), (x - d.x) * Math.sin(d.ry) + (z - d.z) * Math.cos(d.ry)];
     assert.equal(b.chimneys.length, a.chimneys.length);
@@ -99,8 +107,9 @@ for (const seed of [1, 5, 10, 13, 15, 27, 38, 44, 48]) {
     assert.deepEqual(buildTile(p.def.edges, p.def.seed, theme, opts).decos, b.decos, `${at}: remontar muda a peça`);
   }
 }
-console.log({ villages, cores, moved, facing, crossed, curved, stone, others, lavender });
+console.log({ villages, cores, moved, rows, facing, crossed, curved, stone, others, lavender });
 assert.ok(cores >= 7 && curved >= cores * 0.6 && moved >= 3, 'a rua curva na maior parte dos miolos de aldeia inteira');
+assert.ok(rows >= 1, 'uma fileira que recuou');
 assert.ok(stone >= 1 && stone < cores, 'contenção ocasional');
 assert.ok(lavender > 40, 'lavouras comparadas');
 console.log('Rua de meia encosta: casas, fumaça, rua livre, contenção e lavanda OK');
