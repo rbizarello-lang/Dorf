@@ -1,6 +1,6 @@
 # Confere tipos, regras (600 partidas simuladas) e build a cada push na main e em cada pull request,
 # e abre o build no Chromium (WebGPU e WebGL2 por software) para pegar erro de shader ou de inicialização.
-# Desde o ponto 6 da auditoria (dezembro de 2026) o trabalho vai em jobs paralelos: os testes num, o smoke dividido em quatro
+# Desde o ponto 6 da auditoria (dezembro de 2026) o trabalho vai em jobs paralelos: os testes num, o smoke dividido em cinco
 # (`SMOKE_GROUP` em scripts/smoke.mjs). Num job só a CI levava de 15 a 25 min e chegou a ser cortada pelo limite.
 name: CI
 
@@ -67,7 +67,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [webgpu, webgl2, longos, orcamento]
+        group: [webgpu, webgl2, longos, orcamento, medicao]
     steps:
       # Prazo curto e segunda tentativa, como no job dos testes.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -125,7 +125,7 @@ jobs:
         if: matrix.group == 'webgpu'
         run: node scripts/estandartes.mjs
 
-  # O nome que o ruleset da main exige (D1) e que o revisor confere (D2): só fica verde com os testes e os quatro grupos do smoke.
+  # O nome que o ruleset da main exige (D1) e que o revisor confere (D2): só fica verde com os testes e os cinco grupos do smoke.
   # `always()` porque um job pulado conta como sucesso para a regra; aqui ele vira falha.
   check:
     if: always()
