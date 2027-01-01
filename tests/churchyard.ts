@@ -7,6 +7,7 @@ import { modeById, modeRules } from '../src/core/modes';
 import { mulberry32 } from '../src/core/rng';
 import { T } from '../src/core/tiles';
 import { houseGrowth } from '../src/render/livingBuild';
+import { CHIM } from '../src/render/chimneys';
 import { Lib } from '../src/render/lib';
 import { TileContext } from '../src/render/tileContext';
 import { buildTile, type BuildOpts, type TileBuild } from '../src/render/tileBuilder';
@@ -57,7 +58,16 @@ for (const seed of [1, 4, 5, 6, 11, 19, 22, 26, 39]) {
       if (d.x === was[i].x && d.z === was[i].z && d.ry === was[i].ry) continue;
       moved++;
       assert.ok(now.every((o, k) => k === i || separateLots(lot(d), lot(o))), `${at}: casa recuada por cima de outra`);
+      const under = b.decos.find((o) => /^(tree:|boulder|bridge|gate|well|woodpile|rock|site|station|fence|prop:)/.test(o.key) && !separateLots(lot(d), roofLot(o.x, o.z, 0, 0.005, 0.005)));
+      assert.ok(!under, `${at}: ${under?.key} debaixo de casa recuada`);
     }
+    // A fumaça acompanha: no referencial da casa, a chaminé fica onde estava.
+    const inHouse = (d: (typeof now)[number], x: number, z: number) => [(x - d.x) * Math.cos(d.ry) - (z - d.z) * Math.sin(d.ry), (x - d.x) * Math.sin(d.ry) + (z - d.z) * Math.cos(d.ry)];
+    assert.equal(b.chimneys.length, a.chimneys.length);
+    for (let k = 0; k < b.chimneys.length; k += CHIM) assert.ok(now.some((d, i) => {
+      const [u, v] = inHouse(d, b.chimneys[k], b.chimneys[k + 2]), [u0, v0] = inHouse(was[i], a.chimneys[k], a.chimneys[k + 2]);
+      return Math.hypot(u, v) < 0.2 && Math.hypot(u - u0, v - v0) < 1e-6;
+    }), `${at}: fumaça fora da casa`);
     // A chegada: 0,1 para cada lado do eixo da borda de entrada, da divisa ao pé do marco, sem beiral, planta, enfeite nem luz.
     const street = b.streets.filter(Boolean).reduce((m, s) => (s.length > m.length ? s : m)), [x0, z0] = street[0], [x1, z1] = street[street.length - 1];
     const len = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / len, uz = (z1 - z0) / len;
