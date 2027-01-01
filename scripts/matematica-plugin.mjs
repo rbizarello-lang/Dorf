@@ -1,7 +1,7 @@
 // Todas as referências no módulo apontam às mesmas funções nativas (e ao mesmo `Math.PI`, que é constante).
 // Se aparecer um parâmetro, variável ou atribuição com o mesmo nome,
 // conserva o módulo original. Math.random continua substituível em testes.
-// Função que vai por texto para outro lugar (`f.toString()`, o worker das cáusticas em `noise.ts`) fica como estava: lá os apelidos não existem.
+// Função que vai por texto para outro lugar (`f.toString()`, o worker das cáusticas em `noise.ts`) fica como estava: lá os apelidos não existem. Só a forma `nome.toString()` é reconhecida.
 import { Visitor } from 'vite';
 
 const names = 'max min sin cos hypot floor abs round sqrt pow atan2 sign ceil exp log2 acos tan imul PI'.split(' ');

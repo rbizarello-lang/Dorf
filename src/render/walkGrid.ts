@@ -218,9 +218,10 @@ export class WalkGrid {
       for (const f of passage ? [g.foot(d.key, -1), g.foot(d.key, 1)] : [g.foot(d.key, 0, d.sy)]) {
         if (!f) continue;
         // Giro em y de `ry`: (x, z) local vira (x·cos + z·sen, -x·sen + z·cos). O centro da base nem sempre é a origem do kit.
-        const c = Math.cos(d.ry), s = Math.sin(d.ry), mx = ((f[0] + f[1]) / 2) * d.sx, mz = ((f[2] + f[3]) / 2) * d.sz;
+        // Atrás do maciço, a rocha que o liga à moradia é desenhada no chão: o apoio dele vai até lá.
+        const c = Math.cos(d.ry), s = Math.sin(d.ry), z0 = f[2] - (d.key.startsWith('tuffArch:') ? 0.2 : 0), mx = ((f[0] + f[1]) / 2) * d.sx, mz = ((z0 + f[3]) / 2) * d.sz;
         const [x, z] = (drawn && d.drawn) || [d.x, d.z];
-        yield { key: d.key, bx: x + mx * c + mz * s, bz: z - mx * s + mz * c, hx: ((f[1] - f[0]) / 2) * d.sx, hz: ((f[3] - f[2]) / 2) * d.sz, c, s, k: Math.max(d.sx, d.sz) };
+        yield { key: d.key, bx: x + mx * c + mz * s, bz: z - mx * s + mz * c, hx: ((f[1] - f[0]) / 2) * d.sx, hz: ((f[3] - z0) / 2) * d.sz, c, s, k: Math.max(d.sx, d.sz) };
       }
     }
   }
