@@ -22,7 +22,7 @@ import { flowBase } from './pieceSig';
 import type { Quality } from './post';
 import type { PlazaSpec } from './plaza';
 import { bandMargins } from './tulipFields';
-import { LEVEL_STEP, RIO, tileCrop, resolveFlow, waterReach, waterShape, riceField, type BuildOpts, type NbWater } from './tileBuilder';
+import { LEVEL_STEP, RIO, buildTile, tileCrop, resolveFlow, waterReach, waterShape, riceField, type BuildOpts, type NbWater } from './tileBuilder';
 import { trackOf, type TowTrack } from './towTrack';
 import { canHostCore, coreBase, type CoreHost } from './villageMark';
 
@@ -491,8 +491,11 @@ export class TileContext {
    * Assinatura do que muda só a decoração da peça: o estágio da Paisagem viva (vazio com ela desligada) e a camada dos detalhes
    * vivos (`tierOf`); na peça inicial, também o nível da vila (a praça). Quando muda, a peça é refeita sem mexer no chão (`rebakeHill`).
    */
-  vsigOf(stages: Stages | null, core: number, tier: number, at?: { q: number; r: number }) {
-    return `${stages ? stageSig(stages) : ''}|${core}|${tier}${at && !at.q && !at.r ? `n${this.h.shownLevel}` : ''}`;
+  vsigOf(stages: Stages | null, core: number, tier: number, at?: { q: number; r: number; rot?: number; def?: TileDef }) {
+    // A igreja da vizinha vai junto do marco do miolo: vira a matriz e refaz o chão. Fica aqui, e não na `hillSig`, porque ela muda
+    // longe da peça nova (o marco do miolo da vizinha troca de peça) e sem as Encostas.
+    const church = core && at?.def ? this.churchAt(at.def, at as At, core) : undefined;
+    return `${stages ? stageSig(stages) : ''}|${core}${church ? 'i' + church.map(Number).join('') : ''}|${tier}${at && !at.q && !at.r ? `n${this.h.shownLevel}` : ''}`;
   }
   /** A praça do Centro, na peça inicial (`BuildOpts.plaza`). */
   plazaSpec(): PlazaSpec {
@@ -500,7 +503,36 @@ export class TileContext {
     return { level: this.h.shownLevel, works: this.h.shownStage > era, room: this.h.lib.centerRoom(era) };
   }
   vivaSig(def: TileDef, at?: CoreAt) {
-    return this.vsigOf(this.h.vivaOn ? this.stagesAt(def, at) : null, this.coreAt(def, at), at ? this.tierOf(at.q, at.r) : 0, at);
+    return this.vsigOf(this.h.vivaOn ? this.stagesAt(def, at) : null, this.coreAt(def, at), at ? this.tierOf(at.q, at.r) : 0, at && { q: at.q, r: at.r, rot: at.rot, def });
+  }
+  private churchMemo = new WeakMap<TileDef, Map<string, boolean>>();
+  /**
+   * A peça ergue igreja (ou outro marco)? Montada sem vizinhança, e sem `churchAt` (não há recursão): o marco depende só do que é dela e de
+   * levar o miolo, então a resposta é função do tabuleiro final (`tests/churchyard.ts` confere com a montagem real).
+   */
+  private hasChurch(p: Placed): boolean {
+    const { theme, lib } = this.h;
+    const core = this.coreAt(p.def, p), key = `${theme.id}|${core > 0}|${p.index === 0}|${p.eraMark ?? ''}|${p.site ?? ''}|${!!p.wonder}|${!!p.spring}`;
+    let memo = this.churchMemo.get(p.def);
+    if (!memo) this.churchMemo.set(p.def, (memo = new Map()));
+    let has = memo.get(key);
+    if (has === undefined) {
+      const tile = buildTile(p.def.edges, p.def.seed, theme, { detail: 1, houses: lib.houseMeta, coreMark: lib.coreMark, villageCore: core, center: p.index === 0, special: p.def.special, eraMark: p.eraMark, site: p.site, wonder: p.wonder, spring: p.spring });
+      memo.set(key, (has = tile.decos.some((d) => d.key.startsWith('landmark'))));
+    }
+    return has;
+  }
+  /** As bordas (origem) de vila do miolo cuja vizinha ergue igreja (`BuildOpts.churchAt`); sem nenhuma, indefinido. */
+  churchAt(def: TileDef, at: At, core: number): boolean[] | undefined {
+    const board = this.h.board;
+    if (!core || !board || !this.h.theme.churchyard) return undefined;
+    let out: boolean[] | undefined;
+    for (let i = 0; i < 6; i++) {
+      if (def.edges[i] !== T.Village) continue;
+      const w = (i + at.rot) % 6, nb = board.get(at.q + DIRS[w][0], at.r + DIRS[w][1]);
+      if (nb && this.hasChurch(nb)) (out ??= [false, false, false, false, false, false])[i] = true;
+    }
+    return out;
   }
   /**
    * Vila com centro (A6): peça de cada vila grande que leva o marco do miolo → tamanho da vila (`core/villageCore.ts`). Função do tabuleiro
