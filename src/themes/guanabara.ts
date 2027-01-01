@@ -114,7 +114,7 @@ export const guanabara: Theme = {
   },
   animals: { kind: 'duck', colors: ['#f1e8db', '#a2977e', '#987f69'] },
   fauna: [{ kind: 'heron', weight: 1, colors: ['#f2eee5', '#e3e8e8'], where: 'margem', time: 'dia', chance: 0.42 }],
-  relief: { amp: 0.82, style: 'serra', tall: 1.15, rock: '#92928a', granite: ['#aaa49a', '#827f79', '#42764b'], slopeTrees: ['atlantic', 'puff'] },
+  relief: { amp: 0.82, style: 'serra', tall: 1.15, rock: '#92928a', slopeTrees: ['atlantic', 'puff'] },
   ambience: [{ kind: 'agua', weight: 0.72 }, { kind: 'aves', weight: 0.62 }, { kind: 'cigarras', weight: 0.32 }],
   boat: 'sailboat',
   boatColors: ['#e5ddd2', '#fcf6e9'],

@@ -4347,7 +4347,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const dike = rel.style === 'dique';
         // `Theme.relief.tall` (serras de tinta): mais altas e mais estreitas, sem aumentar a pegada.
         // O maciço de relevo é mais baixo e largo que a serra de antes: com a altura cheia (e o `tall` dos Alpes) ele lia como agulha.
-        const squat = kind === 'peak' && rel.style === 'serra' && !rel.granite && !reliefBase();
+        const squat = kind === 'peak' && rel.style === 'serra' && !reliefBase();
         const tall = kind !== 'peak' ? 1 : squat ? 1.1 * (1 + ((rel.tall ?? 1) - 1) * 0.35) : rel.tall ?? 1;
         // O pé enterrado no sopé esconde a barra da serra: o maciço alarga para ocupar a mesma pegada (`reach` não muda).
         const wide = squat ? 1.24 : 1;
@@ -4397,7 +4397,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           D(mon ? 'mosteiro' : 'peak', x, 0, z, ry, [sx, sy * low, sz], vary(lr, tc(rel.rock ?? theme.rock), 0.08));
           reserved.push([x, z, reach * 0.85]);
           // O maciço alargado passa desse círculo nos cumes de fora: cada um guarda o lugar dele, senão nascia casa dentro da rocha.
-          if (rel.style === 'serra' && !rel.granite && !reliefBase()) for (const [a, d, r] of PEAK_CONES) {
+          if (rel.style === 'serra' && !reliefBase()) for (const [a, d, r] of PEAK_CONES) {
             const px = Math.cos(a) * d * PEAK.r * sx, pz = Math.sin(a) * d * PEAK.r * sz, c = Math.cos(ry), n = Math.sin(ry);
             reserved.push([x + px * c + pz * n, z + pz * c - px * n, r * PEAK.r * 0.9 * Math.min(sx, sz)]);
           }
@@ -5078,7 +5078,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         n--;
       }
     }
-    if (kind === 'peak' && rel?.style === 'serra' && !rel.granite && !reliefBase()) {
+    if (kind === 'peak' && rel?.style === 'serra' && !reliefBase()) {
       // Mato que sobe a serra: moitas nas prateleiras de rocha e, com mata no topo (`relief.crown`), arvoredo nos ombros. O pé de cada
       // planta fica na malha da serra (`peakTop`), só onde a encosta a segura.
       const pr = mulberry32((seed ^ RELIEF_SEED ^ 0x5e1b) >>> 0);
@@ -7634,7 +7634,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     for (const [o, floor] of lifts) o.y = Math.max(o.y, floor);
     // A barra do maciço pode alcançar o meio de uma casa rente a ele: a serra desce esse tanto (com o que cresce nela), em vez de a rocha
     // cobrir o piso. É o resto da reserva por círculos (`PEAK_CONES`), que não segue o contorno.
-    const massif = relief?.kind === 'peak' && rel!.style === 'serra' && !rel!.granite && !reliefBase() ? decos.find((d) => d.key === 'peak') : undefined;
+    const massif = relief?.kind === 'peak' && rel!.style === 'serra' && !reliefBase() ? decos.find((d) => d.key === 'peak') : undefined;
     if (massif) {
       const c = Math.cos(massif.ry), n = Math.sin(massif.ry), shape = { snow: !!rel!.snow, crown: rel!.crown, form: rel!.form };
       let over = 0;
@@ -7690,7 +7690,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // Saia da serra: onde o chão cai (a costa das Encostas, o degrau do platô) a beira da rocha desce até ele, na cor do terreno, em vez de
   // pairar. É da peça, não do kit: só existe onde falta chão e não passa do fundo da peça, que se vê por baixo enquanto ela cai.
   // No fluido a rocha anda inteira e o chão, ponto a ponto: vão todas as arestas (sem área onde não falta chão) e o `warpBuild` acha o pé.
-  const peak = relief?.kind === 'peak' && rel!.style === 'serra' && !rel!.granite && !reliefBase() ? decos.find((d) => d.key === 'peak') : undefined;
+  const peak = relief?.kind === 'peak' && rel!.style === 'serra' && !reliefBase() ? decos.find((d) => d.key === 'peak') : undefined;
   let crag: TileBuild['crag'];
   if (peak) {
     const from = g.pos.length, c = Math.cos(peak.ry), n = Math.sin(peak.ry);

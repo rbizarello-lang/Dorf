@@ -24,7 +24,7 @@ Saiu por decisão do Roger, para abrir lugar à Provença, à Nova Inglaterra no
 
 - `guanabara` → `brasil` em `MERGED_THEMES`: `?theme=`, o tema escolhido e os recordes passam para o Brasil Dourado; a partida salva dela é descartada com o aviso.
 - O arquivo `src/themes/guanabara.ts` fica, fora de `THEMES`, porque `tests/eggs.ts` (o mangue na margem) o lê. O mangue e o caranguejo-uçá seguem no motor (`kits/segredos.ts`), para um tema novo usar.
-- O que ela tinha: fundo de mar, morros de granito, restinga, casario de telha e laje, veleiros e garças, o Paço da Baía e o segredo *Mangue do uçá*.
+- O que ela tinha: fundo de mar, morros de granito, restinga, casario de telha e laje, veleiros e garças, o Paço da Baía e o segredo *Mangue do uçá*. A malha do domo de granito saiu do motor em 01/01/2027 (ia no pacote sem tema que a usasse).
 
 ## Chamonix
 

@@ -1126,14 +1126,12 @@ export interface Theme {
     amp: number;
     /** 'chamine': chaminés de fada de tufo com chapéu de basalto (Capadócia), no pool `peak`, sem morros. */
     style: 'suave' | 'serra' | 'terraco' | 'falesia' | 'dique' | 'chamine';
-    /** Para 'serra', domo costeiro com dois tons de rocha e a cor da mata no pé. */
-    granite?: [string, string, string];
     snow?: boolean;
     rock?: string;
     /** Mata (essa cor, em facetas) no alto da serra em vez de neve: o chapadão de rocha com a mata no topo. */
     crown?: string;
     /**
-     * Família da serra das peças ('serra' sem `granite`; `render/serra.ts`): 'alpina' (crista longa de vários cumes, com calhas), 'mesa'
+     * Família da serra das peças ('serra'; `render/serra.ts`): 'alpina' (crista longa de vários cumes, com calhas), 'mesa'
      * (chapada de paredão e topo plano), 'cuesta' (crista de calcário, encosta de um lado e paredão do outro), 'velha' (lombadas
      * redondas) e 'pilares' (torres de pedra em tinta). Omitido = o maciço único de antes, que `?macico=base` também traz.
      */

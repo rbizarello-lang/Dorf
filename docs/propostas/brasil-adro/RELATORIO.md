@@ -68,6 +68,6 @@ Rua do miolo com adro, fora das fundações: antes do recorte, em dez partidas d
 
 Em 240 partidas de 70 peças (588 miolos, 9671 bancas, nos degraus da peça, 0 e 3): nenhuma banca sobre rua, estrada, adro, água, casa ou marco; nenhuma matriz de frente para igreja com entrada livre; e a resposta sobre a igreja igual à da vizinha montada em 2460 de 2460 bordas.
 
-Pacote: 3.389.629 bytes, 1.190.043 comprimidos (tetos de 3.430 e 1.190 KB; a folga é de poucos bytes).
+Pacote: 3.388.212 bytes, 1.189.495 comprimidos (tetos de 3.430 e 1.190 KB). Para abrir folga, saiu a malha do domo de granito da Guanabara (`graniteGeometry`), que nenhum tema do catálogo usava.
 
 Conferir: `npm test -- churchyard` (oráculo próprio: semente 19, bancas fora de rua, estrada, água, adro, casa e marco, igreja vizinha igual à montada, matriz de frente e rua colada no chão). De fora: as ruas das outras peças e dos outros temas continuam levantadas pelo `drape` e podem abrir lascas em patamar; o recorte multiplica por quatro ou cinco os triângulos da rua onde vale, e estendê-lo a tudo pede medida nos orçamentos do smoke.
