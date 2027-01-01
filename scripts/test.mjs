@@ -61,6 +61,7 @@ const ALL = [
   ['tuff-arch'],
   ['tuff-courts'],
   ['matematica'],
+  ['hillside-street'],
   ['fluidroute'],
   ['vbuf'],
   ['keep-programs'],

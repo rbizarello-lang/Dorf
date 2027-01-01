@@ -849,6 +849,8 @@ export interface Theme {
   houses: HouseKind[];
   /** A família das casas de perto no passeio na rua (`kits/casasDaRua.ts`). Omitir = as mesmas do mapa. */
   streetHouses?: StreetHousesStyle;
+  /** Rua de meia encosta na aldeia inteira: quanto a chegada ao marco se afasta da reta e a partir de que degrau sai o muro de arrimo (`docs/MECANISMOS.md`). */
+  hillsideStreet?: { bend: number; retainRise: number };
   /** Máximo de casas adicionais nas esquinas livres ao redor do marco central. */
   cornerHomes?: number;
   landmark: Landmark;
