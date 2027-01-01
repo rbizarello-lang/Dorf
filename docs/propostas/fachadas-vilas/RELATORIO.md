@@ -43,3 +43,5 @@ Em `7848ddb`, com o mesmo `npm ci` e Node 22.24.0, o gzip padrão subiu de 1.153
 ## Atualização de 1º de janeiro de 2027
 
 A revisão foi refeita sobre a `main` b8bd4ca com o urbanismo dos PRs #431 a #434. As três paisagens (pátio de tufo da Capadócia, rua de meia encosta da Provença e adro do Brasil) recuam casas depois de montadas, e a soleira guardada no lote passa a ser recalculada pela parede já no lugar, antes de desenhar o ramal. Os números das tabelas acima são os da base original. Os tetos do pacote ficam como estão na `main`: a soma cabe neles sem a folga de 1 KB pedida antes.
+
+![Brasil e Egito, semente 4, antes e depois](atualizacao-2027.jpg)
