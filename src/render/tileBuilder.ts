@@ -5768,8 +5768,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         // Só ligue a um trecho pavimentado da rua. A aproximação à soleira não volta para dentro da casa. Quem recuou pode estar mais perto da
         // rua de outra borda, ou um pouco mais longe da sua: procura em todas, sem passar por dentro das vizinhas.
         const reach = h.moved ? 0.6 : 0.45;
-        for (const axis of h.moved ? [streets[h.sector], ...streets] : [streets[h.sector]]) {
-          if (path || !axis) continue;
+        for (const axis of h.moved ? streets : [streets[h.sector]]) {
+          if (!axis) continue;
           for (let k = 1; k < axis.length; k++) {
             const segment = [axis[k - 1], axis[k]];
             if (!segment.every(([x, z]) => laneOpen(x, z, ROW_LANE))) continue;
