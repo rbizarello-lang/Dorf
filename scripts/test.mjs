@@ -63,6 +63,7 @@ const ALL = [
   ['tuff-courts'],
   ['matematica'],
   ['hillside-street'],
+  ['lavender-seams'],
   ['churchyard'],
   ['village-entrances'],
   ['fluidroute'],

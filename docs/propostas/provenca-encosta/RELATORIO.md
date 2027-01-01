@@ -29,6 +29,8 @@ Proposta do Astra (alternativa B como padrão, C ocasional), portada por intenç
 
 Custo na semente 27 (WebGL2 por software, Alta, 1000 × 600): 156 chamadas nas duas, 1.545.197 para 1.548.344 triângulos. Pacote sozinho: 3.429.031 bytes, 1.189.425 comprimidos (tetos de 3.430 e 1.190 KB); para caber, saiu o CSS de três molduras que nenhum tema usa, corte idêntico ao do #432. Junto com a Capadócia, precisa da limpeza do pacote (#432).
 
+`tests/lavender-seams.ts` (01/01/2027, sementes 5, 13, 27 e 44, Alta e Baixa): nas emendas entre peças de lavanda a cultura é a mesma, as fileiras seguem um rumo e uma fase só, há planta perto da divisa dos dois lados, o chão tem a mesma cor e pintura, e a rua de meia encosta não muda a lavoura.
+
 ## De fora
 
 Medida na RTX 3060. Mais degraus e muros em peças que não são miolo da aldeia.
