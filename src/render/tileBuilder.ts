@@ -3397,7 +3397,6 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         // Cubo das pás: à frente do capuz, na direção +z local do moinho.
         const fx = Math.sin(face) * 0.078 * sc, fz = Math.cos(face) * 0.078 * sc;
         D('sails', x + fx, 0.255 * sc, z + fz, face, sc, WHITE, 'spin-z');
-
       }
     }
     // Fogueira ao lado da construção: o material só acende à noite.

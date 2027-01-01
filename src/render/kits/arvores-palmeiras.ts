@@ -4,7 +4,7 @@ import type { TreeGeo } from '../../themes/types';
 import { sweep } from './escultura';
 import { bole, curve, frond, parts, rind, rnd, type Col, type Lod, type V3 } from './arvore';
 
-// Palmeiras e formas especiais (bambu, cacto, árvores de poste) em estilo de miniatura (ferramentas e contrato em
+// Palmeiras e formas especiais (bambu, árvores de poste) em estilo de miniatura (ferramentas e contrato em
 // arvore.ts). Um `case` por espécie; espécie sem `case` devolve null e fica com o desenho de antes.
 //
 // Ferramentas locais deste arquivo: `fan` (folha em leque dobrada em sanfona: doum e buriti), `limb` (galho barato de
