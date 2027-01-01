@@ -43,9 +43,8 @@ for (const theme of THEMES) {
         if (close(tile.splat[p / 3 * 4 + 3], 0.99)) laneTriangles.push(p);
       }
       for (const d of tile.decos) if (d.key.startsWith('wall:')) {
-        // Galpões têm as três escalas iguais, de 0,75 a 0,90. Os moinhos da margem
-        // usam as escalas fixas de 1,10 e 1,15 e se ligam à água.
-        if (d.sx === d.sy && d.sx === d.sz && (d.sx <= 0.90 || d.sx === 1.10 || d.sx === 1.15)) continue;
+        // Os galpões e as casas de serviço da margem (moinhos e cais, de escalas fixas) não têm ramal.
+        if (d.shed || d.sx === d.sy && d.sx === d.sz && (d.sx === 1.10 || d.sx === 1.15)) continue;
         if (d.sx === 1.20 && d.sy === 1.42 && d.sz === 1.20) continue;
         const id = Number(d.key.slice(5));
         const kind = theme.houses[id];

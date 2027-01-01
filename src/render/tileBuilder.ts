@@ -4388,7 +4388,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // Rua de meia encosta (`Theme.hillsideStreet`): só na aldeia inteira, onde a chegada ao marco não disputa lugar com lavoura nem jardim.
   const hillside = core && entrySide >= 0 && edges.every((e) => e === T.Village) && !garden ? theme.hillsideStreet : undefined;
   const hillsideSway = (t: number) => (hillside?.bend ?? 0) * Math.sin(Math.PI * Math.max(0, Math.min(1, t))) ** 2;
-  const houses: { x: number; z: number; s: number; sector: number; door?: V2; row?: RowSpot; front?: V2; yardAngle?: number }[] = [];
+  const houses: { x: number; z: number; s: number; sector: number; door?: V2; row?: RowSpot; front?: V2; yardAngle?: number; moved?: boolean }[] = [];
   // Casas em fileira (`Theme.rows`, a casa de canal): a casa dominante e as extras da mesma rua ficam parede com parede, na mesma
   // linha de fachada e de frente para a rua. `?quadra=base` volta às casas soltas.
   const rows = rowBase ? undefined : theme.rows;
@@ -4646,7 +4646,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       if (hill || hillside || theme.churchyard) chimneyHomes.push([x, z]);
     }
     taken.push([x, z]);
-    houses.push({ x, z, s: s * Math.max(kx, kz), sector, door, row, front, yardAngle });
+    houses.push({ x, z, s: s * Math.max(kx, kz), sector, door, row, front, yardAngle: front && yardAngle });
     return i;
   };
 
@@ -5258,12 +5258,12 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     }
   }
 
-  // A rua de meia encosta, o adro e o pátio de tufo recuam casas já montadas: a soleira de onde sai o ramal vai junto.
+  // O adro e o pátio de tufo recuam casas soltas já montadas: a soleira de onde sai o ramal vai junto.
   for (const h of houses) if (h.front) {
     const w = decos.find((o) => o.key.startsWith('wall:') && o.x === h.x && o.z === h.z);
     if (!w) continue;
     const at = doorstepAt(w.x, w.z, w.ry, BODY[theme.houses[Number(w.key.slice(5))].body].d * w.sz * FOOT_HALF);
-    if (Math.hypot(at[0] - h.front[0], at[1] - h.front[1]) > 1e-6) { h.front = at; h.yardAngle = w.ry; }
+    if (Math.hypot(at[0] - h.front[0], at[1] - h.front[1]) > 1e-6) Object.assign(h, { front: at, yardAngle: w.ry, moved: true });
   }
 
   /** Meias medidas das fundações, lidas uma vez: a Paisagem viva muda a escala das casas depois da montagem, e o chão já está desenhado. */
@@ -5776,9 +5776,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       if (h.door) {
         // O ramal sai na direção da fachada antes de dobrar para a rua.
         // Na fileira a ligação original acompanha a linha contínua das soleiras.
-        const axis = streets[h.sector];
         const hw = 0.024;
         if (!h.front) {
+          const axis = streets[h.sector];
           const end = nearestOnPaths(...h.door, [{ pts: axis, hw: 0 }]).p;
           lane(bezier([h.x, h.z], h.door, end, 5), hw, true, true);
           continue;
@@ -5790,20 +5790,25 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         const sill: V2 = [(inset[0] + start[0]) * 0.5, (inset[1] + start[1]) * 0.5];
         if (!laneOpen(...inset, hw) || !laneOpen(...sill, hw)) continue;
         let path: V2[] | undefined, best = Infinity;
-        // Só ligue a um trecho pavimentado da rua. A aproximação à soleira não volta para dentro da casa.
-        for (let k = 1; k < axis.length; k++) {
-          const segment = [axis[k - 1], axis[k]];
-          if (!segment.every(([x, z]) => laneOpen(x, z, ROW_LANE))) continue;
-          const end = nearestOnPaths(...h.door, [{ pts: segment, hw: 0 }]).p;
-          const distance = Math.hypot(end[0] - start[0], end[1] - start[1]);
-          if (distance < 1e-5 || distance >= best || distance > 0.45) continue;
-          if ((end[0] - start[0]) * dx + (end[1] - start[1]) * dz < -0.02 * depth) continue;
-          const lead = Math.min(0.08, distance * 0.85);
-          const bend: V2 = [start[0] + dx * lead / depth, start[1] + dz * lead / depth];
-          const candidate = bezier(start, bend, end, 5);
-          if (!candidate.every(([x, z]) => laneOpen(x, z, hw))) continue;
-          path = candidate;
-          best = distance;
+        // Só ligue a um trecho pavimentado da rua. A aproximação à soleira não volta para dentro da casa. Quem recuou pode estar mais perto da
+        // rua de outra borda, ou um pouco mais longe da sua: procura em todas, sem passar por dentro das vizinhas.
+        const reach = h.moved ? 0.6 : 0.45;
+        for (const axis of h.moved ? [streets[h.sector], ...streets] : [streets[h.sector]]) {
+          if (path || !axis) continue;
+          for (let k = 1; k < axis.length; k++) {
+            const segment = [axis[k - 1], axis[k]];
+            if (!segment.every(([x, z]) => laneOpen(x, z, ROW_LANE))) continue;
+            const end = nearestOnPaths(...(h.moved ? start : h.door), [{ pts: segment, hw: 0 }]).p;
+            const distance = Math.hypot(end[0] - start[0], end[1] - start[1]);
+            if (distance < 1e-5 || distance >= best || distance > reach) continue;
+            if ((end[0] - start[0]) * dx + (end[1] - start[1]) * dz < -0.02 * depth) continue;
+            const lead = Math.min(0.08, distance * 0.85);
+            const bend: V2 = [start[0] + dx * lead / depth, start[1] + dz * lead / depth];
+            const candidate = bezier(start, bend, end, 5);
+            if (!candidate.every(([x, z], n) => laneOpen(x, z, hw) && (!h.moved || !n || homeGap(x, z) > 0))) continue;
+            path = candidate;
+            best = distance;
+          }
         }
         if (path) lane([inset, sill, ...path], hw, true, true);
       }
