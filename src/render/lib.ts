@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { centerRoom, ROOMS } from './plaza';
+import { tuffArchGeometry } from './tuffArch';
 import { housesAtEra, kindEras } from '../themes/progress';
 import type { SiteKind } from '../core/sites';
 import { hillGeometry, peakGeometry, reliefBase } from './relief';
@@ -3150,6 +3151,7 @@ function specialsFor(theme: Theme, walls: string, roofs: string) {
     woodpile: woodpileGeometry(wood),
     fence: ofi.pastureGeometry(PRIMS, c, theme.flag ? null : flagGeo(0.07, 0.038, 0.14)),
     mureta: ofi.muretaGeometry(PRIMS, MURETA_LEN),
+    ...(theme.tuffCourts ? Object.fromEntries(theme.tuffCourts.sizes.map(([size]) => ['tuffArch:' + size, tuffArchGeometry(size)])) : {}),
     apiary: theme.hives ? hivesGeometry(PRIMS, theme.hives, c) : ofi.apiaryGeometry(PRIMS, c),
     granary: theme.store === 'barro' ? clayGranary(PRIMS, c) : ofi.granaryGeometry(PRIMS, c),
     station: theme.platform && epochPieces ? platformGeometry(PRIMS, c, theme.platform) : kit(station),
@@ -3830,10 +3832,11 @@ export class Lib {
     for (const geos of [this.geos, this.farGeos, this.midGeos]) for (const [k, g] of geos) if (plantNear(k) !== undefined) g.userData.near = plantNear(k);
     // Triângulos grandes na frente, para a sombra (`shadeFirst`), em toda construção. Bicho, morro, serra e planta (menos o chá) ficam como estão. A maravilha, o
     // Centro e os monumentos dos segredos também: há um de cada, e 6% da área deles já é uma cúpula, uma bandeira ou três fiadas da
-    // pirâmide. Marco e jardim guardam um pouco mais, pela forma leve do zoom aberto. Quem mede é `tests/sombra-contorno.ts`.
+    // pirâmide. Marco e jardim guardam um pouco mais, assim como o tufo de quatro portas para preservar o contorno dos dois patamares altos.
+    // Quem mede é `tests/sombra-contorno.ts`.
     for (const [k, g] of [...this.geos, ...this.farGeos]) {
       const m = this.material(k);
-      if ((m === this.mats.deco || m === this.mats.reliefSoft || k === VERDE_KEY) && !/^(hill|peak|crop:|mosteiro|wonder:|center:|egg:)/.test(k) && !g.userData.lods && !g.userData.herd) finish(shadeFirst(g, /^(landmark|jardim)/.test(k) ? 0.985 : undefined));
+      if ((m === this.mats.deco || m === this.mats.reliefSoft || k === VERDE_KEY) && !/^(hill|peak|crop:|mosteiro|wonder:|center:|egg:)/.test(k) && !g.userData.lods && !g.userData.herd) finish(shadeFirst(g, /^(landmark|jardim|tuffArch:4$)/.test(k) ? 0.985 : undefined));
     }
     for (const { wall, roof, farWall, farRoof } of this.eraGeos.flat()) {
       for (const g of [wall, farWall]) finish(shadeFirst(g));

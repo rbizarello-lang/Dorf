@@ -793,6 +793,8 @@ export interface Theme {
    * variação do quintal; `tread`, quanto a neve sai dos lugares pisados (só no inverno); `beds: false` tira as hortas.
    */
   villageGround?: { base?: string; yard?: string; path?: string; pave?: string; litter?: [string, string]; leaves?: boolean; cover?: number; tuft?: number; tread?: number; beds?: boolean };
+  /** Pátios na rocha. Cor da pedra, chance do maciço na passagem e pares de quantidade de moradias e peso. */
+  tuffCourts?: { stone: string; archChance: number; sizes: ReadonlyArray<readonly [2 | 3 | 4, number]> };
   /**
    * As cores de bichos, marcos e soltos do chão de antes de se separarem do terreno na vista de jogo; `?bichos=base` as repõe
    * (`restoreColors`). `fauna` é por espécie, `ground` por kit de `groundKits`, `racks` são as do varal do arroz, e `markTints: null`
