@@ -63,6 +63,7 @@ const ALL = [
   ['matematica'],
   ['hillside-street'],
   ['churchyard'],
+  ['village-entrances'],
   ['fluidroute'],
   ['vbuf'],
   ['keep-programs'],
