@@ -5054,14 +5054,23 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
             walls.some((w, n) => !group.includes(n) && !separateLots(lot, lotOf(w, w.x, w.z))) || solid.some((w) => !separateLots(lot, roofLot(w.x, w.z, 0, 0.03, 0.03)));
         })) continue;
         for (const k of group) {
-          const wall = walls[k], { x, z } = wall, h = houses.find((o) => o.x === x && o.z === z)!;
-          for (const part of [wall, roofs[k], h]) { part.x += dx; part.z += dz; }
-          if (h.door) h.door = [h.door[0] + dx, h.door[1] + dz];
-          for (const [j, at] of chimneyHomes.entries()) {
-            if (at[0] !== x || at[1] !== z) continue;
-            chimneyHomes[j] = [wall.x, wall.z];
-            chimneys[j * CHIM] += dx;
-            chimneys[j * CHIM + 2] += dz;
+          const wall = walls[k], roof = roofs[k], { x, z } = wall, h = houses.find((o) => o.x === x && o.z === z)!, nx = x + dx, nz = z + dz;
+          // Quem atravessa a própria rua dá meia-volta com a porta e a chaminé, para continuar de frente para ela; a pegada é a mesma.
+          const [sx, sz] = edgeMid(h.sector < 0 ? entrySide : h.sector), turn = (x * sz - z * sx) * (nx * sz - nz * sx) < 0 ? -1 : 1;
+          if (h.door) h.door = [nx + (h.door[0] - x) * turn, nz + (h.door[1] - z) * turn];
+          for (const [j, at] of chimneyHomes.entries()) if (at[0] === x && at[1] === z) {
+            chimneyHomes[j] = [nx, nz];
+            const c = j * CHIM;
+            chimneys[c] = nx + (chimneys[c] - x) * turn;
+            chimneys[c + 2] = nz + (chimneys[c + 2] - z) * turn;
+          }
+          for (const t of taken) if (t[0] === x && t[1] === z) [t[0], t[1]] = [nx, nz];
+          for (const part of [wall, roof, h]) [part.x, part.z] = [nx, nz];
+          if (turn < 0) wall.ry = roof.ry = wall.ry + Math.PI;
+          const lot = lotOf(wall, nx, nz);
+          for (let n = decos.length - 1; n >= 0; n--) {
+            const d = decos[n];
+            if (/^(flower|bush|grass)/.test(d.key) && !separateLots(lot, roofLot(d.x, d.z, 0, 0, 0))) decos.splice(n, 1);
           }
         }
         break;

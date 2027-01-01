@@ -14,7 +14,7 @@ Proposta do Astra (alternativa B como padrão, C ocasional), portada por intenç
 
 ## Regra
 
-`Theme.hillsideStreet` vale no miolo da vila com as seis bordas de vila. A rua de chegada ao marco faz a curva, presa nos dois extremos, e as casas da beira recuam para ela passar; as de fileira andam juntas. Sem lugar, a curva diminui, troca de lado ou não sai. Onde a encosta faz um degrau de 0,09 ou mais, um muro curto de pedra seca, de até quatro fiadas, acompanha o pé dele.
+`Theme.hillsideStreet` vale no miolo da vila com as seis bordas de vila. A rua de chegada ao marco faz a curva, presa nos dois extremos, e as casas da beira recuam para ela passar; as de fileira andam juntas. Quem atravessa a própria rua dá meia-volta com a porta e a chaminé e continua de frente para ela. Sem lugar, a curva diminui, troca de lado ou não sai. Onde a encosta faz um degrau de 0,09 ou mais, um muro curto de pedra seca, de até quatro fiadas, acompanha o pé dele.
 
 ## O que mudou em relação ao protótipo (para a auditoria do Astra)
 
@@ -25,9 +25,9 @@ Proposta do Astra (alternativa B como padrão, C ocasional), portada por intenç
 
 ## Conferido
 
-`tests/hillside-street.ts`, em 9 partidas de 70 peças: 392 peças fora da aldeia inteira saem idênticas, 281 delas com lavoura; mesmas casas, cores e telhados; nenhuma casa recuada por cima de outra; a rua sai do meio da borda; nenhum muro na rua; remontar dá a mesma peça. Nos doze miolos das nove partidas a rua fez a curva, e em sete saiu muro.
+`tests/hillside-street.ts`, em 9 partidas de 70 peças: 392 peças fora da aldeia inteira saem idênticas, 281 delas com lavoura; mesmas casas, cores e telhados; nenhuma casa recuada por cima de outra; fileira inteira junta; nenhuma rua por dentro de casa que recuou, e toda casa que olhava para a rua continua de frente para ela; a fumaça no mesmo ponto da casa; a rua sai do meio da borda; nenhum muro na rua; remontar dá a mesma peça. Nos doze miolos das nove partidas a rua fez a curva, e em sete saiu muro.
 
-Custo na semente 27 (WebGL2 por software, Alta, 1000 × 600): 156 chamadas nas duas, 1.545.197 para 1.548.344 triângulos. Pacote sozinho: 3.429.725 bytes, 1.189.467 comprimidos (tetos de 3.430 e 1.190 KB). Junto com a Capadócia, precisa da limpeza do pacote (#432).
+Custo na semente 27 (WebGL2 por software, Alta, 1000 × 600): 156 chamadas nas duas, 1.545.197 para 1.548.344 triângulos. Pacote sozinho: 3.429.031 bytes, 1.189.425 comprimidos (tetos de 3.430 e 1.190 KB); para caber, saiu o CSS de três molduras que nenhum tema usa, corte idêntico ao do #432. Junto com a Capadócia, precisa da limpeza do pacote (#432).
 
 ## De fora
 
