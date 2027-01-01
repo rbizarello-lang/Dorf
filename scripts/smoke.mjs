@@ -6,7 +6,8 @@
 // à parte, troca a qualidade (Baixa, Alta, Ultra, Média) e a hora (dia, entardecer, noite) em tempo
 // real com a partida aberta: é onde um nó TSL de pós ou de noite que só compila nesse nível falha.
 // Uso: npm run build && node scripts/smoke.mjs [filtro]   (a CI roda os dois em todo pull request; o filtro roda só os casos com esse trecho no nome)
-// `SMOKE_GROUP=webgpu|webgl2|longos|orcamento` roda só uma parte: a CI divide o smoke nessas quatro, em paralelo (ci.yml). `orcamento` são os
+// `SMOKE_GROUP=webgpu|webgl2|longos|orcamento|medicao` roda só uma parte: a CI divide o smoke nessas cinco, em paralelo (ci.yml). `medicao` confere a
+// amostragem quadro a quadro (`quadros.mjs`) com 61 e 301 peças, na Alta e na Baixa, nos dois backends. `orcamento` são os
 // casos dos orçamentos de desempenho (`budget`), os mais demorados, mais o aviso de licença e o tamanho do pacote; `longos`, os
 // dois do WebGL2 que levam minutos cada um (Maquete ao vivo e celular); os outros vão pelo backend.
 import http from 'node:http';
@@ -15,6 +16,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { launch } from './browser.mjs';
 import { branchOnly } from './shaderVars.mjs';
+import { SIMULA, sample, watchFrames } from './quadros.mjs';
 
 const DIST = path.resolve('dist');
 const TILES = 13; // a peça inicial + ?auto=12
@@ -112,6 +114,12 @@ const cases = [
   // passeio, que a esconde na rua, já a tinha deixado à vista no mapa.
   { name: 'passeio', q: 'theme=holanda&seed=5&auto=8&quality=high&ciclo=0', backend: 'webgpu', tiles: 9, passeio: true, page: { viewport: { width: 640, height: 400 }, reducedMotion: 'reduce' } },
   { name: 'passeio-webgl', q: 'theme=inverno&seed=5&auto=8&quality=high&mode=rapida&ciclo=0&webgl', backend: 'webgl2', tiles: 9, passeio: true, page: { viewport: { width: 640, height: 400 } } },
+  // Amostragem (`quadros.mjs`): os quadros contados têm de ser os desenhados, e na Alta o intervalo tem um quadro que refaz a sombra.
+  ...[61, 301].flatMap((tiles) => ['high', 'low'].flatMap((quality) => ['webgpu', 'webgl2'].map((backend) => ({
+    name: `quadros-${tiles}-${quality === 'high' ? 'alta' : 'baixa'}-${backend}`,
+    q: `theme=holanda&seed=42&stress=${tiles - 1}&quality=${quality}&mode=zen&viva=1${tiles === 61 ? '&zoom=34' : ''}${backend === 'webgl2' ? '&webgl' : ''}`,
+    backend, tiles, quadros: true,
+  })))),
 ];
 
 // Orçamentos de desempenho (O4, docs/propostas/otimizacao/PLANO.md, e ponto 5 da auditoria): o que se conta sem GPU e não depende da
@@ -344,37 +352,14 @@ async function settle(page) {
   console.log(`  aviso: a cena não assentou a tempo (${why}); medida tirada assim mesmo`);
 }
 
-// Draw calls e triângulos mudam com o quadro: o que refaz a sombra guardada (~1 em cada 6) tem uns 50% a mais. Vale o maior, e a
-// amostra só termina depois de pegar um deles (sem isso a mesma cena dava 105 ou 163, e um estouro passava na CI do PR e aparecia na
-// main). A Baixa não tem sombra. Por software um quadro de 300 peças passa de 1 s: a espera é por tempo, não por número de amostras.
-async function peak(page) {
-  let calls = 0, triangles = 0, instances = 0, shadow = false;
-  const t0 = Date.now();
-  for (let i = 0; i < 10 || (!shadow && Date.now() - t0 < 30000); i++) {
-    const s = await page.evaluate(() => window.__stats);
-    shadow ||= s.shadowDraws > 0 || s.quality === 'low';
-    calls = Math.max(calls, s.calls);
-    triangles = Math.max(triangles, s.triangles);
-    instances = Math.max(instances, s.instances);
-    await page.waitForTimeout(200);
-  }
-  if (!shadow) console.log('  aviso: nenhum quadro com a sombra refeita em 30 s; a medida pode estar baixa');
-  return { calls, triangles, instances };
-}
-
-async function measure(page) {
+// Draw calls e triângulos mudam com o quadro: o que refaz a sombra guardada (~1 em cada 6 numa placa) tem uns 50% a mais. Vale o maior
+// de todos os quadros desenhados do intervalo (`quadros.mjs`), que fora da Baixa só termina depois de um que refez a sombra; sem ele o
+// caso falha (antes só avisava, e a medida baixa passava). Quadro não contado também falha.
+async function measure(page, problems) {
   await settle(page);
-  const { calls, triangles, instances } = await peak(page);
-  // Média de alguns quadros: o `?auto` desliga a economia de quadros, então cada quadro da página é um `tick` do mundo.
-  const vida = await page.evaluate(async () => {
-    const b0 = window.__stats.life.sent;
-    let n = 0;
-    await new Promise((ok) => {
-      const f = () => (++n < 40 ? requestAnimationFrame(f) : ok());
-      requestAnimationFrame(f);
-    });
-    return (window.__stats.life.sent - b0) / 1024 / n;
-  });
+  // Pelo menos 40 quadros, para a média da vida por quadro desenhado.
+  const q = await sample(page, { min: 40 });
+  problems.push(...q.problems);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('HeapProfiler.enable');
   await cdp.send('HeapProfiler.collectGarbage');
@@ -385,14 +370,14 @@ async function measure(page) {
   return {
     'programas de shader': m.programs,
     'montagens de material': m.builds,
-    'draw calls': calls,
-    'triângulos desenhados': triangles,
-    'instâncias': instances,
+    'draw calls': q.calls,
+    'triângulos desenhados': q.triangles,
+    'instâncias': q.instances,
     'triângulos de chão por peça': Math.round(m.g.triangles / m.g.tiles),
     'bytes de chão por peça': Math.round(m.g.reserved / m.g.tiles),
     'memória JS (MB)': Math.round(m.heap / 1e6),
     cortes: m.g.clipped + m.p.clipped,
-    'vida (KB por quadro)': Math.round(vida * 10) / 10,
+    'vida (KB por quadro)': q.life,
   };
 }
 
@@ -412,7 +397,8 @@ async function measureNear(page, problems) {
   await settle(page);
   // As listas dos anéis das árvores são refeitas a cada poucos quadros depois de a câmera parar.
   await page.waitForTimeout(1500);
-  const { calls, triangles } = await peak(page);
+  const { calls, triangles, problems: bad } = await sample(page, { label: 'quadros de perto' });
+  problems.push(...bad);
   const dist = await page.evaluate(() => window.__visualState().pose.at[2]);
   if (Math.abs(dist - NEAR_ZOOM) > 0.5) problems.push(`a câmera de perto saiu do lugar durante a medida: ${dist.toFixed(1)} em vez de ${NEAR_ZOOM}`);
   return { 'draw calls de perto': calls, 'triângulos de perto': triangles };
@@ -428,13 +414,14 @@ const cycleTime = (page) => page.evaluate(() => document.getElementById('btn-tim
 const browser = await launch(['--ignore-gpu-blocklist']);
 let failed = 0;
 const filter = process.argv[2] ?? '';
-const GROUPS = ['webgpu', 'webgl2', 'longos', 'orcamento'];
+if (SIMULA) console.log(`SIMULA=${SIMULA}: a contagem está estragada de propósito, o caso tem de falhar`);
+const GROUPS = ['webgpu', 'webgl2', 'longos', 'orcamento', 'medicao'];
 const group = process.env.SMOKE_GROUP ?? '';
 if (group && !GROUPS.includes(group)) {
   console.log(`FALHOU: SMOKE_GROUP=${group} não existe (${GROUPS.join(', ')})`);
   process.exit(1);
 }
-const groupOf = (c) => (c.budget ? 'orcamento' : c.maquete || c.celular ? 'longos' : c.backend);
+const groupOf = (c) => (c.quadros ? 'medicao' : c.budget ? 'orcamento' : c.maquete || c.celular ? 'longos' : c.backend);
 // O three.js vai embutido e minificado na página: o aviso de licença dele tem de ir junto
 // (scripts/licencas-plugin.mjs). Sem navegador: só lê o arquivo que será publicado.
 if (!filter && (!group || group === 'orcamento')) {
@@ -471,6 +458,7 @@ for (const c of chosen) {
   page.on('response', (r) => r.status() >= 400 && r.url().startsWith(base) && errors.push(`${r.status()} ${r.url()}`));
   if (c.budget || c.maquete || c.zoomUltra || c.taau || c.celular || c.passeio) await page.addInitScript(countPrograms);
   if (c.vbuf) await page.addInitScript(watchGroundShader);
+  if (c.budget || c.quadros) await page.addInitScript(watchFrames, SIMULA);
   const t0 = Date.now();
   // A carga pode passar de 30 s (o padrão do Playwright) quando o `?auto=` monta muitas peças com as Encostas no WebGL por software:
   // o mesmo prazo do tabuleiro vale para a abertura, e um erro aqui conta como falha do caso, sem derrubar os seguintes.
@@ -801,12 +789,12 @@ for (const c of chosen) {
       else for (const r of over) problems.push(`malha ${r.key} (${r.material}) usa ${r.n} buffers de vértice (pior caso ${r.pior}), o WebGPU aceita 8: ${r.attrs.join(',')}`);
     }
     if (c.budget && c.budget !== 'base' && !problems.length) {
-      const m = await measure(page);
+      const m = await measure(page, problems);
       if ('draw calls de perto' in BUDGET[c.budget]) Object.assign(m, await measureNear(page, problems));
       problems.push(...checkBudget(`orçamento (${c.budget})`, BUDGET[c.budget], m));
     }
     if (c.budget === 'base' && !problems.length) {
-      const m = await measure(page);
+      const m = await measure(page, problems);
       problems.push(...checkBudget('orçamento', BUDGET.base, m));
       const seen = errors.length;
       for (let i = 0; i < REBUILD.n && errors.length === seen && !problems.length; i++) {
@@ -816,7 +804,7 @@ for (const c of chosen) {
         await page.waitForTimeout(700);
       }
       problems.push(...errors.slice(seen));
-      const after = await measure(page);
+      const after = await measure(page, problems);
       const grew = { 'memória JS a mais (MB)': after['memória JS (MB)'] - m['memória JS (MB)'], 'programas de shader a mais': after['programas de shader'] - m['programas de shader'] };
       console.log(`  mapa refeito ${REBUILD.n} vezes: ` + Object.entries(grew).map(([k, v]) => `${k} ${v} (teto ${REBUILD[k][1]})`).join(', '));
       for (const [k, v] of Object.entries(grew)) if (!(v <= REBUILD[k][1])) problems.push(`mapa refeito ${REBUILD.n} vezes: ${k} = ${v}, teto ${REBUILD[k][1]} (era ${REBUILD[k][0]}; ver REBUILD em scripts/smoke.mjs)`);
@@ -832,6 +820,10 @@ for (const c of chosen) {
         console.log(`  câmera de perto: ${near} programas novos (teto 0)`);
         if (near > 0) problems.push(`aproximar a câmera compilou ${near} programas de shader (o aquecimento de World.warmNear deveria tê-los compilado)`);
       }
+    }
+    if (c.quadros && !problems.length) {
+      await settle(page);
+      problems.push(...(await sample(page)).problems);
     }
     if (stats.backend !== c.backend) problems.push(`backend ${stats.backend}, esperado ${c.backend}`);
   }

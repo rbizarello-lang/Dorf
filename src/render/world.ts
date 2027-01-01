@@ -4907,5 +4907,7 @@ export class World {
     if (this.gpuTimer.on) this.gpuTimer.poll();
 
     this.preview.render(realDt);
+    // Um registro por quadro desenhado, só para quem assina (o smoke, `scripts/quadros.mjs`). Sem assinante, nem os argumentos são lidos.
+    (window as Window & { __quadro?: (w: World) => void }).__quadro?.(this);
   }
 }
