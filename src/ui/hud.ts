@@ -195,7 +195,7 @@ export class Hud {
     root.setProperty('--ink', theme.ui.ink);
     root.setProperty('--soft', theme.ui.soft);
     root.setProperty('--accent', theme.ui.accent);
-    root.setProperty('color-scheme', theme.ui.frame === 'madeira' || theme.ui.frame === 'metal' ? 'dark' : 'light');
+    root.setProperty('color-scheme', theme.ui.frame === 'madeira' ? 'dark' : 'light');
     applyFrame(theme.ui);
     retalhoTheme(theme.ui);
     $('theme-name').textContent = theme.name;

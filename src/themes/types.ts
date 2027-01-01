@@ -19,15 +19,12 @@ export type TreeGeo =
   | 'atlantic' // copa arredondada e irregular da Mata Atlântica
   | 'blossom' // copa florida em cachos (cerejeira, ipê)
   | 'palm' // palmeira / buriti / tamareira
-  | 'crystal' // cristais (ficção)
   | 'cypress' // cipreste estreito e alto (quina marcada)
   | 'puff' // copa gorda e baixa em um bloco só (o contraste da mata contra o cipreste e o abeto)
   | 'spire' // abeto estreito e alto, de ponta
   | 'oak' // carvalho: copa grande em vários blocos
   | 'birch' // bétula: tronco branco, copa pequena
-  | 'cactus' // cacto saguaro
   | 'bamboo' // touceira de bambu
-  | 'araucaria' // araucária em "candelabro"
   | 'willow' // salgueiro-chorão: ramos pendentes
   | 'umbrella' // pinheiro-manso: tronco alto e copa chata em guarda-sol
   | 'niwaki' // pinheiro podado de jardim: tronco torcido e nuvens de agulhas achatadas (perene)
@@ -190,15 +187,9 @@ type MusicTimbre =
 type WonderCore =
   | 'castle' // torre de menagem e 4 torres de conto
   | 'stadhuis' // prefeitura clássica de arenito (Van Campen): corpo largo com avanço central, frontão, telhado de ardósia e cúpula
-  | 'ice' // palácio de blocos de gelo que brilham
-  | 'tree' // árvore milenar com torii
-  | 'elevator' // elevador espacial: cabo alto com anéis de luz
   | 'pylon' // pilone, obeliscos e avenida de esfinges
   | 'porcelana' // Torre de Porcelana de Nanquim: pagode octogonal de nove andares, de porcelana branca e beirais vidrados, esculpido
-  | 'hall' // grande salão com cumeeiras de dragão
-  | 'dome' // cúpula de gomos com lanterna e campanário
   | 'landwasser' // viaduto ferroviário de seis arcos de pedra, em curva, com a boca do túnel no paredão
-  | 'rings' // terraços circulares em degraus
   | 'heddal' // stavkirke de Heddal, esculpida: nave e coro em cascata de telhados de ripas, três torres de agulha, galeria de arcadas em volta e as cabeças de dragão nas empenas
   | 'roundbarn' // celeiro redondo de pedra dos Shakers: tambor, telhado cônico, lanternim e rampa
   | 'papas' // Palácio dos Papas de Avignon: fachada de arcos ogivais, portal entre torrinhas, torres de ameias e a catedral com a Virgem dourada
@@ -213,7 +204,6 @@ export type HatStyle =
   | 'cap' // barrete ou boné baixo
   | 'scarf' // lenço amarrado na cabeça
   | 'hood' // capuz pontudo
-  | 'helmet' // capacete de vidro
   | 'none';
 
 type CenterCrown =
@@ -232,18 +222,11 @@ export type Landmark =
   | 'gojunoto' // pagode budista japonês de cinco andares, esculpido: planta quadrada, beirais fundos de cantos arrebitados e a agulha de bronze dos nove anéis
   | 'jinja' // santuário xintoísta, esculpido: salão de vermelhão sobre a plataforma de pedra, telhado de casca com as tesouras na cumeeira, o grande torii, lanternas de pedra e flâmulas
   | 'ermida' // capela de arraial, esculpida: nave pequena de esquadria pintada, uma torre quadrada de coruchéu de telha e o cruzeiro de madeira
-  | 'tower' // torre de pedra alta (Toscana, castelo)
-  | 'pyramid' // pirâmide
-  | 'obelisk' // obelisco
   | 'stellingmolen' // moinho de torre com galeria (o da cidade, mais alto que as casas), esculpido
   | 'bulbo' // igreja alpina de torre de bulbo (Saboia, Tirol): nave caiada e torre com sineira, relógio e bulbo de cobre, esculpida
   | 'campanile' // campanário românico de pedra (Aosta, Ticino): torre esguia de vãos em arco e pirâmide de lajes, ao lado da igreja baixa com abside, esculpido
   | 'kerk' // torre de igreja de tijolo com coroa de madeira e chumbo (De Keyser), esculpida
-  | 'temple' // templo de colunas
   | 'stave' // igreja de madeira escalonada (nórdica)
-  | 'dome' // cúpula grande (Marte)
-  | 'watertower' // caixa d'água de ferrovia sobre cavalete de madeira
-  | 'hall' // salão comprido nórdico com cabeças de dragão nas cumeeiras
   | 'pilone' // templo de pilone em escala, esculpido: duas torres em talude com cornija de gola, mastros com flâmulas, o portal com o disco alado, o par de obeliscos e o pátio murado atrás
   | 'capela' // capela de túmulo de Deir el-Medina, esculpida: pátio murado com portal e a capela caiada com a pirâmide de tijolo por cima
   | 'romanica' // igreja românica da Provença em escala, esculpida: nave baixa de pedra com abside, telha-canal e o campanário de parede de dois sinos, com dois ciprestes
@@ -252,7 +235,6 @@ export type Landmark =
   | 'schoolhouse' // escola de uma sala da Nova Inglaterra em escala, esculpida: tábuas vermelhas, empena para a frente, duas portas, campanário branco com o sino
   | 'kilise' // igreja escavada numa chaminé de fada da Capadócia em escala, esculpida: fachada talhada com arcos, colunas e afresco, celas dos monges e duas chaminés menores
   | 'bizantina' // igreja bizantina de cruz inscrita em escala, esculpida: cantaria de tufo em faixas, braços da cruz, tambor com cúpula, absides e nártex
-  | 'kancha' // templo inca de pedra, paredes inclinadas e nichos trapezoidais
   | 'none';
 
 export type CropStyle =
@@ -263,7 +245,6 @@ export type CropStyle =
   | 'rice' // arroz baixo sobre lâmina d'água
   | 'tulip' // tulipas em faixas de cor
   | 'lavender' // lavanda em fileiras de tufos
-  | 'sunflower' // girassol
   | 'gobelet' // vinha em taça: cepa baixa sem estaca nem arame, em grade (Provença, Capadócia)
   | 'cassava' // mandioca: hastes finas com estrelas de folhas palmadas (a roça mineira)
   | 'sugarcane' // cana-de-açúcar alta
@@ -271,21 +252,17 @@ export type CropStyle =
   | 'tea' // chá em sebes arredondadas
   | 'coffee' // café, arbustos escuros com frutos vermelhos
   | 'cotton' // algodão, arbustos com pontos brancos
-  | 'quinoa' // quinoa com panículas coloridas
   | 'potato' // batata: touceira baixa com flores (cor da planta = folhagem)
   | 'flax' // linho: hastes finas com flor azul (cor da planta = flor)
-  | 'mulberry' // amoreira podada baixa, para a seda
   | 'coffeebloom' // cafezal em florada: o café com a copa coberta de flores brancas
   | 'icefield' // lago congelado: rachaduras claras e buracos de pesca no gelo (o campo do Inverno Nórdico)
-  | 'hydro' // hidroponia luminosa (ficção)
-  | 'bulb' // jacinto: espiga cônica de florzinhas em fileiras de cor
   | 'shock' // meda de milho: os pés cortados amarrados em cone para secar no campo, com abóboras ao pé (cor = palha)
   | 'pumpkin'; // abóbora gomada sobre a rama baixa do fim do outono (cor = abóbora)
 
 export interface CropKind {
   style: CropStyle;
   weight: number;
-  /** Cores da planta; em tulipas/quinoa cada fileira usa uma cor. */
+  /** Cores da planta; em tulipas cada fileira usa uma cor. */
   colors: string[];
   /** Cor da terra da parcela (em arroz, a lâmina d'água). */
   soil: string;
@@ -299,7 +276,7 @@ export interface CropKind {
  */
 /** Construção de fazenda de `Theme.farmstead` (kits `barn`, `farm:tank`, `fence` com bichos, `farm:silo`, `farm:cart`, `farm:house`). */
 export type FarmsteadKind = 'barn' | 'tank' | 'pen' | 'silo' | 'cart' | 'house';
-export type AnimalKind = 'sheep' | 'cow' | 'goat' | 'horse' | 'donkey' | 'buffalo' | 'llama' | 'camel' | 'deer' | 'rover' | 'duck' | 'ibis' | 'crocodile' | 'ox' | 'heron' | 'zebu' | 'rhea' | 'maned' | 'anteater' | 'reindeer' | 'moose' | 'fox' | 'crab' | 'mule' | 'scribe' | 'ibex' | 'marmot';
+export type AnimalKind = 'sheep' | 'cow' | 'goat' | 'horse' | 'donkey' | 'buffalo' | 'camel' | 'deer' | 'duck' | 'ibis' | 'crocodile' | 'ox' | 'heron' | 'zebu' | 'rhea' | 'maned' | 'anteater' | 'reindeer' | 'moose' | 'fox' | 'crab' | 'mule' | 'scribe' | 'ibex' | 'marmot';
 
 /** Peças de chão do prado (`Theme.groundKits`). */
 type GroundKit = 'cupinzeiro' | 'borie' | 'chamine'; // borie: cabana de pedra seca da garrigue (Provença), esculpida; chamine: agulhas de tufo soltas (Capadócia)
@@ -481,24 +458,19 @@ export interface AmbienceSpec {
 export type BoatKind =
   | 'rowboat'
   | 'sailboat'
-  | 'felucca'
   | 'junk'
   | 'longship'
-  | 'barge'
   | 'canoe'
-  | 'reedboat'
   | 'nile' // barco do Nilo: pontas recurvadas e vela quadrada larga
-  | 'tjalk' // tjalk holandês: fundo chato, quilhas laterais em pá e vela de gávea marrom
-  | 'paddle' // vapor de roda de pás na popa
-  | 'hover';
+  | 'tjalk'; // tjalk holandês: fundo chato, quilhas laterais em pá e vela de gávea marrom
 /** Como a borda "linha" (índice 5) é desenhada. */
-type RoadStyle = 'rail' | 'dirt' | 'stone' | 'sand' | 'maglev' | 'dike' | 'stepstone'; // stepstone: terra batida com lajes de passo (tobiishi), sem trilhos nem sulcos paralelos
+type RoadStyle = 'rail' | 'dirt' | 'stone' | 'sand' | 'dike' | 'stepstone'; // stepstone: terra batida com lajes de passo (tobiishi), sem trilhos nem sulcos paralelos
 /** Paiol da beira da estrada: teto de palha que corre em mastros (Holanda), cúpulas de tijolo cru, espigueiro de ripas ou tábuas sobre pés de pedra. */
 export type StoreStyle = 'hooiberg' | 'barro' | 'espigueiro' | 'paiol';
 /** Colmeias: cortiços de palha sob telheiro, troncos ocos em pé ou tubos de barro empilhados. */
 export type HiveStyle = 'palha' | 'tronco' | 'tubos';
-/** O que anda pela linha: trem, carroça, caravana de animais, maglev. */
-export type VehicleKind = 'steam' | 'cart' | 'caravan' | 'maglev' | 'oxcart' | 'sled';
+/** O que anda pela linha: trem, carroça, caravana de animais. */
+export type VehicleKind = 'steam' | 'cart' | 'caravan' | 'oxcart' | 'sled';
 /**
  * O corte da bandeira (`kits/bandeiras.ts`): `faixas` três listras deitadas (a do Príncipe, na República holandesa); `fitas` duas fitas de
  * linho compridas (os mastros do pilone); `nobori` o pano estreito que pende de uma vara, com o brasão num círculo; `divino` a bandeira da
@@ -521,7 +493,6 @@ export type TrainStyle = 'mineira' | 'pinhas' | 'ianque';
 type MillStyle =
   | 'windmill' // moinho de vento com pás de pano
   | 'granary' // celeiro de silos redondos
-  | 'windpump' // moinho-bomba americano: torre de treliça, rotor de aço e caixa d'água
   | 'stilt' // armazém sobre estacas (estabur, celeiro elevado)
   | 'raccard' // celeiro de troncos dos Alpes sobre pilares com disco de pedra contra os ratos (raccard, mazot, Stadel)
   | 'tower' // moinho de torre de pedra (Provença): torre redonda caiada, boné cônico e rabo de orientação; as mesmas pás do `windmill`
@@ -579,7 +550,6 @@ export interface PlatformLook {
 /** Portal sobre a estrada na entrada da vila. */
 export type GateStyle =
   | 'torii' // dois pilares e duas travessas, a de cima recurvada
-  | 'inca' // portal trapezoidal de pedra
   | 'brick' // portão de cidade de tijolo (stadspoort): arco entre duas torres, empena de degraus e torrezinha com relógio
   | 'pylon' // pilone egípcio: duas torres de paredes inclinadas, cornija e travessa
   | 'porteira' // porteira de fazenda: mourões, travessa com tabuleta e uma folha aberta
@@ -591,28 +561,20 @@ export type GateStyle =
 export type BridgeStyle =
   | 'stone' // arco de pedra com parapeito
   | 'wood' // arco alto de madeira com guarda-corpo (ponte arco-íris, taikobashi)
-  | 'rope' // ponte de corda pênsil, tabuado e cabos
   | 'draw' // ponte levadiça de contrapeso (fechada): tabuleiro baixo, pórticos e correntes
   | 'covered'; // ponte coberta de tábuas (Nova Inglaterra): caixa comprida com telhado, portais claros e boca escura
 
 /** Material dos painéis: o tema escolhe, o CSS desenha sem arquivo. */
-export type FrameKind = 'papel' | 'pergaminho' | 'papiro' | 'madeira' | 'seda' | 'washi' | 'metal' | 'pedra';
+export type FrameKind = 'papel' | 'papiro' | 'madeira' | 'seda' | 'pedra';
 /** Emblema do tema no placar (um SVG simples, em src/ui/frames.ts). */
 export type EmblemId =
   | 'sol'
   | 'lirio'
   | 'tulipa'
   | 'ipe'
-  | 'floco'
-  | 'planeta'
-  | 'selo'
-  | 'crisantemo'
   | 'corvo'
-  | 'trigo'
   | 'sakura'
   | 'caravela'
-  | 'estrela'
-  | 'condor'
   | 'lavanda'
   | 'bordo'
   | 'pomba';
@@ -894,7 +856,7 @@ export interface Theme {
    * Outros marcos do tema, além do `landmark`: cada peça com marco sorteia um pela própria semente (gerador à parte, o resto da
    * peça não muda), com o `landmark` valendo o peso que sobra até 1. O marco da era continua sendo o `landmark`. Lote `landmark:<i>`.
    */
-  landmarks?: { kind: Landmark; weight: number; colors: [string, string, string] }[];
+  landmarks?: { kind: Landmark; weight: number }[];
   /** Tamanho do marco sobre o padrão (1). O moinho de cidade e a torre de igreja passam das casas. */
   landmarkScale?: number;
   /**

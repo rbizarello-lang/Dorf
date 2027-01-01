@@ -22,13 +22,13 @@ const SPROUT = /^(tree:|bush)/;
 /** O que só faz sentido com a obra pronta: a flâmula do marco e o fogo da torre. */
 const LATE = /^(pennant|flame$)/;
 /** Andaime de antes e o que gira: ficam fora da queda. */
-const MOVES = /^(scaffold|sails|rotor|wheel:)/;
+const MOVES = /^(scaffold|sails|wheel:)/;
 /**
  * Leva 3, a colheita: o que se corta deixa restolho e feixes, e a terra é plantada outra vez atrás de quem recolhe. O resto (vinha, chá,
- * café, flor de corte, abóbora) se colhe no pé. Gelo e hidroponia não têm safra.
+ * café, flor de corte, abóbora) se colhe no pé. O gelo não tem safra.
  */
-const CUT = /^crop:(wheat|barley|spelt|corn|rice|lavender|sunflower|cassava|sugarcane|papyrus|quinoa|flax)/;
-const REAPED = /^(row:|crop:(?!icefield|hydro))/;
+const CUT = /^crop:(wheat|barley|spelt|corn|rice|lavender|cassava|sugarcane|papyrus|flax)/;
+const REAPED = /^(row:|crop:(?!icefield))/;
 const STUBBLE = 0.2, SHEAF_GAP = 0.19;
 /** A reforma: a casa velha desce até este tanto da parede, e a nova sobe daí. */
 const KEEP = 0.35, TAKE = 0.32, REFORM = 9;

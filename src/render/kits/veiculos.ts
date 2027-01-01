@@ -314,7 +314,7 @@ function sled(f: Figure, main: string, det: string, folk: Folk) {
 /** Bicho de caravana: manta de franjas, cestos e, no de trás, a pilha de fardos; o da frente leva o condutor. */
 function packBeast(f: Figure, kind: string, main: string, det: string, folk: Folk | null) {
   drawBeast(f, kind);
-  const y = kind === 'camel' ? 62 : kind === 'llama' ? 48 : kind === 'donkey' ? 45 : 50, x = kind === 'camel' ? -4 : -3, w = kind === 'camel' ? 13 : 11;
+  const y = kind === 'camel' ? 62 : kind === 'donkey' ? 45 : 50, x = kind === 'camel' ? -4 : -3, w = kind === 'camel' ? 13 : 11;
   // Manta caída dos dois lados, com a barra.
   for (const s of [1, -1]) {
     f.leaf([[x - 12, y + 0.8, 0], [x + 10, y + 0.8, 0], [x + 10, y - 7, s * w * 0.98], [x + 10, y - 19, s * w], [x - 12, y - 19, s * w], [x - 12, y - 7, s * w * 0.98]], det);
@@ -334,7 +334,7 @@ export interface VehicleLook { colors: [string, string]; folk: Folk; animal: str
 /** O veículo do tema, por parte: o que puxa (`head`), o que segue (`car`) e, no trem, o vagão de carga (`load`). */
 export function vehicleFigure(kind: string, part: VehiclePart, { colors: [main, det], folk, animal, lantern }: VehicleLook, d: Detail): Figure | null {
   const f = new Figure(d);
-  const pack = animal === 'camel' || animal === 'llama' || animal === 'horse' || animal === 'donkey' ? animal : 'horse';
+  const pack = animal === 'camel' || animal === 'horse' || animal === 'donkey' ? animal : 'horse';
   switch (kind) {
     case 'steam': part === 'head' ? locomotive(f, main, det, folk) : part === 'car' ? coach(f, main) : wagon(f, det); return f;
     case 'cart': if (part === 'load') return null; part === 'head' ? draftHorse(f) : cart(f, main, det, folk, lantern); return f;

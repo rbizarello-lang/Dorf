@@ -12,8 +12,8 @@ html.ui-retalho {
   --rt-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45), 0 8px 18px rgb(40 20 10 / 0.2), 0 2px 3px rgb(40 20 10 / 0.16);
   --rt-bar: 52px;
 }
-/* Feltro escuro (madeira, metal): a trama clara. */
-html.ui-retalho:is(.frame-madeira, .frame-metal) {
+/* Feltro escuro (madeira): a trama clara. */
+html.ui-retalho.frame-madeira {
   --rt-wc: 255 240 220;
   --rt-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 8px 18px rgb(20 10 5 / 0.3), 0 2px 3px rgb(20 10 5 / 0.25);
 }
@@ -218,7 +218,7 @@ html.ui-retalho .popover {
 }
 html.ui-retalho :is(.sheet, .menu)::before,
 html.ui-retalho .menu::after,
-html.ui-retalho:not(.frame-pergaminho):not(.frame-seda) .sheet::after {
+html.ui-retalho:not(.frame-seda) .sheet::after {
   display: none;
 }
 html.ui-retalho .sheet {

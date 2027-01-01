@@ -31,7 +31,7 @@ for (const theme of THEMES) {
     game.rot = m.rot;
     if (!game.place(m.q, m.r)) break;
   }
-  const { board } = game, life = new Life(lib, new THREE.Group()), rails = theme.vehicle === 'steam' || theme.vehicle === 'maglev';
+  const { board } = game, life = new Life(lib, new THREE.Group()), rails = theme.vehicle === 'steam';
   lib.setEra(board.era);
   life.reset(theme);
   const remake = new Map<number, () => WalkGround>();

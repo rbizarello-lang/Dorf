@@ -115,7 +115,7 @@ export const brasil: Theme = {
   jardim: 'brasil',
   landmark: 'matriz',
   // Nos povoados, mais ermidas térreas. A silhueta da matriz passa a pontuar a vila em vez de se repetir no horizonte.
-  landmarks: [{ kind: 'ermida', weight: 0.64, colors: ['#fbf7ee', '#b5542f', '#2f6fa8'] }],
+  landmarks: [{ kind: 'ermida', weight: 0.64 }],
   landmarkScale: 1.5,
   landmarkChance: 0.10,
   // [cal, telha, cantaria]
