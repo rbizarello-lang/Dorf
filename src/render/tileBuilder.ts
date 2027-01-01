@@ -5442,7 +5442,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         // largo. Nas laterais o fim da trilha se estreita junto à fachada.
         const fan = courtEnd === 'front' ? Math.sin(t ** 2 * Math.PI * 0.78) : 0;
         const fade = courtEnd === 'side' ? t ** 3 : courtEnd === 'front' ? t ** 5 : 0;
-        const extra = adro && courtEnd === 'front' ? (fair ? 0.083 : 0.044) * Math.sin(Math.PI * t) ** 2 : 0;
+        const extra = adro && courtEnd === 'front' ? 0.05 * Math.sin(Math.PI * t) ** 2 : 0;
         const width = extra + hw * (1.28 + (mouth ? 0.62 * t ** 3 : 0) + fan + 0.15 * wear) * (broken ? 0.6 : courtEnd === 'side' ? 1 - fade * 0.6 : 1);
         const tone = broken ? verge.clone() : worn.clone().lerp(verge, Math.max(fade, (doorstep ? 0.28 + 0.5 * t ** 3 : 0.09) + 0.08 * wear));
         // Na praça do Centro a rua toma aos poucos a cor dela, sem ponta à vista.

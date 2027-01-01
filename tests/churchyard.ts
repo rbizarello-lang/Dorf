@@ -99,6 +99,9 @@ for (const seed of [1, 4, 5, 6, 11, 19, 22, 26, 39]) {
       if (d.key === 'fire' && a.decos.some((o) => o.key === 'fire' && o.x === d.x && o.z === d.z)) continue; // a fogueira do marco já ficava à porta dele
       assert.ok(along < 0 || along > len - 0.02 || side > (d.key === 'prop:banca' ? 0.15 : 0.1), `${at}: ${d.key} na chegada ${along.toFixed(2)} ${side.toFixed(2)} de ${len.toFixed(2)}`);
     }
+    // A feira chega com o degrau da vila, que troca só os enfeites: o chão tem de ser o mesmo com e sem ela.
+    const [early, late] = [0, 3].map((tier) => buildTile(p.def.edges, p.def.seed, theme, { ...opts, tier }));
+    assert.deepEqual([early.pos, early.col], [late.pos, late.col], `${at}: o chão mudou com o degrau da vila`);
     const stalls = b.decos.filter((d) => d.key === 'prop:banca').length, stalls0 = a.decos.filter((d) => d.key === 'prop:banca').length;
     assert.ok(stalls <= Math.max(2, stalls0), `${at}: bancas demais`);
     if (stalls === 2 && stalls0 < 2) fairs++;
