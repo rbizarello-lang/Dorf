@@ -31,7 +31,7 @@ import type { SpecialKind } from '../core/specials';
 import { isStrict, T, type TileDef } from '../core/tiles';
 import { housesAtEra } from '../themes/progress';
 import { gatesOf, type CropKind, type CropStyle, type DetailSpec, type DetailWhere, type EpochPiece, type FarmsteadKind, type Landmark, type Theme } from '../themes/types';
-import { BODY, CROP_LAYOUT, MURETA_LEN, STREET_LIGHT, type HouseMeta } from './lib';
+import { BODY, CROP_LAYOUT, MURETA_LEN, STREET_LIGHT, type HouseMeta, type Lib } from './lib';
 import { coreBase, HOUSE_HEIGHT_MAX, HOUSE_LOT_MAX, MARK_SPAN, rhythm, SAIL_HUB, type CoreMark } from './villageMark';
 import { CLIFF_DEPTH_MAX, ICE_SPLAT, PADDY_STAGE } from './groundMesh';
 import { bandCrop, NO_BAND, pieceBand, TULIP_AXIS_X, TULIP_AXIS_Z, TULIP_CLUSTER_PITCH, TULIP_PITCH, TULIP_ROW_PITCH, TULIP_ROWS, tulipBandColor } from './tulipFields';
@@ -527,6 +527,8 @@ export interface BuildOpts {
   entry?: 1 | 2 | 3;
   /** O marco do miolo do tema (`Lib.coreMark`): kit e escala. */
   coreMark?: CoreMark | null;
+  /** A pegada do kit de um enfeite (`Lib.kitBox`), que quem procura lugar para banca ou vendedor contorna. */
+  kitBox?: Lib['kitBox'];
   /**
    * Sentido da correnteza em cada borda de rio, na orientação de origem: +1 a água sai
    * da peça, -1 entra. Sem isso (pilha), vale a regra padrão de `resolveFlow`.
@@ -7100,10 +7102,23 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     let full: Deco[] | undefined, found = 0;
     /** A praça: o lugar sorteado da primeira banca, ela depois de reachada (se foi) e se o vendedor dela ainda procura lugar. */
     let drawnStall: V2 | null = null, refound: [number, number, number] | null = null, seller = false;
+    /** A pegada do que há na peça, feita uma vez por enfeite: a busca pergunta por ela milhares de vezes. */
+    const lots = new Map<Deco, ReturnType<typeof roofLot> | null>();
+    const lotOf = (d: Deco) => {
+      if (/^(wall|roof|landmark|grass|flower)/.test(d.key)) return null;
+      if (d.key === 'prop:banca') return stallLot(d.x, d.z, d.ry, d.sx);
+      const box = opts.kitBox?.(d.key, d.sy);
+      if (!box) return null;
+      const [x0, x1, z0, z1] = box, u = ((x0 + x1) / 2) * d.sx, v = ((z0 + z1) / 2) * d.sz, c = Math.cos(d.ry), s = Math.sin(d.ry);
+      return roofLot(d.x + u * c + v * s, d.z - u * s + v * c, d.ry, ((x1 - x0) / 2) * d.sx, ((z1 - z0) / 2) * d.sz);
+    };
     /** Livre de casa, rua, estrada, adro, água e marco (`lotBlocked`) e sem nada em pé onde vai (o capim e a flor não contam). */
     const vacant = (lot: ReturnType<typeof roofLot>) => {
-      const clear = (d: Deco) => /^(wall|roof|landmark|grass|flower|ground)/.test(d.key) ||
-        separateLots(lot, d.key === 'prop:banca' ? stallLot(d.x, d.z, d.ry, d.sx) : roofLot(d.x, d.z, 0, d.key[0] === 't' ? 0.05 : 0.02, 0.012));
+      const clear = (d: Deco) => {
+        let own = lots.get(d);
+        if (own === undefined) lots.set(d, (own = lotOf(d)));
+        return !own || separateLots(lot, own);
+      };
       return !lotBlocked(lot) && decos.every(clear) && (full ??= buildTile(edges, seed, theme, { ...opts, tier: 3 }, true).decos).every(clear);
     };
     /** Inteira dentro da peça e sem canto no ar: nada de chão rebaixado (barranco, leito) debaixo dela. */

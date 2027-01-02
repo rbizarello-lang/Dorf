@@ -140,23 +140,30 @@ for (const theme of THEMES) {
   const fenceOnly = !(det?.scatter ?? []).some((p) => `prop:${p.kit}` === fk);
   const late = (k: string) => (k === fk ? (fenceOnly ? 2 : 0) : (LATE[k] ?? 0));
   const bare: Theme = { ...theme, details: undefined };
+  // Como no jogo, a banca e o vendedor reachados contornam a pegada dos kits (só os temas com adro reacham).
+  let opts = base as Parameters<typeof buildTile>[3];
+  if (theme.churchyard) {
+    const lib = new Lib();
+    lib.applyTheme(theme);
+    opts = { ...base, kitBox: lib.kitBox };
+  }
   const count: Record<string, number> = {};
   const add = (k: string) => (count[k] = (count[k] ?? 0) + 1);
   const perTier = [0, 0, 0, 0];
   for (const edges of layouts) {
     for (let seed = 1; seed <= SEEDS; seed++) {
-      const tiers = [0, 1, 2, 3].map((tier) => buildTile(edges, seed, theme, { ...base, tier }));
+      const tiers = [0, 1, 2, 3].map((tier) => buildTile(edges, seed, theme, { ...opts, tier }));
       if (!det) {
         // Tema sem `details`: nenhum kit dos detalhes aparece, em camada nenhuma.
         ok(!tiers.some((b) => b.decos.some((d) => OWN.test(d.key))), `${theme.id}: sem detalhes, nada entra (${seed})`);
         ok(sig(tiers[0].decos) === sig(tiers[3].decos), `${theme.id}: sem detalhes, a camada não muda nada (${seed})`);
         continue;
       }
-      const plain: TileBuild = buildTile(edges, seed, bare, base);
+      const plain: TileBuild = buildTile(edges, seed, bare, opts);
       const n = plain.decos.length;
       const where = `${edges.join('')}/${seed}`;
       // Sem `tier` (pilha, galeria) vale a camada 0.
-      if (seed % 16 === 0) ok(sig(buildTile(edges, seed, theme, base).decos) === sig(tiers[0].decos), `${theme.id}: sem camada vale a 0 (${where})`);
+      if (seed % 16 === 0) ok(sig(buildTile(edges, seed, theme, opts).decos) === sig(tiers[0].decos), `${theme.id}: sem camada vale a 0 (${where})`);
       const walls = plain.decos.filter((d) => d.key.startsWith('wall:')).map((o) => {
         const body = BODY[theme.houses[Number(o.key.slice(5))].body];
         return { x: o.x, z: o.z, cs: Math.cos(o.ry), sn: Math.sin(o.ry), hw: body.w * o.sx * FOOT_HALF, hd: body.d * o.sz * FOOT_HALF };
@@ -202,7 +209,7 @@ for (const theme of THEMES) {
         ok(num('folk:hoe') <= 2 && num('yard:hen') <= 4 && ['scarecrow', 'folk:wash', 'folk:staff', 'folk:rod', 'folk:axe', 'folk:plain', 'yard:dog'].every((k) => num(k) <= 1), `${theme.id}: no máximo um de cada por peça (${where})`);
         if (det.herd) ok(num('animal') <= det.herd.size[1], `${theme.id}: o rebanho cabe no tamanho pedido (${seed})`);
         // Determinismo.
-        if (seed % 20 === 0) ok(sig(buildTile(edges, seed, theme, { ...base, tier: 3 }).decos) === sig(withD.decos), `${theme.id}: determinística (${seed})`);
+        if (seed % 20 === 0) ok(sig(buildTile(edges, seed, theme, { ...opts, tier: 3 }).decos) === sig(withD.decos), `${theme.id}: determinística (${seed})`);
       });
     }
   }

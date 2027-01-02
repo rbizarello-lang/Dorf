@@ -3415,6 +3415,9 @@ export class Lib {
     return this.geos.get(key) ?? null;
   }
 
+  /** Pegada de um enfeite para quem procura lugar para banca ou vendedor: só o que ele tem até o topo do toldo (copa alta e braço de lampião passam por cima). */
+  kitBox = (key: string, sy: number) => this.foot(key, 0, sy * 0.7);
+
   private feet = new Map<string, WeakMap<THREE.BufferGeometry, Foot>>();
   /** Pegada do kit na altura das pernas de quem passa (`walkGrid.ts`): copa alta e telhado não barram ninguém. `side` mede só um lado do meio (os pilares de um portal);
    * `sy` é a escala em pé da peça: a copa da macieira anã do pomar fica na altura da cabeça e barra. */

@@ -3,6 +3,7 @@
 // existe por causa delas. Fora do miolo nenhuma banca nem vendedor some: quem não cabe perto do lugar sorteado vai para outro, válido. A matriz não olha para a igreja da vizinha quando há outra entrada livre, nenhuma banca de peça alguma pisa rua, adro, casa
 // ou marco (nem a estrada desenhada ou a água), a resposta sobre a igreja vizinha bate com a vizinha montada de verdade, e no miolo com adro a rua desenhada fica colada no chão, sem lascas.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { DEFAULT_RULES } from '../src/core/board';
 import { Game } from '../src/core/game';
 import { DIRS, edgeMid, hexToWorld, INR } from '../src/core/hex';
@@ -146,14 +147,15 @@ let asked = 0, roadStalls = 0, stalled = 0, strict = 0, opposite = 0, cores = 0,
 /** Lugares de casa conferidos ao montar cada miolo: o custo da busca do adro sem relógio, que na CI oscila. */
 const work: number[] = [];
 // Fora do miolo: as bancas de antes e quantas mudaram de lugar.
-const market = { were: 0, moved: 0, shifted: 0 };
+const market = { were: 0, moved: 0, shifted: 0, unsold: 0 };
 // A semente 19 vai na frente: é o caso relatado. Na 157 uma banca caía na estrada; na 65 a matriz olhava para a igreja com entrada livre.
 // Depois, partidas de 70 peças em que se monta só um miolo (e as vizinhas que ele consulta): na 298 o canto de uma banca entrava 1 cm
 // na faixa do adro, na 30 a banca ia para o meio dela sem a trava, e na 202 a igreja vizinha só sai certa com a largura da água.
 const games: [number, string?][] = [...[19, 1, 4, 5, 6, 11, 22, 26, 39, 53, 65, 157].map((seed): [number] => [seed]), [298, '-5,9'], [30, '5,-3'], [202, '-1,2']];
-for (const [seed, only] of games) {
+/** A partida da semente, jogada pelo `bestMove`, e as opções com que o jogo monta cada peça dela. */
+const play = (seed: number, moves: number) => {
   const game = new Game(seed, { ...DEFAULT_RULES, ...theme.rules, ...modeRules(modeById('classico'), seed) }, []), rand = mulberry32(seed ^ 0x5eed);
-  for (let i = 0; i < (only ? 70 : 56 + (seed % 2) * 14) && game.current; i++) {
+  for (let i = 0; i < moves && game.current; i++) {
     const move = game.bestMove(rand);
     if (!move) break;
     game.rot = move.rot;
@@ -165,9 +167,13 @@ for (const [seed, only] of games) {
     spanSig: () => '' } as unknown as ConstructorParameters<typeof TileContext>[0]);
   const optsOf = (p: (typeof game.board.list)[number]) => {
     const core = context.coreAt(p.def, p);
-    return { detail: 1, tier: context.tierOf(p.q, p.r), synergies: synBase(p.synergies, p.rot), widths: flowBase(context.widthsNow(p), p.rot), houses: lib.houseMeta, villageCore: core, churchAt: context.churchAt?.(p.def, p, core), coreMark: lib.coreMark, special: p.def.special, center: p.index === 0,
+    return { detail: 1, tier: context.tierOf(p.q, p.r), synergies: synBase(p.synergies, p.rot), widths: flowBase(context.widthsNow(p), p.rot), houses: lib.houseMeta, villageCore: core, churchAt: context.churchAt?.(p.def, p, core), coreMark: lib.coreMark, kitBox: lib.kitBox, special: p.def.special, center: p.index === 0,
       eraMark: p.eraMark, site: p.site, wonder: p.wonder, spring: p.spring, plaza: p.index === 0 ? context.plazaSpec() : undefined, ...context.hillFor(p.def, p) } as BuildOpts;
   };
+  return { game, optsOf };
+};
+for (const [seed, only] of games) {
+  const { game, optsOf } = play(seed, only ? 70 : 56 + (seed % 2) * 14);
   // A vizinha como o jogo a monta, com tudo.
   const built = new Map<string, TileBuild>();
   const neighbour = (p: { q: number; r: number; rot: number }, edge: number) => {
@@ -232,7 +238,9 @@ for (const [seed, only] of games) {
       const others0 = (t: TileBuild) => t.decos.filter((d) => d.key !== 'prop:banca' && d.key !== 'folk:plain').map((d) => [d.key, d.x, d.z].join()).join(';');
       if (others0(a) !== others0(b)) market.shifted++;
       assert.equal(now.length, was.length, `${at}: banca perdida ou a mais`);
-      assert.equal(sellersOf(b).length, sellersOf(a).length, `${at}: vendedor perdido ou a mais`);
+      assert.ok(sellersOf(b).length <= sellersOf(a).length, `${at}: vendedor a mais`);
+      // O vendedor reachado sai quando só cabia dentro de alguma coisa (moinho, copa baixa, chafariz).
+      market.unsold += sellersOf(a).length - sellersOf(b).length;
       market.were += was.length;
       market.moved += left.length;
       others++;
@@ -353,6 +361,49 @@ for (const [seed, only] of games) {
     assert.deepEqual(buildTile(p.def.edges, p.def.seed, theme, opts).decos.map((d) => [d.key, d.x, d.z, d.ry]), b.decos.map((d) => [d.key, d.x, d.z, d.ry]), `${at}: remontar muda a peça`);
   }
 }
+// A banca reachada (a que a montagem de referência não tem) não nasce dentro de construção, pilha, cerca nem mirante: nenhum triângulo da
+// malha deles na pegada dela. Nas peças citadas ela caía no moinho (921), no varal (923), no mirante (1012) e nas toras (1052).
+const solids = /^(mill|logs|woodpile|barn|silo|shed|site:|special:|station|terminus|depot|mine|scaffold|farm:|fence|mureta|bush|well|apiary|bridge|gate:|prop:)/;
+const meshOf = (d: TileBuild['decos'][number]) => {
+  const geo = lib.geo(d.key), pos = geo.getAttribute('position'), index = geo.index, out: Poly[] = [];
+  for (let i = 0; i < (index ? index.count : pos.count); i += 3) {
+    const tri: Poly = [0, 1, 2].map((k) => {
+      const v = index ? index.getX(i + k) : i + k, x = pos.getX(v) * d.sx, z = pos.getZ(v) * d.sz;
+      return [d.x + x * Math.cos(d.ry) + z * Math.sin(d.ry), d.z - x * Math.sin(d.ry) + z * Math.cos(d.ry)];
+    });
+    // Face em pé não tem área vista de cima, mas as de cima e de baixo dão a planta dela.
+    if (Math.abs((tri[1][0] - tri[0][0]) * (tri[2][1] - tri[0][1]) - (tri[1][1] - tri[0][1]) * (tri[2][0] - tri[0][0])) > 1e-7) out.push(tri);
+  }
+  return out;
+};
+// A montagem de referência roda no meio da de fora, com o chão desta ainda no buffer compartilhado: ela precisa de um buffer só dela. Hoje o
+// chão das duas sai igual e a troca não apareceria na peça pronta, então quem segura é a leitura do fonte.
+assert.match(readFileSync(new URL('../src/render/tileBuilder.ts', import.meta.url), 'utf8'), /const g = reference \? new Buf\(true\) : SCRATCH\.reset\(\);/,
+  'a montagem de referência voltou a usar o buffer compartilhado');
+let recovered = 0;
+for (const [seed, cited] of [[921, '-5,6'], [923, '5,-3'], [1012, '-4,-1'], [1052, '-6,5']] as const) {
+  const { game, optsOf } = play(seed, 70);
+  for (const p of game.board.list) {
+    const opts = optsOf(p), here = `${p.q},${p.r}` === cited;
+    if (opts.villageCore) continue;
+    let seen = 0;
+    for (const tier of new Set([opts.tier ?? 0, 0, 3])) {
+      const t = buildTile(p.def.edges, p.def.seed, theme, { ...opts, tier });
+      if (!stallsOf(t).length) continue;
+      const plain = buildTile(p.def.edges, p.def.seed, theme, { ...opts, tier }, true);
+      for (const s of stallsOf(t)) {
+        if (stallsOf(plain).some((o) => o.x === s.x && o.z === s.z)) continue;
+        seen++;
+        recovered++;
+        const stall = footprint(s);
+        const inside = t.decos.filter((d) => d !== s && solids.test(d.key) && meshOf(d).some((tri) => touches(stall, tri))).map((d) => d.key);
+        assert.deepEqual(inside, [], `semente ${seed} em (${p.q}, ${p.r}): banca reachada dentro de ${inside.join(', ')} (degrau ${tier})`);
+      }
+    }
+    assert.ok(!here || seen, `semente ${seed}: a banca de (${cited}) deixou de ser reachada`);
+  }
+}
+assert.ok(recovered >= 12, 'poucas bancas reachadas para julgar');
 assert.ok(sellers >= 20, 'poucos vendedores para julgar');
 assert.ok(strict >= 5 && stalled >= 8 && roadStalls >= 1 && asked >= 20, 'poucos casos para julgar igreja e bancas');
 console.log({ cores, yards, fairs, asked, stalled, sellers, roadStalls, strict, moved, others, placed, joined }, 'bancas fora do miolo', market, 'rua no miolo com adro', gap);
@@ -362,6 +413,7 @@ assert.equal(opposite, 1, 'o caso da semente 19 não foi conferido');
 assert.ok(joined >= placed * 0.9, `${joined} de ${placed} casas recuadas ligadas à rua`);
 assert.ok(yards >= cores * 0.3, 'o adro é o padrão onde cabe');
 assert.ok(market.shifted <= market.moved / 2, 'enfeite demais desviando das bancas');
+assert.ok(market.unsold <= 4, `vendedor demais perdido: ${market.unsold}`);
 assert.ok(fairs >= 1 && fairs < yards, 'feira ocasional');
 const checked = { soma: work.reduce((a, b) => a + b, 0), pior: Math.max(...work) };
 console.log('lugares de casa conferidos por miolo', checked);
