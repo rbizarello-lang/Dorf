@@ -188,7 +188,9 @@ const BUDGET = {
     'programas de shader': [63, 72],
     'draw calls': [185, 213],
     // Desceu de 1.791 mil em 30/12/2026: a sombra das casas, construções e marcos desenha só os triângulos grandes (`shadeFirst`), 1,75 → 1,63 milhão.
-    'triângulos desenhados': [1629834, 1690000],
+    // Em 02/01/2027 desceu de 1.690 mil: os tampos das formas em pé saíram do trecho da sombra (`shadeFirst`), 1,636 → 1,622 milhão no quadro
+    // que a refaz (docs/propostas/otimizacao/SOMBRAS-ETAPA3.md). Fica a mesma folga de antes.
+    'triângulos desenhados': [1621903, 1675000],
     'instâncias': [31973, 36800],
     'memória JS (MB)': [126, 136],
     cortes: [0, 0],
