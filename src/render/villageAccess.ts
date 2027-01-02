@@ -24,16 +24,46 @@ export function villageTurn(p: Point, q: Point): [number, number][] {
   });
 }
 
-/** Projeção dos beirais no chão. A folga vale também entre casas com cumeeiras oblíquas. */
-export function roofLot(x: number, z: number, ry: number, hw: number, hd: number) {
-  const c = Math.cos(ry), s = Math.sin(ry);
-  return {
-    x, z, c, s, hw, hd,
-    span: (u: number, v: number) => hw * Math.abs(u * c - v * s) + hd * Math.abs(u * s + v * c),
-  };
+/**
+ * Projeção dos beirais no chão. A folga vale também entre casas com cumeeiras oblíquas. É classe, e `set` reaproveita o lote: a busca do
+ * adro testa dezenas de milhares por peça, e um objeto (com uma função própria) por teste pesava no coletor.
+ */
+export class Roof {
+  x = 0;
+  z = 0;
+  c = 1;
+  s = 0;
+  hw = 0;
+  hd = 0;
+  /** Raio do círculo em volta do lote e do que cabe dentro dele (`separateLots`). */
+  outer = 0;
+  inner = 0;
+  /** `c` e `s` são o cosseno e o seno do giro: quem testa muitos lotes com o mesmo giro calcula uma vez só. */
+  set(x: number, z: number, c: number, s: number, hw: number, hd: number) {
+    this.x = x;
+    this.z = z;
+    this.c = c;
+    this.s = s;
+    this.hw = hw;
+    this.hd = hd;
+    this.outer = Math.sqrt(hw * hw + hd * hd);
+    this.inner = Math.min(hw, hd);
+    return this;
+  }
+  /** Meia largura da projeção no eixo (u, v). */
+  span(u: number, v: number) {
+    return this.hw * Math.abs(u * this.c - v * this.s) + this.hd * Math.abs(u * this.s + v * this.c);
+  }
 }
 
-export function separateLots(a: ReturnType<typeof roofLot>, b: ReturnType<typeof roofLot>) {
+export const roofLot = (x: number, z: number, ry: number, hw: number, hd: number) => new Roof().set(x, z, Math.cos(ry), Math.sin(ry), hw, hd);
+
+export function separateLots(a: Roof, b: Roof) {
+  // Longe ou quase no mesmo lugar, a distância dos centros já responde (com folga sobre o arredondamento) e os eixos nem se conferem.
+  const dx = a.x - b.x, dz = a.z - b.z, dist = dx * dx + dz * dz;
+  const far = a.outer + b.outer + 0.012, near = a.inner + b.inner;
+  if (dist > 2.001 * far * far) return true;
+  if (dist < near * near) return false;
   const apart = (u: number, v: number) =>
     Math.abs((a.x - b.x) * u + (a.z - b.z) * v) >= a.span(u, v) + b.span(u, v) + 0.012;
   return apart(a.c, -a.s) || apart(a.s, a.c) || apart(b.c, -b.s) || apart(b.s, b.c);

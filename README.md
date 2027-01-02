@@ -248,7 +248,7 @@ Um tema é um objeto de dados (`Theme`, em `src/themes/types.ts`, com comentári
 - **floresta:** formas de árvore (`conifer`, `oak`, `cypress`, `palm`, `bamboo`, `birch`, `blossom`, `round`, `willow`, `umbrella`) com peso e cores;
 - **vila:** tipos de casa (corpo `cottage`/`long`/`cube`/`tall`/`round` + telhado `gable`/`flat`/`thatch`/`turf`/`stepgable`/`cone` e os de cada lugar, com enxaimel e chaminé opcionais) e um marco (os esculpidos de cada tema);
 - **construções opcionais:** a da interação vila + plantação (`windmill`, `granary`, `stilt`), um portal sobre a estrada na entrada da vila (`torii` e os de cada lugar) e uma ponte sobre o rio (`stone`, `wood`);
-- **plantações:** `wheat`, `barley`, `spelt`, `corn`, `rice`, `tulip`, `lavender`, `sugarcane`, `papyrus`, `tea`, `coffee`, `cotton`, `potato`, `flax`;
+- **plantações:** `wheat`, `barley`, `spelt`, `corn`, `rice`, `tulip`, `lavender`, `sugarcane`, `papyrus`, `tea`, `coffee`, `cotton`, `flax`;
 - **aldeões** (`folk`: pele, chapéu `straw`/`cap`/`scarf`/`hood`/`none` e cor do chapéu) e **música** (`music`: a escala em semitons e o timbre `flute`/`reed`/`pluck`/`bell`/`glass`; a fanfarra de nova era usa a mesma escala, e a música ganha bordão, cordas e sinos a cada era);
 - **animais, barco, estilo de estrada e veículo**, nomes das interações e, se quiser, regras próprias (`rules`).
 

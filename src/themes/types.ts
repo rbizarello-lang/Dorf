@@ -16,7 +16,6 @@ type Period = 'antiguidade' | 'medieval' | 'moderna' | 'contemporanea' | 'futuro
 export type TreeGeo =
   | 'conifer' // pinheiro em camadas
   | 'round' // copa redonda genérica
-  | 'atlantic' // copa arredondada e irregular da Mata Atlântica
   | 'blossom' // copa florida em cachos (cerejeira, ipê)
   | 'palm' // palmeira / buriti / tamareira
   | 'cypress' // cipreste estreito e alto (quina marcada)
@@ -185,7 +184,6 @@ type MusicTimbre =
 
 /** Forma da maravilha do tema (geometria paramétrica em lib.ts). */
 type WonderCore =
-  | 'castle' // torre de menagem e 4 torres de conto
   | 'stadhuis' // prefeitura clássica de arenito (Van Campen): corpo largo com avanço central, frontão, telhado de ardósia e cúpula
   | 'pylon' // pilone, obeliscos e avenida de esfinges
   | 'porcelana' // Torre de Porcelana de Nanquim: pagode octogonal de nove andares, de porcelana branca e beirais vidrados, esculpido
@@ -252,7 +250,6 @@ export type CropStyle =
   | 'tea' // chá em sebes arredondadas
   | 'coffee' // café, arbustos escuros com frutos vermelhos
   | 'cotton' // algodão, arbustos com pontos brancos
-  | 'potato' // batata: touceira baixa com flores (cor da planta = folhagem)
   | 'flax' // linho: hastes finas com flor azul (cor da planta = flor)
   | 'coffeebloom' // cafezal em florada: o café com a copa coberta de flores brancas
   | 'icefield' // lago congelado: rachaduras claras e buracos de pesca no gelo (o campo do Inverno Nórdico)
@@ -457,7 +454,6 @@ export interface AmbienceSpec {
 }
 export type BoatKind =
   | 'rowboat'
-  | 'sailboat'
   | 'junk'
   | 'longship'
   | 'canoe'
@@ -610,8 +606,6 @@ interface ThemeArt {
   shadow?: [number, number, number];
   /** Força do reflexo das nuvens no mar (1 = padrão). Sobre mar claro e neve, menos: o júri viu brilho demais no Inverno. */
   cloudGlint?: number;
-  /** Fundo da lagoa do poço (a casa vazia fechada no mar); sem ele, a água rasa do tema clareada. */
-  lagoon?: string;
 }
 
 /** O que flutua no ar, desenhado pelo shader (sem custo de CPU). */
@@ -1311,7 +1305,7 @@ export interface Theme {
    * os braços pelos altos das peças mais velhas, que continua crescendo pelas peças postas depois junto das pontas (Oriente; cores
    * em `spanColors`: [tijolo, telha, laca]). Sem o campo, o kit `core` no canteiro, como sempre.
    */
-  wonder?: { name: string; core: WonderCore; colors: [string, string, string]; span?: 'viaduto' | 'muralha'; spanColors?: [string, string, string] };
+  wonder: { name: string; core: WonderCore; colors: [string, string, string]; span?: 'viaduto' | 'muralha'; spanColors?: [string, string, string] };
   /** Escala da música (semitons a partir da tônica, em ordem) e timbre da melodia; a fanfarra de era também usa. */
   music?: { scale: number[]; timbre: MusicTimbre };
   /** Aldeões: cor da pele, chapéu e cor do chapéu (padrão: sem chapéu). A camisa usa as cores dos telhados. */

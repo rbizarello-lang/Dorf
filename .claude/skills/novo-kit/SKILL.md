@@ -10,7 +10,7 @@ O jogo não tem arquivos de arte: todo kit é geometria gerada em código, com c
 ## Onde ele entra
 
 1. **O tipo:** acrescente o valor à união em `src/themes/types.ts` (`TreeGeo`, `RoofStyle`, `Landmark`, `CropStyle`, `AnimalKind`, `PropKit`, `StreetLight`, `EggKit`...), com um comentário de uma linha.
-2. **A geometria:** o `case` no `switch` de `src/render/lib.ts` (`treeGeometry`, `roofGeometry`, `landmarkGeometry`, `cropGeometry`, `animalGeometry`, `boatGeometry`, `vehicleGeometry`, `propGeometry`, `eggGeometry`...). Kit de um tema só ou de uma família vai no arquivo dele em `src/render/kits/` (`kits/holanda.ts`, `kits/flora.ts`, `kits/arvores-*.ts`, `kits/vila.ts`, `kits/luzes.ts`, `kits/segredos.ts`), chamado pelo `case`. O mapa de `kits/` está em `docs/MAPA.md`.
+2. **A geometria:** o `case` no `switch` de `src/render/lib.ts` (`roofGeometry`, `landmarkGeometry`, `cropGeometry`, `animalGeometry`, `boatGeometry`, `vehicleGeometry`, `propGeometry`, `eggGeometry`...). Kit de um tema só ou de uma família vai no arquivo dele em `src/render/kits/` (`kits/holanda.ts`, `kits/flora.ts`, `kits/arvores-*.ts`, `kits/vila.ts`, `kits/luzes.ts`, `kits/segredos.ts`), chamado pelo `case`. O mapa de `kits/` está em `docs/MAPA.md`.
 3. **O tema que usa:** o kit só aparece quando algum tema o escolhe (skill `novo-tema`, `docs/MECANISMOS.md`).
 
 `BODY` e `CROP_LAYOUT` são `Record`: o compilador cobra a entrada. Uma cultura nova (`CropStyle`) só pede o valor, a entrada em `CROP_LAYOUT` e o `case` em `cropGeometry`; `tintAmt` e `hedge` no `tileBuilder` são opcionais.

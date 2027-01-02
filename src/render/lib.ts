@@ -6,7 +6,6 @@ import { housesAtEra, kindEras } from '../themes/progress';
 import type { SiteKind } from '../core/sites';
 import { hillGeometry, peakGeometry, reliefBase } from './relief';
 import { paintCover } from './serra';
-import { atlanticGeometry } from './kits/rio';
 import { miniTree, streetTree, type Lod } from './kits/arvore';
 import { bushParts, flowerParts, fruitBush, grassParts, lilyParts, reedParts } from './kits/flora';
 import { awningRoofParts, crocodileGeometry, ibisGeometry, mesaGeometry, oxGeometry, pylonGateGeometry, shadufGeometry, terraceWallParts, TERRACE } from './kits/egito';
@@ -323,20 +322,15 @@ function kit(parts: Part[], far = false): THREE.BufferGeometry {
 // ---------------------------------------------------------------- primitivas
 
 const box = (w: number, h: number, d: number, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z);
-// Árvore leve de longe (treeGeometry com `farTree`): mesmas medidas e partes, com bem menos faces.
-// Copas viram octaedros (tetraedros as pequenas), o tronco vira um cartão de 2 triângulos e os cones, 3 lados sem fundo.
-let farTree = false;
-// Dentro de treeGeometry: troncos e cones sem tampa (o fundo da saia e o topo do tronco ficam sob a copa e a vista nunca os alcança).
-let treeBuild = false;
-// Plantação leve de longe (`cropFarGeometry`, O6 do plano de otimização): junto com `farTree`, o tufo fica com no máximo três folhas,
-// mais largas, e as bolinhas (`oct`: frutos, capulhos, flores) viram tetraedros. As cores e os degradês das partes não mudam.
+// Plantação leve de longe (`cropFarGeometry`, O6 do plano de otimização): o tufo fica com no máximo três folhas, mais largas, e as
+// bolinhas (`oct`: frutos, capulhos, flores) viram tetraedros. As cores e os degradês das partes não mudam.
 let farCrop = false;
 // Na plantação de longe (`farCrop`) o cartão da haste é mais largo (2,6 raios: a largura média que a haste de 3 lados mostra de lado),
 // o cone tem 4 lados e tampa (a umbela do papiro, de cabeça para baixo, é vista de cima pela tampa) e a copa vira octaedro, um pouco
 // mais largo que a esfera de 20 faces, para cobrir o mesmo chão (o tetraedro baixaria a moita em um terço; `tests/crop-far.ts` mede).
-const cyl = (rt: number, rb: number, h: number, seg: number, x = 0, y = 0, z = 0) => (farTree ? new THREE.PlaneGeometry(rb * (farCrop ? 2.6 : 2), h) : new THREE.CylinderGeometry(rt, rb, h, seg, 1, treeBuild)).translate(x, y + h / 2, z);
-const cone = (r: number, h: number, seg: number, x = 0, y = 0, z = 0) => (farCrop ? new THREE.ConeGeometry(r, h, 4, 1, false) : farTree ? new THREE.ConeGeometry(r, h, 3, 1, true) : new THREE.ConeGeometry(r, h, seg, 1, treeBuild)).translate(x, y + h / 2, z);
-const ico = (r: number, detail = 0) => (farCrop ? new THREE.OctahedronGeometry(r, 0).scale(1.18, 1.05, 1.18) : farTree ? (r < 0.08 ? new THREE.TetrahedronGeometry(r * 1.25, 0) : new THREE.OctahedronGeometry(r, 0)) : new THREE.IcosahedronGeometry(r, detail));
+const cyl = (rt: number, rb: number, h: number, seg: number, x = 0, y = 0, z = 0) => (farCrop ? new THREE.PlaneGeometry(rb * 2.6, h) : new THREE.CylinderGeometry(rt, rb, h, seg)).translate(x, y + h / 2, z);
+const cone = (r: number, h: number, seg: number, x = 0, y = 0, z = 0) => (farCrop ? new THREE.ConeGeometry(r, h, 4, 1, false) : new THREE.ConeGeometry(r, h, seg)).translate(x, y + h / 2, z);
+const ico = (r: number, detail = 0) => (farCrop ? new THREE.OctahedronGeometry(r, 0).scale(1.18, 1.05, 1.18) : new THREE.IcosahedronGeometry(r, detail));
 const oct = (r: number) => (farCrop ? new THREE.TetrahedronGeometry(r * 1.2, 0) : new THREE.OctahedronGeometry(r, 0));
 
 function jitter(geo: THREE.BufferGeometry, amount: number, seed: number) {
@@ -1365,16 +1359,6 @@ function roofGeometry(style: RoofStyle, body: BodyStyle, chimney: boolean | 'ped
 
 // ---------------------------------------------------------------- árvores
 
-/** Formas sem árvore de miniatura (`miniTree` cobre as outras): a da Guanabara. */
-function treeGeometry(geo: TreeGeo, trunk: Col): THREE.BufferGeometry {
-  switch (geo) {
-    case 'atlantic':
-      return atlanticGeometry(TOOLS, trunk, farTree);
-    default:
-      throw new Error(`árvore sem desenho: ${geo}`);
-  }
-}
-
 /** Na árvore de miniatura cada tufo tem a sua luz: a copa só puxa um tanto para o elipsoide, para o conjunto ter um lado claro. */
 const MINI_SOFT = 0.4;
 
@@ -1487,7 +1471,6 @@ export const CROP_LAYOUT: Record<CropStyle, CropLayout> = {
   coffee: { rowGap: 0.06, step: 0.05, scale: [0.9, 1.1], rowColor: false, lanes: 0.072 },
   coffeebloom: { rowGap: 0.06, step: 0.05, scale: [0.9, 1.1], rowColor: false, lanes: 0.072 },
   cotton: { rowGap: 0.055, step: 0.045, scale: [0.9, 1.1], rowColor: false },
-  potato: { rowGap: 0.058, step: 0.042, scale: [0.9, 1.1], rowColor: false },
   flax: { rowGap: 0.042, step: 0.03, scale: [0.95, 1.2], rowColor: false },
   icefield: { rowGap: 0.1, step: 0.09, scale: [0.85, 1.25], rowColor: false, sparse: 0.6 },
   shock: { rowGap: 0.11, step: 0.1, scale: [0.9, 1.1], rowColor: false, sparse: 0.85 },
@@ -1572,16 +1555,16 @@ function earGeometry(style: keyof typeof EARS, mid = false): THREE.BufferGeometr
 
 /**
  * Plantação leve de longe (O6 do plano de otimização): a mesma planta de `cropGeometry`, com as mesmas cores, degradês e medidas,
- * montada com as primitivas de longe (`farTree` e `farCrop`: haste em cartão, cone de 4 lados, copa em octaedro, no máximo três
+ * montada com as primitivas de longe (`farCrop`: haste em cartão, cone de 4 lados, copa em octaedro, no máximo três
  * folhas por tufo, frutos em tetraedro, menos folhas nos kits que as contam). O `World` troca o lote inteiro por ela no zoom aberto, junto
  * com as árvores (`CloseTrees.setFarTrees`); a metade fina das plantas (`~`) já está escondida a essa distância.
  */
 function cropFarGeometry(style: CropStyle, build: () => THREE.BufferGeometry | null = () => cropGeometry(style)): THREE.BufferGeometry | null {
-  farTree = farCrop = true;
+  farCrop = true;
   try {
     return build();
   } finally {
-    farTree = farCrop = false;
+    farCrop = false;
   }
 }
 
@@ -1647,14 +1630,6 @@ function cropGeometry(style: CropStyle): THREE.BufferGeometry {
         { geo: oct(0.009).translate(0.015, 0.045, 0.008), color: '#fff', tint: 1 },
         { geo: oct(0.009).translate(-0.014, 0.042, -0.01), color: '#fff', tint: 1 },
         { geo: oct(0.008).translate(0.002, 0.055, -0.004), color: '#fff', tint: 1 },
-      ]);
-    case 'potato':
-      // Leira de terra com a touceira por cima; flores brancas e lilases salpicadas.
-      return kit([
-        { geo: jitter(ico(0.024, 0), 0.004, 33).scale(1.3, 0.45, 1.1).translate(0, 0.004, 0), color: '#6a4e34' },
-        { geo: jitter(ico(0.024, 0), 0.005, 34).scale(1.2, 0.75, 1.1).translate(0, 0.024, 0), color: '#fff', tint: 1, grad: [0.72, 1.08, 0.008, 0.042] },
-        { geo: oct(0.0055).translate(0.012, 0.042, 0.006), color: '#f4f0f6' },
-        { geo: oct(0.0055).translate(-0.01, 0.04, -0.008), color: '#c8b0dc' },
       ]);
     case 'shock':
       return ni.cornShockGeometry(PRIMS).scale(0.86, 0.78, 0.86);
@@ -2027,8 +2002,6 @@ function boatBody(kind: BoatKind, [hullC, sailC]: [string, string], part: 'all' 
   switch (kind) {
     case 'rowboat':
       return kit([H(0.1, 0.036, 0.016), { geo: box(0.008, 0.004, 0.03, 0.015, 0.014), color: '#6a4a32' }, { geo: box(0.008, 0.004, 0.03, -0.02, 0.014), color: '#6a4a32' }, { geo: box(0.07, 0.003, 0.003, 0, 0.018, 0.03).rotateY(0.3), color: '#6a4a32' }]);
-    case 'sailboat':
-      return kit([H(0.11, 0.036, 0.018), mast(0.12), { geo: tri([0.004, 0.03, 0], [0.004, 0.13, 0], [0.05, 0.03, 0]), color: sailC }, { geo: tri([0.004, 0.13, 0], [0.004, 0.03, 0], [0.05, 0.03, 0]), color: sailC }]);
     case 'junk':
       return kit([
         H(0.12, 0.04, 0.018),
@@ -2380,28 +2353,12 @@ export const WONDER_PODIUM = 0.05;
  * do pódio, só na obra pronta). Devolve também a altura e a largura do corpo.
  */
 function wonderGeometry(theme: Theme): { base: THREE.BufferGeometry; body: THREE.BufferGeometry; crown: THREE.BufferGeometry; h: number; w: number } {
-  const w = theme.wonder ?? { core: 'castle' as const, colors: theme.landmarkColors };
+  const w = theme.wonder;
   const [c0, c1, c2] = w.colors;
   const stone = theme.rock, win = theme.window;
   const P: Part[] = [];
   const add = (geo: THREE.BufferGeometry, color: Col, extra: Partial<Part> = {}) => P.push({ geo, color, ...extra });
-  const windows = (x0: number, x1: number, n: number, y: number, z: number, sz = 0.018) => {
-    for (let i = 0; i < n; i++) add(box(sz * 0.7, sz, 0.004, x0 + ((x1 - x0) * (i + 0.5)) / n, y, z), win, { glow: 1 });
-  };
   switch (w.core) {
-    case 'castle': {
-      add(cyl(0.11, 0.12, 0.36, 10), c0, { grad: [0.9, 1.05, 0, 0.36] });
-      add(cone(0.14, 0.2, 10, 0, 0.36), c1);
-      for (const [x, z] of [[-0.24, -0.24], [0.24, -0.24], [-0.24, 0.24], [0.24, 0.24]]) {
-        add(cyl(0.055, 0.06, 0.24, 8, x, 0, z), c0, { grad: [0.9, 1.05, 0, 0.24] });
-        add(cone(0.075, 0.14, 8, x, 0.24, z), c1);
-        add(box(0.004, 0.03, 0.03, x, 0.38, z), c2);
-      }
-      for (const [x, z, ry] of [[0, -0.24, 0], [0, 0.24, 0], [-0.24, 0, Math.PI / 2], [0.24, 0, Math.PI / 2]]) add(box(0.42, 0.1, 0.04).rotateY(ry).translate(x, 0, z), c0);
-      add(box(0.06, 0.08, 0.01, 0, 0, 0.26), '#5a4636');
-      windows(-0.05, 0.05, 2, 0.2, 0.116);
-      break;
-    }
     case 'pylon': {
       for (const x of [-0.15, 0.15]) {
         add(taper(box(0.2, 0.34, 0.12), 0.72).translate(x, 0, -0.08), c0, { grad: [0.88, 1.05, 0, 0.34] });
@@ -3068,22 +3025,11 @@ export class Lib {
       // Nível 0 = de perto (só a miniatura tem), 1 = vista de jogo, 2 = de longe.
       const build = (lod: Lod) => {
         const mini = miniTree(f.geo, theme.trunk, lod);
-        if (mini) {
-          const g = kit(mini);
-          return crownVol(FACETED.has(f.geo) ? g : softCanopy(g, Math.min(SOFT[f.geo] ?? 0.75, MINI_SOFT)));
-        }
-        if (lod === 0) return null;
-        farTree = lod === 2;
-        treeBuild = true;
-        try {
-          const g = treeGeometry(f.geo, theme.trunk);
-          return crownVol(FACETED.has(f.geo) ? g : softCanopy(g, SOFT[f.geo]));
-        } finally {
-          farTree = false;
-          treeBuild = false;
-        }
+        if (!mini) return null;
+        const g = kit(mini);
+        return crownVol(FACETED.has(f.geo) ? g : softCanopy(g, Math.min(SOFT[f.geo] ?? 0.75, MINI_SOFT)));
       };
-      set(`tree:${f.geo}`, build(1));
+      set(`tree:${f.geo}`, build(1)!);
       this.farGeos.set(`tree:${f.geo}`, build(2)!);
       const close = build(0);
       if (close) this.closeGeos.set(`tree:${f.geo}`, close);
@@ -3468,6 +3414,9 @@ export class Lib {
   geo(key: string) {
     return this.geos.get(key) ?? null;
   }
+
+  /** Pegada de um enfeite para quem procura lugar para banca ou vendedor: só o que ele tem até o topo do toldo (copa alta e braço de lampião passam por cima). */
+  kitBox = (key: string, sy: number) => this.foot(key, 0, sy * 0.7);
 
   private feet = new Map<string, WeakMap<THREE.BufferGeometry, Foot>>();
   /** Pegada do kit na altura das pernas de quem passa (`walkGrid.ts`): copa alta e telhado não barram ninguém. `side` mede só um lado do meio (os pilares de um portal);

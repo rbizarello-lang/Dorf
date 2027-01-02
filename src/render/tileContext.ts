@@ -519,7 +519,7 @@ export class TileContext {
       if (!p) return false;
       const villageCore = this.coreAt(p.def, p), synergies = synBase(p.synergies, p.rot), widths = flowBase(this.widthsNow(p), p.rot), key = villageCore + synSig(synergies) + widths, memo = this.churches.get(p) ?? {};
       this.churches.set(p, memo);
-      return memo[key] ??= buildTile(p.def.edges, p.def.seed, theme, { detail: 1, synergies, widths, houses: lib.houseMeta, coreMark: lib.coreMark, villageCore, center: p.index === 0, special: p.def.special, eraMark: p.eraMark, site: p.site, wonder: p.wonder })
+      return memo[key] ??= buildTile(p.def.edges, p.def.seed, theme, { detail: 1, synergies, widths, houses: lib.houseMeta, coreMark: lib.coreMark, kitBox: lib.kitBox, villageCore, center: p.index === 0, special: p.def.special, eraMark: p.eraMark, site: p.site, wonder: p.wonder })
         .decos.some((d) => d.key.startsWith('landmark'));
     });
     return out.includes(true) ? out : undefined;

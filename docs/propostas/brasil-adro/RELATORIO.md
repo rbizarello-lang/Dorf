@@ -71,3 +71,49 @@ Em 360 partidas de 70 peças (875 miolos, 14625 bancas, nos degraus da peça, 0 
 Pacote: 3.388.274 bytes, 1.189.546 comprimidos (tetos de 3.430 e 1.190 KB). Para abrir folga, saiu a malha do domo de granito da Guanabara (`graniteGeometry`), que nenhum tema do catálogo usava.
 
 Conferir: `npm test -- churchyard` (oráculo próprio: semente 19, bancas fora de rua, estrada, água, adro, casa e marco, igreja vizinha igual à montada, matriz de frente e rua colada no chão). De fora: as ruas das outras peças e dos outros temas continuam levantadas pelo `drape` e podem abrir lascas em patamar; o recorte multiplica por quatro ou cinco os triângulos da rua onde vale, e estendê-lo a tudo pede medida nos orçamentos do smoke.
+
+## Bancas rápidas e recuperadas
+
+Dois passos. O primeiro só acelera a busca (saída idêntica à da `main` 797f88b3: o mesmo hash de todos os campos do `buildTile` em 33.816 montagens do Brasil e 8.972 dos outros temas, nos degraus 0 e 3 e em `detail` 1 e 0,4). O segundo devolve as bancas e os vendedores que o #438 tirou sem querer.
+
+**Onde ia o tempo.** Na `main`, 67% em `openEntry`; `drape` 32%, quase todo no recorte da rua (`Buf.lay`, arrays por triângulo); `churchyard` 29%; coletor de lixo 11%. O primeiro passo acertou o `drape` e parte da busca, e o pico continuou longe do alvo. Nos dez miolos mais caros que sobraram (200 montagens de cada), 46% era `churchyard`: cada um testava de 12 mil a 33 mil lugares de casa, quase sempre em buscas que falham numa entrada antes de tentar a seguinte (até cinco por peça). Dentro dele, a ordenação dos candidatos custava 13% do total, e cada teste alocava um lote com uma função própria.
+
+O que o segundo passo de velocidade mudou, só em `churchyard.ts` e `villageAccess.ts`, com a mesma saída: candidatos em vetores fixos, ordenados por baldes de custo; um lote de rascunho em vez de um por teste (`Roof` virou classe); seno e cosseno uma vez por giro; lote colado no marco recusado antes de calcular o beiral; e o obstáculo que barrou um lugar é o primeiro conferido no seguinte. A troca de entrada continua montando a peça até o adro a cada sondagem (cerca de 1,5 ms cada): o custo estava na busca, não nisso.
+
+**Tempos** no Node, mediana de cinco rodadas intercaladas na mesma máquina de 4 núcleos (com outro trabalho rodando, carga de 5), em ms (média / p95 / pior). "Fria" é a primeira montagem de cada peça; "melhor" é a menor de cinco. A referência mede a `main` (797f88b3) em 18 de média e 47 de pico; "normalizado" multiplica o melhor de cinco pelos fatores que levam a `main` desta máquina a esses números (0,88 na média e no p95, 0,75 no pior).
+
+| miolo (144) | #438 (`main`) | 1º passo e bancas | agora |
+|---|---|---|---|
+| fria | 29,6 / 62,4 / 95,3 | 13,4 / 26,6 / 44,6 | 10,9 / 21,8 / 33,9 |
+| melhor de cinco | 20,5 / 37,1 / 63,1 | 10,7 / 20,5 / 35,6 | 8,4 / 15,7 / 23,3 |
+| melhor de cinco, normalizado | 18,0 / 32,6 / 47,0 | 9,4 / 18,0 / 26,5 | 7,4 / 13,8 / 17,4 |
+| fria, normalizada pela fria da `main` (0,61 e 0,49) | 18,0 / 37,9 / 47,0 | 8,1 / 16,2 / 22,0 | 6,6 / 13,3 / 16,7 |
+
+| fora do miolo, peça com banca | #438 | 1º passo e bancas | agora |
+|---|---|---|---|
+| melhor de cinco | 5,0 / 11,4 / 33,0 | 4,7 / 10,8 / 20,9 | 4,7 / 10,7 / 22,4 |
+
+**O critério fecha no normalizado** (média até 9, pior abaixo de 20), com duas ressalvas. Bruto, nesta máquina, o pior é 23,3. E o pior normalizado passou de 20 em uma das cinco rodadas (24; nas outras, de 15 a 18,5). Se os 18/47 da referência forem comparados com a montagem fria daqui usando os fatores do melhor de cinco, a fria não fecha (9,6 de média, 25 de pico).
+
+**Coletor de lixo.** Nos dez miolos mais caros, o coletor leva 6% do tempo e a maior pausa foi de 6 ms: o pior caso é trabalho da busca, não pausa. Os máximos soltos de uma série de 200 montagens (até o dobro da mediana) variam com a carga da máquina.
+
+**Bancas e vendedores**, fora do miolo:
+
+| | antes do #438 | #438 | agora |
+|---|---|---|---|
+| 60 partidas: bancas / vendedores | 960 / 385 | 913 / 306 | 960 / 371 |
+| 360 partidas: bancas / vendedores | 5337 / 2135 | 5108 / 1767 | 5331 / 2069 |
+
+- **Por que saíam:** quase sempre a espiral de 120 passos não achava ponto livre perto do sorteado; em alguns casos o lugar novo de uma banca que andou tomava o de outra. O vendedor saía junto com a banca, ou porque o ponto a 1,38 vez o dela deixou de estar livre.
+- **Como voltam:** no fim da camada de detalhe, numa espiral pela peça toda com oito giros, em vila ou prado, inteiras dentro da peça e sem chão rebaixado embaixo. Desviam da pegada de cada coisa da peça, como está e no último degrau de detalhe (uma montagem de referência, só nas peças que precisam): a geometria do kit até o topo do toldo (`Lib.kitBox`), com mureta, cerca, arbusto, varal, toras, moinho e mirante, e a copa da árvore só onde ela desce até essa altura. Casa, marco, capim e flor ficam de fora desta conta (casa e marco têm a deles). Nada que a `main` desenhava muda de lugar ou sai (conferido em 360 partidas) e quem volta não anda quando a vila cresce. O vendedor procura em volta da banca.
+- **A correção da pegada:** antes, tudo o que não era casa, marco ou árvore contava como um lote de 0,02 × 0,012, e havia banca reachada dentro do moinho (semente 921), do mirante (1012), das toras (1052) ou atravessada pelo varal (923). Em 360 partidas, nenhuma banca reachada cruza a malha de outra coisa, salvo copa de árvore acima do toldo. Com a pegada certa, cabem 4 bancas e 71 vendedores a menos que sem ela.
+- **O que falta em 360 partidas:** 6 bancas a menos que antes do #438 (4 delas por causa da pegada) e, nos vendedores, 66 a menos: só cabiam dentro de alguma coisa, como um chafariz, um arbusto ou uma copa baixa.
+- **No miolo** nada muda: são as 498 bancas da `main` em 360 partidas (494 antes do #438).
+
+Nenhuma banca fica sobre rua, estrada, adro, água, casa ou marco. Com a pegada de cada tipo, a montagem das 593 peças de fora com banca em 60 partidas não ficou mais cara (média / p95 / pior, melhor de cinco, uma rodada: 4,5 / 10,0 / 20,3 ms antes e 4,3 / 9,8 / 19,7 ms com ela, porque a pegada agora é feita uma vez por enfeite).
+
+Pacote: 1.184.364 bytes comprimidos depois de juntar a `main` do #440 (ela tem 1.184.120, com a segunda compressão). Sem ela, 1.189.345 com a correção da pegada. Antes dela, 1.189.189 bytes comprimidos (no primeiro passo, 1.189.201; antes dele, 1.189.546; gzip 6 do `dist/index.html`). O primeiro passo tirou do catálogo o que nenhum tema usava (árvore `atlantic`, barco `sailboat`, cultura `potato`, maravilha `castle`, `art.lagoon`), e o `vite.config.ts` passou a embutir constantes entre módulos (`inlineConst`) e a não levar o remendo de `modulepreload`, que um arquivo único não usa. O código do segundo custava 420 bytes, pagos no empacotamento: `Math.random` ganhou apelido que o chama na hora (como as outras funções de `Math`, em `matematica-plugin.mjs`) e o recuo das linhas dos textos em crase sai junto, como o do `index.html`.
+
+Conferir: `npm test -- churchyard details` (vendedor e banca presentes em cada peça de fora, em lugar válido; cada camada de detalhe só acrescenta; a busca do adro presa por uma contagem de lugares conferidos). Os tempos saem de montar com `buildTile` os miolos com marco de 60 partidas de 70 peças, com as opções do `TileContext`, depois de aquecer o Node em seis outras partidas.
+
+![Antes e depois: a semente 19 e uma banca recuperada, com o vendedor](bancas-recuperadas.jpg)

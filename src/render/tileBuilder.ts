@@ -15,7 +15,7 @@ import { TIER_MAX } from '../core/settled';
 import { HillSurface } from './hillSurface';
 import * as rice from './kits/arrozal';
 import { houseGrowth } from './livingBuild';
-import { churchyard, clipRing, cornersOf, offMark, onTriangle, stallLot, type Churchyard, type Stall } from './churchyard';
+import { churchyard, clipped, clipRing, cornersOf, offMark, onTriangle, stallLot, type Churchyard, type Stall } from './churchyard';
 import { courtApproach, roofLot, separateLots, villageAccess, villagePath, villageTurn, type VillageEntrance, type VillageLane } from './villageAccess';
 import { BAY_RADIUS, bayBlend } from './bay';
 import type { DayPhase, EggAnimal, EggBed, EggKit, EggWhere } from '../core/eggs';
@@ -31,7 +31,7 @@ import type { SpecialKind } from '../core/specials';
 import { isStrict, T, type TileDef } from '../core/tiles';
 import { housesAtEra } from '../themes/progress';
 import { gatesOf, type CropKind, type CropStyle, type DetailSpec, type DetailWhere, type EpochPiece, type FarmsteadKind, type Landmark, type Theme } from '../themes/types';
-import { BODY, CROP_LAYOUT, MURETA_LEN, STREET_LIGHT, type HouseMeta } from './lib';
+import { BODY, CROP_LAYOUT, MURETA_LEN, STREET_LIGHT, type HouseMeta, type Lib } from './lib';
 import { alpineVillage, alpineWall, nearStreets, type AlpinePlan } from './alpineVillage';
 import { coreBase, HOUSE_HEIGHT_MAX, HOUSE_LOT_MAX, MARK_SPAN, rhythm, SAIL_HUB, type CoreMark } from './villageMark';
 import { CLIFF_DEPTH_MAX, ICE_SPLAT, PADDY_STAGE } from './groundMesh';
@@ -537,6 +537,8 @@ export interface BuildOpts {
   alpine?: AlpinePlan | AlpinePlan['kind'] | null;
   /** O marco do miolo do tema (`Lib.coreMark`): kit e escala. */
   coreMark?: CoreMark | null;
+  /** A pegada do kit de um enfeite (`Lib.kitBox`), que quem procura lugar para banca ou vendedor contorna. */
+  kitBox?: Lib['kitBox'];
   /**
    * Sentido da correnteza em cada borda de rio, na orientação de origem: +1 a água sai
    * da peça, -1 entra. Sem isso (pilha), vale a regra padrão de `resolveFlow`.
@@ -778,6 +780,7 @@ class Buf {
       return false;
     });
     const moved = new Uint32Array(pos.length / 9 + 1);
+    this.boxes = undefined;
     for (let i = 0; i < pos.length; i += 9) {
       moved[i / 9] = this.pos.length;
       if (within(laid, i)) {
@@ -799,17 +802,45 @@ class Buf {
    * inteiro pelo maior desvio, num patamar de vila ele rasgava a rua em lascas soltas, cada uma numa cota.
    */
   private lay(tri: number[][], floor: number) {
-    const p = this.pos.a, side = (f: typeof Math.min) => [0, 1, 2].map((k) => f(tri[0][k], tri[1][k], tri[2][k])), lo = side(Math.min), hi = side(Math.max);
-    for (let g = 0; g < floor; g += 9) {
-      // Quase todos passam longe.
-      if ([0, 2].some((k) => Math.max(p[g + k], p[g + k + 3], p[g + k + 6]) < lo[k] || Math.min(p[g + k], p[g + k + 3], p[g + k + 6]) > hi[k])) continue;
+    const p = this.pos.a, [a, b, c] = tri;
+    const x0 = Math.min(a[0], b[0], c[0]), x1 = Math.max(a[0], b[0], c[0]), z0 = Math.min(a[2], b[2], c[2]), z1 = Math.max(a[2], b[2], c[2]);
+    // A caixa de cada triângulo do chão sai uma vez só: quase todos passam longe.
+    const box = (this.boxes ??= floorBoxes(p, floor));
+    for (let g = 0, n = 0; g < floor; g += 9, n += 4) {
+      if (box[n + 1] < x0 || box[n] > x1 || box[n + 3] < z0 || box[n + 2] > z1) continue;
       const x = p[g], y = p[g + 1], z = p[g + 2], ux = p[g + 3] - x, uz = p[g + 5] - z, vx = p[g + 6] - x, vz = p[g + 8] - z;
       const den = ux * vz - uz * vx;
       // Parede: sem área vista de cima.
       if (Math.abs(den) < 1e-9) continue;
-      const flat = clipRing(tri, [0, 3, 6].map((j) => [p[g + j], p[g + j + 2]]), den).map((q) => [q[0], y + (((q[0] - x) * vz - (q[2] - z) * vx) * (p[g + 4] - y) + ((q[2] - z) * ux - (q[0] - x) * uz) * (p[g + 7] - y)) / den + LANE_LIFT, ...q.slice(2)]);
-      flat.slice(2).forEach((q, k) => [flat[0], flat[k + 1], q].forEach((v) => this.put(v, 0)));
+      // Vértice = [x, y, z, r, g, b, s0..s3].
+      for (let v = 0; v < 3; v++) clipped.set(tri[v], v * 10);
+      RING[0] = x;
+      RING[1] = z;
+      RING[2] = p[g + 3];
+      RING[3] = p[g + 5];
+      RING[4] = p[g + 6];
+      RING[5] = p[g + 8];
+      const sides = clipRing(3, 10, RING, den);
+      for (let v = 0; v < sides * 10; v += 10) {
+        const dx = clipped[v] - x, dz = clipped[v + 2] - z;
+        clipped[v + 1] = y + ((dx * vz - dz * vx) * (p[g + 4] - y) + (dz * ux - dx * uz) * (p[g + 7] - y)) / den + LANE_LIFT;
+      }
+      // Em leque a partir do primeiro.
+      for (let v = 2; v < sides; v++) {
+        this.putAt(0);
+        this.putAt((v - 1) * 10);
+        this.putAt(v * 10);
+      }
     }
+  }
+
+  /** As caixas [x0, x1, z0, z1] dos triângulos do chão, de uma chamada do `drape`. */
+  private boxes: Float64Array | undefined;
+
+  private putAt(i: number) {
+    this.pos.push3(clipped[i], clipped[i + 1], clipped[i + 2]);
+    this.col.push3(clipped[i + 3], clipped[i + 4], clipped[i + 5]);
+    this.spl.push4(clipped[i + 6], clipped[i + 7], clipped[i + 8], clipped[i + 9]);
   }
 
   private put(p: number[], rise: number) {
@@ -819,7 +850,7 @@ class Buf {
   }
 }
 
-/** `Buf` do chão reaproveitado a cada `buildTile` (a função é síncrona e não se chama de dentro dela): sem alocar e crescer vetores a cada peça. */
+/** `Buf` do chão reaproveitado a cada `buildTile` (a função é síncrona): sem alocar e crescer vetores a cada peça. A montagem de referência, pedida no meio de outra, usa um próprio. */
 const SCRATCH = new Buf(true);
 
 /** Encostas: desvio máximo (altura) entre o decalque e o chão antes de dividir o triângulo, e a profundidade máxima da divisão. */
@@ -833,6 +864,20 @@ const DISC_PROBE: readonly (readonly [number, number])[] = [[1 / 3, 1 / 3], [0.5
 const FLOOR_SEG = 6;
 const FLOOR_SPLAT: Splat = [0, 1, 0, 0];
 const DRAPE_DEPTH = 1;
+/** `edgeMid` das seis bordas, para as contas de dentro da peça que se repetem aos milhares. */
+const EDGE_MIDS = [0, 1, 2, 3, 4, 5].map(edgeMid);
+/** O triângulo do chão que recorta a rua, para o `clipRing`. */
+const RING = new Float64Array(6);
+function floorBoxes(p: ArrayLike<number>, floor: number) {
+  const out = new Float64Array((floor / 9) * 4);
+  for (let g = 0, n = 0; g < floor; g += 9, n += 4) {
+    out[n] = Math.min(p[g], p[g + 3], p[g + 6]);
+    out[n + 1] = Math.max(p[g], p[g + 3], p[g + 6]);
+    out[n + 2] = Math.min(p[g + 2], p[g + 5], p[g + 8]);
+    out[n + 3] = Math.max(p[g + 2], p[g + 5], p[g + 8]);
+  }
+  return out;
+}
 /** Quanto a rua fica acima do chão. */
 const LANE_LIFT = 0.0045;
 /** Desnível (entre os vértices) a partir do qual um decalque sobre o arrimo de uma casa é descartado, e o anel em volta da fundação onde vale. */
@@ -1909,7 +1954,8 @@ function shoreFrom(field: { e: (x: number, z: number) => number }, x: number, z:
   return null;
 }
 
-export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts: BuildOpts): TileBuild {
+/** `reference` monta sem reachar banca nem vendedor: é a peça que quem é reachado tem de contornar. */
+export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts: BuildOpts, reference = false): TileBuild {
   if (!opts.entry && opts.churchAt) return openEntry(edges, seed, theme, opts);
   // Trocou de cultura: a peça com a própria cultura corre até o fim da lavoura, só para dizer onde o gerador dela pararia.
   let ownCrops: (() => number) | undefined;
@@ -1925,7 +1971,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const extra = mulberry32(seed ^ salt);
     for (let k = base; k < count; k++) sample(extra, true);
   };
-  const g = SCRATCH.reset();
+  const g = reference ? new Buf(true) : SCRATCH.reset();
   let terraces: Buf | undefined;
   const terracePatches: TileBuild['terracePatches'] = opts.continuous ? [] : undefined;
     const decos: Deco[] = [];
@@ -2807,7 +2853,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const sectorAt = (x: number, z: number) => {
     let best = 0, bd = -Infinity;
     for (let i = 0; i < 6; i++) {
-      const [mx, mz] = edgeMid(i);
+      const [mx, mz] = EDGE_MIDS[i];
       if (x * mx + z * mz > bd) (bd = x * mx + z * mz), (best = i);
     }
     return best;
@@ -2827,10 +2873,10 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     return true;
   };
   /** O ponto está dentro da peça, a `m` ou mais de toda borda? */
-  const inHex = (x: number, z: number, m: number) => [0, 1, 2, 3, 4, 5].every((e) => {
-    const [mx, mz] = edgeMid(e);
-    return (x * mx + z * mz) / INR < INR - m;
-  });
+  const inHex = (x: number, z: number, m: number) => {
+    for (let e = 0; e < 6; e++) if (!((x * EDGE_MIDS[e][0] + z * EDGE_MIDS[e][1]) / INR < INR - m)) return false;
+    return true;
+  };
   // O Centro da vila reserva a praça dele, que cresce com `Theme.centerScale`.
   const centerSpot: [number, number, number] = [0, 0, 0.3 * centerK];
   if (opts.center) reserved.push(centerSpot);
@@ -7106,15 +7152,17 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const [hw, hd] = opts.houses?.[Number(w.key.slice(5))]?.eaves ?? [0.14, 0.14], [, gx, gz] = houseGrowth(w.x, w.z, 3);
     return roofLot(w.x, w.z, w.ry, w.sx * gx * hw, w.sz * gz * hd);
   });
-  const stallBlocked = (x: number, z: number, ry: number, scale: number) => {
-    const lot = stallLot(x, z, ry, scale);
-    return homeRoofs.concat(adro?.strip ?? []).some((h) => !separateLots(lot, h)) || !offMark(lot, landmarkRadius) ||
-      noStall.concat(laneSpans).some(([i, to]) => {
-        for (; i < to; i += 9) if (onTriangle(lot, g.pos.a, i)) return true;
-      }) ||
-      // Canto na água ou na beira rebaixada dela.
-      cornersOf(lot).some(([a, b]) => field?.e(a, b)! < 0.04);
-  };
+  /** Onde banca não pisa, do teste mais barato ao mais caro: casa, adro, marco, água, rua e estrada desenhadas. */
+  const blockers = yardPlan && homeRoofs.concat(adro?.strip ?? []);
+  const drawn = yardPlan && noStall.concat(laneSpans);
+  const lotBlocked = (lot: ReturnType<typeof roofLot>) =>
+    blockers!.some((h) => !separateLots(lot, h)) || !offMark(lot, landmarkRadius) ||
+    // Canto na água ou na beira rebaixada dela.
+    (!!field && cornersOf(lot).some(([a, b]) => field.e(a, b) < 0.04)) ||
+    drawn!.some(([i, to]) => {
+      for (; i < to; i += 9) if (onTriangle(lot, g.pos.a, i)) return true;
+    });
+  const stallBlocked = (x: number, z: number, ry: number, scale: number) => lotBlocked(stallLot(x, z, ry, scale));
   const stallColors = theme.details?.stalls;
   if (adro && fairDrawn && stallColors && (opts.tier ?? 0) >= yardPlan!.tier) {
     const spots: Stall[] = [];
@@ -7156,9 +7204,21 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const stallSpot = (x: number, z: number, ry: number, scale: number): V2 | null => {
       for (let k = 0; k < 120; k++) {
         const a = x + (k / 256) * Math.cos(k), b = z + (k / 256) * Math.sin(k);
-        if (!yardPlan || !stallBlocked(a, b, ry, scale) && (!k || (clear(a, b) > 0.06 && free(a, b, 0.07) && offHomes(a, b, 0.045) && inHex(a, b, 0.07)))) return [a, b];
+        if (!yardPlan || ((!k || (inHex(a, b, 0.07) && free(a, b, 0.07) && offHomes(a, b, 0.045) && clear(a, b) > 0.06)) && !stallBlocked(a, b, ry, scale))) return [a, b];
       }
       return null;
+    };
+    const lost: [number, number, number, number, THREE.Color][] = [];
+    /** O lugar novo das bancas que andaram, já em `taken`: antes de andarem ele estava livre. */
+    const shifted: V2[] = [];
+    /** `find` como seria sem banca nenhuma ter andado nem saído: o que só falta por causa das que andaram também volta, sem repetir. */
+    const unshifted = <R>(find: () => R) => {
+      const kept = taken.slice();
+      for (const p of shifted) taken.splice(taken.indexOf(p), 1);
+      taken.push(...lost.map(([x, z]): V2 => [x, z]));
+      const found = find();
+      taken.splice(0, taken.length, ...kept);
+      return found;
     };
     /** Põe o detalhe parado: `fx`, `fz` é para onde a frente do kit (+z) olha. */
     const put = (sp: DetailSpec, x: number, z: number, fx: number, fz: number, pickC: number, shade: number) => {
@@ -7169,6 +7229,66 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       if (at) {
         D(`prop:${sp.kit}`, at[0], 0, at[1], ry, s, tone(sp, pickC, shade));
         taken.push(at as V2);
+        if (at[0] !== x || at[1] !== z) shifted.push(at as V2);
+      } else lost.push([x, z, ry, s, tone(sp, pickC, shade)]);
+    };
+
+    // Tema com adro, fora do miolo: a banca que não coube perto do lugar sorteado, e o vendedor que não cabe atrás da dele, procuram no
+    // resto da peça, no fim da camada. Não reservam nada em `taken` e desviam do que a peça tem no último degrau (`full`), então o
+    // resto fica como estava, cada camada só acrescenta e quem foi reachado não muda de lugar quando a vila cresce.
+    let full: Deco[] | undefined, found = 0;
+    /** A praça: o lugar sorteado da primeira banca, ela depois de reachada (se foi) e se o vendedor dela ainda procura lugar. */
+    let drawnStall: V2 | null = null, refound: [number, number, number] | null = null, seller = false;
+    /** A pegada do que há na peça, feita uma vez por enfeite: a busca pergunta por ela milhares de vezes. */
+    const lots = new Map<Deco, ReturnType<typeof roofLot> | null>();
+    const lotOf = (d: Deco) => {
+      if (/^(wall|roof|landmark|grass|flower)/.test(d.key)) return null;
+      if (d.key === 'prop:banca') return stallLot(d.x, d.z, d.ry, d.sx);
+      const box = opts.kitBox?.(d.key, d.sy);
+      if (!box) return null;
+      const [x0, x1, z0, z1] = box, u = ((x0 + x1) / 2) * d.sx, v = ((z0 + z1) / 2) * d.sz, c = Math.cos(d.ry), s = Math.sin(d.ry);
+      return roofLot(d.x + u * c + v * s, d.z - u * s + v * c, d.ry, ((x1 - x0) / 2) * d.sx, ((z1 - z0) / 2) * d.sz);
+    };
+    /** Livre de casa, rua, estrada, adro, água e marco (`lotBlocked`) e sem nada em pé onde vai (o capim e a flor não contam). */
+    const vacant = (lot: ReturnType<typeof roofLot>) => {
+      const clear = (d: Deco) => {
+        let own = lots.get(d);
+        if (own === undefined) lots.set(d, (own = lotOf(d)));
+        return !own || separateLots(lot, own);
+      };
+      // A lavoura e o junco variam com a qualidade: valem os da referência, montada sempre com o detalhe inteiro.
+      return !lotBlocked(lot) && decos.every((d) => /^(crop|reed)/.test(d.key) || clear(d)) && (full ??= buildTile(edges, seed, theme, { ...opts, tier: 3, detail: 1 }, true).decos).every(clear);
+    };
+    /** Inteira dentro da peça e sem canto no ar: nada de chão rebaixado (barranco, leito) debaixo dela. */
+    const firm = (lot: ReturnType<typeof roofLot>) => {
+      if (!cornersOf(lot).every(([a, b]) => inHex(a, b, 0))) return false;
+      const p = g.pos.a;
+      for (let i = 0; i < groundEnd; i += 9) if (Math.min(p[i + 1], p[i + 4], p[i + 7]) < -0.008 && onTriangle(lot, p, i)) return false;
+      return true;
+    };
+    /** Os giros tentados, em oitavos de volta, do mais parecido ao oposto. */
+    const TURNS = [0, 1, -1, 2, -2, 3, -3, 4];
+    const relocate = ([x, z, ry, s, color]: (typeof lost)[number]): [number, number, number] | null => {
+      // Do lugar sorteado para fora, em espiral pela peça toda, só em vila e prado; em cada ponto, outros giros.
+      for (let k = 0; k < 2400; k++) {
+        const r = 0.02 * Math.sqrt(k), a = x + r * Math.cos(k * 2.4), b = z + r * Math.sin(k * 2.4), land = edges[sectorAt(a, b)];
+        if (!inHex(a, b, 0.07) || (land !== T.Village && land !== T.Grass) || lotBlocked(roofLot(a, b, 0, 0.01, 0.01))) continue;
+        for (const turn of TURNS) {
+          const to = ry + (turn * Math.PI) / 4, lot = stallLot(a, b, to, s);
+          if (!vacant(lot) || !firm(lot)) continue;
+          D('prop:banca', a, 0, b, to, s, color);
+          return [a, b, to];
+        }
+      }
+      return null;
+    };
+    /** O vendedor atrás da banca; se não der, aos lados e à frente, cada vez mais longe. */
+    const placeSeller = (x: number, z: number, ry: number) => {
+      for (const d of [0.05, 0.07, 0.09, 0.12, 0.16]) for (const turn of TURNS) {
+        const way = ry + Math.PI + (turn * Math.PI) / 4, a = x + d * Math.sin(way), b = z + d * Math.cos(way), lot = roofLot(a, b, 0, 0.012, 0.012);
+        if (!inHex(a, b, 0.05) || !vacant(lot)) continue;
+        D('folk:plain', a, 0, b, yawTo(x - a, z - b), 1, shirt(11), 'watch');
+        return;
       }
     };
 
@@ -7257,6 +7377,10 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           if (roll >= YARD_CHANCE[t]) continue;
           const at = yardSpot(h, side0, along, 0.06, 0.07);
           if (at) put(sp, at[0], at[1], at[2], at[3], cr, sh);
+          else if (yardPlan && sp.kit === 'banca') {
+            const was = unshifted(() => yardSpot(h, side0, along, 0.06, 0.07));
+            if (was) lost.push([was[0], was[1], Math.atan2(was[2], was[3]), sp.scale ?? 1, tone(sp, cr, sh)]);
+          }
         }
       // Verde de quintal: um arbusto ao pé da parede e, mais tarde, uma árvore pequena da mata do tema. Cópias de kits que já existem.
       if (t >= 1 && det.garden)
@@ -7278,24 +7402,34 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       if (plaza) {
         const c0 = Math.floor(dr() * 6), c1 = dr(), c2 = dr(), c3 = dr();
         if (det.stalls?.length && t <= 1) {
-          const at = plazaSpot(c0, 0.13);
+          const at = plazaSpot(c0, 0.13), color = tc(det.stalls[Math.floor(c1 * det.stalls.length)]);
           if (at) {
             const ry = Math.atan2(-at[0], -at[1]), to = stallSpot(at[0], at[1], ry, 1);
             taken.push(at);
+            if (!t) drawnStall = at;
             if (to) {
-              D('prop:banca', to[0], 0, to[1], ry, 1, tc(det.stalls[Math.floor(c1 * det.stalls.length)]));
+              D('prop:banca', to[0], 0, to[1], ry, 1, color);
               taken.push(to);
+              if (to[0] !== at[0] || to[1] !== at[1]) shifted.push(to);
               if (!t) stall = to;
+            } else lost.push([at[0], at[1], ry, 1, color]);
+          } else if (yardPlan) {
+            const was = unshifted(() => plazaSpot(c0, 0.13));
+            if (was) {
+              if (!t) drawnStall = was;
+              lost.push([was[0], was[1], Math.atan2(-was[0], -was[1]), 1, color]);
             }
           }
         }
-        if (t === 1 && stall) {
+        if (t === 1 && drawnStall) {
           // O vendedor fica do lado de fora da roda, atrás do balcão, de frente para o poço.
-          const vx = stall[0] * 1.38, vz = stall[1] * 1.38;
-          if (offHomes(vx, vz, 0.02) && free(vx, vz, 0.048)) {
+          const behind = ([x, z]: V2) => offHomes(x * 1.38, z * 1.38, 0.02) && free(x * 1.38, z * 1.38, 0.048);
+          if (stall && behind(stall)) {
+            const vx = stall[0] * 1.38, vz = stall[1] * 1.38;
             D('folk:plain', vx, 0, vz, yawTo(-vx, -vz), 1, shirt(11), 'watch');
             taken.push([vx, vz]);
-          }
+            // Só procura outro lugar quem teria vendedor atrás do lugar sorteado.
+          } else seller = !!yardPlan && unshifted(() => behind(drawnStall!));
         }
         const square = specsAt('praca', t);
         if (t >= 2 && square.length) {
@@ -7546,6 +7680,17 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         }
       }
       settleHerd();
+      // Com a feira, as outras bancas da peça saem no fim: nada a procurar.
+      if (yardPlan && !opts.villageCore && !fairStalls.size && !reference) {
+        for (; found < lost.length; found++) {
+          const o = lost[found], to = relocate(o);
+          // Só a primeira banca da praça tem vendedor: ela é a perdida no lugar sorteado dela.
+          if (o[0] === drawnStall?.[0]) refound = to;
+        }
+        const behind = stall ? [stall[0], stall[1], Math.atan2(-stall[0], -stall[1])] : refound;
+        if (seller && behind) placeSeller(behind[0], behind[1], behind[2]);
+        seller = false;
+      }
     }
   }
 
@@ -7635,6 +7780,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     for (const i of items) D(i.key, i.x, 0, i.z, i.ry, i.s, tc(i.color), i.who ? 'watch' : undefined);
   }
 
+  // A referência só serve pelos enfeites: o resto (sopé, drape, saia) não se calcula.
+  if (reference) return { decos } as unknown as TileBuild;
+
   // Morro e sopé da serra no próprio chão (`mound.ts`). A serra é posta pela cota do terreno sem o sopé, que cobre o pé dela.
   const mound = relief && !reliefBase() && (relief.apron ?? 1) > 0 ? moundOf(relief, moundGap(relief)) : undefined;
   /** Plantas de prateleira que o sopé cobriu: saem com a clareira. */
@@ -7704,9 +7852,12 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       pads.set(d.x + ',' + d.z, floor);
       // Os decalques (ruas, parcelas, praça) que cobrem o chão sob a fundação sobem sobre as encostas dos patamares e furariam o topo
       // da pedra em pontas soltas: o que está dentro do retângulo desce para baixo do piso, onde a pedra o esconde.
+      const drawn = g.pos.a, reach = hw + hd;
       for (let i = groundEnd; i < decalEnd; i += 3) {
-        const dx = g.pos.a[i] - d.x, dz = g.pos.a[i + 2] - d.z;
-        if (Math.abs(dx * cs - dz * sn) <= hw && Math.abs(dx * sn + dz * cs) <= hd) g.pos.a[i + 1] = Math.min(g.pos.a[i + 1], floor - FOOT_SINK / 2);
+        const dx = drawn[i] - d.x, dz = drawn[i + 2] - d.z;
+        // Quase tudo passa longe da casa: nem se gira.
+        if (dx > reach || dx < -reach || dz > reach || dz < -reach) continue;
+        if (Math.abs(dx * cs - dz * sn) <= hw && Math.abs(dx * sn + dz * cs) <= hd) drawn[i + 1] = Math.min(drawn[i + 1], floor - FOOT_SINK / 2);
       }
       blocks.push({ x: d.x, z: d.z, cs, sn, hw, hd, floor });
       // Pedra do lugar, com pouco da cor da casa: com muito, a casa de tijolo parecia assentar num caixote marrom. O pé escurece na terra.

@@ -1,10 +1,10 @@
 // Todas as referências no módulo apontam às mesmas funções nativas (e ao mesmo `Math.PI`, que é constante).
 // Se aparecer um parâmetro, variável ou atribuição com o mesmo nome,
-// conserva o módulo original. Math.random continua substituível em testes.
+// conserva o módulo original. Math.random leva apelido que o chama na hora (são centenas de chamadas), e continua substituível em testes.
 // Função que vai por texto para outro lugar (`f.toString()`, o worker das cáusticas em `noise.ts`) fica como estava: lá os apelidos não existem. Só a forma `nome.toString()` é reconhecida.
 import { Visitor } from 'vite';
 
-const names = 'max min sin cos hypot floor abs round sqrt pow atan2 sign ceil exp log2 acos tan imul PI'.split(' ');
+const names = 'max min sin cos hypot floor abs round sqrt pow atan2 sign ceil exp log2 acos tan imul PI random'.split(' ');
 const aliases = new Map(names.map((name, i) => [name, 'M$' + String.fromCharCode(97 + i)]));
 
 const reserved = new Set(['Math', ...aliases.values()]);
@@ -69,5 +69,5 @@ export function atalhos(code, ast) {
   const undo = new Map([...aliases].map(([name, alias]) => [alias, 'Math.' + name]));
   if (out.replace(/M\$[a-z]/g, alias => undo.get(alias) ?? alias) !== code) return code;
   const used = new Set(kept.map(c => c.name));
-  return 'const ' + [...aliases].filter(([n]) => used.has(n)).map(([n, alias]) => alias + '=Math.' + n).join(',') + ';' + out;
+  return 'const ' + [...aliases].filter(([n]) => used.has(n)).map(([n, alias]) => alias + (n === 'random' ? '=()=>Math.random()' : '=Math.' + n)).join(',') + ';' + out;
 }

@@ -22,6 +22,8 @@ const htmlEnxuto: Plugin = {
 
 // Um só caractere fora do Latin-1 (⋯, ☀, 🌾) faz o navegador guardar o código inteiro com 2 bytes por letra, 3,3 MB a mais de memória. Escritos
 // como escape, os poucos que há custam 0,5 KB no pacote. Roda antes de o código ir para dentro do HTML e depois de minificado.
+// O recuo das linhas dos textos em crase (HTML da interface, shaders do three) sai junto, como o do index.html: depois de minificado, só eles
+// ainda têm quebra de linha.
 let minificado = true;
 const latin1: Plugin = {
   name: 'retalhos-latin1',
@@ -35,7 +37,7 @@ const latin1: Plugin = {
       // O build sem minificar (`npm run compare`) fica como está: o sorteio fixo dele se guia pelo nome das funções.
       if (minificado) f.code = (await minify(f.code, { module: true, ecma: 2020, mangle: false, compress: { passes: 3, reduce_funcs: false, inline: 1, pure_getters: false } })).code!;
       // Só na entrega do jogo. Antes do Latin-1 para que os índices da árvore coincidam com o texto.
-      f.code = atalhos(f.code, this.parse(f.code)).replace(/[^\0-\xff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+      f.code = atalhos(f.code, this.parse(f.code)).replace(/\n\s+/g, '\n').replace(/[^\0-\xff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
     }
   },
 };
@@ -43,5 +45,12 @@ const latin1: Plugin = {
 export default defineConfig({
   base: './',
   plugins: [threeEnxuto(), htmlEnxuto, latin1, viteSingleFile(), pwa(), fontes(), licencas()],
-  build: { target: 'es2022', chunkSizeWarningLimit: 2000 },
+  build: {
+    target: 'es2022',
+    chunkSizeWarningLimit: 2000,
+    // Arquivo único: não há `<link rel="modulepreload">` para o remendo do Vite atender.
+    modulePreload: { polyfill: false },
+    // As constantes de um módulo usadas em outro entram pelo valor (o padrão só faz isso em alguns casos): ~1 KB a menos comprimido.
+    rolldownOptions: { optimization: { inlineConst: { mode: 'all', pass: 3 } } },
+  },
 });
