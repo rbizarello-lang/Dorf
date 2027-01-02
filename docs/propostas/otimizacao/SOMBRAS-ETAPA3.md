@@ -28,7 +28,7 @@ Nenhum lote desenha a sombra do mesmo objeto duas vezes: a árvore emprestada ao
 
 ## O que mudou
 
-1. **Tampos.** O passe de sombra desenha as costas das faces. Face a menos de ~8° da horizontal, virada para cima, dá a frente a qualquer sol ou lua do jogo padrão (o mais baixo fica a 10°): a placa já a descartava. `shadeFirst` a deixa fora do trecho, sem mudar o corte das outras. Vale nas casas, na rua, nos marcos, nos jardins e em `gate|barn|shed|well|mureta|station`.
+1. **Tampos.** O passe de sombra desenha as costas das faces. Face a menos de ~8° da horizontal, virada para cima, dá a frente a qualquer sol ou lua do jogo padrão (o mais baixo fica a 24°): a placa já a descartava. `shadeFirst` a deixa fora do trecho, sem mudar o corte das outras. Vale nas casas, na rua, nos marcos, nos jardins e em `gate|barn|shed|well|mureta|station`.
 2. **`verde:jardim` de perto** passou pelo mesmo corte das outras formas dele (16.649 → 11.583). Este é um corte por área, não é sem perda: quem confere é a silhueta.
 
 A primeira versão aplicava o item 1 a toda forma com corte, e a noite mostrou o erro: a pá do moinho gira, o tampo vira de costas e a sombra dela sumia de uma viga. Por isso a lista é de formas que ficam em pé.
@@ -77,4 +77,4 @@ Em Holanda (zoom 46 e noite) e Brasil, comparamos também com `?sombra=base` dos
 
 `tests/street-houses.ts` media 94% da área no trecho da sombra; agora conta os tampos que saíram como cobertos, porque a placa já os descartava.
 
-Fica um limite: `?luz=base` e `?poente=base` põem o sol rente ao chão ou abaixo dele; ali um tampo poderia marcar a sombra e não marca.
+Fica um limite: `?luz=base` e `?poente=base` baixam o sol da sombra a 8°, no limite; ali um tampo muito inclinado poderia marcar a sombra e não marca.

@@ -6,7 +6,7 @@ import type * as THREE from 'three/webgpu';
 import type { Shade } from '../src/render/kitMesh';
 import { Lib } from '../src/render/lib';
 import { finish } from '../src/render/slices';
-import { LUZ, PAINTER_ELEV, luzSky, skyFor } from '../src/render/skyPalette';
+import { LUZ, luzSky, skyFor } from '../src/render/skyPalette';
 import { StreetHouses } from '../src/render/streetHouses';
 import { housesAtEra } from '../src/themes/progress';
 import { THEMES } from '../src/themes/themes';
@@ -98,11 +98,11 @@ for (const theme of THEMES) {
     for (const [id, g] of street.forms) check(theme.id, `${theme.id}, na rua, ${id}`, g);
   }
 }
-// O sol de sombra padrão (`luz=estudo` mais a luz de pintor). Abaixo de ~8° um tampo passaria a dar as costas a ele e sumiria da sombra.
+// O sol de sombra padrão (`luz=estudo`; a luz de pintor só baixa o sol dos materiais, não o da sombra). Abaixo de ~8° um tampo passaria a dar as costas a ele e sumiria da sombra.
 let lowest = Infinity;
 for (const theme of THEMES) for (const tod of ['dawn', 'aurora', 'day', 'golden', 'dusk', 'night'] as const) {
   const d = luzSky(skyFor(theme, tod), tod, 'estudo', theme).sunDir;
-  lowest = Math.min(lowest, (Math.atan2(d.y, Math.hypot(d.x, d.z)) * 180) / Math.PI + PAINTER_ELEV);
+  lowest = Math.min(lowest, (Math.atan2(d.y, Math.hypot(d.x, d.z)) * 180) / Math.PI);
 }
 if (!LUZ.estudo || lowest < 9) fails++, console.error(`FALHOU: o sol de sombra desce a ${lowest.toFixed(1)}°`);
 for (const [theme, n] of Object.entries(tris)) {
