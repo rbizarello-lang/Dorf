@@ -1,6 +1,6 @@
 // O adro da matriz (`Theme.churchyard`, Brasil Dourado) em partidas de verdade: nenhuma casa se perde nem muda de arquitetura, o marco não sai do
 // lugar, a chegada fica livre de beirais, plantas, bancas e luz, a feira é ocasional e vem inteira, e fora do miolo só mudam as bancas e o que
-// existe por causa delas. A matriz não olha para a igreja da vizinha quando há outra entrada livre, nenhuma banca de peça alguma pisa rua, adro, casa
+// existe por causa delas. Fora do miolo nenhuma banca nem vendedor some: quem não cabe perto do lugar sorteado vai para outro, válido. A matriz não olha para a igreja da vizinha quando há outra entrada livre, nenhuma banca de peça alguma pisa rua, adro, casa
 // ou marco (nem a estrada desenhada ou a água), a resposta sobre a igreja vizinha bate com a vizinha montada de verdade, e no miolo com adro a rua desenhada fica colada no chão, sem lascas.
 import assert from 'node:assert/strict';
 import { DEFAULT_RULES } from '../src/core/board';
@@ -138,11 +138,15 @@ const measureStreet = (t: TileBuild) => {
 const entryOf = (edges: readonly T[], ry: number) => [0, 1, 2, 3, 4, 5].filter((i) => edges[i] === T.Village)
   .sort((a, b) => Math.cos(Math.atan2(...edgeMid(b)) - ry) - Math.cos(Math.atan2(...edgeMid(a)) - ry))[0];
 const walls = (t: TileBuild) => t.decos.filter((d) => d.key.startsWith('wall:'));
+const stallsOf = (t: TileBuild) => t.decos.filter((d) => d.key === 'prop:banca');
+/** Quem vende na banca da praça: o único parado olhando. */
+const sellersOf = (t: TileBuild) => t.decos.filter((d) => d.key === 'folk:plain' && d.anim === 'watch');
+let sellers = 0;
 let asked = 0, roadStalls = 0, stalled = 0, strict = 0, opposite = 0, cores = 0, yards = 0, fairs = 0, moved = 0, others = 0, placed = 0, joined = 0;
 /** Lugares de casa conferidos ao montar cada miolo: o custo da busca do adro sem relógio, que na CI oscila. */
 const work: number[] = [];
-// Fora do miolo: as bancas de antes, quantas mudaram de lugar e quantas saíram.
-const market = { were: 0, moved: 0, gone: 0, shifted: 0 };
+// Fora do miolo: as bancas de antes e quantas mudaram de lugar.
+const market = { were: 0, moved: 0, shifted: 0 };
 // A semente 19 vai na frente: é o caso relatado. Na 157 uma banca caía na estrada; na 65 a matriz olhava para a igreja com entrada livre.
 // Depois, partidas de 70 peças em que se monta só um miolo (e as vizinhas que ele consulta): na 298 o canto de uma banca entrava 1 cm
 // na faixa do adro, na 30 a banca ia para o meio dela sem a trava, e na 202 a igreja vizinha só sai certa com a largura da água.
@@ -189,12 +193,19 @@ for (const [seed, only] of games) {
     // Nenhuma banca, de peça alguma, com feira ou sem ela, em nenhum degrau, pisa rua, adro, casa ou marco.
     for (const tier of new Set([opts.tier ?? 0, 0, 3])) {
       const t = tier === (opts.tier ?? 0) ? b : buildTile(p.def.edges, p.def.seed, theme, { ...opts, tier });
-      const stalls = t.decos.filter((o) => o.key === 'prop:banca');
-      if (!stalls.length) continue;
+      const stalls = stallsOf(t), sellersHere = sellersOf(t);
+      if (!stalls.length && !sellersHere.length) continue;
       const roads = roadsOf(t), water = waterOf(t);
       if (roads.length) roadStalls += stalls.length;
       // O disco de terra batida sob o Centro (o leque que parte do meio dele) é praça, não rua: banca ali está certa.
       const lanes = lanesOf(t).filter((l) => p.index !== 0 || !l.some(([x, z]) => !x && !z));
+      // Quem vende pisa fora de casa, do marco, da rua, da estrada e da água.
+      for (const d of sellersHere) {
+        const feet = box(d.x, d.z, d.ry, -0.01, 0.01, -0.01, 0.01);
+        sellers++;
+        assert.ok(![...lanes, ...roads, ...water].some((l) => touches(feet, l)), `${at}: vendedor na rua ou na água (degrau ${tier})`);
+        assert.ok(!t.decos.some((o) => (o.key.startsWith('wall:') && touches(feet, eaves(o))) || (o.key.startsWith('landmark') && touches(feet, footprint(o)))), `${at}: vendedor em casa ou no marco (degrau ${tier})`);
+      }
       for (const d of stalls) {
         const stall = footprint(d);
         stalled++;
@@ -210,7 +221,7 @@ for (const [seed, only] of games) {
       }
     }
     if (!opts.villageCore) {
-      const [was, now] = [a, b].map((t) => t.decos.filter((d) => d.key === 'prop:banca'));
+      const [was, now] = [a, b].map(stallsOf);
       const left = was.filter((s) => !now.some((n) => n.x === s.x && n.z === s.z));
       // Sem banca que mude, a peça é a de antes. Com uma que muda ou sai, o chão e tudo o que não é enfeite são os de antes; entre os enfeites
       // pode mudar quem vendia nela e o que desvia do lugar novo.
@@ -220,10 +231,10 @@ for (const [seed, only] of games) {
       assert.deepEqual(b.decos.filter(kept), a.decos.filter(kept), `${at}: peça fora do miolo mudou`);
       const others0 = (t: TileBuild) => t.decos.filter((d) => d.key !== 'prop:banca' && d.key !== 'folk:plain').map((d) => [d.key, d.x, d.z].join()).join(';');
       if (others0(a) !== others0(b)) market.shifted++;
-      assert.ok(now.length <= was.length, `${at}: banca a mais`);
+      assert.equal(now.length, was.length, `${at}: banca perdida ou a mais`);
+      assert.equal(sellersOf(b).length, sellersOf(a).length, `${at}: vendedor perdido ou a mais`);
       market.were += was.length;
-      market.gone += was.length - now.length;
-      market.moved += left.length - (was.length - now.length);
+      market.moved += left.length;
       others++;
       continue;
     }
@@ -342,8 +353,9 @@ for (const [seed, only] of games) {
     assert.deepEqual(buildTile(p.def.edges, p.def.seed, theme, opts).decos.map((d) => [d.key, d.x, d.z, d.ry]), b.decos.map((d) => [d.key, d.x, d.z, d.ry]), `${at}: remontar muda a peça`);
   }
 }
+assert.ok(sellers >= 20, 'poucos vendedores para julgar');
 assert.ok(strict >= 5 && stalled >= 8 && roadStalls >= 1 && asked >= 20, 'poucos casos para julgar igreja e bancas');
-console.log({ cores, yards, fairs, asked, stalled, roadStalls, strict, moved, others, placed, joined }, 'bancas fora do miolo', market, 'rua no miolo com adro', gap);
+console.log({ cores, yards, fairs, asked, stalled, sellers, roadStalls, strict, moved, others, placed, joined }, 'bancas fora do miolo', market, 'rua no miolo com adro', gap);
 assert.ok(gap.samples > 1000, 'poucas amostras de rua');
 assert.deepEqual([gap.under, gap.loose], [0, 0], `rua rasgada: o chão passa acima em ${gap.under} amostras e ela fica solta em ${gap.loose}`);
 assert.equal(opposite, 1, 'o caso da semente 19 não foi conferido');

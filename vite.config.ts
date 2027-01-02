@@ -36,5 +36,12 @@ const latin1: Plugin = {
 export default defineConfig({
   base: './',
   plugins: [threeEnxuto(), htmlEnxuto, latin1, viteSingleFile(), pwa(), fontes(), licencas()],
-  build: { target: 'es2022', chunkSizeWarningLimit: 2000 },
+  build: {
+    target: 'es2022',
+    chunkSizeWarningLimit: 2000,
+    // Arquivo único: não há `<link rel="modulepreload">` para o remendo do Vite atender.
+    modulePreload: { polyfill: false },
+    // As constantes de um módulo usadas em outro entram pelo valor (o padrão só faz isso em alguns casos): ~1 KB a menos comprimido.
+    rolldownOptions: { optimization: { inlineConst: { mode: 'all', pass: 3 } } },
+  },
 });

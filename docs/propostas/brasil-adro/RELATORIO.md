@@ -71,3 +71,43 @@ Em 360 partidas de 70 peças (875 miolos, 14625 bancas, nos degraus da peça, 0 
 Pacote: 3.388.274 bytes, 1.189.546 comprimidos (tetos de 3.430 e 1.190 KB). Para abrir folga, saiu a malha do domo de granito da Guanabara (`graniteGeometry`), que nenhum tema do catálogo usava.
 
 Conferir: `npm test -- churchyard` (oráculo próprio: semente 19, bancas fora de rua, estrada, água, adro, casa e marco, igreja vizinha igual à montada, matriz de frente e rua colada no chão). De fora: as ruas das outras peças e dos outros temas continuam levantadas pelo `drape` e podem abrir lascas em patamar; o recorte multiplica por quatro ou cinco os triângulos da rua onde vale, e estendê-lo a tudo pede medida nos orçamentos do smoke.
+
+## Bancas rápidas e recuperadas
+
+Dois passos. O primeiro só acelera a busca (saída idêntica à da `main` 797f88b3: o mesmo hash de todos os campos do `buildTile` em 33.816 montagens do Brasil e 8.972 dos outros temas, nos degraus 0 e 3 e em `detail` 1 e 0,4). O segundo devolve as bancas e os vendedores que o #438 tirou sem querer.
+
+**Onde ia o tempo** (144 miolos): 67% em `openEntry`; `drape` 32%, quase todo no recorte da rua (`Buf.lay`, arrays por triângulo); `churchyard` 29%; coletor de lixo 11%. Nas peças com banca fora do miolo, a busca do lugar (`stallSpot`, `stallBlocked`, `onTriangle`) era 19%.
+
+**Tempos** no Node, mediana de cinco rodadas intercaladas na mesma máquina de 4 núcleos, em ms (média / p95 / pior). "Fria" é a primeira montagem de cada peça; "melhor" é a menor de cinco.
+
+| miolo (144) | antes do #438 (e3acdafe) | #438 (797f88b3) | agora |
+|---|---|---|---|
+| fria | 12,3 / 24,2 / 35,7 | 29,1 / 59,6 / 83,7 | 12,9 / 25,1 / 40,8 |
+| melhor de cinco | 10,7 / 20,9 / 33,1 | 24,6 / 47,9 / 75,6 | 11,4 / 21,9 / 37,2 |
+
+| fora do miolo, peça com banca | antes do #438 | #438 | agora |
+|---|---|---|---|
+| fria | 5,0 / 11,3 / 24,4 | 6,4 / 14,0 / 64,7 | 5,8 / 12,7 / 26,1 |
+| melhor de cinco | 4,2 / 9,5 / 19,5 | 5,5 / 12,5 / 47,5 | 5,0 / 11,0 / 21,1 |
+
+**O critério não fecha.** A máquina mede o #438 em 24,6/76 onde a medida de referência deu 18/47. Normalizado por esses fatores, o miolo fica em média 8,3 (pedido: até 9) e pior 23 (pedido: abaixo de 20). Numa série anterior, com a máquina mais folgada, as mesmas contas deram 9,2 e 24. Sem normalizar são 11,4 e 37. Antes do #438, normalizado, 7,8 e 21.
+
+**Bancas e vendedores**, fora do miolo:
+
+| | antes do #438 | #438 | agora |
+|---|---|---|---|
+| 60 partidas: bancas / vendedores | 960 / 385 | 913 / 306 | 960 / 385 |
+| 360 partidas: bancas / vendedores | 5337 / 2135 | 5108 / 1767 | 5335 / 2140 |
+
+- **Por que saíam:** quase sempre a espiral de 120 passos não achava ponto livre perto do sorteado; em alguns casos o lugar novo de uma banca que andou tomava o de outra. O vendedor saía junto com a banca, ou porque o ponto a 1,38 vez o dela deixou de estar livre.
+- **Como voltam:** no fim da camada de detalhe, numa espiral pela peça toda com oito giros, em vila ou prado, inteiras dentro da peça e sem chão rebaixado embaixo. Desviam do que a peça tem no último degrau de detalhe (uma montagem de referência, só nas peças que precisam), então nada que a `main` desenhava muda de lugar ou sai (conferido em 360 partidas) e quem volta não anda quando a vila cresce. O vendedor procura em volta da banca.
+- **As duas que faltam em 360 partidas:** semente 86, (-1, -1): das 19.200 posições tentadas, 14.520 caem fora da peça ou em outro terreno, 4.678 em casa, adro, marco, água ou rua, 2 em cima de algo; não há lugar. Semente 75, (1, -5): o lugar de quintal dela deixou de existir porque outros enfeites mudaram com as bancas que andaram. Os 5 vendedores a mais que antes do #438 já estavam na `main`.
+- **No miolo** nada muda: são as 498 bancas da `main` em 360 partidas (494 antes do #438).
+
+Em 360 partidas, nos degraus da peça, 0 e 3: 15.217 bancas, nenhuma sobre rua, estrada, adro, água, casa ou marco.
+
+Pacote: 1.189.201 bytes comprimidos (antes, 1.189.546; gzip 6 do `dist/index.html`). Saiu do catálogo o que nenhum tema usava (árvore `atlantic`, barco `sailboat`, cultura `potato`, maravilha `castle`, `art.lagoon`), e o `vite.config.ts` passou a embutir constantes entre módulos (`inlineConst`) e a não levar o remendo de `modulepreload`, que um arquivo único não usa.
+
+Conferir: `npm test -- churchyard details` (vendedor e banca presentes em cada peça de fora, em lugar válido; cada camada de detalhe só acrescenta; a busca do adro presa por uma contagem de lugares conferidos). Os tempos saem de montar com `buildTile` os miolos com marco de 60 partidas de 70 peças, com as opções do `TileContext`, depois de aquecer o Node em seis outras partidas.
+
+![Antes e depois: a semente 19 e uma banca recuperada, com o vendedor](bancas-recuperadas.jpg)
