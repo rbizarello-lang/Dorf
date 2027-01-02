@@ -140,9 +140,8 @@ export class ViewLots {
     if (seen.length) {
       widen(im, 0, seen.length * 16);
       widen(ic, 0, seen.length * 3);
-      im.needsUpdate = ic.needsUpdate = true;
       // A vaga trocou de planta, a planta não andou: sem isto o TRAA leria um salto e borraria um quadro.
-      lot.mesh.settle();
+      im.settle(1);
     }
     return lot;
   }

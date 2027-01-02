@@ -92,13 +92,6 @@ const smooth = (a: number, b: number, x: number) => {
 const WHITE = new THREE.Color(1, 1, 1);
 
 /**
- * Bytes que os lotes visíveis da vida marcaram para envio desde o começo (matrizes e cores; a matriz anterior do TRAA, que
- * recebe a mesma faixa um quadro depois, fica de fora). `Life.counts().sent` o mostra (`__stats.life.sent`); o smoke mede a
- * média por quadro. É uma estimativa: o lote escondido que volta à vista manda o que juntou sem contar aqui.
- */
-let lifeSent = 0;
-
-/**
  * Passo das figuras (`kits/figura.ts`), tirado do próprio caminho: o lote mede quanto cada instância andou desde o quadro anterior e
  * gira as pernas (vão e vêm, `stride` unidades por ciclo, `swing` rad) ou as rodas (`radius`). Quem para volta a ficar de pé.
  */
@@ -312,31 +305,17 @@ export class AnimPool {
   commit(count = this.count) {
     this.count = count;
     this.mesh.count = count;
-    const shown = this.mesh.visible;
-    if (this.hi >= this.lo) {
-      const attr = this.mesh.instanceMatrix;
-      const n = widen(attr, this.lo * 16, (this.hi - this.lo + 1) * 16);
-      attr.needsUpdate = true;
-      if (shown) lifeSent += n * 4;
-      this.lo = Infinity;
-      this.hi = -1;
-    }
-    if (this.cHi >= this.cLo) {
-      const attr = this.mesh.geometry.getAttribute('iColor') as THREE.InstancedBufferAttribute;
-      const n = widen(attr, this.cLo * 3, (this.cHi - this.cLo + 1) * 3);
-      attr.needsUpdate = true;
-      if (shown) lifeSent += n * 4;
-      this.cLo = Infinity;
-      this.cHi = -1;
-    }
-    if (this.pHi >= this.pLo) {
-      const attr = this.mesh.geometry.getAttribute('iPose') as THREE.InstancedBufferAttribute;
-      const n = widen(attr, this.pLo * 4, (this.pHi - this.pLo + 1) * 4);
-      attr.needsUpdate = true;
-      if (shown) lifeSent += n * 4;
-      this.pLo = Infinity;
-      this.pHi = -1;
-    }
+    const g = this.mesh.geometry.attributes;
+    this.send(this.mesh.instanceMatrix, this.lo, this.hi, 16);
+    this.send(g.iColor as THREE.InstancedBufferAttribute, this.cLo, this.cHi, 3);
+    this.send(g.iPose as THREE.InstancedBufferAttribute, this.pLo, this.pHi, 4);
+    this.lo = this.cLo = this.pLo = Infinity;
+    this.hi = this.cHi = this.pHi = -1;
+  }
+
+  /** Marca para envio as instâncias de `lo` a `hi`, se alguma mudou. */
+  send(attr: THREE.InstancedBufferAttribute, lo: number, hi: number, size: number) {
+    if (hi >= lo) widen(attr, lo * size, (hi - lo + 1) * size);
   }
 
   dispose(rebuilding = false) {
@@ -1920,9 +1899,7 @@ export class Life {
       const herd = this.pools.get('animal');
       if (herd?.mesh.geometry.userData.herd && herd.mesh.count) {
         const pose = herd.mesh.geometry.getAttribute('iGraze') as THREE.InstancedBufferAttribute;
-        const n = widen(pose, 0, herd.mesh.count * 4);
-        pose.needsUpdate = true;
-        lifeSent += n * 4;
+        herd.send(pose, 0, herd.mesh.count - 1, 4);
         selectHerdDetail(herd.mesh.geometry, distance);
       }
     }
@@ -3605,7 +3582,6 @@ export class Life {
       birds: this.flocks.reduce((a, f) => a + f.n, 0),
       balloons: this.balloons.length,
       migrants: this.migration?.n ?? 0,
-      sent: lifeSent,
     };
   }
 

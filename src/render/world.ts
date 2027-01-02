@@ -28,7 +28,7 @@ import { StreetThings } from './streetThings';
 import { createRenderer, type Backend } from './gpu';
 import { sweepRetired } from './retire';
 import { dropWarm, warmMeshes } from './warmKits';
-import { KitMesh, SHADE } from './kitMesh';
+import { KitMesh, SHADE, copyPrevious } from './kitMesh';
 import { Lib, instGeometry, postStampGeometry, setInstColor, stampGeometry } from './lib';
 import { BEAM_SPEED, makeBeam } from './beam';
 import { WonderLayer, type WonderHost } from './wonderLayer';
@@ -4902,6 +4902,7 @@ export class World {
     } finally {
       if (restore) restore();
     }
+    copyPrevious(this.renderer);
     // As malhas aposentadas saem depois do desenho: as que as substituíram já seguram os programas de shader.
     sweepRetired();
     if (this.gpuTimer.on) this.gpuTimer.poll();

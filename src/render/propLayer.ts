@@ -494,7 +494,6 @@ export class PropLayer {
           // A camada escondida (de longe, ou o bloco fora de vista) não é desenhada e guarda a faixa pendente: a nova se soma a ela
           // (`widen`), senão a primeira troca se perderia e o índice apontaria para vértices velhos.
           widen(a, s.lo * a.itemSize, (s.hi - s.lo) * a.itemSize);
-          a.needsUpdate = true;
         }
       }
       s.lo = Infinity;
