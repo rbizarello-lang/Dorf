@@ -172,6 +172,13 @@ const play = (seed: number, moves: number) => {
   };
   return { game, optsOf };
 };
+// Banca e vendedor ficam no mesmo lugar em toda qualidade: a lavoura, que rareia com ela, empurrava o vendedor reachado desta peça.
+{
+  const { game, optsOf } = play(7010, 70), p = game.board.get(5, -7)!;
+  const [full, ...less] = [1, 0.7, 0.4].map((detail) => buildTile(p.def.edges, p.def.seed, theme, { ...optsOf(p), detail })).map((t) => [...stallsOf(t), ...sellersOf(t)].map((d) => [d.key, d.x, d.z]));
+  assert.ok(full.some(([key]) => key === 'folk:plain'), 'semente 7010 em (5, -7): o vendedor saiu');
+  for (const l of less) assert.deepEqual(l, full, 'semente 7010 em (5, -7): banca ou vendedor muda com a qualidade');
+}
 for (const [seed, only] of games) {
   const { game, optsOf } = play(seed, only ? 70 : 56 + (seed % 2) * 14);
   // A vizinha como o jogo a monta, com tudo.

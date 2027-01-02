@@ -7119,7 +7119,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         if (own === undefined) lots.set(d, (own = lotOf(d)));
         return !own || separateLots(lot, own);
       };
-      return !lotBlocked(lot) && decos.every(clear) && (full ??= buildTile(edges, seed, theme, { ...opts, tier: 3 }, true).decos).every(clear);
+      // A lavoura e o junco variam com a qualidade: valem os da referência, montada sempre com o detalhe inteiro.
+      return !lotBlocked(lot) && decos.every((d) => /^(crop|reed)/.test(d.key) || clear(d)) && (full ??= buildTile(edges, seed, theme, { ...opts, tier: 3, detail: 1 }, true).decos).every(clear);
     };
     /** Inteira dentro da peça e sem canto no ar: nada de chão rebaixado (barranco, leito) debaixo dela. */
     const firm = (lot: ReturnType<typeof roofLot>) => {
