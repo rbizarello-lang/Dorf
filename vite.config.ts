@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
+import { minify } from 'terser';
 import { pwa } from './scripts/pwa-plugin.mjs';
 import { licencas } from './scripts/licencas-plugin.mjs';
 import { fontes } from './scripts/fontes-plugin.mjs';
@@ -21,12 +22,18 @@ const htmlEnxuto: Plugin = {
 
 // Um só caractere fora do Latin-1 (⋯, ☀, 🌾) faz o navegador guardar o código inteiro com 2 bytes por letra, 3,3 MB a mais de memória. Escritos
 // como escape, os poucos que há custam 0,5 KB no pacote. Roda antes de o código ir para dentro do HTML e depois de minificado.
+let minificado = true;
 const latin1: Plugin = {
   name: 'retalhos-latin1',
   apply: 'build',
   enforce: 'post',
-  generateBundle(_, bundle) {
+  configResolved: (config) => void (minificado = !!config.build.minify),
+  async generateBundle(_, bundle) {
     for (const f of Object.values(bundle)) if (f.type === 'chunk') {
+      // Segunda compressão, sobre o código já minificado: ~7,7 KB a menos no gzip, ~18 s a mais de build. Sem trocar nomes (os curtos do
+      // minificador do Vite comprimem melhor que os do terser) e sem dar por inócua a leitura de propriedade (`void el.offsetWidth` reinicia animação).
+      // O build sem minificar (`npm run compare`) fica como está: o sorteio fixo dele se guia pelo nome das funções.
+      if (minificado) f.code = (await minify(f.code, { module: true, ecma: 2020, mangle: false, compress: { passes: 3, reduce_funcs: false, inline: 1, pure_getters: false } })).code!;
       // Só na entrega do jogo. Antes do Latin-1 para que os índices da árvore coincidam com o texto.
       f.code = atalhos(f.code, this.parse(f.code)).replace(/[^\0-\xff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
     }

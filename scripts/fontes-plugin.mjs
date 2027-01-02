@@ -18,6 +18,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import subsetFont from 'subset-font';
+import { parseSync } from 'vite';
 
 /** As fontes: família, pacote, arquivo woff2 (a faixa latina cobre o português) e o que pedir ao subsetter. */
 export const FONTES = [
@@ -43,13 +44,30 @@ function walk(dir, out) {
 // Pontuação tipográfica que entra sempre, mesmo que nenhum arquivo a use hoje (texto novo do jogo costuma pedir).
 const EXTRAS = '“”‘’«»–—…•·×ºª';
 
-/** O texto do subconjunto: ASCII imprimível mais os caracteres não ASCII de src/ e do index.html (comentários incluídos). */
+/** O arquivo sem os comentários, que não vão para a tela: só eles traziam três dezenas de símbolos e letras gregas (~1,6 KB de fonte). */
+function semComentarios(file) {
+  const code = fs.readFileSync(file, 'utf8');
+  if (file.endsWith('.html')) return code.replace(/<!--[^]*?-->/g, '');
+  if (file.endsWith('.css')) return code.replace(/\/\*[^]*?\*\//g, '');
+  let out = '', fim = 0;
+  for (const c of parseSync(file, code).comments) {
+    out += code.slice(fim, c.start);
+    fim = c.end;
+  }
+  return out + code.slice(fim);
+}
+
+/** O texto do subconjunto: ASCII imprimível mais os caracteres não ASCII de src/ e do index.html, fora dos comentários, com as maiúsculas deles (o CSS usa `text-transform`). */
 export function caracteres(root) {
   const set = new Set(EXTRAS);
   for (let c = 0x20; c < 0x7f; c++) set.add(String.fromCharCode(c));
   const files = [...walk(path.join(root, 'src'), []), path.join(root, 'index.html')];
   for (const f of files) {
-    for (const ch of fs.readFileSync(f, 'utf8')) if (ch.codePointAt(0) > 0x7f) set.add(ch);
+    for (const ch of semComentarios(f)) if (ch.codePointAt(0) > 0x7f) {
+      set.add(ch);
+      const maiuscula = ch.toUpperCase();
+      if (maiuscula.length === 1) set.add(maiuscula);
+    }
   }
   return [...set].join('');
 }
