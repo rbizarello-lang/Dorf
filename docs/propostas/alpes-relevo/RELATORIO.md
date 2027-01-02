@@ -19,7 +19,7 @@ Em todas a torre vira para a chegada, que é por baixo, e a vista dela fica livr
 
 ## Casos naturais
 
-Abra o jogo com `#webgl&theme=chamonix&quality=high&time=day&segue=0&auto=70&zoom=3.6` mais:
+No build local (a página publicada não lê estes parâmetros), abra `?theme=chamonix&quality=high&time=day&segue=0&auto=70&zoom=3.6`, com `&webgl` se for sem placa de vídeo, mais:
 
 | Caso | Endereço | Giro da peça |
 |---|---|---|
