@@ -72,6 +72,11 @@ export class HillSurface {
     return this.values[(side * this.stride + a) * this.stride + b];
   }
 
+  /** A mesma grade, sem patamar nenhum. */
+  bare(): HillSurface {
+    return Object.assign(Object.create(HillSurface.prototype), this, { terraces: undefined, terraceData: [] });
+  }
+
   /** Subdivide só o triângulo que ganhou patamar. A grade original ainda governa as emendas. */
   terrace(side: number, a: number, b: number, upper: boolean, strength: readonly [number, number, number], shape?: TerraceShape) {
     const n = this.node(side, a + 1, b), m = this.node(side, a, b + 1);

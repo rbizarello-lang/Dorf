@@ -15,10 +15,12 @@ interface TerraceFace {
 /** O corte de um patamar: a altura de cada faixa e o perfil dela (até que fração da faixa vai cada trecho e a cota em que ele acaba). */
 export interface TerraceShape {
   step: number;
+  /** Cota em que uma das faixas começa (zero quando omitida). */
+  from?: number;
   profile: readonly { at: number; y: number; kind: TerraceFace['kind'] }[];
 }
 
-const VILLAGE: TerraceShape = { step: 0.11, profile: [
+export const VILLAGE: TerraceShape = { step: 0.11, profile: [
   { at: 0.40, y: 0.04, kind: 'bench' },
   { at: 0.49, y: 0.94, kind: 'wall' },
   { at: 0.66, y: 0.97, kind: 'coping' },
@@ -44,14 +46,14 @@ export const onPaddyBank = (y: number) => {
 };
 
 /** Recorta um triângulo pelas curvas de nível, sem alterar seu contorno em XZ. `u` e `v` são pesos dos vértices 1 e 2. */
-export function terraceFaces(ys: Triple<number>, strengths: Triple<number>, { step: STEP, profile }: TerraceShape = VILLAGE): TerraceFace[] {
+export function terraceFaces(ys: Triple<number>, strengths: Triple<number>, { step: STEP, profile, from: start = 0 }: TerraceShape = VILLAGE): TerraceFace[] {
   const lo = Math.min(...ys), hi = Math.max(...ys);
   let remaining: TerracePoint[] = ys.map((y, i) => ({ u: Number(i === 1), v: Number(i === 2), y, strength: strengths[i] }));
   const faces: TerraceFace[] = [];
-  for (let band = Math.floor(lo / STEP); remaining.length >= 3; band++) {
-    let from = band * STEP, foot = from;
+  for (let band = Math.floor((lo - start) / STEP); remaining.length >= 3; band++) {
+    let from = start + band * STEP, foot = from;
     for (const cut of profile) {
-      const to = (band + cut.at) * STEP, top = (band + cut.y) * STEP;
+      const to = start + (band + cut.at) * STEP, top = start + (band + cut.y) * STEP;
       if (to >= lo) {
         let strip = remaining, next: TerracePoint[] = [];
         if (to < hi) {
