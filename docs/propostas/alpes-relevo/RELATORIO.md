@@ -36,15 +36,16 @@ Na prancha acima a vila é uma só (semente 2, peça 4,-1). Ali o jogo escolhe B
 
 ## Com que frequência
 
-Em 30 partidas de 70 jogadas há 191 vilas com torre de três ou mais bordas de vila: 20 saem em A, 2 em B e 4 em C. As outras 165 ficam como eram, por serem planas ou porque alguma casa não caberia. B é rara porque pede dois pisos de verdade e lugar para a escada entre casas grandes.
+Em 30 partidas de 70 jogadas há 191 vilas com torre de três ou mais bordas de vila: 15 saem em A, 7 em B e 4 em C. As outras 165 ficam como eram, por serem planas ou porque alguma casa não caberia.
 
 ## Conferido
 
 `tests/alpine-village.ts`, com contas próprias, em 34 partidas de 70 jogadas (1.149 peças com vila, 36 implantações), cada peça contra o controle da mesma era e qualidade:
 
 - nenhuma casa, anexo ou torre a menos, nem menor, nem de outra cor; telhado e fumaça seguem a casa;
-- nenhum encontro novo de beirais, na peça ou com a vizinha; nenhuma parede na rua; nenhuma saída mais fechada que antes;
-- a escada vence um desnível de verdade e nenhuma rua tem degrau sem escada;
+- nenhum encontro novo de beirais, na peça ou com a vizinha; nenhuma parede nas ruas do plano; nenhuma saída mais fechada que antes;
+- cada casa no lugar e no giro do plano;
+- a escada vence um desnível de verdade, os braços da rua não têm degrau, e as ruas das outras bordas não descem mais arrimo do que desciam;
 - peça sem implantação sai idêntica, casa por casa e chão por chão;
 - seis giros, troca de qualidade e de detalhe vivo, partida cinco jogadas mais curta e reconstrução, nos quatro casos;
 - feno: nas 5 peças mistas, plantas (lugar, giro, cor) e desenho do chão idênticos ao controle na Alta e na Baixa; 3 delas ficam no meio de um campo com duas divisas de feno seguidas.
@@ -53,15 +54,16 @@ Cena incremental contra reconstrução, com desfazer (`npm run scene`): `regiona
 
 ## Custo
 
-- **Montagem da peça:** a vila em encosta é montada duas vezes, a de sempre e a implantada, e a busca do lugar soma. Nas vilas de três ou mais bordas de 8 partidas (Node, máquina ocupada com os testes): média de 5,0 para 7,2 ms, 95% abaixo de 21 ms (eram 13) e a pior em 45 ms (era 27). A primeira versão chegava a 102 ms.
+- **Montagem da peça:** a vila em encosta é montada duas vezes, a de sempre e a implantada, e a busca do lugar soma. Nas vilas de três ou mais bordas de 8 partidas (Node, máquina ocupada com os testes): média de 4,9 para 7,9 ms, 95% abaixo de 27 ms (eram 9) e a pior em 45 ms (era 28). A primeira versão chegava a 102 ms.
 - **Quadro:** semente 16 inteira, Alta, WebGL2 por software: 111 chamadas nas duas, 401.830 para 404.034 triângulos (+0,5%).
-- **Pacote:** 3.375,4 KB e 1.184,0 KB comprimidos, abaixo da `main` (3.388,3 e 1.189,5) e dos tetos, que não subiram. O código novo soma 3,9 KB; para caber, o build ganhou uma segunda compressão (terser, dependência só de desenvolvimento, ~18 s a mais por build) e as fontes embutidas perderam os caracteres que só apareciam em comentários.
+- **Pacote:** 3.375,6 KB e 1.184,1 KB comprimidos, abaixo da `main` (3.388,3 e 1.189,5) e dos tetos, que não subiram. O código novo soma 3,9 KB; para caber, o build ganhou uma segunda compressão (terser, dependência só de desenvolvimento, ~18 s a mais por build) e as fontes embutidas perderam os caracteres que só apareciam em comentários.
 
 ## Limites
 
 - Peça com lavoura só aceita a A: a malha fina da escada mudaria o chão do feno.
 - Vila com jardim, estrada, água, serra ou fileira de casas fica como era.
 - Os arrimos de outras vilas que já cortavam ruas antes, sem implantação, continuam como estavam.
+- As ruas das bordas que ficam fora do plano seguem o traçado de sempre: onde já havia um degrau sem escada, ele pode continuar, sem ficar maior.
 
 ## De fora
 

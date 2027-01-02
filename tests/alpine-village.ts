@@ -69,6 +69,12 @@ function play(seed: number, moves = MOVES) {
   return { game, optsOf };
 }
 const build = (p: Placed, opts: BuildOpts) => buildTile(p.def.edges, p.def.seed, theme, opts);
+/** Quanto a rua sobe e desce além de uma rampa, somado de 2 em 2 cm: a altura dos degraus sem escada no caminho dela. */
+const steps = (t: TileBuild, side: number) => (t.streets[side] ?? []).slice(1).reduce((sum, [x, z], k) => {
+  const [u, v] = t.streets[side][k], run = Math.hypot(x - u, z - v), n = Math.max(1, Math.round(run / 0.02));
+  const y = Array.from({ length: n + 1 }, (_, j) => t.hill!.at(u + ((x - u) * j) / n, v + ((z - v) * j) / n));
+  return y.slice(1).reduce((a, h, j) => a + Math.max(0, Math.abs(h - y[j]) - (0.6 * run) / n), sum);
+}, 0);
 /** Trechos de rua dentro de parede: a saída que a casa fecha. */
 const walled = (t: TileBuild, side: number) => {
   const walls = t.decos.filter(isHouse).map(wall);
@@ -81,6 +87,7 @@ function checkPlan(id: string, p: Placed, t: TileBuild, base: TileBuild) {
   assert.equal(t.chimneys.length, base.chimneys.length, `${id}: as mesmas chaminés`);
   for (const h of houses) check(roofs.some((r) => r.x === h.x && r.z === h.z && r.ry === h.ry), `${id}: o telhado anda e gira com a parede`);
   for (let k = 0; k < t.chimneys.length; k += 5) check(houses.some((h) => depth(eaves(h), { x: t.chimneys[k], z: t.chimneys[k + 2], c: 1, s: 0, w: 0, d: 0 }) > 0), `${id}: a fumaça sai de um telhado`);
+  for (const lot of plan.lots) check(t.decos.some((d) => d.x === lot.x && d.z === lot.z && d.ry === lot.ry), `${id}: cada casa no lugar e no giro do plano`);
   const mark = t.decos.find((d) => d.key.startsWith('landmark'))!, [ex, ez] = edgeMid(plan.entry), u = ex / INR, v = ez / INR;
   check(Math.sin(mark.ry) * u + Math.cos(mark.ry) * v > 0.999, `${id}: a torre olha para a chegada`);
   check(t.hill!.at(u * 0.5, v * 0.5) > t.hill!.at(ex, ez) - 0.02, `${id}: a chegada é por baixo`);
@@ -97,7 +104,10 @@ function checkPlan(id: string, p: Placed, t: TileBuild, base: TileBuild) {
         const [a, b] = [street[k - 1], street[k]], run = Math.hypot(b[0] - a[0], b[1] - a[1]), rise = Math.abs(t.hill!.at(...b) - t.hill!.at(...a));
         check(i === plan.entry && plan.climb ? true : rise < 0.45 * run + 0.004, `${id}: degrau sem escada na rua da borda ${i} (${rise.toFixed(3)} em ${run.toFixed(3)})`);
       }
-    } else check(walled(t, i) <= walled(base, i), `${id}: a saída ${i} não fecha mais do que já fechava`);
+    } else {
+      check(walled(t, i) <= walled(base, i), `${id}: a saída ${i} não fecha mais do que já fechava`);
+      check(steps(t, i) <= steps(base, i) + 0.005, `${id}: a rua da borda ${i} desce mais arrimo que antes (${steps(base, i).toFixed(3)} para ${steps(t, i).toFixed(3)})`);
+    }
   }
   // Por cima do chão depois da rua, só a escada tem espelho vertical do tom da pedra: os degraus existem e vencem um desnível.
   if (plan.climb) {
@@ -106,7 +116,7 @@ function checkPlan(id: string, p: Placed, t: TileBuild, base: TileBuild) {
     check(t.stairs, `${id}: a escada coube no chão final`);
   } else check(!t.stairs, `${id}: a encosta suave não tem escada`);
   // Nada que se mudou encosta em outra casa.
-  const same = (h: Deco) => before.some((o) => o.x === h.x && o.z === h.z);
+  const same = (h: Deco) => before.some((o) => o.x === h.x && o.z === h.z && o.ry === h.ry);
   for (const [i, a] of houses.entries()) for (const b of houses.slice(i + 1)) if (!same(a) || !same(b)) check(depth(eaves(a), eaves(b)) <= 0, `${id}: dois beirais se encostam`);
 }
 

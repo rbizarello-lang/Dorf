@@ -29,6 +29,8 @@ export interface AlpinePlan {
   entry: number;
   /** A chegada da borda de baixo à torre e os braços da rua da curva de nível; as outras bordas ficam com a rua de sempre. */
   streets: Point[][];
+  /** As passagens das outras bordas de vila, em que arrimo também não fica. */
+  passages: Point[][];
   /** Na orgânica, a cota do meio da escada: o corte fica ali e em nenhum outro lugar. */
   cut?: number;
   /** O trecho reto em que a escada tem de caber. */
@@ -78,7 +80,7 @@ export function alpineWall(plan: AlpinePlan, x: number, z: number) {
   if (!plan.climb) return 0;
   const stair = nearest(plan.climb, x, z)[0];
   if (plan.kind === 'C') return 1 - smooth(0.18, 0.34, stair);
-  const lane = Math.min(...plan.streets.map((s, i) => (s && i !== plan.entry ? nearest(s, x, z)[0] : Infinity)));
+  const lane = Math.min(...[...plan.streets.filter((_, i) => i !== plan.entry), ...plan.passages].map((s) => (s ? nearest(s, x, z)[0] : Infinity)));
   return Math.max(smooth(0.05, 0.13, lane), 1 - smooth(0.09, 0.15, stair));
 }
 
@@ -119,9 +121,9 @@ export function alpineVillage(
 ): AlpinePlan | null {
   const { mean, regular, dx, dz } = slopeOf(height, mark, hay), fall = Math.hypot(dx, dz) || 1;
   if (!only && mean < rules.flat) return null;
-  const door = mark + 0.055, own = original.map(grown);
+  const edges = [0, 1, 2, 3, 4, 5].filter((i) => village[i]), door = mark + 0.055, own = original.map(grown);
   // A chegada é por baixo: a borda de vila mais virada para a queda primeiro, e a vizinha dela se não couber.
-  const entries = [0, 1, 2, 3, 4, 5].filter((i) => village[i] && (village[(i + 1) % 6] || village[(i + 5) % 6]))
+  const entries = edges.filter((i) => village[(i + 1) % 6] || village[(i + 5) % 6])
     .map((i) => [i, (edgeMid(i)[0] * dx + edgeMid(i)[1] * dz) / INR / fall]).filter(([, d]) => d > 0.5).sort((a, b) => b[1] - a[1]).slice(0, 3);
   /** A ordem em que as casas procuram lugar: a que ficou sem nenhum na última tentativa vai primeiro, para desistir logo. */
   const order = original.map((_, i) => i);
@@ -155,7 +157,8 @@ export function alpineVillage(
       const low = at(out, side), high = at(door, kind === 'C' ? -Math.sign(side) * 0.05 : 0), streets = arms.map((a, i) => (keep.includes(i) ? a : undefined!));
       streets[entry] = kind === 'A' ? curve([ex, ez], at(0.74, 0), at(0.66, side), high, 10)
         : kind === 'B' ? [[ex, ez], low, high] : [...curve([ex, ez], at(0.81, 0), at(out + 0.06, side * 0.8), low, 5), high];
-      const plan: AlpinePlan = { kind, entry, streets, climb: kind === 'A' ? undefined : [low, high], plazas: [[...at(door + 0.01, 0), 0.085]], lots: [], roofs: [] };
+      const passages = edges.filter((i) => !streets[i]).map((i): Point[] => [edgeMid(i), at(0, 0)]);
+      const plan: AlpinePlan = { kind, entry, streets, passages, climb: kind === 'A' ? undefined : [low, high], plazas: [[...at(door + 0.01, 0), 0.085]], lots: [], roofs: [] };
       if (kind === 'C') plan.cut = height((low[0] + high[0]) / 2, (low[1] + high[1]) / 2);
       if (plan.climb) plan.plazas.push([...low, 0.09]);
       if (!fits(plan)) continue;

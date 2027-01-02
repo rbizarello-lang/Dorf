@@ -5413,7 +5413,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       });
       for (const [i, { x, z, ry }] of alpine.lots.entries()) {
         const d = parts[i], old = from[i];
-        if (x === old.x && z === old.z) continue;
+        if (x === old.x && z === old.z && ry === old.ry) continue;
         movedRoofs.push(alpine.roofs[i]);
         const c = Math.cos(ry - old.ry), n = Math.sin(ry - old.ry), turn = (px: number, pz: number): V2 => [x + (px - old.x) * c + (pz - old.z) * n, z - (px - old.x) * n + (pz - old.z) * c];
         const here = (px: number, pz: number) => px === old.x && pz === old.z;
@@ -5904,9 +5904,12 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           break;
         }
       }
-      // Na vila alpina quem ficou em cima continua onde estava: a rua que menos se aperta entre essas casas.
-      const narrow = (pts: V2[]) => pts.reduce((a, [x, z]) => a + Math.max(0, ROW_LANE - homeGap(x, z)), 0);
-      streets[i] = alpine ? [0.55, -0.55, 0.3, -0.3, 0].map((a) => courtApproach([mx, mz], stop, a)).flatMap((p) => [p, route(p, 0.06)]).reduce((a, b) => (narrow(b) < narrow(a) - 1e-3 ? b : a)) : courtReady ? line([mx, mz], [mx * 0.15, mz * 0.15], 14).map(([x, z], k) => {
+      // Na vila alpina quem ficou em cima continua onde estava: a rua que menos se aperta entre essas casas e menos desce arrimo.
+      const narrow = (pts: V2[]) => pts.reduce((a, [x, z], k) => {
+        const [u, v] = pts[Math.max(0, k - 1)], run = Math.hypot(x - u, z - v), drop = hill!.at(x, z) - hill!.at(u, v);
+        return a + Math.max(0, ROW_LANE - homeGap(x, z)) + 4 * Math.max(0, Math.abs(drop) - 0.45 * run);
+      }, 0);
+      streets[i] = alpine ? [0.55, -0.55, 0.3, -0.3, 0].map((a) => courtApproach([mx, mz], stop, a)).flatMap((p) => [p, route(p, 0.06)]).concat([route(axis, 0.105)]).reduce((a, b) => (narrow(b) < narrow(a) - 1e-3 ? b : a)) : courtReady ? line([mx, mz], [mx * 0.15, mz * 0.15], 14).map(([x, z], k) => {
         const shift = i === gateSide ? 0 : 0.024 * Math.sin(Math.PI * k / 14) ** 2;
         return [x - mz * shift, z + mx * shift] as V2;
       }) : adro && i === entrySide ? line([mx, mz], adro.at(markR + 0.015, 0), 24) : route(axis, lateral ? 0.038 : 0.105);
