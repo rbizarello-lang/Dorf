@@ -1,6 +1,6 @@
 # Confere tipos, regras (600 partidas simuladas) e build a cada push na main e em cada pull request,
 # e abre o build no Chromium (WebGPU e WebGL2 por software) para pegar erro de shader ou de inicialização.
-# Desde o ponto 6 da auditoria (dezembro de 2026) o trabalho vai em jobs paralelos: os testes num, o smoke dividido em cinco
+# Desde o ponto 6 da auditoria (dezembro de 2026) o trabalho vai em jobs paralelos: os testes num, o smoke dividido em seis
 # (`SMOKE_GROUP` em scripts/smoke.mjs). Num job só a CI levava de 15 a 25 min e chegou a ser cortada pelo limite.
 name: CI
 
@@ -61,7 +61,7 @@ jobs:
 
   smoke:
     runs-on: ubuntu-24.04
-    # O grupo mais longo (orcamento) leva de 9 a 15 min de casos no runner, por software, e num runner lento passou de 20 sem nenhum
+    # O grupo mais longo (medicao-301) leva de 9 a 16 min de casos no runner, por software, e num runner lento passou de 20 sem nenhum
     # caso com falha: o limite só existe para o job que trava.
     timeout-minutes: 30
     strategy:
@@ -125,7 +125,7 @@ jobs:
         if: matrix.group == 'webgpu'
         run: node scripts/estandartes.mjs
 
-  # O nome que o ruleset da main exige (D1) e que o revisor confere (D2): só fica verde com os testes e os cinco grupos do smoke.
+  # O nome que o ruleset da main exige (D1) e que o revisor confere (D2): só fica verde com os testes e os seis grupos do smoke.
   # `always()` porque um job pulado conta como sucesso para a regra; aqui ele vira falha.
   check:
     if: always()
