@@ -8,6 +8,7 @@
 // anterior (`ip0` a `ip3`, o vetor de movimento do TRAA) não sobe mais: é copiada dentro da placa, depois do desenho
 // (`copyPrevious`). A conta daqui guarda o que foi desenhado no quadro passado e exige que a GPU leia exatamente isso como posição
 // anterior, com a cópia do WebGL2 e com a do WebGPU. No fim, uma cena de verdade do `Life` roda 2.000 quadros contra a mesma GPU.
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three/webgpu';
 import { DEFAULT_RULES } from '../src/core/board';
 import { Game } from '../src/core/game';
@@ -43,6 +44,9 @@ const attrsOf = (p: Batch): Attr[] => [matrixOf(p, 'im'), p.mesh.geometry.getAtt
 const lastDrawn = new Map<THREE.Object3D, Float32Array>();
 /** Bytes que subiram da CPU e bytes copiados dentro da placa, desde o começo. */
 let sent = 0, copied = 0;
+/** Os buffers soltos no `dispose` e os envios que a "placa" recusou por usar um deles. */
+const destroyed = new Set<Float32Array>();
+let lost = 0;
 
 /** O envio do three: o primeiro inteiro; depois, com a versão mudada, só as faixas, ou tudo se não houver faixa; e as limpa. */
 function upload(a: Attr) {
@@ -84,7 +88,14 @@ const webgpu = {
         const ops: Parameters<typeof move>[] = [];
         return { copyBufferToBuffer: (...op: Parameters<typeof move>) => ops.push(op), finish: () => ops };
       },
-      queue: { submit: (all: Parameters<typeof move>[][]) => all.flat().forEach((op) => move(...op)) },
+      queue: {
+        submit: (all: Parameters<typeof move>[][]) => {
+          const ops = all.flat();
+          // Como no WebGPU: o envio com um buffer destruído é recusado inteiro.
+          if (ops.some(([from, , to]) => destroyed.has(from) || destroyed.has(to))) lost++;
+          else ops.forEach((op) => move(...op));
+        },
+      },
     },
   },
 };
@@ -243,19 +254,42 @@ for (const r of [webgl, webgpu]) {
 }
 renderer = webgl;
 
-// Lote descartado entre o desenho e a cópia (o preparo dos materiais): nada a copiar, e nada quebra.
-{
-  const gone = new AnimPool(new THREE.BoxGeometry(), new THREE.MeshBasicNodeMaterial(), parent, 4);
-  gone.set(0, pose());
-  gone.commit();
-  draw(gone);
-  gone.set(0, pose());
-  gone.commit();
-  render(gone);
-  gpu.delete(matrixOf(gone, 'im'));
-  const c = copied;
+// Lote descartado entre o desenho e a cópia (o preparo dos materiais). O three destrói os buffers e, no WebGPU, deixa as entradas
+// deles: um comando com um buffer destruído reprova o envio inteiro. A cópia do lote sai da fila e a dos outros acontece.
+for (const r of [webgl, webgpu]) {
+  renderer = r;
+  const lots = [0, 1].map(() => new AnimPool(new THREE.BoxGeometry(), new THREE.MeshBasicNodeMaterial(), parent, 4));
+  const [gone, kept] = lots;
+  for (const p of lots) {
+    p.set(0, pose());
+    p.commit();
+    draw(p);
+  }
+  // Os dois desenhados no mesmo quadro, com as cópias à espera.
+  for (const p of lots) {
+    p.set(0, pose());
+    p.commit();
+    render(p);
+  }
+  for (const name of ['im', 'ip'] as const) destroyed.add(held(matrixOf(gone, name))!);
+  gone.mesh.geometry.dispose();
+  const c = copied, l = lost;
   copyPrevious(renderer);
-  check(copied === c, 'copiou de um buffer que já não existe');
+  check(lost === l, 'a cópia usou um buffer destruído');
+  check(copied - c === 64 && held(matrixOf(kept, 'ip'))!.every((v, k) => k >= 16 || v === held(matrixOf(kept, 'im'))![k]), 'o descarte de um lote perdeu a cópia de outro');
+}
+renderer = webgl;
+
+// A cópia vem depois do desenho e no mesmo quadro (`World.tick`): antes dele a placa leria como anterior a matriz de agora, e no
+// quadro seguinte o buffer da atual já teria a matriz nova. Sem GPU nem `World` em Node, a ordem se confere no fonte.
+{
+  const src = readFileSync(new URL('../src/render/world.ts', import.meta.url), 'utf8');
+  const at = (what: string) => {
+    check(src.split(what).length === 2, `World.tick: esperado um só \`${what}\``);
+    return src.indexOf(what);
+  };
+  const order = [at('this.post.pipeline.render()'), at('this.renderer.render(this.scene, this.camera)'), at('copyPrevious(this.renderer)'), at('sweepRetired()'), at('.__quadro?.(this)')];
+  check(order.every((v, k) => !k || v > order[k - 1]), 'World.tick: a cópia da matriz anterior saiu do lugar (depois do desenho, antes do fim do quadro)');
 }
 
 // Vagas que trocam de dono sem ninguém andar (`viewLots.ts`): com `settle(1)`, a anterior é a atual já neste desenho.

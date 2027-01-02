@@ -13,7 +13,7 @@ import { widen } from './updateRange';
 const CURRENT = ['im0', 'im1', 'im2', 'im3'];
 const PREVIOUS = ['ip0', 'ip1', 'ip2', 'ip3'];
 /** O `uuid` de todo lote: ele entra na chave do cache de montagem do three, e aqui nada na montagem depende da malha. */
-const SHARED_UUID = 'lote-de-kit';
+const SHARED_UUID = 'k';
 
 type Range = { start: number; count: number };
 
@@ -88,9 +88,8 @@ export function copyPrevious(renderer: object) {
   const backend = (renderer as { backend: Backend }).backend, { gl } = backend, held = gl ? 'bufferGPU' : 'buffer';
   let encoder: GPUCommandEncoder | undefined;
   for (const [a, b, at, n] of due.splice(0)) {
+    if (!a.count) continue;
     const from = backend.get(a)[held], to = backend.get(b)[held];
-    // Lote descartado entre o desenho e aqui (o preparo dos materiais também passa por `settle`): não há o que copiar.
-    if (!from || !to) continue;
     if (gl) {
       gl.bindBuffer(gl.COPY_READ_BUFFER, from);
       gl.bindBuffer(gl.COPY_WRITE_BUFFER, to);
@@ -169,6 +168,9 @@ export class KitMesh extends THREE.InstancedMesh {
     );
     // O three solta os buffers que acha enumerando os atributos, e o ouvinte dele entra depois deste.
     geometry.addEventListener('dispose', () => {
+      // Marca o lote descartado: a cópia que o desenho deixou na fila não pode sair. No WebGPU o three destrói o buffer e deixa a
+      // entrada dele, e copiar dele derrubava o envio inteiro, com as cópias de todos os lotes do quadro.
+      m.buffer.count = 0;
       PREVIOUS.forEach((k, i) => {
         if (prev[i]) Object.defineProperty(geometry.attributes, k, { configurable: true, enumerable: true, writable: true, value: prev[i] });
       });
