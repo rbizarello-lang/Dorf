@@ -4,7 +4,7 @@
 
 Os tetos que valem são os do smoke (`BUDGET` em `scripts/smoke.mjs`, grupo `orcamento`), que imprime cada medida com a porcentagem do teto. Medidas de 2026-12-11 (WebGL2 por software, 960×600, Holanda, Zen com a Paisagem viva):
 
-Desde 01/01/2027 os picos e a vida saem de **todos os quadros desenhados** do intervalo (`scripts/quadros.mjs`), e não mais de retratos de `__stats` a cada meio segundo; os tetos ficaram. A vida (`vida (KB por quadro)`) é a média por quadro desenhado das faixas marcadas nos lotes; a matriz do quadro anterior (TRAA, Alta para cima) vai à placa à parte e soma mais ~80% disso. Como foi conferido: `docs/propostas/otimizacao/MEDICAO-2027.md`.
+Desde 01/01/2027 os picos e a vida saem de **todos os quadros desenhados** do intervalo (`scripts/quadros.mjs`), e não mais de retratos de `__stats` a cada meio segundo; os tetos ficaram. A vida (`vida (KB por quadro)`) é a média por quadro desenhado do que os lotes dela mandam da CPU à placa. Desde 02/01/2027 a matriz do quadro anterior (TRAA, Alta para cima) não sobe mais: é copiada dentro da placa depois do desenho (`copyPrevious`, `kitMesh.ts`), e o envio real caiu quase à metade. Como foi conferido: `docs/propostas/otimizacao/MEDICAO-2027.md` e `docs/propostas/otimizacao/VIDA-FAIXAS.md`.
 
 | Cena | Draw calls | Triângulos | Instâncias | Memória JS | Programas |
 |---|---|---|---|---|---|
