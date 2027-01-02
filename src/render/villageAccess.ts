@@ -157,23 +157,25 @@ export function villageAccess(
   height: (x: number, z: number) => number,
   free: (x: number, z: number) => boolean,
   entrances?: readonly VillageEntrance[],
+  tread = 0.028,
+  lengths: readonly number[] = LENGTHS,
 ): VillageAccess | null {
   for (const { from, to, halfWidth } of lanes) {
     const dx = to[0] - from[0], dz = to[1] - from[1], length = Math.hypot(dx, dz);
-    if (length < LENGTHS[1] + 2 * LANDING) continue;
+    if (length < Math.min(...lengths) + 2 * LANDING) continue;
     const ux = dx / length, uz = dz / length;
     const hw = halfWidth * 0.96;
     const elevation = (t: number, side: number) => height(from[0] + t * ux - side * uz, from[1] + t * uz + side * ux);
     const fit = (t: number, side: number) => free(from[0] + t * ux - side * uz, from[1] + t * uz + side * ux);
-    for (const run of LENGTHS) {
-      for (let at = LANDING; at + run + LANDING <= length; at += 0.025) {
+    for (const run of lengths) {
+      for (let at = LANDING; at + run + LANDING <= length; at += lengths === LENGTHS ? 0.025 : 0.01) {
         const end = at + run;
         const yA = elevation(at, 0), yB = elevation(end, 0);
         const rise = Math.abs(yB - yA);
         if (rise < 0.048 || rise > 0.132) continue;
         const direction = yB > yA ? 1 : -1;
         const entry = direction === 1 ? at : end;
-        const count = Math.min(4, Math.round(rise / 0.028));
+        const count = Math.min(4, Math.round(rise / tread));
         const sides = [-hw, 0, hw];
         const landing = (t: number, toward: number, y: number) => sides.every(side => LANDING_SAMPLES.every(s =>
           fit(t + toward * LANDING * s, side) && Math.abs(elevation(t + toward * LANDING * s, side) - y) <= 0.013,

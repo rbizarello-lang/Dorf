@@ -695,6 +695,17 @@ interface SurroundLook {
 /** Cargas dos ofícios em cadeia (`render/trade.ts`). */
 export type Trade = 'lenha' | 'colheita' | 'peixe';
 
+/** Limiares da implantação alpina, medidos na faixa da vila. */
+export interface AlpineRules {
+  /** Declive médio abaixo do qual a vila fica como está. */
+  flat: number;
+  /** Quanto as quedas concordam (0 a 1): acima de `regular` cabem patamares, abaixo a vila orgânica; a encosta pede ao menos `dominant`. */
+  regular: number;
+  dominant: number;
+  /** A subida, do largo de baixo ao da torre, que pede a escada da vila orgânica. */
+  bump: number;
+}
+
 export interface Theme {
   id: string;
   name: string;
@@ -850,6 +861,8 @@ export interface Theme {
    * `chance` (`docs/MECANISMOS.md`).
    */
   churchyard?: { size: number; tier: number; chance: number };
+  /** Implantação da vila com torre pelo relevo: encosta, patamares ou orgânica (`docs/MECANISMOS.md`). */
+  alpineVillage?: AlpineRules;
   /** Máximo de casas adicionais nas esquinas livres ao redor do marco central. */
   cornerHomes?: number;
   landmark: Landmark;

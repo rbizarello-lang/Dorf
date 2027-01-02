@@ -65,6 +65,7 @@ const ALL = [
   ['hillside-street'],
   ['lavender-seams'],
   ['churchyard'],
+  ['alpine-village'],
   ['village-entrances'],
   ['fluidroute'],
   ['vbuf'],

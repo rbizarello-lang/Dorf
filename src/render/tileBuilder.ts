@@ -10,7 +10,7 @@ import * as THREE from 'three/webgpu';
 import { corner as corner0, edgeMid as edgeMid0, INR } from '../core/hex';
 import { gardenTile } from '../core/gardens';
 import { hillFlat, hillHeight, hillRiser, STEP_SEAM, stepStrength, type HillProfile, type StepSeams } from '../core/hills';
-import { onPaddyBank, PADDY_SHAPE } from './villageTerraces';
+import { onPaddyBank, PADDY_SHAPE, VILLAGE } from './villageTerraces';
 import { TIER_MAX } from '../core/settled';
 import { HillSurface } from './hillSurface';
 import * as rice from './kits/arrozal';
@@ -32,6 +32,7 @@ import { isStrict, T, type TileDef } from '../core/tiles';
 import { housesAtEra } from '../themes/progress';
 import { gatesOf, type CropKind, type CropStyle, type DetailSpec, type DetailWhere, type EpochPiece, type FarmsteadKind, type Landmark, type Theme } from '../themes/types';
 import { BODY, CROP_LAYOUT, MURETA_LEN, STREET_LIGHT, type HouseMeta, type Lib } from './lib';
+import { alpineVillage, alpineWall, nearStreets, type AlpinePlan } from './alpineVillage';
 import { coreBase, HOUSE_HEIGHT_MAX, HOUSE_LOT_MAX, MARK_SPAN, rhythm, SAIL_HUB, type CoreMark } from './villageMark';
 import { CLIFF_DEPTH_MAX, ICE_SPLAT, PADDY_STAGE } from './groundMesh';
 import { bandCrop, NO_BAND, pieceBand, TULIP_AXIS_X, TULIP_AXIS_Z, TULIP_CLUSTER_PITCH, TULIP_PITCH, TULIP_ROW_PITCH, TULIP_ROWS, tulipBandColor } from './tulipFields';
@@ -404,6 +405,10 @@ export interface TileBuild {
   bubbles?: [number, number];
   wbed: Float32Array;
   decos: Deco[];
+  /** A implantação pelo relevo que coube na vila (`Theme.alpineVillage`). */
+  alpine?: AlpinePlan;
+  /** Quantos degraus tem a escada da rua da vila. */
+  stairs?: number;
   /** Meia-largura do adro aberto na frente do marco do miolo (`Theme.churchyard`); sem adro, indefinido. */
   churchyard?: number;
   /** A entrada (borda de origem) onde o adro foi tentado, caiba ou não. */
@@ -525,6 +530,11 @@ export interface BuildOpts {
    * e devolve só a entrada (`yardEntry`); com 3, o adro da entrada preferida já não coube e não é procurado de novo.
    */
   entry?: 1 | 2 | 3;
+  /**
+   * Implantação pelo relevo (`Theme.alpineVillage`): só o `buildTile` a passa, para si mesmo, depois de medir a vila montada do jeito de sempre;
+   * `null` guarda a vila de sempre (o controle dos testes) e uma letra dirige a variante (bancada).
+   */
+  alpine?: AlpinePlan | AlpinePlan['kind'] | null;
   /** O marco do miolo do tema (`Lib.coreMark`): kit e escala. */
   coreMark?: CoreMark | null;
   /** A pegada do kit de um enfeite (`Lib.kitBox`), que quem procura lugar para banca ou vendedor contorna. */
@@ -2138,7 +2148,10 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   // Malha da encosta: 6 divisões onde há divisa ou patamar (as duas peças de uma emenda leem a mesma malha); a peça solta e baixa fica em 4.
   // No relevo suave toda borda tem altura (a emenda é sempre compartilhada), então é sempre 6.
   const fineHill = hillOn && (!!opts.hill!.corners || opts.hill!.stage > 0 || opts.hill!.rims.some((v) => v > 0) || Math.max(...opts.hill!.shoulders) > 0.3);
-  const N = hasWater || hasRamp || (hillOn && road.paths.length) ? 12 : fineHill ? 6 : hillOn ? 4 : terr ? 8 : 4;
+  const draftN = hasWater || hasRamp || (hillOn && road.paths.length) ? 12 : fineHill ? 6 : hillOn ? 4 : terr ? 8 : 4;
+  /** A implantação alpina já decidida. Com escada, a malha fina deixa o arrimo parar nas passagens. */
+  const alpine = opts.alpine && typeof opts.alpine !== 'string' ? opts.alpine : undefined;
+  const N = alpine?.climb ? 12 : draftN;
   /** O meio da peça fica plano onde há objeto no centro (Centro da vila, canteiro da maravilha, peça especial, marco de era). */
   const busy = !!(opts.center || opts.wonder || opts.special || opts.eraMark || opts.site || opts.spring);
   /** O jardim da casa especial (`Theme.jardim`): só em chão nivelado, porque o lago dele é um espelho só. */
@@ -2291,12 +2304,15 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     const bench = smooth(-0.21, 0.21, x * gradeX + z * gradeZ);
     return h + villageStep * inset * (0.14 + 0.86 * bench);
   };
-  const hill = hillOn ? new HillSurface(opts.hill!, N, (x, z, side, boundary) => {
+  const hillMesh = (n: number) => new HillSurface(opts.hill!, n, (x, z, side, boundary) => {
     const h = rawHill(x, z, side, boundary);
     if (!flatCore) return boundary ? h : villageGrade(x, z, side, h);
     const podium = smooth(podiumIn, podiumOut, Math.hypot(x, z));
     return h * podium + coreH * (1 - podium);
-  }) : undefined;
+  });
+  const hill = hillOn ? hillMesh(N) : undefined;
+  // As casas saem dos mesmos sorteios com ou sem a implantação alpina: quem escolhe o lote lê a malha de antes dela.
+  const draft = hill && N !== draftN ? hillMesh(draftN) : hill;
   hillSurf = hill;
   // Campo grande: células que cobrem a lavoura inteira no lugar das parcelas soltas (lavouraCells), todas da mesma cultura e
   // com as fileiras na mesma direção (`lavDir`).
@@ -2363,7 +2379,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
   const stepSeam = (side: number) => stepped[side] && opts.steps!.edges[side] > STEP_SEAM;
   const bankC = stepC && tc(stepC.bank), bankGrass = stepC && tc(stepC.grass), bundC = stepC && tc(stepC.bund);
   // Arrimos seguem a cota da encosta. Na faixa da emenda e perto do leito ou da via vale o perfil original.
-  const terraceStrength = (side: number, x: number, z: number, rise: number) => {
+  const draftStrength = (side: number, x: number, z: number, rise: number) => {
     if (stepped[side]) return paddyStrength(side, x, z);
     if (!hill || edges[side] !== T.Village || rise < 0.035) return 0;
     let strength = smooth(0.12, 0.27, edgeDist(side, x, z));
@@ -2377,6 +2393,20 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     if (strength > 0 && road.paths.length) strength *= smooth(0.21, 0.33, distToPaths(x, z, road.paths));
     return strength;
   };
+  /** Distância do ponto ao setor de lavoura mais próximo (zero dentro dele). */
+  const hayGap = (x: number, z: number) => Math.min(...edges.map((e, i) => {
+    if (e !== T.Field) return Infinity;
+    const [ax, az] = corner(i), [bx, bz] = corner((i + 1) % 6), a = ax * z - az * x, b = bz * x - bx * z;
+    if (a >= 0 && b >= 0) return 0;
+    return Math.min(a < 0 && ax * x + az * z > 0 ? -a : Math.hypot(x, z), b < 0 && bx * x + bz * z > 0 ? -b : Math.hypot(x, z));
+  }));
+  const terraceStrength = (side: number, x: number, z: number, rise: number, plan = alpine) => {
+    const strength = draftStrength(side, x, z, plan?.cut === undefined ? rise : 1);
+    if (!plan || !strength || edges[side] !== T.Village) return strength;
+    // Junto do feno o chão fica como era: as plantas da beira entram um pouco na vila e leem a mesma cota.
+    const open = plan.climb ? 1 : smooth(0.24, 0.34, hayGap(x, z));
+    return strength * (1 - open + open * alpineWall(plan, x, z));
+  };
   /** Quadrilátero de falésia: `a`-`b` em cima, `c`-`d` embaixo (nas colunas de `b` e de `a`), com a fundura de cada vértice. */
   const cliffQuad = (a: V3, b: V3, c: V3, d: V3, top0: { c: THREE.Color; s: Splat }, top1: { c: THREE.Color; s: Splat }, depth: readonly [number, number, number, number], n: V3) => {
     const { c: ca } = top0, { c: cb } = top1;
@@ -2385,7 +2415,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     g.tri(a, b, c, ca, cb, cb, n, sa, sb, sc);
     g.tri(a, c, d, ca, cb, ca, n, sa, sc, sd);
   };
-  const wallC = tc(theme.houses[0]?.walls[0] ?? theme.rock).clone().lerp(tc(theme.rock), 0.35);
+  const wallC = tc(theme.houses[0]?.walls[0] ?? theme.rock).clone().lerp(tc(theme.rock), alpine ? 1 : 0.35);
   const copingC = shade(wallC, 1.21);
   const center = new THREE.Color(0, 0, 0);
   for (const c of groundCols) center.add(c);
@@ -2611,7 +2641,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
         g.tri(p0.p, p1.p, p2.p, p0.c, p1.c, p2.c, UP, p0.s, p1.s, p2.s);
         return;
       }
-      const faces = hill.terrace(i, a, b, upper, [p0.strength, p1.strength, p2.strength], stepped[i] ? PADDY_SHAPE : undefined);
+      const faces = hill.terrace(i, a, b, upper, [p0.strength, p1.strength, p2.strength], stepped[i] ? PADDY_SHAPE : cutShape(alpine));
       const mesh = (terraces ??= new Buf(true));
       terracePatches?.push({ offset: mesh.pos.length, source: [p0.p, p1.p, p2.p] });
       for (const { kind, points } of faces) {
@@ -4626,8 +4656,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const body = BODY[kind.body], cr = Math.cos(r), sr = Math.sin(r), hw = body.w * sc[0] * FOOT_HALF * f, hd = body.d * sc[2] * FOOT_HALF;
       let hi = -Infinity, lo = Infinity;
       for (let a = -1; a <= 1; a += 0.5) for (let b = -1; b <= 1; b += 0.5) {
-        const px = px0 + a * hw * cr + b * hd * sr, pz = pz0 - a * hw * sr + b * hd * cr, y = hill!.at(px, pz, true);
-        const h = y + (terraceLevel(y) - y) * terraceStrength(sectorAt(px, pz), px, pz, y);
+        const px = px0 + a * hw * cr + b * hd * sr, pz = pz0 - a * hw * sr + b * hd * cr, y = draft!.at(px, pz, true);
+        const h = y + (terraceLevel(y) - y) * draftStrength(sectorAt(px, pz), px, pz, y);
         hi = Math.max(hi, h);
         lo = Math.min(lo, h);
       }
@@ -5356,6 +5386,96 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     }
   }
 
+  // Chalés pelo relevo (`Theme.alpineVillage`): a vila montada do jeito de sempre diz quais casas há; a implantação que couber inteira refaz a
+  // peça com o chão, as ruas e os lotes dela.
+  const alpineRules = theme.alpineVillage;
+  if (alpineRules && hill && landmarkRadius && !garden && !busy && !relief && !hasWater && !road.paths.length && !rows && (alpine || opts.alpine !== null)) {
+    const parts = decos.filter((d) => /^(wall:|well|woodpile)/.test(d.key));
+    if (!alpine && villageCount >= 3) {
+      const lots = parts.map((d) => {
+        const e = d.key.startsWith('wall:') ? opts.houses[Number(d.key.slice(5))]?.eaves ?? [0.14, 0.14] : [0.045, 0.045];
+        const b = d.key.startsWith('wall:') ? BODY[theme.houses[Number(d.key.slice(5))].body] : { w: 0.07, d: 0.07 };
+        return { x: d.x, z: d.z, ry: d.ry, hw: e[0] * d.sx, hd: e[1] * d.sz, fw: b.w * d.sx * FOOT_HALF, fd: b.d * d.sz * FOOT_HALF, annex: !!d.shed || !d.key.startsWith('wall:') };
+      });
+      /** O chão fino debaixo das ruas do plano, com os arrimos dele ou com todos. */
+      const bare = new Map<number, HillSurface>();
+      const cut = (n: number, plan: AlpinePlan, walls?: AlpinePlan) => {
+        if (!bare.has(n)) bare.set(n, hillMesh(n));
+        const mesh = bare.get(n)!.bare(), shape = cutShape(plan);
+        for (let side = 0; side < 6; side++) if (edges[side] === T.Village) {
+          const [ax, az] = corner(side), [bx, bz] = corner((side + 1) % 6), known: number[] = [];
+          const at = (a: number, b: number) => known[a * 13 + b] ??= terraceStrength(side, (a * ax + b * bx) / n, (a * az + b * bz) / n, mesh.node(side, a, b), walls);
+          for (let a = 0; a < n; a++) for (let b = 0; b < n - a; b++) {
+            if (!nearStreets(plan, ((a + 0.5) * ax + (b + 0.5) * bx) / n, ((a + 0.5) * az + (b + 0.5) * bz) / n, 0.06 + 0.9 / n)) continue;
+            mesh.terrace(side, a, b, false, [at(a, b), at(a + 1, b), at(a, b + 1)], shape);
+            if (a + b < n - 1) mesh.terrace(side, a, b, true, [at(a + 1, b), at(a + 1, b + 1), at(a, b + 1)], shape);
+          }
+        }
+        return mesh;
+      };
+      // O degrau da escada não depende dos braços da rua: cada trecho é conferido uma vez só.
+      const climbs = new Map<string, boolean>();
+      const climbable = (plan: AlpinePlan) => {
+        const key = String(plan.climb), only = { ...plan, streets: [plan.climb!] };
+        // Nos patamares, primeiro no chão com todos os arrimos: só quem acha degrau ali confere o chão dela.
+        if (!climbs.has(key)) climbs.set(key, !!alpineStair(plan, cut(12, only, plan.cut === undefined ? undefined : plan), landmarkRadius));
+        return climbs.get(key);
+      };
+      const solid = decos.flatMap((d) => /^(tree:|boulder|gate|site|station|fence)/.test(d.key) ? roofLot(d.x, d.z, 0, 0.05 * d.sx, 0.05 * d.sx) : []);
+      const plan = alpineVillage(edges.map((e) => e === T.Village), lots, landmarkRadius, alpineRules, (x, z) => hill.at(x, z, true),
+        hayGap, solid, (plan) => {
+          const hay = edges.includes(T.Field);
+          // A malha fina mudaria o chão do feno, e sem ela o arrimo não para na rua: peça com lavoura só aceita a encosta.
+          if (plan.climb && hay) return false;
+          if (plan.climb && !climbable(plan)) return false;
+          const mesh = plan.climb || hay ? cut(hay ? N : 12, plan, plan) : undefined, at = (x: number, z: number) => mesh ? mesh.at(x, z) : hill.at(x, z, true);
+          // Arrimo nenhum atravessa um braço da rua, nem os de sempre que ficam junto do feno.
+          return (!plan.climb || !!alpineStair(plan, mesh!, landmarkRadius)) && plan.streets.every((pts, i) => (i === plan.entry && plan.climb) || !pts || pts.every(([x, z], k) => {
+            if (!k) return true;
+            const [u, v] = pts[k - 1], run = Math.hypot(x - u, z - v), n = Math.ceil(run / 0.02);
+            return Array.from({ length: n }, (_, j) => at(u + (x - u) * j / n, v + (z - v) * j / n) - at(u + (x - u) * (j + 1) / n, v + (z - v) * (j + 1) / n)).every((h) => Math.abs(h) < 0.4 * run / n);
+          }));
+        }, typeof opts.alpine === 'string' ? opts.alpine : undefined);
+      if (plan) return buildTile(edges, seed, theme, { ...opts, alpine: plan });
+    }
+    if (alpine) {
+      // A torre olha para a chegada.
+      entrySide = alpine.entry;
+      const [ex, ez] = edgeMid(entrySide), ry = Math.atan2(ex, ez), mark = decos.find((d) => d.key.startsWith('landmark') && !d.x && !d.z)!;
+      const fire = decos.find((d) => d.key === 'fire' && Math.abs(d.x * Math.cos(mark.ry) - d.z * Math.sin(mark.ry)) < 1e-6);
+      if (fire) {
+        const r = Math.hypot(fire.x, fire.z);
+        Object.assign(fire, { x: Math.sin(ry) * r, z: Math.cos(ry) * r, ry });
+      }
+      mark.ry = ry;
+      if (court) reserved.splice(reserved.indexOf(court), 1);
+      reserved.push(court = [Math.sin(ry) * (landmarkRadius + 0.055), Math.cos(ry) * (landmarkRadius + 0.055), 0]);
+      const from = parts.map((d) => ({ x: d.x, z: d.z, ry: d.ry }));
+      const roofs = decos.filter((d) => d.key.startsWith('roof:'));
+      // O que fica junto da casa (horta, canteiro, mureta) anda e gira com ela: cada coisa é da casa mais perto.
+      const near = decos.filter((d) => /^(bush|flower|prop:|flag|mureta)/.test(d.key)).map((d) => {
+        const at = from.reduce((best, h, i) => parts[i].key.startsWith('wall:') && Math.hypot(h.x - d.x, h.z - d.z) < Math.hypot(from[best].x - d.x, from[best].z - d.z) ? i : best, 0);
+        return { d, at: Math.hypot(from[at].x - d.x, from[at].z - d.z) < 0.24 ? at : -1 };
+      });
+      for (const [i, { x, z, ry }] of alpine.lots.entries()) {
+        const d = parts[i], old = from[i];
+        if (x === old.x && z === old.z && ry === old.ry) continue;
+        movedRoofs.push(alpine.roofs[i]);
+        const c = Math.cos(ry - old.ry), n = Math.sin(ry - old.ry), turn = (px: number, pz: number): V2 => [x + (px - old.x) * c + (pz - old.z) * n, z - (px - old.x) * n + (pz - old.z) * c];
+        const here = (px: number, pz: number) => px === old.x && pz === old.z;
+        for (const [k, p] of chimneyHomes.entries()) if (here(p[0], p[1])) [chimneys[k * CHIM], chimneys[k * CHIM + 2]] = turn(chimneys[k * CHIM], chimneys[k * CHIM + 2]);
+        for (const p of [...taken, ...chimneyHomes]) if (here(p[0], p[1])) [p[0], p[1]] = [x, z];
+        for (const o of near) if (o.at === i) {
+          [o.d.x, o.d.z] = turn(o.d.x, o.d.z);
+          o.d.ry += ry - old.ry;
+        }
+        const home = houses.find((h) => here(h.x, h.z)), out = alpine.lots[i].hd + 0.025;
+        if (home) Object.assign(home, { x, z, sector: sectorAt(x, z), door: [x + Math.sin(ry) * out, z + Math.cos(ry) * out], moved: true });
+        for (const part of [d, ...roofs.filter((o) => here(o.x, o.z))]) Object.assign(part, { x, z, ry });
+      }
+    }
+  }
+
   // O adro e o pátio de tufo recuam casas soltas já montadas: a soleira de onde sai o ramal vai junto.
   for (const h of houses) if (h.front) {
     const w = decos.find((o) => o.key.startsWith('wall:') && o.x === h.x && o.z === h.z);
@@ -5786,6 +5906,18 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       streets[i] = path.slice(0, 11);
       streets[j] = path.slice(10).reverse();
     }
+    if (alpine) {
+      for (const [i, pts] of alpine.streets.entries()) if (pts) lane(streets[i] = pts.flatMap((p, k): V2[] => k ? line(pts[k - 1], p, Math.max(1, Math.ceil(Math.hypot(p[0] - pts[k - 1][0], p[1] - pts[k - 1][1]) / 0.05))).slice(1) : [p]), ROW_LANE, false, false, 'side');
+      accessLanes.length = 0;
+      // O largo é a própria rua que se alarga: pisado no meio, desfeito na terra em volta.
+      for (const [x, z, r] of alpine.plazas) for (let k = 0; k < 14; k++) {
+        const [a, b] = [k, k + 1].map((n): V3 => {
+          const t = (n % 14) * Math.PI / 7, d = r * (1.25 + 0.12 * Math.sin(3 * t + phase)), px = x + Math.cos(t) * d, pz = z + Math.sin(t) * d;
+          return [px, rampY(px, pz) + LANE_LIFT * 0.9, pz];
+        });
+        g.tri([x, rampY(x, z) + LANE_LIFT * 0.9, z], a, b, worn.clone().lerp(verge, 0.2), verge, verge, UP, LANE);
+      }
+    }
     for (const i of vSectors) {
       if (streets[i]) continue;
       const [mx, mz] = edgeMid(i);
@@ -5818,7 +5950,12 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
           break;
         }
       }
-      streets[i] = courtReady ? line([mx, mz], [mx * 0.15, mz * 0.15], 14).map(([x, z], k) => {
+      // Na vila alpina quem ficou em cima continua onde estava: a rua que menos se aperta entre essas casas e menos desce arrimo.
+      const narrow = (pts: V2[]) => pts.reduce((a, [x, z], k) => {
+        const [u, v] = pts[Math.max(0, k - 1)], run = Math.hypot(x - u, z - v), drop = hill!.at(x, z) - hill!.at(u, v);
+        return a + Math.max(0, ROW_LANE - homeGap(x, z)) + 4 * Math.max(0, Math.abs(drop) - 0.45 * run);
+      }, 0);
+      streets[i] = alpine ? [0.55, -0.55, 0.3, -0.3, 0].map((a) => courtApproach([mx, mz], stop, a)).flatMap((p) => [p, route(p, 0.06)]).concat([route(axis, 0.105)]).reduce((a, b) => (narrow(b) < narrow(a) - 1e-3 ? b : a)) : courtReady ? line([mx, mz], [mx * 0.15, mz * 0.15], 14).map(([x, z], k) => {
         const shift = i === gateSide ? 0 : 0.024 * Math.sin(Math.PI * k / 14) ** 2;
         return [x - mz * shift, z + mx * shift] as V2;
       }) : adro && i === entrySide ? line([mx, mz], adro.at(markR + 0.015, 0), 24) : route(axis, lateral ? 0.038 : 0.105);
@@ -7658,7 +7795,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       return { x: o.x, z: o.z, cs: Math.cos(o.ry), sn: Math.sin(o.ry), hw: body.w * o.sx * FOOT_HALF + DRAPE_RING, hd: body.d * o.sz * FOOT_HALF + DRAPE_RING };
     });
     const nearHome = (x: number, z: number) => homes.some((h) => Math.abs((x - h.x) * h.cs - (z - h.z) * h.sn) <= h.hw && Math.abs((x - h.x) * h.sn + (z - h.z) * h.cs) <= h.hd);
-    const moved = g.drape(groundEnd, hill, nearHome, [iceSpans, bedSpans], dikeSpans, adro ? laneSpans : undefined);
+    const moved = g.drape(groundEnd, hill, nearHome, [iceSpans, bedSpans], dikeSpans, adro || alpine ? laneSpans : undefined);
     if (viaOut) viaOut.moved = { start: groundEnd, to: moved };
     if (bubbles) bubbles = [moved[(bubbles[0] - groundEnd) / 9], moved[(bubbles[1] - groundEnd) / 9]];
     // Daqui em diante a cota da peça tem o morro ou o sopé da serra; os decalques de cima ficam debaixo dele.
@@ -7867,8 +8004,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     crag = { span: [from, g.pos.length], outline, anchor: [peak.x, peak.y, peak.z] };
   }
 
+  let stairs: number | undefined;
   // O acesso pertence à rua, sobre a encosta pronta e separado das fundações das casas.
-  if (hill && accessLanes.length && houses.length) {
+  if (hill && (accessLanes.length || alpine?.climb) && houses.length) {
     const walls = decos.filter(d => d.key.startsWith('wall:')).map(d => ({
       d, body: BODY[theme.houses[Number(d.key.slice(5))].body], c: Math.cos(d.ry), s: Math.sin(d.ry),
     }));
@@ -7877,7 +8015,7 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       const front = body.d * d.sz * FOOT_HALF;
       return { threshold: [d.x + s * front, d.z + c * front], outward: [s, c], floor: d.y };
     }) : undefined;
-    const access = villageAccess(accessLanes, streetHeight, (x, z) =>
+    const access = alpine ? alpineStair(alpine, hill, landmarkRadius) : villageAccess(accessLanes, streetHeight, (x, z) =>
       Math.hypot(x, z) <= INR - 0.10 && edges[sectorAt(x, z)] === T.Village &&
       (!field || field.e(x, z) >= 0.19) && (!road.paths.length || distToPaths(x, z, road.paths) >= 0.24) &&
       reserved.every(([rx, rz, rr]) => Math.hypot(x - rx, z - rz) >= rr + 0.02) &&
@@ -7890,8 +8028,9 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
       entrances,
     );
     if (access) {
+      stairs = access.treads.length;
       const { from, along, across, halfWidth, treads } = access;
-      const stone = tc(theme.ground[T.Village]).clone().lerp(tc(theme.roadBed), 0.25).lerp(WHITE, 0.58);
+      const stone = alpine ? tc(theme.rock).clone().lerp(WHITE, 0.3) : tc(theme.ground[T.Village]).clone().lerp(tc(theme.roadBed), 0.25).lerp(WHITE, 0.58);
       const riser = shade(stone, 0.60);
       const at = (t: number, side: number, y: number): V3 =>
         [from[0] + t * along[0] + side * across[0], y, from[1] + t * along[1] + side * across[1]];
@@ -8114,6 +8253,16 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     }
   }
 
+  // O mesmo na vila alpina: nada solto fica debaixo de quem se mudou, na rua nova ou diante da porta.
+  if (alpine) {
+    const ways = alpine.streets.filter(Boolean).map((pts) => ({ pts, hw: ROW_LANE }));
+    for (let i = decos.length - 1; i >= 0; i--) {
+      const d = decos[i], low = /^(grass|flower|ground:)/.test(d.key);
+      if (!low && !/^(bush|prop:|rock|mureta)/.test(d.key)) continue;
+      if (distToPaths(d.x, d.z, ways) < (low ? 0 : 0.03) || alpine.plazas.some(([x, z, r]) => Math.hypot(d.x - x, d.z - z) < r) ||
+        movedRoofs.some((h) => !separateLots(h, roofLot(d.x, d.z, 0, 0.01, 0.01)))) decos.splice(i, 1);
+    }
+  }
   // O que veio depois (quintal, verde, enfeites) não entra no adro, não fica debaixo de quem recuou nem lhe tapa a porta; com a feira, a banca de quintal da peça sai.
   if (adro) {
     for (let i = 0; i < decos.length; i++) {
@@ -8144,6 +8293,8 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     wflow: new Float32Array([...(wb?.flow ?? []), ...(pad?.flow ?? [])]),
     wbed: new Float32Array([...(wb?.bed ?? []), ...(pad?.bed ?? [])]),
     decos,
+    alpine,
+    stairs,
     churchyard: adro?.halfWidth,
     yardEntry,
     streets,
@@ -8159,6 +8310,15 @@ export function buildTile(edges: readonly T[], seed: number, theme: Theme, opts:
     falls,
     ascents,
   };
+}
+
+/** O corte da vila orgânica: um degrau baixo, com o arrimo na cota do meio da escada. */
+const cutShape = (plan?: AlpinePlan) => plan?.cut === undefined ? undefined : { ...VILLAGE, step: CUT_STEP, from: plan.cut - 0.445 * CUT_STEP };
+const CUT_STEP = 0.075;
+
+/** A escada da chegada alpina, no chão já com os arrimos do plano. */
+function alpineStair({ climb, cut }: AlpinePlan, hill: HillSurface, mark: number) {
+  return climb ? villageAccess([{ from: climb[1], to: climb[0], halfWidth: ROW_LANE * (cut === undefined ? 0.8 : 0.6) }], (x, z) => hill.at(x, z), (x, z) => Math.hypot(x, z) > mark + 0.02 && Math.hypot(x, z) < INR - 0.03, undefined, 0.02, [0.13, 0.1, 0.16, 0.19]) : null;
 }
 
 /** Troca a casinha de cada lote de anexo pelo kit `shed`, no tamanho dele, com a porta para o lado mais aberto. */
