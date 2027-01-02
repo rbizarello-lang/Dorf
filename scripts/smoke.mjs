@@ -6,7 +6,7 @@
 // à parte, troca a qualidade (Baixa, Alta, Ultra, Média) e a hora (dia, entardecer, noite) em tempo
 // real com a partida aberta: é onde um nó TSL de pós ou de noite que só compila nesse nível falha.
 // Uso: npm run build && node scripts/smoke.mjs [filtro]   (a CI roda os dois em todo pull request; o filtro roda só os casos com esse trecho no nome)
-// `SMOKE_GROUP=webgpu|webgl2|longos|orcamento|medicao` roda só uma parte: a CI divide o smoke nessas cinco, em paralelo (ci.yml). `medicao` confere a
+// `SMOKE_GROUP=webgpu|webgl2|longos|orcamento|medicao-61|medicao-301` roda só uma parte: a CI divide o smoke nessas seis, em paralelo (ci.yml). `medicao-*` confere a
 // amostragem quadro a quadro (`quadros.mjs`) com 61 e 301 peças, na Alta e na Baixa, nos dois backends. `orcamento` são os
 // casos dos orçamentos de desempenho (`budget`), os mais demorados, mais o aviso de licença e o tamanho do pacote; `longos`, os
 // dois do WebGL2 que levam minutos cada um (Maquete ao vivo e celular); os outros vão pelo backend.
@@ -188,7 +188,9 @@ const BUDGET = {
     'programas de shader': [63, 72],
     'draw calls': [185, 213],
     // Desceu de 1.791 mil em 30/12/2026: a sombra das casas, construções e marcos desenha só os triângulos grandes (`shadeFirst`), 1,75 → 1,63 milhão.
-    'triângulos desenhados': [1629834, 1690000],
+    // Em 02/01/2027 desceu de 1.690 mil: os tampos das formas em pé saíram do trecho da sombra (`shadeFirst`), 1,636 → 1,622 milhão no quadro
+    // que a refaz (docs/propostas/otimizacao/SOMBRAS-ETAPA3.md). Fica a mesma folga de antes.
+    'triângulos desenhados': [1621903, 1675000],
     'instâncias': [31973, 36800],
     'memória JS (MB)': [126, 136],
     cortes: [0, 0],
@@ -417,13 +419,13 @@ const browser = await launch(['--ignore-gpu-blocklist']);
 let failed = 0;
 const filter = process.argv[2] ?? '';
 if (SIMULA) console.log(`SIMULA=${SIMULA}: a contagem está estragada de propósito, o caso tem de falhar`);
-const GROUPS = ['webgpu', 'webgl2', 'longos', 'orcamento', 'medicao'];
+const GROUPS = ['webgpu', 'webgl2', 'longos', 'orcamento', 'medicao-61', 'medicao-301'];
 const group = process.env.SMOKE_GROUP ?? '';
 if (group && !GROUPS.includes(group)) {
   console.log(`FALHOU: SMOKE_GROUP=${group} não existe (${GROUPS.join(', ')})`);
   process.exit(1);
 }
-const groupOf = (c) => (c.quadros ? 'medicao' : c.budget ? 'orcamento' : c.maquete || c.celular ? 'longos' : c.backend);
+const groupOf = (c) => (c.quadros ? (c.name.startsWith('quadros-301') ? 'medicao-301' : 'medicao-61') : c.budget ? 'orcamento' : c.maquete || c.celular ? 'longos' : c.backend);
 // O three.js vai embutido e minificado na página: o aviso de licença dele tem de ir junto
 // (scripts/licencas-plugin.mjs). Sem navegador: só lê o arquivo que será publicado.
 if (!filter && (!group || group === 'orcamento')) {

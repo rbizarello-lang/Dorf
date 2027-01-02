@@ -3450,9 +3450,9 @@ export class Lib {
     // Centro e os monumentos dos segredos também: há um de cada, e 6% da área deles já é uma cúpula, uma bandeira ou três fiadas da
     // pirâmide. Marco e jardim guardam um pouco mais, assim como o tufo de quatro portas para preservar o contorno dos dois patamares altos.
     // Quem mede é `tests/sombra-contorno.ts`.
-    for (const [k, g] of [...this.geos, ...this.farGeos]) {
+    for (const [k, g] of [...this.geos, ...this.farGeos, ...this.closeGeos]) {
       const m = this.material(k);
-      if ((m === this.mats.deco || m === this.mats.reliefSoft || k === VERDE_KEY) && !/^(hill|peak|crop:|mosteiro|wonder:|center:|egg:)/.test(k) && !g.userData.lods && !g.userData.herd) finish(shadeFirst(g, /^(landmark|jardim|tuffArch:4$)/.test(k) ? 0.985 : undefined));
+      if ((m === this.mats.deco || m === this.mats.reliefSoft || k === VERDE_KEY) && !/^(hill|peak|crop:|mosteiro|wonder:|center:|egg:)/.test(k) && !g.userData.lods && !g.userData.herd) finish(shadeFirst(g, /^(landmark|jardim|tuffArch:4$)/.test(k) ? 0.985 : undefined, /^(landmark|jardim|verde|gate|barn|shed|well|mureta|station)/.test(k)));
     }
     for (const { wall, roof, farWall, farRoof } of this.eraGeos.flat()) {
       for (const g of [wall, farWall]) finish(shadeFirst(g));

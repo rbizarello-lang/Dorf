@@ -64,4 +64,4 @@ node scripts/smoke.mjs quadros-                  # os oito casos (~16 min nesta 
 SMOKE_GROUP=orcamento node scripts/smoke.mjs     # os orçamentos (~8 min)
 ```
 
-Na CI os oito são o grupo `medicao` (um job, limite de 30 min; ~16 min de casos aqui, ainda não medido no runner). Nada foi medido em placa de vídeo real.
+Na CI os oito são dois grupos, `medicao-61` e `medicao-301`. Juntos num job só levaram de 15 a 30 min conforme o runner, e em 02/01/2027 um runner lento foi cortado aos 30 com os oito casos já aprovados; nesse runner, os de 61 levaram 11 min e os de 301, 16. Nada foi medido em placa de vídeo real.

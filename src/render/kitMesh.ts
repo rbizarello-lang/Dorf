@@ -109,21 +109,27 @@ export type Shade = Range & { index: THREE.BufferAttribute };
  * sombra. Numa casa da rua o resto são caixilhos, cordões e quinas de telha, metade dos triângulos e menores que um ponto do mapa de
  * sombra. São os triângulos da própria forma: a do mapa, mais simples, passa à frente da parede e a sombrearia por engano. A ordem vai num
  * índice, que só o lote usa (`instGeometry`): os vértices ficam onde estão, porque a luz de cada janela sai do número do vértice.
+ * Os tampos deitados para cima também ficam de fora, em qualquer tamanho: de frente para o sol ou a lua acima de ~8°, a placa já os
+ * descarta no passe de sombra, que só desenha as costas. A área deles segue na conta, para o corte das outras faces não mudar. Vale só
+ * com `flat`, para forma que fica em pé: a pá de moinho e a roda d'água giram, e ali o tampo vira de lado e de costas.
  */
 const KEEP = 0.94;
 /** Triângulos por fatia. */
 const SLICE = 4000;
-export function* shadeFirst(g: THREE.BufferGeometry, keep = KEEP): Generator<void, void> {
+export function* shadeFirst(g: THREE.BufferGeometry, keep = KEEP, flat = true): Generator<void, void> {
   const p = g.attributes.position, idx = g.index, n = (idx ?? p).count / 3, area = new Float32Array(n), at = (i: number) => (idx ? idx.getX(i) : i);
   let all = 0;
   for (let t = 0; t < n; t++) {
     const i = at(t * 3), j = at(t * 3 + 1), k = at(t * 3 + 2), x = p.getX(i), y = p.getY(i), z = p.getZ(i);
     const ax = p.getX(j) - x, ay = p.getY(j) - y, az = p.getZ(j) - z, bx = p.getX(k) - x, by = p.getY(k) - y, bz = p.getZ(k) - z;
-    all += area[t] = Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx);
+    const ny = az * bx - ax * bz, a = Math.hypot(ay * bz - az * by, ny, ax * by - ay * bx);
+    all += a;
+    // Negativa = tampo: nunca entra no trecho da sombra.
+    area[t] = flat && ny > a * 0.99 ? -a : a;
     if (t % SLICE === SLICE - 1) yield;
   }
   yield;
-  const sizes = area.slice().sort();
+  const sizes = area.map(Math.abs).sort();
   yield;
   let sum = 0, k = n;
   while (k > 0 && sum < all * keep) sum += sizes[--k];
@@ -139,7 +145,7 @@ export function* shadeFirst(g: THREE.BufferGeometry, keep = KEEP): Generator<voi
   g.userData.shade = { start: 0, count, index: new THREE.BufferAttribute(order, 1) } satisfies Shade;
   yield;
 }
-const whole = { start: 0, count: Infinity };
+const whole = {} as Range;
 
 /** `InstancedMesh` de um kit: geometria de `instGeometry` (uma por malha, nunca dividida) e a montagem do material dividida. */
 export class KitMesh extends THREE.InstancedMesh {
@@ -175,17 +181,13 @@ export class KitMesh extends THREE.InstancedMesh {
   override onBeforeShadow() {
     const { userData, drawRange } = this.geometry, lods = userData.lods as Range[] | undefined;
     const part = (userData.shade as Range | undefined) ?? (lods?.[1]?.start === drawRange.start ? lods[0] : undefined);
-    if (!SHADE.thin || !part) return;
+    // O trecho de sempre é guardado em toda chamada: o three chama o `onAfterShadow` logo depois do desenho do mesmo lote.
     Object.assign(whole, drawRange);
-    this.thinned = true;
-    this.geometry.setDrawRange(part.start, part.count);
+    if (SHADE.thin && part) this.geometry.setDrawRange(part.start, part.count);
   }
   override onAfterShadow() {
-    if (!this.thinned) return;
-    this.thinned = false;
-    this.geometry.setDrawRange(whole.start, whole.count);
+    Object.assign(this.geometry.drawRange, whole);
   }
-  private thinned = false;
 }
 
 /** A conta do `instance()` do three (posição, posição anterior e normal), lendo as matrizes pelo nome. */
