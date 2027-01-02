@@ -84,6 +84,7 @@ src/render/
                  profundidade de campo (Cinema) ou desfoque de miniatura (Alta e Ultra), vinheta, ombro de tons
   lib.ts         geometria dos kits (casas, árvores, plantações, animais, barcos, veículos, marcos), classe Lib,
                  instGeometry (atributo de cor por instância)
+  alpineVillage.ts  chalés pelo relevo (`Theme.alpineVillage`): lê o declive da vila, escolhe encosta, patamares ou orgânica e acomoda as mesmas casas; sem three.js
   churchyard.ts  adro do marco (`Theme.churchyard`): acha a faixa de chegada mais larga que cabe e o recuo de cada casa; sem three.js
   tileBuilder.ts buildTile: monta UMA peça (chão com leito de rio, água com correnteza, estradas, decoração)
                  a partir de bordas + semente + tema. Vilas em quarteirões: uma rua clara do meio de cada borda de vila ao centro,
