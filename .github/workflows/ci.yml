@@ -67,7 +67,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [webgpu, webgl2, longos, orcamento, medicao]
+        group: [webgpu, webgl2, longos, orcamento, medicao-61, medicao-301]
     steps:
       # Prazo curto e segunda tentativa, como no job dos testes.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
