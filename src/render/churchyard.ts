@@ -1,5 +1,5 @@
 import { houseGrowth } from './livingBuild';
-import { roofLot, separateLots } from './villageAccess';
+import { Roof, roofLot, separateLots } from './villageAccess';
 
 type Point = [number, number];
 
@@ -11,7 +11,6 @@ interface Lot {
   hd: number;
 }
 
-type Roof = ReturnType<typeof roofLot>;
 /**
  * A pegada do kit `banca` (a de longe e a do passeio), que o caixote deixa torta: na escala 1, de -0,057 a 0,088 na largura e de -0,033 a
  * 0,04 na profundidade.
@@ -90,6 +89,36 @@ export const yardWork = { tried: 0 };
 
 /** Quanto a casa anda ao longo da rua. */
 const ALONG = [0, -0.08, 0.08, -0.17, 0.17, -0.27, 0.27, -0.38, 0.38, -0.47, 0.5, -0.58];
+/** Os giros que uma casa pode tomar de cada lado da rua (frações de meia volta), além do que ela já tem. */
+const FACING = [3, 2, 5, 1.5];
+/** Os candidatos de uma casa numa largura: dois lados, cinco giros, cada avanço e até seis afastamentos. Vetores fixos, sem alocar na busca. */
+const MAX_TRIES = 2 * (1 + FACING.length) * ALONG.length * 6;
+const COST = new Float64Array(MAX_TRIES), GO = new Float64Array(MAX_TRIES), OFF = new Float64Array(MAX_TRIES), YAW = new Float64Array(MAX_TRIES),
+  COS = new Float64Array(MAX_TRIES), SIN = new Float64Array(MAX_TRIES);
+/** A ordem em que os candidatos são testados, e o rascunho da contagem: uma casa por balde de custo. */
+const ORDER = new Int16Array(MAX_TRIES), BUCKET = new Int16Array(512);
+/**
+ * Põe em `ORDER` os `count` candidatos do mais barato ao mais caro; no empate, na ordem em que foram gerados. Reparte em baldes de custo e
+ * acerta o resto por inserção (quase nada sobra fora de lugar): a ordenação com função de comparar custava um oitavo da peça.
+ */
+function byCost(count: number) {
+  const bucket = (n: number) => Math.min(BUCKET.length - 1, (COST[n] * 256) | 0);
+  BUCKET.fill(0);
+  for (let n = 0; n < count; n++) BUCKET[bucket(n)]++;
+  for (let b = 0, at = 0; b < BUCKET.length; b++) {
+    const size = BUCKET[b];
+    BUCKET[b] = at;
+    at += size;
+  }
+  for (let n = 0; n < count; n++) ORDER[BUCKET[bucket(n)]++] = n;
+  for (let i = 1; i < count; i++) {
+    const n = ORDER[i];
+    let j = i;
+    for (; j && COST[ORDER[j - 1]] > COST[n]; j--) ORDER[j] = ORDER[j - 1];
+    ORDER[j] = n;
+  }
+}
+
 /** Custo do recuo, lote e beiral. */
 type Place = [number, Lot, Roof];
 
@@ -120,28 +149,39 @@ export function churchyard(
   const ax = edge[0] / length, az = edge[1] / length;
   const at = (along: number, cross: number): Point => [along * ax + cross * az, along * az - cross * ax];
   // O beiral com o crescimento inteiro da Paisagem viva naquele ponto: a casa que recua não encosta em ninguém nem no estágio 3. Na frente, mais um passo para a porta.
-  const place = (h: Lot, x = h.x, z = h.z, ry = h.ry) => {
+  const grown = (roof: Roof, h: Lot, x: number, z: number, c: number, s: number) => {
     const [, gx, gz] = houseGrowth(x, z, 3);
-    return roofLot(x + Math.sin(ry) * 0.01, z + Math.cos(ry) * 0.01, ry, h.hw * gx, h.hd * gz + 0.01);
+    return roof.set(x + s * 0.01, z + c * 0.01, c, s, h.hw * gx, h.hd * gz + 0.01);
   };
+  const place = (h: Lot, ry = h.ry) => grown(new Roof(), h, h.x, h.z, Math.cos(ry), Math.sin(ry));
   const yaw = Math.atan2(ax, az);
   const span = (length - doorstep) / 2;
   const [mx, mz] = at(length - span, 0);
   const own = original.map((h) => place(h));
+  /** O lote em que cada candidato é testado; quem serve fica com ele e outro entra no lugar. */
+  let spare = new Roof();
   const within = ({ x, z, c, s, hw, hd }: Roof) => {
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (!bank(x + a * hw * c + b * hd * s, z - a * hw * s + b * hd * c)) return false;
     return true;
   };
-  /** Fora do marco, sem encostar em `others` e em chão que serve. */
-  const clear = (roof: Roof, others: readonly Roof[]) => offMark(roof, doorstep - 0.012) && others.every((o) => separateLots(o, roof)) && within(roof);
+  const reach = doorstep - 0.012;
+  /** Fora do marco, sem encostar em `others` e em chão que serve. Quem barra um lote vai para a frente de `others`: costuma barrar o seguinte. */
+  const clear = (roof: Roof, others: Roof[]) => {
+    if (!offMark(roof, reach)) return false;
+    for (let i = 0; i < others.length; i++) if (!separateLots(others[i], roof)) {
+      for (const o = others[i]; i; i--) [others[i], others[i - 1]] = [others[i - 1], o];
+      return false;
+    }
+    return within(roof);
+  };
   /** A faixa em que banca não entra: de 0,15 do meio até a divisa, mais larga para o meio do que o trecho que as casas liberam. */
   const strip = (halfWidth: number) => roofLot(...at((length + 0.15) / 2, 0), yaw, halfWidth, (length - 0.15) / 2);
   // As bancas olham para a ladeira, compridas ao longo dela, do lado de fora da faixa.
   const stallsAt = (halfWidth: number) => (side: number) => {
-    const out: Stall[] = [], ry = Math.atan2(-side * az, side * ax);
+    const out: Stall[] = [], ry = Math.atan2(-side * az, side * ax), others = [...solid, strip(halfWidth)];
     for (const over of [0, 0.05, 0.1, 0.15]) for (const along of [0.2, 0.28, 0.13, 0.36, 0.06, 0.44]) {
       const [x, z] = at(doorstep + along, side * (Math.max(0.17, halfWidth + 0.06) + over)), roof = stallLot(x, z, ry, 1.1);
-      if (clear(roof, [...solid, strip(halfWidth)])) out.push({ x, z, ry, roof });
+      if (clear(roof, others)) out.push({ x, z, ry, roof });
     }
     return out;
   };
@@ -189,28 +229,39 @@ export function churchyard(
     for (const i of [...moving].sort((a, b) => Number(tight.has(b)) - Number(tight.has(a)))) {
       const h = original[i], along = h.x * ax + h.z * az, cross = h.x * az - h.z * ax;
       const places: Place[] = separateLots(own[i], passage) && stalls.every((o) => separateLots(own[i], o.roof)) ? [[0, h, own[i]]] : [];
-      // Os candidatos em vetores corridos (custo, avanço, afastamento, giro), ordenados por um índice: sem um vetor por candidato.
-      const costs: number[] = [], alongs: number[] = [], offs: number[] = [], yaws: number[] = [];
-      for (const side of [1, -1]) for (const ry of [h.ry, ...[3, 2, 5, 1.5].map((k) => yaw - (side * Math.PI) / k)]) {
+      // Os candidatos (custo, avanço, afastamento e giro), em vetores corridos.
+      let count = 0;
+      if (places.length < enough) for (const side of [1, -1]) for (let turned = -1; turned < FACING.length; turned++) {
+        const ry = turned < 0 ? h.ry : yaw - (side * Math.PI) / FACING[turned];
         // Quem recua não dá as costas para o largo.
         if (Math.sin(ry - yaw) * side > 0.2) continue;
-        const edgeAt = halfWidth + 0.013 + place({ ...h, ry }).span(az, -ax), turn = (1 - Math.cos(ry - h.ry)) * 0.012 + 1e-6;
+        const edgeAt = halfWidth + 0.013 + place(h, ry).span(az, -ax), turn = (1 - Math.cos(ry - h.ry)) * 0.012 + 1e-6;
+        const cos = Math.cos(ry), sin = Math.sin(ry);
         for (const a of ALONG) for (let c = 0; c < (stalls.length ? 6 : 4); c++) {
           const to = side * (edgeAt + c * 0.07);
-          costs.push(a * a + (to - cross) ** 2 + turn);
-          alongs.push(a);
-          offs.push(to);
-          yaws.push(ry);
+          COST[count] = a * a + (to - cross) ** 2 + turn;
+          GO[count] = along + a;
+          OFF[count] = to;
+          YAW[count] = ry;
+          COS[count] = cos;
+          SIN[count] = sin;
+          count++;
         }
       }
       // Do mais barato ao mais caro; na sondagem a ordem não conta.
-      const order = costs.map((_, n) => n);
-      if (!probe) order.sort((m, n) => costs[m] - costs[n]);
-      if (places.length < enough) for (const n of order) {
-        const ry = yaws[n], [x, z] = at(along + alongs[n], offs[n]);
-        const roof = place(h, x, z, ry);
+      if (!probe) byCost(count);
+      // Lote com o meio mais perto do marco que isto encosta nele em qualquer tamanho: nem se calcula o beiral.
+      const near = reach + Math.min(h.hw, h.hd + 0.01) - 1e-9;
+      for (let k = 0; k < count && places.length < enough; k++) {
+        const n = probe ? k : ORDER[k];
+        const x = GO[n] * ax + OFF[n] * az, z = GO[n] * az - OFF[n] * ax, cos = COS[n], sin = SIN[n];
         yardWork.tried++;
-        if (clear(roof, fixed) && places.push([costs[n], { ...h, x, z, ry }, roof]) >= enough) break;
+        const px = x + sin * 0.01, pz = z + cos * 0.01;
+        if (near > 0 && px * px + pz * pz < near * near) continue;
+        if (clear(grown(spare, h, x, z, cos, sin), fixed)) {
+          places.push([COST[n], { ...h, x, z, ry: YAW[n] }, spare]);
+          spare = new Roof();
+        }
       }
       choices.push({ i, places });
       // Casa sem lugar, ou sem nenhum que conviva com os obrigatórios: a largura cai sem conferir o resto.

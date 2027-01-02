@@ -7,13 +7,20 @@ const source = 'const texto="ação 🌱 Math.max()";export const f=x=>Math.max(
 const packed = shrink(source);
 assert.notEqual(packed, source);
 const sep = packed.indexOf(';');
-const entries = packed.slice('const '.length, sep).split(',').map(pair => pair.split('='));
-assert.deepEqual(entries.map(e => e[1]).sort(), ['Math.PI', 'Math.abs', 'Math.max', 'Math.sin']);
+const entries = packed.slice('const '.length, sep).split(',').map(pair => [pair.slice(0, pair.indexOf('=')), pair.slice(pair.indexOf('=') + 1)]);
+assert.deepEqual(entries.map(e => e[1]).sort(), ['()=>Math.random()', 'Math.PI', 'Math.abs', 'Math.max', 'Math.sin']);
 let unpacked = packed.slice(sep + 1);
-for (const [alias, name] of entries) unpacked = unpacked.replaceAll(alias, name);
+for (const [alias, name] of entries) unpacked = name.startsWith('()=>') ? unpacked.replaceAll(alias + '()', 'Math.random()') : unpacked.replaceAll(alias, name);
 assert.equal(unpacked, source);
 
 // Função que vira texto de um worker tem de rodar sozinha, sem os apelidos do módulo; o resto do módulo continua encurtado.
+// O apelido do sorteio chama `Math.random` na hora: quem o troca depois de o módulo carregar continua valendo.
+const roll = new Function(shrink('const f=()=>Math.random()') + ';return f')();
+const random = Math.random;
+Math.random = () => 0.25;
+assert.equal(roll(), 0.25);
+Math.random = random;
+
 for (const decl of ['function onda(a){return Math.sin(a)+Math.PI}', 'const onda=a=>{return Math.sin(a)+Math.PI}', 'const onda=function(a){return Math.sin(a)+Math.PI}']) {
   const out = shrink(decl + ';const resto=b=>Math.cos(b);export const texto=`const f=${onda.toString()}`');
   assert.ok(out.includes(decl), decl);

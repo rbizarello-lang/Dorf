@@ -76,21 +76,26 @@ Conferir: `npm test -- churchyard` (oráculo próprio: semente 19, bancas fora d
 
 Dois passos. O primeiro só acelera a busca (saída idêntica à da `main` 797f88b3: o mesmo hash de todos os campos do `buildTile` em 33.816 montagens do Brasil e 8.972 dos outros temas, nos degraus 0 e 3 e em `detail` 1 e 0,4). O segundo devolve as bancas e os vendedores que o #438 tirou sem querer.
 
-**Onde ia o tempo** (144 miolos): 67% em `openEntry`; `drape` 32%, quase todo no recorte da rua (`Buf.lay`, arrays por triângulo); `churchyard` 29%; coletor de lixo 11%. Nas peças com banca fora do miolo, a busca do lugar (`stallSpot`, `stallBlocked`, `onTriangle`) era 19%.
+**Onde ia o tempo.** Na `main`, 67% em `openEntry`; `drape` 32%, quase todo no recorte da rua (`Buf.lay`, arrays por triângulo); `churchyard` 29%; coletor de lixo 11%. O primeiro passo acertou o `drape` e parte da busca, e o pico continuou longe do alvo. Nos dez miolos mais caros que sobraram (200 montagens de cada), 46% era `churchyard`: cada um testava de 12 mil a 33 mil lugares de casa, quase sempre em buscas que falham numa entrada antes de tentar a seguinte (até cinco por peça). Dentro dele, a ordenação dos candidatos custava 13% do total, e cada teste alocava um lote com uma função própria.
 
-**Tempos** no Node, mediana de cinco rodadas intercaladas na mesma máquina de 4 núcleos, em ms (média / p95 / pior). "Fria" é a primeira montagem de cada peça; "melhor" é a menor de cinco.
+O que o segundo passo de velocidade mudou, só em `churchyard.ts` e `villageAccess.ts`, com a mesma saída: candidatos em vetores fixos, ordenados por baldes de custo; um lote de rascunho em vez de um por teste (`Roof` virou classe); seno e cosseno uma vez por giro; lote colado no marco recusado antes de calcular o beiral; e o obstáculo que barrou um lugar é o primeiro conferido no seguinte. A troca de entrada continua montando a peça até o adro a cada sondagem (cerca de 1,5 ms cada): o custo estava na busca, não nisso.
 
-| miolo (144) | antes do #438 (e3acdafe) | #438 (797f88b3) | agora |
+**Tempos** no Node, mediana de cinco rodadas intercaladas na mesma máquina de 4 núcleos (com outro trabalho rodando, carga de 5), em ms (média / p95 / pior). "Fria" é a primeira montagem de cada peça; "melhor" é a menor de cinco. A referência mede a `main` (797f88b3) em 18 de média e 47 de pico; "normalizado" multiplica o melhor de cinco pelos fatores que levam a `main` desta máquina a esses números (0,88 na média e no p95, 0,75 no pior).
+
+| miolo (144) | #438 (`main`) | 1º passo e bancas | agora |
 |---|---|---|---|
-| fria | 12,3 / 24,2 / 35,7 | 29,1 / 59,6 / 83,7 | 12,9 / 25,1 / 40,8 |
-| melhor de cinco | 10,7 / 20,9 / 33,1 | 24,6 / 47,9 / 75,6 | 11,4 / 21,9 / 37,2 |
+| fria | 29,6 / 62,4 / 95,3 | 13,4 / 26,6 / 44,6 | 10,9 / 21,8 / 33,9 |
+| melhor de cinco | 20,5 / 37,1 / 63,1 | 10,7 / 20,5 / 35,6 | 8,4 / 15,7 / 23,3 |
+| melhor de cinco, normalizado | 18,0 / 32,6 / 47,0 | 9,4 / 18,0 / 26,5 | 7,4 / 13,8 / 17,4 |
+| fria, normalizada pela fria da `main` (0,61 e 0,49) | 18,0 / 37,9 / 47,0 | 8,1 / 16,2 / 22,0 | 6,6 / 13,3 / 16,7 |
 
-| fora do miolo, peça com banca | antes do #438 | #438 | agora |
+| fora do miolo, peça com banca | #438 | 1º passo e bancas | agora |
 |---|---|---|---|
-| fria | 5,0 / 11,3 / 24,4 | 6,4 / 14,0 / 64,7 | 5,8 / 12,7 / 26,1 |
-| melhor de cinco | 4,2 / 9,5 / 19,5 | 5,5 / 12,5 / 47,5 | 5,0 / 11,0 / 21,1 |
+| melhor de cinco | 5,0 / 11,4 / 33,0 | 4,7 / 10,8 / 20,9 | 4,7 / 10,7 / 22,4 |
 
-**O critério não fecha.** A máquina mede o #438 em 24,6/76 onde a medida de referência deu 18/47. Normalizado por esses fatores, o miolo fica em média 8,3 (pedido: até 9) e pior 23 (pedido: abaixo de 20). Numa série anterior, com a máquina mais folgada, as mesmas contas deram 9,2 e 24. Sem normalizar são 11,4 e 37. Antes do #438, normalizado, 7,8 e 21.
+**O critério fecha no normalizado** (média até 9, pior abaixo de 20), com duas ressalvas. Bruto, nesta máquina, o pior é 23,3. E o pior normalizado passou de 20 em uma das cinco rodadas (24; nas outras, de 15 a 18,5). Se os 18/47 da referência forem comparados com a montagem fria daqui usando os fatores do melhor de cinco, a fria não fecha (9,6 de média, 25 de pico).
+
+**Coletor de lixo.** Nos dez miolos mais caros, o coletor leva 6% do tempo e a maior pausa foi de 6 ms: o pior caso é trabalho da busca, não pausa. Os máximos soltos de uma série de 200 montagens (até o dobro da mediana) variam com a carga da máquina.
 
 **Bancas e vendedores**, fora do miolo:
 
@@ -106,7 +111,7 @@ Dois passos. O primeiro só acelera a busca (saída idêntica à da `main` 797f8
 
 Em 360 partidas, nos degraus da peça, 0 e 3: 15.217 bancas, nenhuma sobre rua, estrada, adro, água, casa ou marco.
 
-Pacote: 1.189.201 bytes comprimidos (antes, 1.189.546; gzip 6 do `dist/index.html`). Saiu do catálogo o que nenhum tema usava (árvore `atlantic`, barco `sailboat`, cultura `potato`, maravilha `castle`, `art.lagoon`), e o `vite.config.ts` passou a embutir constantes entre módulos (`inlineConst`) e a não levar o remendo de `modulepreload`, que um arquivo único não usa.
+Pacote: 1.189.189 bytes comprimidos (no primeiro passo, 1.189.201; antes dele, 1.189.546; gzip 6 do `dist/index.html`). O primeiro passo tirou do catálogo o que nenhum tema usava (árvore `atlantic`, barco `sailboat`, cultura `potato`, maravilha `castle`, `art.lagoon`), e o `vite.config.ts` passou a embutir constantes entre módulos (`inlineConst`) e a não levar o remendo de `modulepreload`, que um arquivo único não usa. O código do segundo custava 420 bytes, pagos no empacotamento: `Math.random` ganhou apelido que o chama na hora (como as outras funções de `Math`, em `matematica-plugin.mjs`) e o recuo das linhas dos textos em crase sai junto, como o do `index.html`.
 
 Conferir: `npm test -- churchyard details` (vendedor e banca presentes em cada peça de fora, em lugar válido; cada camada de detalhe só acrescenta; a busca do adro presa por uma contagem de lugares conferidos). Os tempos saem de montar com `buildTile` os miolos com marco de 60 partidas de 70 peças, com as opções do `TileContext`, depois de aquecer o Node em seis outras partidas.
 

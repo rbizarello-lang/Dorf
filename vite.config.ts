@@ -21,6 +21,8 @@ const htmlEnxuto: Plugin = {
 
 // Um só caractere fora do Latin-1 (⋯, ☀, 🌾) faz o navegador guardar o código inteiro com 2 bytes por letra, 3,3 MB a mais de memória. Escritos
 // como escape, os poucos que há custam 0,5 KB no pacote. Roda antes de o código ir para dentro do HTML e depois de minificado.
+// O recuo das linhas dos textos em crase (HTML da interface, shaders do three) sai junto, como o do index.html: depois de minificado, só eles
+// ainda têm quebra de linha.
 const latin1: Plugin = {
   name: 'retalhos-latin1',
   apply: 'build',
@@ -28,7 +30,7 @@ const latin1: Plugin = {
   generateBundle(_, bundle) {
     for (const f of Object.values(bundle)) if (f.type === 'chunk') {
       // Só na entrega do jogo. Antes do Latin-1 para que os índices da árvore coincidam com o texto.
-      f.code = atalhos(f.code, this.parse(f.code)).replace(/[^\0-\xff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+      f.code = atalhos(f.code, this.parse(f.code)).replace(/\n\s+/g, '\n').replace(/[^\0-\xff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
     }
   },
 };
