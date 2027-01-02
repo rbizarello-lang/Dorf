@@ -358,10 +358,9 @@ async function settle(page) {
 // Draw calls e triângulos mudam com o quadro: o que refaz a sombra guardada (~1 em cada 6 numa placa) tem uns 50% a mais. Vale o maior
 // de todos os quadros desenhados do intervalo (`quadros.mjs`), que fora da Baixa só termina depois de um que refez a sombra; sem ele o
 // caso falha (antes só avisava, e a medida baixa passava). Quadro não contado também falha.
-async function measure(page, problems) {
+async function measure(page, problems, min = 12) {
   await settle(page);
-  // Pelo menos 40 quadros, para a média da vida por quadro desenhado.
-  const q = await sample(page, { min: 40 });
+  const q = await sample(page, { min });
   problems.push(...q.problems);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('HeapProfiler.enable');
@@ -797,7 +796,8 @@ for (const c of chosen) {
       problems.push(...checkBudget(`orçamento (${c.budget})`, BUDGET[c.budget], m));
     }
     if (c.budget === 'base' && !problems.length) {
-      const m = await measure(page, problems);
+      // 40 quadros, para a média da vida por quadro, que só tem teto aqui. Com 300 peças o runner leva mais de 6 s em cada quadro.
+      const m = await measure(page, problems, 40);
       problems.push(...checkBudget('orçamento', BUDGET.base, m));
       const seen = errors.length;
       for (let i = 0; i < REBUILD.n && errors.length === seen && !problems.length; i++) {
