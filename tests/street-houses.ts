@@ -277,20 +277,22 @@ for (const theme of THEMES) for (const egg of theme.eggs ?? []) for (const x of 
   assert.equal(h.stats().houses, 0);
 }
 // --- a sombra: só os triângulos grandes, da própria forma, e só com o mapa aberto
-/** O trecho da sombra tem os maiores triângulos da forma e 94% da área, e o índice do lote desenha cada triângulo dela uma vez. */
+/** O trecho da sombra tem os maiores triângulos da forma e 94% da área, fora os tampos deitados para cima (a placa já os descarta), e o índice do lote desenha cada triângulo dela uma vez. */
 const casts = (g: THREE.BufferGeometry, at: string) => {
   const v = [0, 1, 2].map(() => new THREE.Vector3()), p = g.attributes.position, part = g.userData.shade as Shade | undefined, idx = instGeometry(g, 1).index!, n = (g.index ?? p).count;
   assert(part && part.start === 0 && part.count > 0 && part.count % 3 === 0 && idx.count === n, at);
   const tris = (ix: THREE.BufferAttribute | null) => Array.from({ length: n / 3 }, (_, t) => [0, 1, 2].map((c) => (ix ? ix.getX(t * 3 + c) : t * 3 + c)).join()).sort();
   assert.deepEqual(tris(idx), tris(g.index), `${at}: um triângulo se perdeu ou virou`);
-  let front = 0, back = 0, least = Infinity, most = 0;
+  let front = 0, back = 0, tops = 0, least = Infinity, most = 0;
   for (let i = 0; i < n; i += 3) {
     v.forEach((q, k) => q.fromBufferAttribute(p, idx.getX(i + k)));
-    const one = v[1].sub(v[0]).cross(v[2].sub(v[0])).length() / 2;
-    if (i < part.count) (front += one), (least = Math.min(least, one));
+    const up = v[1].sub(v[0]).cross(v[2].sub(v[0])), one = up.length() / 2;
+    // Quem confere que as formas em pé não levam tampo é `sombra-contorno.ts`.
+    if (i >= part.count && up.y / 2 > 0.99 * one) tops += one;
+    else if (i < part.count) (front += one), (least = Math.min(least, one));
     else (back += one), (most = Math.max(most, one));
   }
-  assert(front >= 0.9399 * (front + back) && most <= least * 1.0001, `${at}: ${part.count} de ${n} vértices`);
+  assert(front + tops >= 0.9399 * (front + back + tops) && most <= least * 1.0001, `${at}: ${part.count} de ${n} vértices`);
   return part.count / n;
 };
 {
