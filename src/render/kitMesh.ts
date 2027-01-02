@@ -13,7 +13,7 @@ import { widen } from './updateRange';
 const CURRENT = ['im0', 'im1', 'im2', 'im3'];
 const PREVIOUS = ['ip0', 'ip1', 'ip2', 'ip3'];
 /** O `uuid` de todo lote: ele entra na chave do cache de montagem do three, e aqui nada na montagem depende da malha. */
-const SHARED_UUID = 'k';
+const SHARED_UUID = '0';
 
 type Range = { start: number; count: number };
 
