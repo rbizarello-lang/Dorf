@@ -8,11 +8,12 @@
 import * as THREE from 'three/webgpu';
 import { Fn, OnAfterObjectUpdate, attribute, float, mat4, min, normalLocal, positionLocal, positionPrevious, select, transformNormal } from 'three/tsl';
 import { sites, thinShade } from './boardClarity';
+import { widen } from './updateRange';
 
 const CURRENT = ['im0', 'im1', 'im2', 'im3'];
 const PREVIOUS = ['ip0', 'ip1', 'ip2', 'ip3'];
 /** O `uuid` de todo lote: ele entra na chave do cache de montagem do three, e aqui nada na montagem depende da malha. */
-const SHARED_UUID = 'lote-de-kit';
+const SHARED_UUID = '0';
 
 type Range = { start: number; count: number };
 
@@ -22,8 +23,12 @@ type Range = { start: number; count: number };
  */
 class KitMatrix extends THREE.InstancedBufferAttribute {
   readonly buffer: THREE.InstancedInterleavedBuffer;
-  /** Matriz do quadro anterior (vetor de movimento do TRAA): só nasce quando um material a lê. */
-  private before: THREE.InstancedInterleavedBuffer | null = null;
+  /**
+   * Matriz do quadro anterior (vetor de movimento do TRAA), só criada quando um material a lê: outro buffer na placa sobre o mesmo
+   * array da CPU. Nasce com a matriz de agora e daí em diante quem o escreve é a cópia na própria placa (`settle`), então uma segunda
+   * cópia em JS não teria quem a lesse.
+   */
+  before?: THREE.InstancedInterleavedBuffer;
   /** Faixa que mudou desde a última cópia para a matriz anterior. */
   private lo = Infinity;
   private hi = 0;
@@ -53,25 +58,45 @@ class KitMatrix extends THREE.InstancedBufferAttribute {
     }
   }
 
-  previous(): THREE.InstancedInterleavedBuffer {
-    if (!this.before) {
-      this.before = new THREE.InstancedInterleavedBuffer((this.array as Float32Array).slice(), 16, 1);
-      this.lo = Infinity;
-      this.hi = 0;
-    }
-    return this.before;
-  }
-
-  /** Depois do desenho: a matriz deste quadro vira a anterior do próximo. Só a faixa que mudou é copiada e enviada. */
-  settle() {
-    const b = this.before;
-    if (!b || this.lo >= this.hi) return;
-    b.array.set((this.array as Float32Array).subarray(this.lo, this.hi), this.lo);
-    b.addUpdateRange(this.lo, this.hi - this.lo);
-    b.needsUpdate = true;
+  /**
+   * A faixa que mudou vai para a anterior. Depois do desenho, a matriz deste quadro vira a anterior do próximo e a placa já a tem: a
+   * faixa é copiada lá dentro, de um buffer para o outro (`copyPrevious`), e não sobe de novo. Até 02/01/2027 subia, e era quase
+   * metade do que os lotes da vida mandavam por quadro (docs/propostas/otimizacao/VIDA-FAIXAS.md). Com `still` (as vagas trocaram de
+   * dono e nada andou), a anterior tem de ser igual à atual já no próximo desenho: vai pela CPU, junto com ela.
+   */
+  settle(still?: 1) {
+    const b = this.before, lo = this.lo, n = this.hi - lo;
+    if (!(b && n > 0)) return;
     this.lo = Infinity;
     this.hi = 0;
+    if (!still) due.push([this.buffer, b, lo * 4, n * 4]);
+    else widen(b, lo, n);
   }
+}
+
+/** Cópias que esperam o fim do quadro: da atual para a anterior, em bytes. */
+const due: [from: THREE.InstancedInterleavedBuffer, to: THREE.InstancedInterleavedBuffer, at: number, bytes: number][] = [];
+
+type Held = { buffer: GPUBuffer; bufferGPU: WebGLBuffer };
+type Backend = { gl?: WebGL2RenderingContext; device: GPUDevice; get(of: object): Held };
+
+/**
+ * As cópias do quadro. Vai logo depois do desenho do mapa (`World.tick`): ali os comandos do quadro já foram entregues à placa, que lê
+ * a anterior antes de ela mudar, e a atual ainda é a desenhada, porque a do quadro seguinte só sobe no próximo desenho.
+ */
+export function copyPrevious(renderer: object) {
+  const backend = (renderer as { backend: Backend }).backend, { gl } = backend, held = gl ? 'bufferGPU' : 'buffer';
+  let encoder: GPUCommandEncoder | undefined;
+  for (const [a, b, at, n] of due.splice(0)) {
+    if (!a.count) continue;
+    const from = backend.get(a)[held], to = backend.get(b)[held];
+    if (gl) {
+      gl.bindBuffer(gl.COPY_READ_BUFFER, from);
+      gl.bindBuffer(gl.COPY_WRITE_BUFFER, to);
+      gl.copyBufferSubData(gl.COPY_READ_BUFFER, gl.COPY_WRITE_BUFFER, at, at, n);
+    } else (encoder ??= backend.device.createCommandEncoder()).copyBufferToBuffer(from as GPUBuffer, at, to as GPUBuffer, at, n);
+  }
+  if (encoder) backend.device.queue.submit([encoder.finish()]);
 }
 
 /** No passeio na rua a sombra está a um palmo de quem anda, e sai inteira (`World.tick`). */
@@ -118,6 +143,8 @@ const whole = { start: 0, count: Infinity };
 
 /** `InstancedMesh` de um kit: geometria de `instGeometry` (uma por malha, nunca dividida) e a montagem do material dividida. */
 export class KitMesh extends THREE.InstancedMesh {
+  /** Depois de cada desenho com vetor de movimento, o material chama o `settle` dela. */
+  declare instanceMatrix: KitMatrix;
   constructor(geometry: THREE.BufferGeometry, material: THREE.Material, count: number) {
     super(geometry, material, count);
     this.uuid = SHARED_UUID;
@@ -130,11 +157,14 @@ export class KitMesh extends THREE.InstancedMesh {
       Object.defineProperty(geometry.attributes, k, {
         configurable: true,
         enumerable: false,
-        get: () => (prev[i] ??= new THREE.InterleavedBufferAttribute(m.previous(), 4, i * 4)),
+        get: () => (prev[i] ??= new THREE.InterleavedBufferAttribute((m.before ??= new THREE.InstancedInterleavedBuffer(m.array as Float32Array, 16, 1)), 4, i * 4)),
       }),
     );
     // O three solta os buffers que acha enumerando os atributos, e o ouvinte dele entra depois deste.
     geometry.addEventListener('dispose', () => {
+      // Marca o lote descartado: a cópia que o desenho deixou na fila não pode sair. No WebGPU o three destrói o buffer e deixa a
+      // entrada dele, e copiar dele derrubava o envio inteiro, com as cópias de todos os lotes do quadro.
+      m.buffer.count = 0;
       PREVIOUS.forEach((k, i) => {
         if (prev[i]) Object.defineProperty(geometry.attributes, k, { configurable: true, enumerable: true, writable: true, value: prev[i] });
       });
@@ -156,11 +186,6 @@ export class KitMesh extends THREE.InstancedMesh {
     this.geometry.setDrawRange(whole.start, whole.count);
   }
   private thinned = false;
-
-  /** Chamado pelo material depois de cada desenho com vetor de movimento. */
-  settle() {
-    (this.instanceMatrix as KitMatrix).settle();
-  }
 }
 
 /** A conta do `instance()` do three (posição, posição anterior e normal), lendo as matrizes pelo nome. */
@@ -173,7 +198,7 @@ const kitInstance = Fn((builder: THREE.NodeBuilder) => {
   }
   positionLocal.assign(now.mul(positionLocal).xyz);
   if ((builder as unknown as { needsPreviousData(): boolean }).needsPreviousData()) {
-    OnAfterObjectUpdate(({ object }) => (object as KitMesh).settle());
+    OnAfterObjectUpdate(({ object }) => (object as KitMesh).instanceMatrix.settle());
     const before = mat4(...(PREVIOUS.map((k) => attribute(k, 'vec4')) as [never, never, never, never]));
     if (sites) {
       const was = (attribute('ip2', 'vec4') as unknown as { w: never }).w as unknown as ReturnType<typeof float>;

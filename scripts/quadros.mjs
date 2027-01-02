@@ -13,7 +13,7 @@ const MIN_MS = 2000;
 
 // Vai por `addInitScript`, antes do jogo: tudo aqui roda na página.
 export const watchFrames = (sim) => {
-  let world = null, rec = null, shown = 0, uploads = [];
+  let world = null, rec = null, shown = 0, uploads = [], copied = 0;
   const isMap = (canvas) => canvas?.id === 'scene';
 
   // WebGPU: uma textura nova por quadro apresentado.
@@ -33,6 +33,11 @@ export const watchFrames = (sim) => {
       // Em vetor tipado, deslocamento e tamanho vêm em elementos.
       if (rec && ArrayBuffer.isView(data)) uploads.push([data, (size ?? data.length - offset) * data.BYTES_PER_ELEMENT]);
       return write.apply(this, arguments);
+    };
+    const E = GPUCommandEncoder.prototype, copy = E.copyBufferToBuffer;
+    E.copyBufferToBuffer = function (from, at, to, dst, size) {
+      if (rec && from.usage & GPUBufferUsage.VERTEX && to.usage & GPUBufferUsage.VERTEX) copied += size;
+      return copy.apply(this, arguments);
     };
   }
 
@@ -61,25 +66,26 @@ export const watchFrames = (sim) => {
     return sub.apply(this, arguments);
   };
 
-  // Bytes que chegaram à placa para os lotes da vida neste quadro: os mesmos vetores que o `lifeSent` do jogo conta (matrizes, cores,
-  // pose e pastejo) e, à parte, a matriz do quadro anterior (TRAA), que ele não conta.
+  const subCopy = G.copyBufferSubData;
+  G.copyBufferSubData = function (from, to, at, dst, size) {
+    if (rec) copied += size;
+    return subCopy.apply(this, arguments);
+  };
+
+  // Bytes que subiram da CPU à placa para os lotes da vida neste quadro (matrizes, cores, pose, pastejo e a matriz do quadro anterior,
+  // se voltar a subir).
   const lifeBytes = (w) => {
-    const now = new Set(), before = new Set();
+    const own = new Set();
     for (const p of w.life.pools.values()) {
       const m = p.mesh;
-      now.add(m.instanceMatrix.array);
+      own.add(m.instanceMatrix.array);
       for (const name of ['iColor', 'iPose', 'iGraze']) {
         const a = m.geometry.getAttribute(name);
-        if (a) now.add(a.array);
+        if (a) own.add(a.array);
       }
-      if (m.instanceMatrix.before) before.add(m.instanceMatrix.before.array);
+      if (m.instanceMatrix.before) own.add(m.instanceMatrix.before.array);
     }
-    let real = 0, prev = 0;
-    for (const [data, bytes] of uploads) {
-      if (now.has(data)) real += bytes;
-      else if (before.has(data)) prev += bytes;
-    }
-    return { real, prev };
+    return uploads.reduce((sum, [data, bytes]) => sum + (own.has(data) ? bytes : 0), 0);
   };
 
   let dropped = false, seen = 0;
@@ -87,10 +93,10 @@ export const watchFrames = (sim) => {
     world = w;
     if (!rec) return;
     const s = w.stats();
-    const f = { tick: w.ticks, calls: s.calls, triangles: s.triangles, instances: s.instances, shadow: s.shadowDraws, passes: s.shadowPasses - rec.passes, life: s.life.sent - rec.sent, ...lifeBytes(w), shown };
+    const f = { tick: w.ticks, calls: s.calls, triangles: s.triangles, instances: s.instances, shadow: s.shadowDraws, passes: s.shadowPasses - rec.passes, life: lifeBytes(w), copied, shown };
     uploads = [];
+    copied = 0;
     rec.passes = s.shadowPasses;
-    rec.sent = s.life.sent;
     seen++;
     if (!dropped && ((sim === 'quadro' && seen === 3) || (sim === 'sombra' && f.shadow > 0))) {
       dropped = true;
@@ -106,8 +112,9 @@ export const watchFrames = (sim) => {
     start() {
       if (!world) return false;
       const s = world.stats();
-      rec = { frames: [], passes: s.shadowPasses, sent: s.life.sent, quality: world.quality };
+      rec = { frames: [], passes: s.shadowPasses, quality: world.quality };
       uploads = [];
+      copied = 0;
       shown = 0;
       return true;
     },
@@ -155,9 +162,11 @@ export async function sample(page, { min = 12, label = 'quadros' } = {}) {
   const r = {
     problems, counted, drawn, divergence: drawn - counted, shadowFrames: withShadow.length,
     calls: peakOf(frames.map((f) => f.calls)), triangles: peakOf(frames.map((f) => f.triangles)), instances: peakOf(frames.map((f) => f.instances)),
-    life: kb(frames, 'life'), real: kb(frames, 'real'), prev: kb(frames, 'prev'),
+    life: kb(frames, 'life'), copied: kb(frames, 'copied'),
   };
+  // Na Alta há TRAA: sem a cópia da matriz na placa, o vetor de movimento leria uma posição parada no tempo.
+  if (quality === 'high' && !r.copied) problems.push(`${label}: a matriz do quadro anterior dos lotes não foi copiada na placa`);
   const pair = (list) => (list.length ? `chamadas ${of(list, 'calls').peak}/${of(list, 'calls').median}, triângulos ${of(list, 'triangles').peak}/${of(list, 'triangles').median}` : 'nenhum');
-  console.log(`  ${label}: contados ${counted}, desenhados ${drawn}, divergência ${r.divergence}; ${r.shadowFrames} com sombra; pico/mediana com sombra: ${pair(withShadow)}; sem sombra: ${pair(noShadow)}; vida ${r.life} KB/quadro contado, ${r.real} enviados (+${r.prev} de matriz anterior)`);
+  console.log(`  ${label}: contados ${counted}, desenhados ${drawn}, divergência ${r.divergence}; ${r.shadowFrames} com sombra; pico/mediana com sombra: ${pair(withShadow)}; sem sombra: ${pair(noShadow)}; vida ${r.life} KB/quadro enviados, ${r.copied} copiados na placa`);
   return r;
 }

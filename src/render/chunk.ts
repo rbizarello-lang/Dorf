@@ -522,7 +522,6 @@ export class Chunk {
     for (const [name, size] of attrs) {
       const a = mesh.geometry.getAttribute(name) as THREE.BufferAttribute;
       widen(a, from * size, n * size);
-      a.needsUpdate = true;
     }
   }
 

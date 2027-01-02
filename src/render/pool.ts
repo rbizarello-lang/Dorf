@@ -206,9 +206,7 @@ export class Pool {
     const color = mesh.geometry.getAttribute('iColor') as THREE.InstancedBufferAttribute;
     color.array.set(this.mesh.geometry.getAttribute('iColor').array);
     // A faixa é o lote inteiro, dita por extenso: um `flush` parcial antes do próximo desenho soma a dele (`widen`) em vez de tomar o lugar.
-    widen(mesh.instanceMatrix, 0, mesh.instanceMatrix.array.length);
-    widen(color, 0, color.array.length);
-    mesh.instanceMatrix.needsUpdate = color.needsUpdate = true;
+    this.mark(mesh, 0, mesh.instanceMatrix.count);
     this.alternateReady = true;
   }
   private dropAlternate() {
@@ -261,24 +259,18 @@ export class Pool {
 
   private boundsDirty = false;
 
+  /** Marca para envio as matrizes e as cores de `n` instâncias a partir de `at`. */
+  private mark(mesh: KitMesh, at: number, n: number) {
+    widen(mesh.instanceMatrix, at * 16, n * 16);
+    widen(mesh.geometry.getAttribute('iColor') as THREE.InstancedBufferAttribute, at * 3, n * 3);
+  }
+
   /** Manda à GPU só a faixa alterada (`addUpdateRange`): refazer uma peça vizinha não reenvia o lote inteiro. */
   flush() {
-    if (this.full) {
-      const ic = this.mesh.geometry.getAttribute('iColor') as THREE.InstancedBufferAttribute;
-      widen(this.mesh.instanceMatrix, 0, this.mesh.instanceMatrix.array.length);
-      widen(ic, 0, ic.array.length);
-      this.mesh.instanceMatrix.needsUpdate = true;
-      ic.needsUpdate = true;
-    } else if (this.lo < this.hi) {
-      const lo = this.lo, n = this.hi - this.lo;
-      const im = this.mesh.instanceMatrix, ic = this.mesh.geometry.getAttribute('iColor') as THREE.InstancedBufferAttribute;
-      // A queda e as vizinhas podem passar por vários flush antes do mesmo desenho.
-      // Só o renderizador sabe quando a faixa anterior já chegou à GPU.
-      widen(im, lo * 16, n * 16);
-      im.needsUpdate = true;
-      widen(ic, lo * 3, n * 3);
-      ic.needsUpdate = true;
-    }
+    // A queda e as vizinhas podem passar por vários flush antes do mesmo desenho. Só o renderizador sabe quando a faixa anterior já
+    // chegou à GPU.
+    if (this.full) this.mark(this.mesh, 0, this.mesh.instanceMatrix.count);
+    else if (this.lo < this.hi) this.mark(this.mesh, this.lo, this.hi - this.lo);
     this.full = false;
     this.lo = Infinity;
     this.hi = 0;

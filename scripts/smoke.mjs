@@ -175,7 +175,10 @@ const BUDGET = {
     // O que os lotes visíveis da vida (barcos, bichos, gente, moinhos) mandam à GPU por quadro, em KB, na cena deste caso, com o que
     // nela anda (ponto 5 da auditoria, 11/12/2026): só a faixa das instâncias que mudaram (`AnimPool.commit` em life.ts). Antes iam os
     // lotes inteiros, ~43 KB por quadro. Que a faixa não perde nada (lote escondido, contagem que cai) é o tests/life-upload.ts.
-    'vida (KB por quadro)': [18.1, 26],
+    // Até 02/01/2027 a conta era a do jogo, que deixava de fora a matriz do quadro anterior (TRAA): o envio de verdade desta cena era
+    // de ~31 a 34 KB. Agora conta o que chega à placa (`quadros.mjs`), e a anterior é copiada dentro dela (`copyPrevious`, kitMesh.ts):
+    // se voltar a subir, a conta quase dobra e estoura. O teto continua 26 (docs/propostas/otimizacao/VIDA-FAIXAS.md).
+    'vida (KB por quadro)': [17.1, 26],
   },
   // Casos `orcamento-300-*` (ponto 5 da auditoria, 11/12/2026): 300 peças, Holanda, semente 42, Zen com a Paisagem viva, WebGL2, 960×600.
   // Na Alta, além do enquadramento do mapa inteiro, a câmera de perto (`__goto(0, 0, NEAR_ZOOM)`, no miolo, onde há mais vila e mais
